@@ -134,7 +134,7 @@ three places that show the output of each generator:
 | --- | --- |
 | The code for the parts of this page | The folder `cake-shop/` of the generator has its whole output for Cake Shop Main. Its README shows the code for two models, or for two operations |
 | The code for each edge case | [`EDGE_CASES.md`](https://github.com/skmtc/skmtc-generators/blob/main/EDGE_CASES.md): a table of each generator by each edge case |
-| The code for names and values that need care | [`NAMES.md`](https://github.com/skmtc/skmtc-generators/blob/main/NAMES.md): a table of each generator by each form of Cake Shop Names, such as a property with the key `class` |
+| The code for names and values that need care | [`NAMES.md`](https://github.com/skmtc/skmtc-generators/blob/main/NAMES.md): a table of each generator by each pattern of Cake Shop Names, such as a property with the key `class` |
 
 ## The three Cake Shop documents
 
@@ -142,6 +142,6 @@ three places that show the output of each generator:
 | --- | --- | --- |
 | Cake Shop Main | Each part of this page, and nothing else | See what Skmtc supports, and compare the generators |
 | Cake Shop Full | Main, with one schema or operation more for each [edge case](./openapi-edge-cases.md) | See what Skmtc and each generator do with each edge case |
-| Cake Shop Names | The valid forms that are hard to write as code: names that are no names in code, names that clash, and values with their own text in a request | See what each generator does with each of those forms |
+| Cake Shop Names | The valid patterns that are hard to write as code: names that are no names in code, names that clash, and values with their own text in a request | See what each generator does with each of those patterns |
 
 Each is in `@skmtc/cake-shop`, in OpenAPI 3.0, 3.1 and 3.2.
