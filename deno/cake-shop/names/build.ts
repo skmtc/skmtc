@@ -1,6 +1,6 @@
 /**
- * Writes the three documents of Cake Shop Names from the forms of
- * `forms.ts`. Change a form there, then run this.
+ * Writes the three documents of Cake Shop Names from the patterns of
+ * `patterns.ts`. Change a pattern there, then run this.
  *
  * Usage, in `deno/cake-shop`: `deno task build-names`.
  */

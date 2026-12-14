@@ -1,6 +1,6 @@
 import { Converter } from '@skmtc/openapi-down-convert'
 import { isRecord, merge } from '../merge.ts'
-import { type Form, FORM_TAG, forms } from './forms.ts'
+import { type Pattern, PATTERN_TAG, patterns } from './patterns.ts'
 
 /** `inline-object-body` as `inlineObjectBody`. */
 const toCamelCase = (id: string) =>
@@ -16,39 +16,41 @@ const INFO = {
     version: '1.0.0',
     contact: { name: 'Skmtc', url: 'https://skmtc.dev' },
     description:
-      'A valid document with the forms that are hard to render: names that are no names in code, names that clash, and values with their own text in a request. Each form is in it once, with its name in `x-skmtc-form`.'
+      'A valid document with the patterns that are hard to render: names that are no names in code, names that clash, and values with their own text in a request. Each pattern is in it once, with its name in `x-skmtc-pattern`.'
   },
   servers: [{ url: 'https://names.cakeshop.example' }]
 }
 
-/** The schema `subject` of a form with the tag, and its other schemas as they are. */
+/** The schema `subject` of a pattern with the tag, and its other schemas as they are. */
 const toTaggedSchemas = (schemas: Record<string, unknown>, subject: string, id: string) =>
   Object.fromEntries(
     Object.entries(schemas).map(([name, schema]) => [
       name,
-      name === subject && isRecord(schema) ? { [FORM_TAG]: id, ...schema } : schema
+      name === subject && isRecord(schema) ? { [PATTERN_TAG]: id, ...schema } : schema
     ])
   )
 
-/** The part of the document that one form adds. */
-const toFormPart = (form: Form): unknown => {
-  if (form.kind === 'model') {
-    return { components: { schemas: toTaggedSchemas(form.schemas, form.subject, form.id) } }
+/** The part of the document that one pattern adds. */
+const toPatternPart = (pattern: Pattern): unknown => {
+  if (pattern.kind === 'model') {
+    return {
+      components: { schemas: toTaggedSchemas(pattern.schemas, pattern.subject, pattern.id) }
+    }
   }
 
   const operation = {
-    operationId: toCamelCase(form.id),
-    [FORM_TAG]: form.id,
-    description: `${form.title}.`,
-    ...form.operation
+    operationId: toCamelCase(pattern.id),
+    [PATTERN_TAG]: pattern.id,
+    description: `${pattern.title}.`,
+    ...pattern.operation
   }
 
   return merge(
     {
-      paths: { [form.path]: { [form.method]: operation } },
-      components: { schemas: form.schemas ?? {} }
+      paths: { [pattern.path]: { [pattern.method]: operation } },
+      components: { schemas: pattern.schemas ?? {} }
     },
-    form.document ?? {}
+    pattern.document ?? {}
   )
 }
 
@@ -68,13 +70,13 @@ const toTagList = (parts: unknown[]): unknown[] => {
   return [...new Set(tags)].map(name => ({ name }))
 }
 
-/** Cake Shop Names in OpenAPI 3.1: each form of the list, merged into one document. */
+/** Cake Shop Names in OpenAPI 3.1: each pattern of the list, merged into one document. */
 export const toNamesDocument = (): Record<string, unknown> => {
-  const parts = forms.map(toFormPart)
+  const parts = patterns.map(toPatternPart)
   const document = parts.reduce(merge, { ...INFO, tags: toTagList(parts) })
 
   if (!isRecord(document)) {
-    throw new Error('The forms do not give a document')
+    throw new Error('The patterns do not give a document')
   }
 
   return document
@@ -82,7 +84,7 @@ export const toNamesDocument = (): Record<string, unknown> => {
 
 /**
  * The text of the three documents of Cake Shop Names, by file name. The 3.1
- * document is built from the forms. The 3.0 document is the 3.1 document
+ * document is built from the patterns. The 3.0 document is the 3.1 document
  * through `@skmtc/openapi-down-convert`, and the 3.2 document is the 3.1
  * document with the version `3.2.0`.
  */

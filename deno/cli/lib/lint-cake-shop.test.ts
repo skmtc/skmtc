@@ -45,28 +45,28 @@ for (const version of ['3.0', '3.1', '3.2']) {
   )
 }
 
-// Cake Shop Names is the valid document with the forms that are hard to
-// render (`deno/cake-shop/names`). Each form is valid and is no edge case, so
+// Cake Shop Names is the valid document with the patterns that are hard to
+// render (`deno/cake-shop/names`). Each pattern is valid and is no edge case, so
 // no rule of `skmtc:edge-cases` has a result, and `spectral:oas` has only the
-// results of `NAMES_RESULTS`. Another result means that a form is not valid,
-// that a form is an edge case, or that a rule has a false result.
+// results of `NAMES_RESULTS`. Another result means that a pattern is not valid,
+// that a pattern is an edge case, or that a rule has a false result.
 const names = fromFileUrl(new URL('../../cake-shop/names', import.meta.url))
 
-// What `spectral:oas` says about Names. Each is a style warning for a form
+// What `spectral:oas` says about Names. Each is a style warning for a pattern
 // that is valid.
 const NAMES_RESULTS = [
-  // The form is an operation with no tag.
+  // The pattern is an operation with no tag.
   'operation-tags paths//tags/none/get',
-  // The form is an operation whose only response is `default`.
+  // The pattern is an operation whose only response is `default`.
   'operation-success-response paths//responses/default/get/responses'
 ]
 
-// Names is a list of components. No operation refers to a model form.
+// Names is a list of components. No operation refers to a model pattern.
 const UNUSED = 'oas3-unused-component'
 
 for (const version of ['3.0', '3.1', '3.2']) {
   Deno.test(
-    `Cake Shop Names ${version} has no lint result but those of its forms, with spectral:oas and skmtc:edge-cases`,
+    `Cake Shop Names ${version} has no lint result but those of its patterns, with spectral:oas and skmtc:edge-cases`,
     async () => {
       const cwd = await Deno.makeTempDir()
       const ruleset = join(cwd, 'ruleset.yaml')
