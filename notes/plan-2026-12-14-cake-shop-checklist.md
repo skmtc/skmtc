@@ -33,8 +33,7 @@ Status: Phases 1 and 2 on `main` (2026-12-14). Phase 0 has one item open. Phase 
 On `main`: skmtc#722.
 
 - [x] The package `@skmtc/cake-shop` in `skmtc/deno`, in the workspace.
-      It is private, so the release cascade bumps it and does not publish
-      it
+      It was private until phase 4
 - [x] The list as one data file, `cake-shop/edge-cases.json`, with `id`,
       `rule`, `title`, `versions`, `rules`, `practice`, `reading`,
       `issues`, `documents`, `ticket`, `test`. 35 cases, 22 rules
@@ -110,6 +109,11 @@ In review: skmtc#728.
 
 ## Phase 4: generators on Main (skmtc-generators)
 
+- [x] The package `cake-shop` exists in the `skmtc` scope on JSR
+      (2026-12-14)
+- [ ] The GitHub repository `skmtc/skmtc` is linked in the package's
+      settings on JSR. The publish from CI fails without it
+- [ ] `@skmtc/cake-shop` is published: the flag `private` is gone
 - [ ] skmtc-generators pins `@skmtc/cake-shop`, and `test-support` gives
       the documents to the tests
 - [ ] The first model generator by hand, as the twin: golden output, compile
