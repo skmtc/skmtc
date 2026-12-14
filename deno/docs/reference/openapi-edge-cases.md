@@ -5,7 +5,9 @@
 
 An edge case is a place in a document where the result of a run can
 surprise its author. This page is the standard answer for each one. Use it
-before you examine a case as a new problem.
+before you examine a case as a new problem. For the plain parts of OpenAPI
+that Skmtc reads with no loss, see
+[What Skmtc supports of OpenAPI](./openapi-support.md).
 
 Each entry is also a rule of the `skmtc:edge-cases` ruleset of
 [`skmtc lint`](./cli/lint.md#the-skmtcedge-cases-ruleset). The name of the

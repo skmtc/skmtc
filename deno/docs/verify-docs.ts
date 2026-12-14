@@ -104,6 +104,9 @@
  *      each rule that the edge case list of `@skmtc/cake-shop` names, and
  *      no other entry. Its table of Cake Shop Full has each site of
  *      a rule, under that rule.
+ *  24. SUPPORT PAGE — reference/openapi-support.md has one row for each
+ *      part of the coverage list of Cake Shop Main, with its versions, and
+ *      no other row.
  *
  *   exit 0 — all checks hold.
  *   exit 1 — one or more failed; each failure names file + expectation.
@@ -147,6 +150,7 @@ import {
 import { findPageProblems, LANGUAGES_PAGE, readLanguagePage } from '../.scripts/languages.ts'
 import { edgeCases } from '../cake-shop/edgeCases.ts'
 import { sites } from '../cake-shop/full/sites.ts'
+import { features } from '../cake-shop/main/coverage.ts'
 import { toSiteName } from '../cake-shop/full/toFullDocuments.ts'
 
 const docsDir = dirname(fromFileUrl(import.meta.url))
@@ -1979,6 +1983,34 @@ try {
   }
 } catch (error) {
   fail(`${EDGE_CASES_PAGE}: ${error instanceof Error ? error.message : String(error)}`)
+}
+
+// ---------------------------------------------------------------------
+// 24. Support page — reference/openapi-support.md lists the parts of
+//     OpenAPI that Skmtc supports. The list is the coverage list of Cake
+//     Shop Main, which core's coverage test reads too. A row with no part
+//     in the list is a claim that no test holds, and a part with no row is
+//     support that a reader cannot find.
+
+const SUPPORT_PAGE = 'reference/openapi-support.md'
+
+try {
+  const supportText = await Deno.readTextFile(join(docsDir, SUPPORT_PAGE))
+  const supportRows = [...supportText.matchAll(/^\| (.+) \| ((?:3\.\d(?:, )?)+) \|$/gm)].map(match => `${match[1]} | ${match[2]}`)
+  const listed = features.map(({ title, versions }) => `${title} | ${versions.join(', ')}`)
+  const noRow = listed.filter(row => !supportRows.includes(row))
+  const noPart = supportRows.filter(row => !listed.includes(row))
+
+  noRow.forEach(row => fail(`${SUPPORT_PAGE}: the coverage list of Cake Shop Main has "${row}", and the page has no such row`))
+  noPart.forEach(row => fail(`${SUPPORT_PAGE}: the row "${row}" is not a part of the coverage list of Cake Shop Main`))
+
+  if (noRow.length === 0 && noPart.length === 0 && supportRows.length === listed.length) {
+    pass(`${SUPPORT_PAGE}: one row for each of the ${listed.length} parts of the coverage list`)
+  } else if (supportRows.length !== listed.length) {
+    fail(`${SUPPORT_PAGE}: ${supportRows.length} rows for the ${listed.length} parts of the coverage list`)
+  }
+} catch (error) {
+  fail(`${SUPPORT_PAGE}: ${error instanceof Error ? error.message : String(error)}`)
 }
 
 // ---------------------------------------------------------------------

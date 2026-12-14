@@ -13,6 +13,7 @@ A primer for AI coding assistants and agents working with Skmtc code. **Flat and
 | Where is the engine? | `skmtc/deno/core/` — `@skmtc/core` on JSR |
 | Where is the CLI? | `skmtc/deno/cli/` — `@skmtc/cli` on JSR |
 | Where are stock generators? | `skmtc-generators/gen-*/` — `@skmtc/gen-*` on JSR |
+| Which parts of OpenAPI does Skmtc support, and where is the output of each generator for them? | [reference/openapi-support.md](reference/openapi-support.md): the parts that Skmtc reads with no loss, by version, and the three Cake Shop documents |
 | What does Skmtc do with an unusual or invalid part of an OpenAPI document? | [reference/openapi-edge-cases.md](reference/openapi-edge-cases.md): one entry for each edge case, with the reason and the `skmtc lint` rule that finds it |
 | Which output languages and generators exist? | [reference/languages.md](reference/languages.md): each language package and generator, its library, and its release status |
 | Engine entry point | `core/run/toArtifacts.ts` |
