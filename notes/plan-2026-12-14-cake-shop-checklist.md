@@ -112,34 +112,70 @@ On `main`: skmtc#725, merged into the branch of skmtc#722 and then to
       (2026-12-14)
 - [x] The GitHub repository `skmtc/skmtc` is linked in the package's
       settings on JSR (2026-12-14). The publish from CI fails without it
-- [ ] `@skmtc/cake-shop` is published: the flag `private` is gone
-- [ ] skmtc-generators pins `@skmtc/cake-shop`, and `test-support` gives
-      the documents to the tests
-- [ ] The first model generator by hand, as the twin: golden output, compile
-      check, README block (gen-typescript)
-- [ ] The first operation generator by hand, as the twin (gen-go-http)
-- [ ] The script that writes the README blocks, and the CI step that fails
-      on a stale block
-- [ ] The subjects that each README shows: `Cake` and `Order` for a model
-      generator, `listCakes` and `createOrder` for an operation generator
-- [ ] One ticket for each family, each with golden output, compile check
-      and README block:
-  - [ ] TypeScript validators: zod, valibot, arktype, effect-schema
-  - [ ] TypeScript clients and servers: hono, express, supabase-hono, msw,
-        effect-http, both tanstack-query generators, fetch-example
-  - [ ] TypeScript UI: shadcn-form, shadcn-select, shadcn-table
-  - [ ] Python: pydantic, typeddict, httpx-pydantic
-  - [ ] Go: go-json, go-http
-  - [ ] Java and Kotlin: java-jackson, java-http, kotlin-jackson,
-        kotlin-spring
-  - [ ] Rust: rust-serde, rust-reqwest
-  - [ ] C#: csharp-stj, csharp-http
-  - [ ] Swift: swift-codable, swift-urlsession
-  - [ ] Scala: scala-circe, scala-sttp
-  - [ ] Ruby: ruby-data, ruby-faraday
-  - [ ] PHP: php-dto, php-guzzle
-  - [ ] Erlang: erlang-json, erlang-httpc
-  - [ ] Markdown: md-types, md-docs
+- [x] `@skmtc/cake-shop` is published: version 0.1.1 is on JSR (skmtc#730,
+      2026-12-14)
+- [x] skmtc-generators pins `@skmtc/cake-shop`, and `test-support` gives
+      the document to the tests as `cakeShopMainDocument`
+      (skmtc-generators#255)
+- [x] The first model generator by hand, as the twin: golden output, compile
+      check, README block (gen-typescript, skmtc-generators#255)
+- [x] The first operation generator by hand, as the twin (gen-go-http,
+      skmtc-generators#255)
+- [x] `deno task golden` writes the `cake-shop/` folder and the README
+      block of a generator. `test/cakeShop.test.ts` is in the `test` task,
+      so CI fails on a stale block or a changed output
+- [x] The subjects that each README shows: `Cake` and `Order` for a model
+      generator, `listCakes` and `createOrder` for an operation generator.
+      A generator that writes nothing for one operation shows the other
+      one only
+- [x] Each family, in this session and not as Orbital runs. Each generator
+      has the golden output and the README block. The compile check is in
+      the packages that have a `test/typecheck.test.ts`:
+  - [x] TypeScript validators: zod, valibot, effect-schema
+        (skmtc-generators#256). Not arktype: it fails the run for the
+        recursive `Category`
+  - [x] TypeScript clients and servers: hono, express, supabase-hono, msw,
+        effect-http, both tanstack-query generators (skmtc-generators#257),
+        fetch-example (skmtc-generators#269). No compile check
+  - [x] TypeScript UI: shadcn-form, shadcn-select, shadcn-table
+        (skmtc-generators#258). No compile check
+  - [x] Python: pydantic, typeddict, httpx-pydantic (skmtc-generators#259)
+  - [x] Go: go-json (skmtc-generators#260), go-http (skmtc-generators#255)
+  - [x] Java: java-jackson, java-http (skmtc-generators#260). Not
+        kotlin-jackson and kotlin-spring: they are private packages
+  - [x] Rust: rust-serde, rust-reqwest (skmtc-generators#266)
+  - [x] C#: csharp-stj, csharp-http (skmtc-generators#266). csharp-http
+        shows `createOrder` only: `listCakes` has an array in the query
+        with `explode: false`, which is one of its limits
+  - [x] Swift: swift-codable, swift-urlsession (skmtc-generators#267)
+  - [x] Scala: scala-circe, scala-sttp (skmtc-generators#267)
+  - [x] Ruby: ruby-data, ruby-faraday (skmtc-generators#268)
+  - [x] PHP: php-dto, php-guzzle (skmtc-generators#268)
+  - [x] Erlang: erlang-json, erlang-httpc (skmtc-generators#268)
+  - [x] Markdown: md-docs has the folder and the test
+        (skmtc-generators#269). It has no README, so it has no block.
+        md-types alone writes no file: its types are in the output of
+        md-docs
+- [ ] The README changes are on JSR. No version changed in these PRs, so
+      each README ships with the next release of its generator
+
+What the Cake Shop output showed. Each has a ticket:
+
+- Both tanstack-query generators: a query hook does not send its query and
+  header parameters (skmtc-generators#261)
+- gen-msw: a handler answers `HttpResponse.json(undefined)` for a response
+  model (skmtc-generators#262)
+- gen-shadcn-form: a list input has the label "undefined", and a union
+  property gets a text field (skmtc-generators#263)
+- gen-shadcn-table: a table has no columns without enrichments, and writes
+  a `console.log` (skmtc-generators#264)
+- gen-shadcn-select: a select for an operation with a path parameter uses
+  an undeclared name (skmtc-generators#265)
+
+For phase 5: an SDK generator writes no method for an operation with a
+body or a response that is not JSON, and the run reports nothing for it.
+Main has three such operations (`getCakePhoto`, `uploadCakePhoto`,
+`cancelOrder`). Each README states this as a limit.
 
 ## Phase 5: the table of generator by case (skmtc-generators)
 
