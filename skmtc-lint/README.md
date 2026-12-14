@@ -16,6 +16,13 @@ Spectral's results match exactly, with paths, messages and ranges, and no
 extra results. `lint` on that spec takes ~0.4 s (Spectral: 28.9 s);
 `SKMTC_LINT_TIMINGS=1` prints each rule's time.
 
+A second ruleset, `skmtc:edge-cases`, is not Spectral's. Its 22 rules
+(`rules::SKMTC_EDGE_CASES`) find the places in an OpenAPI 3 document that
+Skmtc reads in another way than the rules say, reads with a loss, or
+removes. A ruleset file turns it on with `extends: skmtc:edge-cases`.
+`fixtures/edge-cases/` has a document for each version with the results
+that the rules give for it.
+
 Input is JSON or YAML, OpenAPI 2.0 to 3.2, in one file or several. Known
 differences:
 - `$ref`s to URLs are not followed.

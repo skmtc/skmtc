@@ -51,7 +51,7 @@ pub fn lint_each(doc: &Document, ruleset: &Ruleset, each: &mut dyn FnMut(&'stati
         results.push(unrecognized_format(doc));
     }
     results.retain_mut(|r| ruleset.parser_severity(r).map(|severity| r.severity = severity).is_some());
-    for (i, rule) in rules::SPECTRAL_OAS.iter().enumerate().filter(|(i, rule)| ruleset.runs(*i) && rule.formats.iter().any(|f| formats.contains(f))) {
+    for (i, rule) in rules::all_rules().filter(|(i, rule)| ruleset.runs(*i) && rule.formats.iter().any(|f| formats.contains(f))) {
         each(rule.code, &mut || {
             results.extend((rule.run)(doc).into_iter().filter_map(|finding| {
                 let result = to_result(doc, rule, finding);

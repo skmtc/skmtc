@@ -1,5 +1,6 @@
-//! Spectral rulesets, as far as they turn the rules of `spectral:oas` on and
-//! off and change their severities, for all documents or with `overrides`.
+//! Spectral rulesets, as far as they turn the rules of `spectral:oas` and of
+//! `skmtc:edge-cases` on and off and change their severities, for all
+//! documents or with `overrides`.
 //!
 //! Rules with a definition of their own, and rulesets from packages and URLs,
 //! are not read. `RulesetReader::finish` says so for each.
@@ -13,13 +14,13 @@ use std::collections::HashMap;
 use crate::doc::{Document, Kind, ParseError};
 use crate::files::join;
 use crate::lint::{LintResult, Position};
-use crate::rules::{Rule, SPECTRAL_OAS};
+use crate::rules::{Rule, SPECTRAL_OAS, all_rules, rule_at, rule_count};
 
 /// Which rules run, and how severe their results are.
 #[derive(Clone, Debug)]
 pub struct Ruleset {
-    /// By rule, in the order of `SPECTRAL_OAS`. `None` for a rule it does not
-    /// have.
+    /// By rule, in the order of `rules::all_rules`. `None` for a rule it does
+    /// not have.
     settings: Vec<Option<Setting>>,
     /// Severities for some files and paths, by rule.
     places: HashMap<usize, Vec<PlaceSetting>>,
@@ -96,8 +97,18 @@ impl Level {
     }
 }
 
+/// The settings of the rules of one ruleset at a level, and none for the
+/// rules of the others. `is_own` says which rules are its own, by number.
+fn settings_of(is_own: impl Fn(usize) -> bool, level: Level) -> Vec<Option<Setting>> {
+    all_rules().map(|(index, rule)| is_own(index).then(|| Setting { enabled: level.enables(rule), severity: Some(rule.severity) })).collect()
+}
+
 fn oas_settings(level: Level) -> Vec<Option<Setting>> {
-    SPECTRAL_OAS.iter().map(|rule| Some(Setting { enabled: level.enables(rule), severity: Some(rule.severity) })).collect()
+    settings_of(|index| index < SPECTRAL_OAS.len(), level)
+}
+
+fn edge_case_settings(level: Level) -> Vec<Option<Setting>> {
+    settings_of(|index| index >= SPECTRAL_OAS.len(), level)
 }
 
 /// Something in a ruleset that is wrong, or is not read.
@@ -113,6 +124,8 @@ pub struct RulesetProblem {
 /// What an entry of `extends` names.
 enum Extended {
     Oas,
+    /// What Skmtc does where a document is not plain.
+    EdgeCases,
     /// Rules for other kinds of document.
     Other,
     File(String),
@@ -218,6 +231,7 @@ fn extended(from: &str, name: &str) -> Extended {
     let is_file = name.starts_with('.') || name.starts_with('/') || [".yaml", ".yml", ".json", ".js", ".mjs"].iter().any(|e| name.ends_with(e));
     match name {
         "spectral:oas" => Extended::Oas,
+        "skmtc:edge-cases" => Extended::EdgeCases,
         "spectral:asyncapi" | "spectral:arazzo" => Extended::Other,
         name if name.contains("://") => Extended::Elsewhere,
         name if name.starts_with('/') => Extended::File(name.to_string()),
@@ -240,7 +254,7 @@ fn current_name(name: &str) -> &str {
 }
 
 fn rule_index(name: &str) -> Option<usize> {
-    SPECTRAL_OAS.iter().position(|rule| rule.code == name)
+    all_rules().find(|(_, rule)| rule.code == name).map(|(index, _)| index)
 }
 
 /// What a ruleset says of one rule.
@@ -316,7 +330,7 @@ impl Resolver<'_> {
         self.report_syntax(path, doc);
         self.stack.push(path.to_string());
 
-        let mut settings: Vec<Option<Setting>> = vec![None; SPECTRAL_OAS.len()];
+        let mut settings: Vec<Option<Setting>> = vec![None; rule_count()];
         // Rules that are not known may come from what is not read.
         let mut may_have_more = false;
         for Extension { at, name, level: entry_level } in extends(doc) {
@@ -328,6 +342,7 @@ impl Resolver<'_> {
             let entry_level = entry_level.unwrap_or(Level::Recommended);
             let found = match extended(path, &name) {
                 Extended::Oas => Some(oas_settings(entry_level)),
+                Extended::EdgeCases => Some(edge_case_settings(entry_level)),
                 Extended::Other => {
                     may_have_more = true;
                     None
@@ -349,7 +364,7 @@ impl Resolver<'_> {
                 }
             };
             for (i, setting) in found.into_iter().flatten().enumerate().filter_map(|(i, s)| Some((i, s?))) {
-                let enabled = if explicit { level.enables(&SPECTRAL_OAS[i]) } else { setting.enabled };
+                let enabled = if explicit { level.enables(rule_at(i)) } else { setting.enabled };
                 settings[i] = Some(Setting { enabled, ..setting });
             }
         }
@@ -374,7 +389,7 @@ impl Resolver<'_> {
             };
             apply(setting, change);
             if explicit {
-                setting.enabled = level.enables(&SPECTRAL_OAS[i]);
+                setting.enabled = level.enables(rule_at(i));
             }
         }
         self.report_not_run(path, doc);
