@@ -136,11 +136,15 @@ const toJsonBodySchema = ({ requestBody }: OasOperation) =>
  */
 const OTHER_FORM: Record<string, (subject: Subject) => boolean> = {
   // Core makes a component of an object in a property, and the property
-  // refers to it.
-  'nested-object': ({ parsed }) =>
-    toProperties(parsed).some(
-      property => property.isRef() && property.resolve() instanceof OasObject
-    ),
+  // refers to it. The source does not have that component: a reference that
+  // the source has, such as `Cake.price`, does not count. The object has
+  // properties: a map, such as `Cake.nutrition`, is another feature.
+  'nested-object': ({ parsed, declared }) =>
+    toProperties(parsed).some(property => {
+      const target = property.isRef() && !declared.includes(property.refName) && property.resolve()
+
+      return target instanceof OasObject && Object.keys(target.properties ?? {}).length > 0
+    }),
 
   // `const` is an enum of one value.
   const: ({ nodes }) =>
@@ -227,36 +231,99 @@ for (const [version, source] of Object.entries({ '3.0': main30, '3.1': main31, '
   })
 }
 
-/** A copy of a document without one key, at each depth. */
-const withoutKey = (value: unknown, key: string): unknown => {
+type Entry = {
+  /** The keys from the root of the document to the entry. */
+  path: string[]
+  value: unknown
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** A copy of a document without the entries that `drop` names, at each depth. */
+const without = (value: unknown, drop: (entry: Entry) => boolean, path: string[] = []): unknown => {
   if (Array.isArray(value)) {
-    return value.map(item => withoutKey(item, key))
+    return value.map((item, index) => without(item, drop, [...path, String(index)]))
   }
 
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return value
   }
 
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([name]) => name !== key)
-      .map(([name, child]) => [name, withoutKey(child, key)])
+      .map(([key, child]) => ({ key, entry: { path: [...path, key], value: child } }))
+      .filter(({ entry }) => !drop(entry))
+      .map(({ key, entry }) => [key, without(entry.value, drop, entry.path)])
   )
 }
 
-// The two tests below show that the checks read the parse result: a keyword
-// that is not in the document is a feature that the parse result does not
-// have. The first is a check on the written form, the second on the classes.
-Deno.test('the parse result of Main without `uniqueItems` does not have that feature', () => {
-  const source = withoutKey(main31, 'uniqueItems')
+const key =
+  (name: string) =>
+  ({ path }: Entry) =>
+    path.at(-1) === name
 
-  assertEquals(toLost(toSubject(source, 'main.3.1.json'), '3.1'), ['unique-items'])
+const isObjectSchema = (value: unknown) =>
+  isRecord(value) && value.type === 'object' && isRecord(value.properties)
+
+type Loss = {
+  version: '3.1' | '3.2'
+  /** The entries of the source that make the feature. */
+  drop: (entry: Entry) => boolean
+}
+
+/**
+ * For each feature with another form: the part of the source that makes it.
+ * A check of `OTHER_FORM` reads the parsed classes, so a check that is too
+ * wide passes for a document without the feature. The test below removes the
+ * part from Main, and the check must then fail.
+ */
+const LOSS: Record<string, Loss> = {
+  'nested-object': {
+    version: '3.1',
+    drop: ({ path, value }) => path.at(-2) === 'properties' && isObjectSchema(value)
+  },
+  const: { version: '3.1', drop: key('const') },
+  'null-type': {
+    version: '3.1',
+    drop: ({ value }) => isRecord(value) && Array.isArray(value.type) && value.type.includes('null')
+  },
+  'deprecated-property': { version: '3.1', drop: key('deprecated') },
+  'all-of': { version: '3.1', drop: key('allOf') },
+  'one-of-discriminator': { version: '3.1', drop: key('discriminator') },
+  'any-of': { version: '3.1', drop: key('anyOf') },
+  'inline-schema': {
+    version: '3.1',
+    drop: ({ path, value }) =>
+      path.at(-1) === 'schema' && path.at(-3) === 'content' && isObjectSchema(value)
+  },
+  'path-item-parameter': {
+    version: '3.1',
+    drop: ({ path }) => path.length === 3 && path[0] === 'paths' && path[2] === 'parameters'
+  },
+  link: { version: '3.1', drop: key('links') },
+  'item-schema': { version: '3.2', drop: key('itemSchema') }
+}
+
+const SOURCES = { '3.1': main31, '3.2': main32 }
+
+for (const [id, { version, drop }] of Object.entries(LOSS)) {
+  Deno.test(`the parse result of Main without the part for ${id} does not have it`, () => {
+    const subject = toSubject(without(SOURCES[version], drop), `main.${version}.json`)
+
+    assertEquals(toLost(subject, version).includes(id), true)
+  })
+}
+
+Deno.test('each feature with another form has a test of its loss', () => {
+  assertEquals(Object.keys(LOSS), Object.keys(OTHER_FORM))
 })
 
-Deno.test('the parse result of Main without `links` does not have that feature', () => {
-  const source = withoutKey(main31, 'links')
+// A check on the written form fails in the same way.
+Deno.test('the parse result of Main without `uniqueItems` does not have that feature', () => {
+  const subject = toSubject(without(main31, key('uniqueItems')), 'main.3.1.json')
 
-  assertEquals(toLost(toSubject(source, 'main.3.1.json'), '3.1'), ['link'])
+  assertEquals(toLost(subject, '3.1'), ['unique-items'])
 })
 
 Deno.test('each feature with another form is a feature of the coverage list', () => {
