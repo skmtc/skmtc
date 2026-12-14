@@ -184,8 +184,9 @@ Main has three such operations (`getCakePhoto`, `uploadCakePhoto`,
       `.scripts/edge-cases.ts`, and not a stage of the scorecard: the
       scorecard needs documents that CI does not have. It uses the
       functions of the coverage stage
-- [ ] The same run over the third document, one subject for each form.
-      It waits for phase 6
+- [x] The same run over the third document, one subject for each form:
+      `deno task names` writes `NAMES.md` (skmtc-generators#273). A state
+      says that the generator wrote code, and not that the code compiles
 - [x] The record (`.scripts/edge-cases.json`) has a state for each
       generator and each id: rendered, fallback, no file, failed or
       skipped. `no file` is new: the run completed with no file for the
@@ -216,19 +217,45 @@ What the table showed:
 
 ## Phase 6: the third document, and the gathered fixtures go
 
-- [ ] A list of the forms in the `edge`, `names`, `clash`, `wire`,
+- [x] A list of the forms in the `edge`, `names`, `clash`, `wire`,
       `enums` and `responses` files of `test-support/documents/`, with the
-      generators that test each one
-- [ ] The third document in `@skmtc/cake-shop`: each form as a component or
-      an operation with a name of its own
-- [ ] Test: core parses it with no issue, and `skmtc:edge-cases` gives no
-      result
+      generators that test each one:
+      `notes/data-2026-12-14-cake-shop-forms.json`. 145 forms, 75 for
+      models and 70 for operations. An agent made it from the files, and a
+      script checked that it names each schema and each operation of them
+- [x] The third document, Cake Shop Names, in `@skmtc/cake-shop` 0.3.0:
+      147 forms, each with its id in `x-skmtc-form` (skmtc#735). 16 forms
+      of the list are in Main (`formsInMain`), and 6 are not valid
+      (`formsNotValid`). Names also has forms that the list does not have
+- [x] Test: core parses it with no issue, and `skmtc:edge-cases` gives no
+      result. `spectral:oas` has two results, each for a form that is
+      valid: an operation with no tag, and one whose only response is
+      `default`
+- [ ] The output of each generator for Names compiles, or the record says
+      which forms do not. New item: without it, `rendered` in `NAMES.md`
+      does not show that a name is one that the language takes
 - [ ] For each file of `test-support/documents/`: its forms are in one of
       the three Cake Shop documents, or the index says why the file stays
 - [ ] The tests of each generator run on the Cake Shop documents
 - [ ] `coverage.openapi.json` is replaced (decision 5), and the scorecard
       record is written again
 - [ ] The small documents of `test-support/mod.ts` have the same review
+
+What phase 6 showed so far:
+
+- `@skmtc/openapi-down-convert` reads a property key as a schema keyword,
+  and the 3.0 document loses the property: `const`, `$id` and six more
+  (skmtc#734). Names has no property with such a key until it is fixed
+- A schema with a property named `$ref` and a second property gets the
+  lint result `no-$ref-siblings` in the 3.0 document. Not looked into
+- Core reports no issue for three forms that `spectral:oas` rejects: one
+  parameter two times, a name in a path with no parameter, and one enum
+  value two times. No ticket
+- Two runs of `deno task check` failed in CLI tests under load: five
+  files at their time limit, and then `PromoteView`. Each passed in the
+  next run. No ticket
+- `gen-go-json` fails the run for an empty property key, and for a key
+  with a quote. `gen-arktype` fails 7 forms as recursive
 
 ## Phase 7: what users see
 
