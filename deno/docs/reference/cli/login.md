@@ -140,7 +140,7 @@ waits for the command to exit.
    time that it writes the file. An older CLI stored the operator token
    as the login. The CLI finds such a token by its `scope` claim, which
    is `admin:control` alone. It reads the token as an operator token and
-   not as a login, and the next `skmtc login` moves it to `operator`.
+   not as a login. The next `skmtc login` moves it to `operator`.
 4. **Refresh.** A token expires after a time. Before a hub command uses
    a stored token, the CLI checks its expiry. If the token expires
    within a minute, the CLI refreshes it and stores the new token. Each
@@ -159,8 +159,8 @@ waits for the command to exit.
    `skmtc logout` first, or pipe a new token with `--with-token`.
    A stored operator token is not a login: with only that in the file,
    `skmtc login` starts a new sign-in. It also starts one for a login
-   that has expired and has no refresh token, because nothing can
-   refresh that login. To
+   that has expired and has no refresh token. Nothing can refresh that
+   login. To
    see the account, environment and origin of any token (also from
    `--token` or `$SKMTC_HUB_TOKEN`), run [`skmtc whoami`](whoami.md).
 
