@@ -8,6 +8,7 @@ mod callbacks;
 mod components;
 mod document;
 mod document_schema;
+mod edge_cases;
 mod examples;
 mod oas;
 mod operations;
@@ -135,6 +136,58 @@ pub const SPECTRAL_OAS: &[Rule] = &[
     optional("operation-singular-tag", OAS, optional::operation_singular_tag),
     optional("tag-description", OAS, optional::tag_description),
 ];
+
+const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format], run: fn(&Document) -> Vec<Finding>) -> Rule {
+    unresolved(code, severity, formats, run)
+}
+
+/// The rules of `skmtc:edge-cases`: what Skmtc does where a document is not
+/// plain. 0 (error): Skmtc removes the schema or the operation. 1 (warn):
+/// Skmtc leaves a keyword out, or its reading is not decided. 2 (info): Skmtc
+/// reads what the author means, which is not what the rules say.
+pub const SKMTC_EDGE_CASES: &[Rule] = &[
+    edge_case("skmtc-not", 0, OAS3, edge_cases::not),
+    edge_case("skmtc-exclusive-bound-number", 0, &[Format::Oas3_0], edge_cases::exclusive_bound_number),
+    edge_case("skmtc-keyword-not-read", 1, OAS3, edge_cases::keyword_not_read),
+    edge_case("skmtc-keyword-without-type", 1, OAS3, edge_cases::keyword_without_type),
+    edge_case("skmtc-required-boolean", 1, OAS3, edge_cases::required_boolean),
+    edge_case("skmtc-default-type-mismatch", 1, OAS3, edge_cases::default_type_mismatch),
+    edge_case("skmtc-enum-type-mismatch", 1, OAS3, edge_cases::enum_type_mismatch),
+    edge_case("skmtc-enum-null-without-nullable", 1, OAS3, edge_cases::enum_null_without_nullable),
+    edge_case("skmtc-nullable-beside-ref", 1, &[Format::Oas3_0], edge_cases::nullable_beside_ref),
+    edge_case("skmtc-null-type-in-3-0", 1, &[Format::Oas3_0], edge_cases::null_type_in_3_0),
+    edge_case("skmtc-type-list-in-3-0", 1, &[Format::Oas3_0], edge_cases::type_list_in_3_0),
+    edge_case("skmtc-const-in-3-0", 1, &[Format::Oas3_0], edge_cases::const_in_3_0),
+    edge_case("skmtc-type-beside-single-ref", 1, OAS3, edge_cases::type_beside_single_ref),
+    edge_case("skmtc-callbacks", 1, OAS3, edge_cases::callbacks),
+    edge_case("skmtc-additional-operations", 1, &[Format::Oas3_2], edge_cases::additional_operations),
+    edge_case("skmtc-mutual-tls", 1, OAS3, edge_cases::mutual_tls),
+    edge_case("skmtc-properties-without-type", 2, OAS3, edge_cases::properties_without_type),
+    edge_case("skmtc-items-without-type", 2, OAS3, edge_cases::items_without_type),
+    edge_case("skmtc-nullable-enum-without-null", 2, OAS3, edge_cases::nullable_enum_without_null),
+    edge_case("skmtc-nullable-in-3-1", 2, OAS3_1_UP, edge_cases::nullable_in_3_1),
+    edge_case("skmtc-nullable-beside-single-allof", 2, OAS3, edge_cases::nullable_beside_single_allof),
+    edge_case("skmtc-additional-properties-beside-allof", 2, OAS3, edge_cases::additional_properties_beside_allof),
+];
+
+/// How many rules there are, of every ruleset.
+pub fn rule_count() -> usize {
+    SPECTRAL_OAS.len() + SKMTC_EDGE_CASES.len()
+}
+
+/// A rule by its number: the rules of `spectral:oas`, then those of
+/// `skmtc:edge-cases`.
+pub fn rule_at(index: usize) -> &'static Rule {
+    match index.checked_sub(SPECTRAL_OAS.len()) {
+        Some(edge_case) => &SKMTC_EDGE_CASES[edge_case],
+        None => &SPECTRAL_OAS[index],
+    }
+}
+
+/// Every rule, with its number.
+pub fn all_rules() -> impl Iterator<Item = (usize, &'static Rule)> {
+    SPECTRAL_OAS.iter().chain(SKMTC_EDGE_CASES).enumerate()
+}
 
 /// `String(value)` for a top-level version field, or `None` when missing.
 fn version_string(doc: &Document, key: &str) -> Option<String> {

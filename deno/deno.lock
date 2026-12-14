@@ -1200,6 +1200,13 @@
       "npm:valibot@1.5.0"
     ],
     "members": {
+      "cake-shop": {
+        "dependencies": [
+          "jsr:@skmtc/openapi-down-convert@~0.14.9",
+          "jsr:@std/assert@^1.0.10",
+          "npm:valibot@1.5.0"
+        ]
+      },
       "cli": {
         "dependencies": [
           "jsr:@cliffy/command@1.1.0",

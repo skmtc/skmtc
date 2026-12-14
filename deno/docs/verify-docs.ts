@@ -92,11 +92,17 @@
  *      topic is a registered command, each `skmtc guide <topic>` in
  *      the docs and skills is a topic, and the skmtc-cli skill points
  *      at `skmtc guide`.
- *  21. LANGUAGES PAGE — reference/languages.md: each status has one of
+ *  21. CLI REFERENCE SYNC — cli/cli-reference.json is what
+ *      `deno task build-cli-reference` writes from the command
+ *      descriptors, the guide and the CLI version.
+ *  22. LANGUAGES PAGE — reference/languages.md: each status has one of
  *      four forms, each workspace `lang-*` package has a row, and each
  *      language section links its READMEs (JSR when released, GitHub
  *      otherwise) and its skill. `deno task check-languages` compares the
  *      statuses with JSR and with the linked pull requests over the network.
+ *  23. EDGE CASES PAGE — reference/openapi-edge-cases.md has one entry for
+ *      each rule that the edge case list of `@skmtc/cake-shop` names, and
+ *      no other entry.
  *
  *   exit 0 — all checks hold.
  *   exit 1 — one or more failed; each failure names file + expectation.
@@ -138,6 +144,7 @@ import {
   type ApiSurface
 } from '../.scripts/api-surface.ts'
 import { findPageProblems, LANGUAGES_PAGE, readLanguagePage } from '../.scripts/languages.ts'
+import { edgeCases } from '../cake-shop/edgeCases.ts'
 
 const docsDir = dirname(fromFileUrl(import.meta.url))
 const denoDir = join(docsDir, '..')
@@ -1927,6 +1934,32 @@ try {
   }
 } catch (error) {
   fail(`${LANGUAGES_PAGE}: ${error instanceof Error ? error.message : String(error)}`)}
+
+// ---------------------------------------------------------------------
+// 23. Edge cases page — reference/openapi-edge-cases.md has one entry for
+//     each rule of `skmtc:edge-cases`. The rules are those that the list of
+//     `@skmtc/cake-shop` names, which core's record test and the linter's
+//     test read too. A rule with no entry has no reason a reader can find,
+//     and an entry with no rule names a check that does not run.
+
+const EDGE_CASES_PAGE = 'reference/openapi-edge-cases.md'
+
+try {
+  const edgeCasesText = await Deno.readTextFile(join(docsDir, EDGE_CASES_PAGE))
+  const entries = new Set([...edgeCasesText.matchAll(/^### (skmtc-[a-z0-9-]+)$/gm)].map(match => match[1]))
+  const rules = new Set(edgeCases.flatMap(({ rule }) => (rule === null ? [] : [rule])))
+  const noEntry = [...rules].filter(rule => !entries.has(rule))
+  const noRule = [...entries].filter(entry => !rules.has(entry))
+
+  noEntry.forEach(rule => fail(`${EDGE_CASES_PAGE}: the rule ${rule} of the edge case list has no \`### ${rule}\` entry`))
+  noRule.forEach(entry => fail(`${EDGE_CASES_PAGE}: documents ${entry}, which no case of the edge case list names`))
+
+  if (noEntry.length === 0 && noRule.length === 0) {
+    pass(`${EDGE_CASES_PAGE}: an entry for each of the ${rules.size} rules of the edge case list`)
+  }
+} catch (error) {
+  fail(`${EDGE_CASES_PAGE}: ${error instanceof Error ? error.message : String(error)}`)
+}
 
 // ---------------------------------------------------------------------
 

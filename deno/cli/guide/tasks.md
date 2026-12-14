@@ -370,8 +370,14 @@ Key facts:
 - **The ruleset** is `--ruleset <path>`, then `.spectral.yaml`,
   `.spectral.yml` or `.spectral.json` in the current folder, then the
   recommended rules of `spectral:oas`.
-- **A ruleset can change the rules of `spectral:oas`, and cannot add
-  rules.** `lint` exits `2` for a ruleset with a rule of its own, with
+- **`skmtc:edge-cases` finds what Skmtc reads with a loss.** A ruleset
+  with `extends: [[spectral:oas, off], skmtc:edge-cases]` runs 22 rules
+  for OpenAPI 3 documents. Each result says what Skmtc does at that
+  place: it removes a schema (`error`), leaves a keyword out (`warn`),
+  or reads what the author means and not what the rules say (`info`).
+  Run it before `generate` when the output is not what you expect.
+- **A ruleset can change the rules of `spectral:oas` and of
+  `skmtc:edge-cases`, and cannot add rules.** `lint` exits `2` for a ruleset with a rule of its own, with
   JavaScript, or with `extends` from a package or a URL. It names each
   one with its file and line.
 - **`--json` is short, `-f json` is complete.** `--json` shows the
