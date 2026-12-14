@@ -286,6 +286,7 @@ export const features: Feature[] = [
       nodes.some(
         ({ path, value }) =>
           path.length > 3 &&
+          path[0] === 'components' &&
           path[1] === 'schemas' &&
           value.$ref === `#/components/schemas/${path[2]}`
       )

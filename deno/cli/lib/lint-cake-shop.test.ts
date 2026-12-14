@@ -16,29 +16,31 @@ for (const version of ['3.0', '3.1', '3.2']) {
       const cwd = await Deno.makeTempDir()
       const ruleset = join(cwd, 'ruleset.yaml')
 
-      await Deno.writeTextFile(ruleset, 'extends: [spectral:oas, skmtc:edge-cases]\n')
+      try {
+        await Deno.writeTextFile(ruleset, 'extends: [spectral:oas, skmtc:edge-cases]\n')
 
-      const run = await lintHeadless({
-        documents: [join(main, `main.${version}.json`)],
-        ruleset,
-        cwd,
-        encoding: 'utf8',
-        stdinFilepath: undefined,
-        failOnUnmatchedGlobs: false,
-        ignoreUnknownFormat: false,
-        verbose: false,
-        readStdin: () => Promise.resolve(new Uint8Array()),
-        note: () => {}
-      })
+        const run = await lintHeadless({
+          documents: [join(main, `main.${version}.json`)],
+          ruleset,
+          cwd,
+          encoding: 'utf8',
+          stdinFilepath: undefined,
+          failOnUnmatchedGlobs: false,
+          ignoreUnknownFormat: false,
+          verbose: false,
+          readStdin: () => Promise.resolve(new Uint8Array()),
+          note: () => {}
+        })
 
-      const results = run.documents.flatMap(({ results }) =>
-        results.map(({ code, path }) => `${code} ${path.join('/')}`)
-      )
+        const results = run.documents.flatMap(({ results }) =>
+          results.map(({ code, path }) => `${code} ${path.join('/')}`)
+        )
 
-      assertEquals(run.documents.length, 1)
-      assertEquals(results, [])
-
-      await Deno.remove(cwd, { recursive: true })
+        assertEquals(run.documents.length, 1)
+        assertEquals(results, [])
+      } finally {
+        await Deno.remove(cwd, { recursive: true })
+      }
     }
   )
 }

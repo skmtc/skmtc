@@ -92,12 +92,15 @@
  *      topic is a registered command, each `skmtc guide <topic>` in
  *      the docs and skills is a topic, and the skmtc-cli skill points
  *      at `skmtc guide`.
- *  21. LANGUAGES PAGE — reference/languages.md: each status has one of
+ *  21. CLI REFERENCE SYNC — cli/cli-reference.json is what
+ *      `deno task build-cli-reference` writes from the command
+ *      descriptors, the guide and the CLI version.
+ *  22. LANGUAGES PAGE — reference/languages.md: each status has one of
  *      four forms, each workspace `lang-*` package has a row, and each
  *      language section links its READMEs (JSR when released, GitHub
  *      otherwise) and its skill. `deno task check-languages` compares the
  *      statuses with JSR and with the linked pull requests over the network.
- *  22. EDGE CASES PAGE — reference/openapi-edge-cases.md has one entry for
+ *  23. EDGE CASES PAGE — reference/openapi-edge-cases.md has one entry for
  *      each rule that the edge case list of `@skmtc/cake-shop` names, and
  *      no other entry.
  *

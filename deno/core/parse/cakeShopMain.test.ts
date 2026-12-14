@@ -20,13 +20,32 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 /**
- * A parsed schema without `examples`. 3.0 has one `example`, and 3.1 and 3.2
- * have a list: each parser keeps the first as `example`, and only 3.1 and 3.2
- * have the list. That is the one difference between the forms that is meant.
+ * A parsed value without the example list of each schema. 3.0 has one
+ * `example`, and 3.1 and 3.2 have a list: each parser keeps the first as
+ * `example`, and only 3.1 and 3.2 have the list. That is the one difference
+ * between the forms that is meant.
+ *
+ * Only a schema loses its `examples`: an object with a `type`. The `examples`
+ * map of a media type or of a parameter stays, and so does a property with
+ * the name `examples`.
  */
-const withoutExampleList = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (key, child) => (key === 'examples' ? undefined : child)))
+const withoutExampleList = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutExampleList)
+  }
+
+  if (!isRecord(value)) {
+    return value
+  }
+
+  const kept = Object.entries(value).filter(([key]) => !(key === 'examples' && 'type' in value))
+
+  return Object.fromEntries(kept.map(([key, child]) => [key, withoutExampleList(child)]))
+}
 
 const parse = (document: unknown, name: string) => {
   const context = new ParseContext({
@@ -100,6 +119,17 @@ Deno.test('the operations that the three forms share parse to the same result', 
     assertEquals(documents['3.0'].operations[key], documents['3.1'].operations[key], key)
     assertEquals(documents['3.2'].operations[key], documents['3.1'].operations[key], key)
   }
+})
+
+// The test above reads the operations of the 3.1 form. An operation that only
+// the 3.0 form has, such as a path that the down-converter changed, is found
+// here.
+Deno.test('the 3.0 form has no operation that the 3.1 form does not have', () => {
+  const only = Object.keys(documents['3.0'].operations).filter(
+    key => !(key in documents['3.1'].operations)
+  )
+
+  assertEquals(only, [])
 })
 
 Deno.test('the 3.2 form has the operations that only 3.2 can say', () => {

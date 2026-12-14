@@ -277,9 +277,12 @@ for (const { id, x, expected } of cases) {
   }
 }
 
-// `callbacks` is a case of an operation, so it has no schema `X`.
-for (const version of Object.values(PARSED)) {
-  Deno.test(`${version} an operation with callbacks: core does not read them, and reports no issue`, async () => {
+// `callbacks` is a case of an operation, so it has no schema `X`. Its versions
+// and its issues are those of the list, as for each other case.
+const callbacks = recorded.find(({ id }) => id === 'callbacks')
+
+for (const version of (callbacks?.versions ?? []).map(listed => PARSED[listed])) {
+  Deno.test(`${version} ${callbacks?.title}: core does not read them (${callbacks?.reading})`, async () => {
     const responses = { '200': { description: 'ok' } }
     const result = await parseBounded({
       openapi: version,
@@ -291,6 +294,9 @@ for (const version of Object.values(PARSED)) {
       }
     })
 
-    assertEquals(result.issues, [])
+    assertEquals(
+      result.issues.map(({ type }) => type),
+      callbacks?.issues
+    )
   })
 }

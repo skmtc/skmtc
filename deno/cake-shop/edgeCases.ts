@@ -24,7 +24,7 @@ export type EdgeCase = {
   issues: string[]
   /** How many of the 1,981 harvest documents have the case (2026-11-25), or `null` when it is not counted. */
   documents: number | null
-  /** Where the reading is to be decided, when there is a ticket. */
+  /** The ticket that can change the reading, or `null`. An entry of each reading can have one. */
   ticket: string | null
   /** The test file that states what core does, from the folder `deno`. */
   test: string

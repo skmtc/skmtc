@@ -27,7 +27,7 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 | `reading` | Which of the two core follows: `rules`, `practice`, `neither` or `undecided` |
 | `issues` | The types of the parse issues that core reports |
 | `documents` | How many of 1,981 real documents have the case, or `null` |
-| `ticket` | Where an `undecided` reading is to be decided, or `null` |
+| `ticket` | The ticket that can change the reading, or `null`. An entry of each reading can have one |
 | `test` | The test file of core that states what core does |
 
 Two cases can have one rule. Example: four cases of a `type` beside one
