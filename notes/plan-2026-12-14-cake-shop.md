@@ -1,7 +1,7 @@
 # Plan: Cake Shop, documents for what Skmtc does and for where it stops
 
 Date: 2026-12-14
-Status: in progress. Phases 1 and 2 are on `main` (2026-12-14). Phase 3 waits for decision 4. Three decisions are made and three are open (see "Decisions").
+Status: in progress. Phases 1 and 2 are on `main` (2026-12-14). Phase 3 is in review (skmtc#728). Four decisions are made and two are open (see "Decisions").
 Checklist: `notes/plan-2026-12-14-cake-shop-checklist.md`
 
 ## The problem
@@ -205,14 +205,14 @@ is done by hand as the twin.
    document, and not entries of the edge case list. I had recommended ids
    in the same list.
 3. **The versions of Main.** 3.0, 3.1 and 3.2. I had recommended 3.1 alone.
+4. **Enhanced is Main plus one tagged site for each edge case.** As
+   recommended. Then one run shows that a removed schema does not damage
+   the rest.
 
 ### Open
 
 Each has my recommendation first.
 
-4. **Is Enhanced "Main plus the cases", or the cases alone?**
-   Recommended: Main plus the cases. Then one run shows that a removed
-   schema does not damage the rest. Blocks phase 3.
 5. **What happens to `test-support/coverage.openapi.json`.**
    Recommended: the Cake Shop documents replace it in phase 6. It is the
    scorecard's "each schema form as a named component", which is what
