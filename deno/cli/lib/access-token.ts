@@ -53,12 +53,25 @@ const toUrl = (input: string | URL | Request): URL =>
 
 const isRedirect = (status: number): boolean => [301, 302, 303, 307, 308].includes(status)
 
-/** The request that follows a redirect: 303, and 301 or 302 after a POST, become a GET with no body. */
-const toRedirectInit = (status: number, init: RequestInit): RequestInit => {
+/**
+ * The request that follows a redirect, as the Fetch standard makes it: 303,
+ * and 301 or 302 after a POST, become a GET with no body, and a redirect to
+ * another origin drops `Authorization`, so the hub token stays with the hub.
+ */
+const toRedirectInit = (
+  status: number,
+  init: RequestInit,
+  from: URL,
+  to: URL,
+): RequestInit => {
   const method = (init.method ?? 'GET').toUpperCase()
   const toGet = status === 303 ||
     ((status === 301 || status === 302) && method === 'POST')
-  return toGet ? { ...init, method: method === 'HEAD' ? 'HEAD' : 'GET', body: undefined } : init
+  const headers = new Headers(init.headers)
+  if (from.origin !== to.origin) headers.delete('authorization')
+  return toGet
+    ? { ...init, headers, method: method === 'HEAD' ? 'HEAD' : 'GET', body: undefined }
+    : { ...init, headers }
 }
 
 /**
@@ -89,11 +102,8 @@ export const withAccessHeaders = (
     }
 
     await response.body?.cancel()
-    return send(
-      new URL(location, url),
-      toRedirectInit(response.status, init),
-      redirectsLeft - 1,
-    )
+    const next = new URL(location, url)
+    return send(next, toRedirectInit(response.status, init, url, next), redirectsLeft - 1)
   }
 
   return (input, init) => {
@@ -109,6 +119,7 @@ export const withAccessHeaders = (
         headers: input.headers,
         body: input.body,
         signal: input.signal,
+        redirect: input.redirect,
         ...init,
       }
       : { ...init }

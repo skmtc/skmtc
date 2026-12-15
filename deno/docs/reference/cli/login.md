@@ -55,8 +55,10 @@ To reach it from the CLI, set `CF_ACCESS_CLIENT_ID` and
 Access application allows. Every command then sends the two values as the
 `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers, but only to
 `https` hosts of `skmtc.co.uk` and `skmtc.xyz`, their subdomains included.
-A redirect to another host gets the request without them. Set both
-variables or neither: one alone stops the command.
+A redirect to another host gets the request without them. A redirect to
+another origin also gets the request without `Authorization`, so the hub
+token stays with the hub. Set both variables or neither: one alone stops the
+command.
 
 ### `--with-token`
 

@@ -7,6 +7,7 @@ type Sent = {
   url: string
   id: string | null
   secret: string | null
+  authorization: string | null
   method: string
   redirect: RequestRedirect | undefined
 }
@@ -21,6 +22,7 @@ const fakeFetch = (answers: Record<string, () => Response> = {}) => {
       url,
       id: headers.get('CF-Access-Client-Id'),
       secret: headers.get('CF-Access-Client-Secret'),
+      authorization: headers.get('authorization'),
       method: init?.method ?? 'GET',
       redirect: init?.redirect,
     })
@@ -66,6 +68,7 @@ Deno.test('adds the two headers for a covered host and keeps the request headers
     url: 'https://api.skmtc.co.uk/v1/user',
     id: 'id.access',
     secret: 'secret',
+    authorization: 'Bearer t',
     method: 'GET',
     redirect: 'manual',
   }])
@@ -144,4 +147,37 @@ Deno.test('stops a redirect loop', async () => {
     TypeError,
     'Too many redirects',
   )
+})
+
+Deno.test('keeps Authorization on a same-origin redirect and drops it for another origin', async () => {
+  const { sent, fetchFn } = fakeFetch({
+    'https://api.skmtc.co.uk/a': () =>
+      new Response(null, { status: 302, headers: { location: '/b' } }),
+    'https://api.skmtc.co.uk/b': () =>
+      new Response(null, { status: 302, headers: { location: 'http://api.skmtc.co.uk/c' } }),
+    'https://skmtc.co.uk/d': () =>
+      new Response(null, { status: 307, headers: { location: 'https://files.example.com/e' } }),
+  })
+  const fetchWith = withAccessHeaders(fetchFn, CREDENTIALS)
+  await fetchWith('https://api.skmtc.co.uk/a', { headers: { authorization: 'Bearer t' } })
+  await fetchWith('https://skmtc.co.uk/d', { headers: { authorization: 'Bearer t' } })
+  assertEquals(sent.map(({ url, authorization }) => [url, authorization]), [
+    ['https://api.skmtc.co.uk/a', 'Bearer t'],
+    ['https://api.skmtc.co.uk/b', 'Bearer t'],
+    // Plain http on the same host is another origin.
+    ['http://api.skmtc.co.uk/c', null],
+    ['https://skmtc.co.uk/d', 'Bearer t'],
+    ['https://files.example.com/e', null],
+  ])
+})
+
+Deno.test('keeps the redirect mode of a Request that comes with no init', async () => {
+  const { sent, fetchFn } = fakeFetch({
+    'https://skmtc.co.uk/a': () =>
+      new Response(null, { status: 302, headers: { location: 'https://example.com/' } }),
+  })
+  const response = await withAccessHeaders(fetchFn, CREDENTIALS)(
+    new Request('https://skmtc.co.uk/a', { redirect: 'manual' }),
+  )
+  assertEquals([response.status, sent.length, sent[0].redirect], [302, 1, 'manual'])
 })
