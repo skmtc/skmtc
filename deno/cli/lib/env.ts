@@ -34,6 +34,12 @@ const envSchema = v.object({
     v.never('it is no longer read. Use SKMTC_ENV=production|staging|local instead.')
   ),
   SKMTC_HUB_TOKEN: v.optional(v.string()),
+  /**
+   * A Cloudflare Access service token for the local hub's tunnel hosts
+   * (`lib/access-token.ts`). Set both or neither.
+   */
+  CF_ACCESS_CLIENT_ID: v.optional(v.string()),
+  CF_ACCESS_CLIENT_SECRET: v.optional(v.string()),
   HOME: v.optional(v.string()),
   /** The Windows equivalent of `HOME`. */
   USERPROFILE: v.optional(v.string()),
