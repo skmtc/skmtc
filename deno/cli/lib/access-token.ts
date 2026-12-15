@@ -20,6 +20,14 @@ const ACCESS_DOMAINS = ['skmtc.co.uk', 'skmtc.xyz'] as const
 
 const MAX_REDIRECTS = 20
 
+/** The headers that describe a request body: a redirect that drops the body drops them too. */
+const BODY_HEADERS = [
+  'content-encoding',
+  'content-language',
+  'content-location',
+  'content-type',
+] as const
+
 /** Whether `url` is an https host that the tunnel's Access application covers. */
 export const isAccessProtected = (url: URL): boolean =>
   url.protocol === 'https:' &&
@@ -55,8 +63,9 @@ const isRedirect = (status: number): boolean => [301, 302, 303, 307, 308].includ
 
 /**
  * The request that follows a redirect, as the Fetch standard makes it: 303,
- * and 301 or 302 after a POST, become a GET with no body, and a redirect to
- * another origin drops `Authorization`, so the hub token stays with the hub.
+ * and 301 or 302 after a POST, become a GET with no body and no body headers,
+ * and a redirect to another origin drops `Authorization`, so the hub token
+ * stays with the hub.
  */
 const toRedirectInit = (
   status: number,
@@ -69,6 +78,7 @@ const toRedirectInit = (
     ((status === 301 || status === 302) && method === 'POST')
   const headers = new Headers(init.headers)
   if (from.origin !== to.origin) headers.delete('authorization')
+  if (toGet) BODY_HEADERS.forEach((name) => headers.delete(name))
   return toGet
     ? { ...init, headers, method: method === 'HEAD' ? 'HEAD' : 'GET', body: undefined }
     : { ...init, headers }

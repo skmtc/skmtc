@@ -8,6 +8,7 @@ type Sent = {
   id: string | null
   secret: string | null
   authorization: string | null
+  contentType: string | null
   method: string
   redirect: RequestRedirect | undefined
 }
@@ -23,6 +24,7 @@ const fakeFetch = (answers: Record<string, () => Response> = {}) => {
       id: headers.get('CF-Access-Client-Id'),
       secret: headers.get('CF-Access-Client-Secret'),
       authorization: headers.get('authorization'),
+      contentType: headers.get('content-type'),
       method: init?.method ?? 'GET',
       redirect: init?.redirect,
     })
@@ -69,6 +71,7 @@ Deno.test('adds the two headers for a covered host and keeps the request headers
     id: 'id.access',
     secret: 'secret',
     authorization: 'Bearer t',
+    contentType: null,
     method: 'GET',
     redirect: 'manual',
   }])
@@ -103,19 +106,36 @@ Deno.test('drops the headers when a covered host redirects to another host', asy
   ])
 })
 
-Deno.test('follows a 303 after a POST as a GET', async () => {
+Deno.test('follows a 303 after a POST as a GET with no body headers', async () => {
   const { sent, fetchFn } = fakeFetch({
     'https://skmtc.co.uk/post': () =>
       new Response(null, { status: 303, headers: { location: '/done' } }),
   })
   await withAccessHeaders(fetchFn, CREDENTIALS)('https://skmtc.co.uk/post', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: '{}',
   })
-  assertEquals(sent.map(({ url, method }) => [url, method]), [[
-    'https://skmtc.co.uk/post',
-    'POST',
-  ], ['https://skmtc.co.uk/done', 'GET']])
+  assertEquals(sent.map(({ url, method, contentType }) => [url, method, contentType]), [
+    ['https://skmtc.co.uk/post', 'POST', 'application/json'],
+    ['https://skmtc.co.uk/done', 'GET', null],
+  ])
+})
+
+Deno.test('keeps the body headers on a 307', async () => {
+  const { sent, fetchFn } = fakeFetch({
+    'https://skmtc.co.uk/post': () =>
+      new Response(null, { status: 307, headers: { location: '/again' } }),
+  })
+  await withAccessHeaders(fetchFn, CREDENTIALS)('https://skmtc.co.uk/post', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  })
+  assertEquals(sent.map(({ method, contentType }) => [method, contentType]), [
+    ['POST', 'application/json'],
+    ['POST', 'application/json'],
+  ])
 })
 
 Deno.test('leaves a redirect to a caller that handles redirects itself', async () => {
