@@ -79,12 +79,16 @@ export class DeviceLoginError extends Error {
  */
 const IDENTITY_TIMEOUT_MS = 20_000
 
+// `origin` is the site that serves sign-in. Identity asks for it on a request
+// that carries a cookie: Cloudflare Access adds its `CF_Authorization` cookie
+// to each request it lets through to the local hub (`lib/access-token.ts`).
 const postForm = (url: string, fields: Record<string, string>): Promise<Response> =>
   fetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
-      accept: 'application/json'
+      accept: 'application/json',
+      origin: new URL(url).origin
     },
     body: new URLSearchParams(fields),
     signal: AbortSignal.timeout(IDENTITY_TIMEOUT_MS)

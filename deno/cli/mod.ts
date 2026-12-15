@@ -1,6 +1,7 @@
 import { Command, EnumType } from '@cliffy/command'
 import { EnvVariableError } from '@/lib/env.ts'
 import { HUB_ENVS } from '@/lib/hub-env.ts'
+import { installAccessToken } from '@/lib/access-token.ts'
 import { FEEDBACK_KINDS } from '@/lib/feedback-headless.ts'
 import { assertJsrReachable, JsrRegistryUnreachableError } from '@/lib/jsr-registry.ts'
 import { shouldSkipRegistryCheck } from '@/lib/registry-check.ts'
@@ -34,6 +35,16 @@ const FORCE_DESC =
   'Replace a generator that is already cloned: delete its folder and its edits, and clone the published version again.'
 
 const run = async () => {
+  try {
+    installAccessToken()
+  } catch (error) {
+    if (error instanceof EnvVariableError) {
+      console.error(error.message)
+      Deno.exit(1)
+    }
+    throw error
+  }
+
   // `skmtc api @account/slug publish …` names the API before the command;
   // Cliffy reads it as `--api` (`lib/api-ref-arguments.ts`).
   const apiRefArguments = toApiRefArguments(Deno.args)
