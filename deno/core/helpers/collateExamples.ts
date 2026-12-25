@@ -339,5 +339,23 @@ const collateRef = ({ ref, depth, seen }: CollateRefArgs): unknown => {
   }
 }
 
-const toMergedExample = (examples: Record<string, unknown>[]): Record<string, unknown> | undefined =>
-  examples.length === 0 ? undefined : Object.assign({}, ...examples)
+/**
+ * The examples as one object, as `Object.assign` gives it: the keys in the
+ * order they first appear, and the last value of a key wins. Each key is
+ * written with `setOwn`, so a key `__proto__` stays a key.
+ */
+const toMergedExample = (
+  examples: Record<string, unknown>[]
+): Record<string, unknown> | undefined => {
+  if (examples.length === 0) {
+    return undefined
+  }
+
+  const merged: Record<string, unknown> = {}
+
+  examples.forEach(example => {
+    Object.keys(example).forEach(key => setOwn(merged, key, example[key]))
+  })
+
+  return merged
+}

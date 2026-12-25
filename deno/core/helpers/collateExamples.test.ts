@@ -22,6 +22,7 @@ import { OasUnion } from '../oas/union/Union.ts'
 import { OasUnknown } from '../oas/unknown/Unknown.ts'
 import type { OasSchema, OasFlatSchema } from '../oas/schema/Schema.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { withProtoAccessor } from '@/test/withProtoAccessor.ts'
 
 Deno.test('collateExamples - returns undefined for undefined schema', () => {
   const result = collateExamples({ objectSchema: undefined, depth: 0 })
@@ -626,3 +627,25 @@ Deno.test('collateExamples - an intersection gives null only when no member has 
   assertEquals(toExample([nullObject, new OasString({ ...OasString.filler, example: new Present('') })]), '')
   assertEquals(toExample([nullObject, new OasString(OasString.filler)]), null)
 })
+
+Deno.test('collateExamples - a merged intersection example keeps __proto__ as a key where the runtime has the accessor', () => {
+  const { result, added } = withProtoAccessor(() => {
+    const first = new OasObject({ ...OasObject.filler, example: new Present(JSON.parse('{"__proto__":{"a":1},"name":"x"}')) })
+    const second = new OasObject({ ...OasObject.filler, example: new Present(JSON.parse('{"__proto__":{"a":2},"id":1}')) })
+
+    return collateExamples({
+      objectSchema: new OasIntersection({ ...OasIntersection.filler, members: [first, second] }),
+      depth: 0
+    })
+  })
+
+  assert(isRecord(result), 'no merged example')
+  // The keys of `Object.assign`, in order, and the last value wins.
+  assertEquals(Object.keys(result), ['__proto__', 'name', 'id'])
+  assertEquals(Object.getOwnPropertyDescriptor(result, '__proto__')?.value, { a: 2 })
+  assertEquals(Object.getPrototypeOf(result), Object.prototype)
+  assertEquals(added, [])
+})
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
