@@ -99,7 +99,26 @@ testCases('values that are not objects', [
   ['an array index', { enrichments: [main] }, ['enrichments', '0'], main]
 ])
 
-testCases('inherited properties', [
-  ['of an object', { enrichments: {} }, ['enrichments', 'constructor'], Object],
+testCases('names no object has', [
   ['a name no object has', { enrichments: {} }, ['enrichments', 'users'], undefined]
 ])
+
+// `lodash-es` `get` reads inherited properties too, so these cases leave it out.
+Deno.test('getPath - inherited properties are not read', async t => {
+  const ownProto = JSON.parse('{"enrichments":{"__proto__":{"main":"own"}}}')
+
+  const cases: Case[] = [
+    ['constructor of an object', { enrichments: {} }, ['enrichments', 'constructor'], undefined],
+    ['toString of an object', { enrichments: {} }, ['enrichments', 'toString'], undefined],
+    ['__proto__ of an object', { enrichments: {} }, ['enrichments', '__proto__'], undefined],
+    ['a step past an inherited name', { enrichments: {} }, ['enrichments', 'constructor', 'name'], undefined],
+    ['an own constructor', { enrichments: { constructor: main } }, ['enrichments', 'constructor'], main],
+    ['an own __proto__', ownProto, ['enrichments', '__proto__', 'main'], 'own']
+  ]
+
+  for (const [label, value, path, expected] of cases) {
+    await t.step(label, () => {
+      assertStrictEquals(getPath(value, path), expected)
+    })
+  }
+})

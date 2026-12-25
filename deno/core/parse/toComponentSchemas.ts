@@ -11,6 +11,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import { isPlannedParse } from '@/oas/document/documentSource.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /**
  * What stands for a parsed component schema in a run that gives files
@@ -65,7 +66,7 @@ export const toComponentSchemas = ({
     })
 
     if (value !== undefined) {
-      output[key] = letsGo && !value.isRef() ? parsedSchemaMark : value
+      setOwn(output, key, letsGo && !value.isRef() ? parsedSchemaMark : value)
     }
   }
 

@@ -6,6 +6,7 @@ import { OasMediaType } from '@/oas/mediaType/MediaType.ts'
 import type { MediaTypeFields } from '@/oas/mediaType/MediaType.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /**
  * Arguments for transforming an OpenAPI v3 media type item into an OAS media type.
@@ -263,9 +264,10 @@ export const toMediaTypeItemsV3 = ({
   const entries = Object.entries(content)
 
   for (const [mediaType, value] of entries) {
-    output[mediaType] = stackTrail.trace(mediaType, st =>
+    const parsed = stackTrail.trace(mediaType, st =>
       toMediaTypeItemV3({ mediaTypeItem: value, mediaType, stackTrail: st, context })
     )
+    setOwn(output, mediaType, parsed)
   }
 
   return output

@@ -42,6 +42,7 @@ import {
   normalizeSchemaShape,
   normalizeExamples
 } from '@/parse/v3-1/schema/normalize-schema-shape.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 export type ToSchemasV3Args = {
   schemas: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject>
   stackTrail: StackTrail
@@ -67,7 +68,7 @@ export const toSchemasV3 = ({
         context.extractSchema({ value: toSchemaV3({ schema: schema, stackTrail: st, context }), schema: schema, stackTrail: st })
     })
     if (value !== undefined) {
-      output[key] = value
+      setOwn(output, key, value)
     }
   }
 

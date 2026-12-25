@@ -10,6 +10,7 @@ import type { LinkFields } from '@/oas/link/Link.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 export type ToLinksV3Args = {
   links: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.LinkObject> | undefined
@@ -29,7 +30,8 @@ export const toLinksV3 = ({
   const output: Record<string, OasLink | OasRef<'link'>> = {}
 
   for (const [key, value] of Object.entries(links)) {
-    output[key] = stackTrail.trace(key, st => toLinkV3({ link: value, stackTrail: st, context }))
+    const parsed = stackTrail.trace(key, st => toLinkV3({ link: value, stackTrail: st, context }))
+    setOwn(output, key, parsed)
   }
 
   return output

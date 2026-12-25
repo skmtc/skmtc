@@ -1,4 +1,5 @@
 import type { FileBase } from '../dsl/FileBase.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /**
  * Cycle-safe, depth-bounded serializer for the engine's live `inspectedFiles`
@@ -50,7 +51,7 @@ const walk = (value: unknown, depth: number, seen: Set<object>): unknown => {
     if (value instanceof Map) {
       const out: Record<string, unknown> = { __class: 'Map' }
       for (const [key, val] of value) {
-        out[String(key)] = walk(val, depth + 1, seen)
+        setOwn(out, String(key), walk(val, depth + 1, seen))
       }
       return out
     }
@@ -69,7 +70,7 @@ const walk = (value: unknown, depth: number, seen: Set<object>): unknown => {
       if (OMIT_KEYS.has(key)) {
         continue
       }
-      out[key] = walk(Reflect.get(value, key), depth + 1, seen)
+      setOwn(out, key, walk(Reflect.get(value, key), depth + 1, seen))
     }
     return out
   } finally {

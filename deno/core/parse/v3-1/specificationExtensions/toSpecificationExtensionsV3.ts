@@ -1,6 +1,7 @@
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 export type ToSpecificationExtensionsV3Args = {
   skipped: Record<string, unknown>
@@ -34,9 +35,9 @@ export const extractExtensions = (item: Record<string, unknown>) => {
 
   for (const [key, value] of entries) {
     if (!key.startsWith('x-')) {
-      skipped[key] = value
+      setOwn(skipped, key, value)
     } else {
-      extensionFields[key] = value
+      setOwn(extensionFields, key, value)
     }
   }
 

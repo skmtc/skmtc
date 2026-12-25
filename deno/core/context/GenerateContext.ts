@@ -3,6 +3,7 @@ import {
   normalizeWorkspacePath,
   type WorkspacePath
 } from '@/helpers/normalizeWorkspacePath.ts'
+import { setOwn, toOwnChild } from '@/helpers/ownKeys.ts'
 import { getByWorkspacePath } from '@/helpers/getByWorkspacePath.ts'
 import { DEFAULT_GENERATED_SUFFIX } from '@/helpers/applyGeneratedSuffix.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
@@ -1296,7 +1297,7 @@ export class GenerateContext implements GenerateContextType {
               })
             )
             .map(operation => ({ path: operation.path, method: operation.method }))
-          out[entry.id] = { type: 'oasOperation', operations }
+          setOwn(out, entry.id, { type: 'oasOperation', operations })
           break
         }
         case 'webhook': {
@@ -1309,7 +1310,7 @@ export class GenerateContext implements GenerateContextType {
               })
             )
             .map(webhook => ({ name: webhook.name, method: webhook.method }))
-          out[entry.id] = { type: 'webhook', webhooks }
+          setOwn(out, entry.id, { type: 'webhook', webhooks })
           break
         }
         case 'model': {
@@ -1320,7 +1321,7 @@ export class GenerateContext implements GenerateContextType {
               variant: DEFAULT_VARIANT
             })
           )
-          out[entry.id] = { type: 'model', models }
+          setOwn(out, entry.id, { type: 'model', models })
           break
         }
         default: {
@@ -1375,12 +1376,13 @@ export class GenerateContext implements GenerateContextType {
             )
             if (leaf === undefined) return
 
-            const methods = (operations[operation.path] ??= {})
-            methods[operation.method] = { [DEFAULT_VARIANT]: leaf }
+            setOwn(toOwnChild(operations, operation.path), operation.method, {
+              [DEFAULT_VARIANT]: leaf
+            })
           })
 
           if (Object.keys(operations).length > 0) {
-            out[entry.id] = operations
+            setOwn(out, entry.id, operations)
           }
           break
         }
@@ -1401,12 +1403,13 @@ export class GenerateContext implements GenerateContextType {
             )
             if (leaf === undefined) return
 
-            const methods = (webhooks[webhook.name] ??= {})
-            methods[webhook.method] = { [DEFAULT_VARIANT]: leaf }
+            setOwn(toOwnChild(webhooks, webhook.name), webhook.method, {
+              [DEFAULT_VARIANT]: leaf
+            })
           })
 
           if (Object.keys(webhooks).length > 0) {
-            out[entry.id] = webhooks
+            setOwn(out, entry.id, webhooks)
           }
           break
         }
@@ -1439,11 +1442,11 @@ export class GenerateContext implements GenerateContextType {
             )
             if (leaf === undefined) continue
 
-            models[refName] = { [DEFAULT_VARIANT]: leaf }
+            setOwn(models, refName, { [DEFAULT_VARIANT]: leaf })
           }
 
           if (Object.keys(models).length > 0) {
-            out[entry.id] = models
+            setOwn(out, entry.id, models)
           }
           break
         }
