@@ -22,6 +22,7 @@ import {
   toPathParameterList,
   type PathParameterList
 } from '@/parse/pathParameters.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 // `in: querystring` and `style: cookie` are OpenAPI 3.2 values; this tree
 // rejects them.
@@ -128,7 +129,7 @@ export const toParametersV3 = ({
       fn: st => toParameterV3({ parameter, stackTrail: st, context })
     })
     if (parsed !== undefined) {
-      output[key] = parsed
+      setOwn(output, key, parsed)
     }
   }
   return output

@@ -15,6 +15,7 @@ import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { logBodyMediaTypes } from '@/parse/logBodyMediaTypes.ts'
 import { toPresentResponses } from '@/parse/toPresentResponses.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /** A 3.2 Response Object: the 3.0 shape plus `summary`. */
 export type ResponseObjectV32 = OpenAPIV3.ResponseObject & { summary?: string }
@@ -69,7 +70,7 @@ const toResponseEntriesV3 = ({
       fn: st => toResponseV3({ response: value, stackTrail: st, context })
     })
     if (parsed !== undefined) {
-      output[key] = parsed
+      setOwn(output, key, parsed)
     }
   }
   return output

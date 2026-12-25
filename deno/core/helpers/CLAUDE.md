@@ -55,8 +55,13 @@ artifact paths goes through these — never re-implement the strip):
   costs about 60 bytes, which was 19% to 27% of a parsed model.
 - `isDeepEqual(left, right)` — equality by content, for the Drivers'
   caller options and the keywords next to a reference.
-- `getPath(value, path)` — a read by literal keys; behind
+- `getPath(value, path)` — a read by literal keys, own properties only
+  (`constructor` or `__proto__` of a plain object is `undefined`); behind
   `GenerateContext.readEnrichment`.
+- `setOwn(record, key, value)`, `toOwnChild(record, key)` (`ownKeys.ts`) —
+  a write by a name from the document or the config. The key is always an
+  own property, `__proto__` too, and nothing inherited is read. Use them
+  for every record keyed by such a name.
 
 **Logging / tracing:**
 

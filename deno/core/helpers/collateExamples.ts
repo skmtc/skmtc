@@ -4,6 +4,7 @@ import { isEmpty } from './isEmpty.ts'
 import { isObjectValue } from '@/oas/schema/siblings.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /**
  * Arguments for collating examples from OpenAPI schemas.
@@ -219,7 +220,7 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
         })
 
         if (propertyExample !== undefined) {
-          output[key] = propertyExample
+          setOwn(output, key, propertyExample)
         }
       })
 

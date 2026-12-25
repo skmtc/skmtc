@@ -11,6 +11,7 @@ import type { ExampleFields } from '@/oas/example/Example.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 export type ToExampleSimpleV3Args = {
   /**
    * The example value itself. The singular `example` field of a media type,
@@ -128,7 +129,8 @@ export const toNamedExamplesV3 = ({
     const output: Record<string, OasExample | OasRef<'example'>> = {}
 
     for (const [key, value] of Object.entries(examples)) {
-      output[key] = st.trace(key, st2 => toExampleV3({ example: value, stackTrail: st2, context }))
+      const parsed = st.trace(key, st2 => toExampleV3({ example: value, stackTrail: st2, context }))
+      setOwn(output, key, parsed)
     }
 
     return output

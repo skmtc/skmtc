@@ -1,5 +1,6 @@
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { toTrailString } from '@/context/documentTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 import type { ResultsItem, ResultType } from '@/types/Results.ts'
 
 /**
@@ -58,7 +59,7 @@ export class ResultsLog {
 
     if (livePlace !== undefined && typeof current === 'string') {
       if (resultRankings[current] < resultRankings[result]) {
-        defineOwn(livePlace, leafFrame, result)
+        setOwn(livePlace, leafFrame, result)
       }
 
       return
@@ -89,7 +90,7 @@ export class ResultsLog {
       }
 
       const child: ResultsItem = {}
-      defineOwn(node, frame, child)
+      setOwn(node, frame, child)
 
       return child
     }, this.#tree)
@@ -101,7 +102,7 @@ export class ResultsLog {
       this.#displaceUnder(replaced, frames)
     }
 
-    defineOwn(parent, leafFrame, result)
+    setOwn(parent, leafFrame, result)
   }
 
   /** The log's own tree of the captured results, one object level per frame. Each later capture changes it. */
@@ -131,16 +132,6 @@ const toNode = (value: ResultsItem[string] | undefined): ResultsItem | undefined
 /** The child node of `node` at `frame`, or `undefined` when there is none. */
 const toChildNode = (node: ResultsItem | undefined, frame: string): ResultsItem | undefined =>
   node !== undefined && Object.hasOwn(node, frame) ? toNode(node[frame]) : undefined
-
-/** Writes an own, enumerable property, even for keys such as `__proto__`. */
-const defineOwn = (node: ResultsItem, key: string, value: ResultsItem | ResultType) => {
-  // An assignment to `__proto__` would set the prototype, so that key is defined.
-  if (key === '__proto__') {
-    Object.defineProperty(node, key, { value, enumerable: true, writable: true, configurable: true })
-  } else {
-    node[key] = value
-  }
-}
 
 /**
  * Severity of each result type. A higher number replaces a lower one

@@ -35,6 +35,7 @@ import { toMemberList, toPlacedMembers } from '@/parse/unionMemberSteps.ts'
 import { isNullOnly } from '../_merge-all-of/nullable-merge.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 /**
  * `schema` without the members of its `oneOf` or `anyOf` that are 3.0's way to
  * write null (`{ nullable: true, enum: [null] }`, which Cloudflare writes
@@ -77,7 +78,7 @@ export const toSchemasV3 = ({
         context.extractSchema({ value: toSchemaV3({ schema: schema, stackTrail: st, context }), schema: schema, stackTrail: st })
     })
     if (value !== undefined) {
-      output[key] = value
+      setOwn(output, key, value)
     }
   }
 

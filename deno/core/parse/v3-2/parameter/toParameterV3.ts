@@ -27,6 +27,7 @@ import {
   toPathParameterList,
   type PathParameterList
 } from '@/parse/pathParameters.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 export type ToParameterListV3Args = {
   parameters: (OpenAPIV3.ParameterObject | OpenAPIV3.ReferenceObject)[] | undefined
@@ -145,7 +146,7 @@ export const toParametersV3 = ({
       fn: st => toParameterV3({ parameter, stackTrail: st, context })
     })
     if (parsed !== undefined) {
-      output[key] = parsed
+      setOwn(output, key, parsed)
     }
   }
   return output

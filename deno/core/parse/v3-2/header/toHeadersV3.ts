@@ -14,6 +14,7 @@ import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecif
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { toComponentEntries } from '@/parse/toComponentEntries.ts'
 import { toMissingHeaderSchema } from '@/parse/missingSchema.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 export type ToHeadersV3Args = {
   headers: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.HeaderObject> | undefined
   stackTrail: StackTrail
@@ -33,9 +34,10 @@ export const toHeadersV3 = ({
   const entries = Object.entries(headers)
 
   for (const [key, value] of entries) {
-    output[key] = stackTrail.trace(key, st =>
+    const parsed = stackTrail.trace(key, st =>
       toHeaderV3({ header: value, name: key, stackTrail: st, context })
     )
+    setOwn(output, key, parsed)
   }
 
   return output

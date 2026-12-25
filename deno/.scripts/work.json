@@ -1,5 +1,5 @@
 {
-  "deno": "2.9.8",
+  "deno": "2.9.9",
   "functions": {
     "core/anchors/CaptureSink.ts observe": 11000,
     "core/anchors/CaptureSink.ts walkChildren": 11000,
@@ -46,6 +46,7 @@
     "core/helpers/ResultsLog.ts toNode": 24000,
     "core/helpers/getPath.ts getPath": 19000,
     "core/helpers/isEmpty.ts isEmpty": 22000,
+    "core/helpers/ownKeys.ts setOwn": 15000,
     "core/helpers/refFns.ts isBucket": 30000,
     "core/helpers/refFns.ts isDefaultRefPath": 21000,
     "core/helpers/refFns.ts isPointerKey": 18000,

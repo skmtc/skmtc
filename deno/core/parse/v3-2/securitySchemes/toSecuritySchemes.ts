@@ -24,6 +24,7 @@ import { isRef } from '@/helpers/refFns.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { toSpecificationExtensionsV3 } from '@/parse/v3-2/specificationExtensions/toSpecificationExtensionsV3.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 // The shared schemas are the 3.0/3.1 shape; these add the 3.2 fields.
 const deprecatedField = v.optional(v.boolean())
@@ -95,7 +96,7 @@ export const toSecuritySchemesV3 = ({
     })
 
     if (parsed !== undefined) {
-      output[key] = parsed
+      setOwn(output, key, parsed)
     }
   }
 

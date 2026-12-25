@@ -24,6 +24,7 @@ import { isRef } from '@/helpers/refFns.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { toSpecificationExtensionsV3 } from '@/parse/v3-0/specificationExtensions/toSpecificationExtensionsV3.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 export type ToSecuritySchemesArgs = {
   securitySchemes:
     | Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.SecuritySchemeObject>
@@ -57,7 +58,7 @@ export const toSecuritySchemesV3 = ({
     })
 
     if (parsed !== undefined) {
-      output[key] = parsed
+      setOwn(output, key, parsed)
     }
   }
 

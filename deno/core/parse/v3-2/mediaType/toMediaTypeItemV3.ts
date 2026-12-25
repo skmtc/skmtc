@@ -8,6 +8,7 @@ import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecif
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { fromJsonPointer } from '@/types/JsonPointer.ts'
+import { setOwn } from '@/helpers/ownKeys.ts'
 
 /**
  * An OpenAPI 3.2 Media Type Object: the 3.0/3.1 fields plus the fields for
@@ -317,9 +318,10 @@ export const toMediaTypeItemsV3 = ({
       continue
     }
 
-    output[mediaType] = stackTrail.trace(mediaType, st =>
+    const parsed = stackTrail.trace(mediaType, st =>
       toMediaTypeItemV3({ mediaTypeItem, mediaType, stackTrail: st, context })
     )
+    setOwn(output, mediaType, parsed)
   }
 
   return output
