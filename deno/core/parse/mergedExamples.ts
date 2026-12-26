@@ -41,7 +41,8 @@ const NOTE_KEYWORDS = [
   'xml'
 ]
 
-const isExampleKeyword = (key: string): boolean => EXAMPLE_KEYWORDS.includes(key)
+/** Whether `key` is `example` or `examples`. */
+export const isExampleKeyword = (key: string): boolean => EXAMPLE_KEYWORDS.includes(key)
 
 const pick = (schema: SchemaObject, isKept: (key: string) => boolean): SchemaObject =>
   Object.fromEntries(Object.entries(schema).filter(([key]) => isKept(key)))
