@@ -1068,7 +1068,7 @@ export class GenerateContext implements GenerateContextType {
 
   /**
    * The generator runs and the steps of {@link #runBySubject}, last step
-   * first,with the file plan and the schemas built on read. Nothing else
+   * first, with the file plan and the schemas built on read. Nothing else
    * holds the steps or their subjects: the lists they are ordered and
    * planned with end here.
    */

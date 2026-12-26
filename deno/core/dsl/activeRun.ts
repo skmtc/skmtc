@@ -1,8 +1,9 @@
 /**
  * The run that is generating now. A step of a run is synchronous, so there is
- * one at most. A run that is paused between two steps is not it. The naming static of a model or operation projection class reads it:
- * the name a run gave a definition, with its counter, is then the answer to a
- * direct call of the static too. Internal: `mod.ts` does not list this file.
+ * one at most. A run that is paused between two steps is not it. The naming
+ * static of a model or operation projection class reads it: the name a run
+ * gave a definition, with its counter, is then the answer to a direct call of
+ * the static too. Internal: `mod.ts` does not list this file.
  */
 
 import type { Lang } from '@/dsl/Lang.ts'

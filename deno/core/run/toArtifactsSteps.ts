@@ -28,7 +28,8 @@ import { toRunResult } from '@/run/toRunResult.ts'
  *
  * @example
  * ```typescript
- * const steps = toArtifactsSteps(args)
+ * // `using` stops the run also when a write throws.
+ * using steps = toArtifactsSteps(args)
  * let step = steps.next()
  *
  * while (!step.done) {
