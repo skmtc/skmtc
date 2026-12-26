@@ -1,5 +1,5 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { nothing, Maybe, type Nothing } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -64,7 +64,16 @@ export class OasIntersection extends OasBase {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler = Object.freeze({
+  static readonly filler: Readonly<
+    Record<
+      | 'title'
+      | 'description'
+      | 'example'
+      | 'examples'
+      | 'default',
+      Nothing
+    >
+  > = Object.freeze({
     title: nothing,
     description: nothing,
     example: nothing,

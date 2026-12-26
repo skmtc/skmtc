@@ -152,6 +152,31 @@ export const collectExports = (document: unknown): Map<string, Record<string, un
   return into
 }
 
+/**
+ * Each public property of an exported class that `deno doc` gives no type,
+ * as `Class.property`. A property whose type is only inferred
+ * (`static readonly filler = Object.freeze({...})`) has no `tsType`, and a
+ * tool that builds a reference from `deno doc` then gets a public member
+ * with no type (skmtc/skmtc#749). Its digest also leaves the type out.
+ */
+export const toUntypedProperties = (declarationsByName: Map<string, Record<string, unknown>[]>): string[] =>
+  [...declarationsByName].flatMap(([name, declarations]) =>
+    declarations.flatMap(declaration => {
+      const def = declaration.def
+
+      if (declaration.kind !== 'class' || !isRecord(def) || !Array.isArray(def.properties)) return []
+
+      return def.properties.flatMap((property: unknown) =>
+        isRecord(property) &&
+        property.tsType == null &&
+        property.accessibility !== 'private' &&
+        property.accessibility !== 'protected'
+          ? [`${name}.${String(property.name)}`]
+          : []
+      )
+    })
+  )
+
 const decoder = new TextDecoder()
 
 export const runDeno = async (args: string[]): Promise<string> => {
@@ -187,6 +212,13 @@ export const computeApiSurface = async (
   const declarationsByName = collectExports(JSON.parse(documentText))
   if (declarationsByName.size === 0) {
     throw new Error(`extracted zero exports from ${target.directory}/mod.ts`)
+  }
+
+  const untyped = toUntypedProperties(declarationsByName)
+  if (untyped.length > 0) {
+    throw new Error(
+      `${target.directory}/mod.ts: deno doc gives no type for ${untyped.join(', ')} — declare the type of each`
+    )
   }
 
   const names = [...declarationsByName.keys()].sort()

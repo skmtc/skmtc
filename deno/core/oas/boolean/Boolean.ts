@@ -1,4 +1,4 @@
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { nothing, Maybe, type Nothing } from '@/dsl/Nothing.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
@@ -53,7 +53,17 @@ export class OasBoolean<
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler = Object.freeze({
+  static readonly filler: Readonly<
+    Record<
+      | 'title'
+      | 'description'
+      | 'example'
+      | 'examples'
+      | 'enums'
+      | 'default',
+      Nothing
+    >
+  > = Object.freeze({
     title: nothing,
     description: nothing,
     example: nothing,

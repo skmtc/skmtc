@@ -4,7 +4,10 @@ import {
   diffApiSurface,
   isApiSurface,
   normalizeDeclaration,
-  toMinor
+  runDeno,
+  surfaceTargets,
+  toMinor,
+  toUntypedProperties
 } from './api-surface.ts'
 
 Deno.test('normalizeDeclaration drops positions and doc comments and sorts keys', () => {
@@ -164,4 +167,37 @@ Deno.test('isApiSurface accepts a well-formed record entry and rejects a damaged
 Deno.test('toMinor keeps major and minor only', () => {
   assertEquals(toMinor('0.28.6'), '0.28')
   assertEquals(toMinor('1.2.3'), '1.2')
+})
+
+/** A class declaration as `deno doc --json` gives it, with these properties. */
+const toClass = (properties: Record<string, unknown>[]) => ({ kind: 'class', def: { properties } })
+
+Deno.test('toUntypedProperties names a public property that deno doc gives no type, static or not', () => {
+  const declarations = new Map([
+    [
+      'OasThing',
+      [
+        toClass([
+          { name: 'filler', isStatic: true, readonly: true, tsType: null },
+          { name: 'typed', isStatic: true, readonly: true, tsType: { repr: 'string', kind: 'keyword' } },
+          { name: 'inferred', tsType: null },
+          { name: 'hidden', accessibility: 'private', tsType: null },
+          { name: 'inner', accessibility: 'protected', tsType: null }
+        ])
+      ]
+    ],
+    ['toThing', [{ kind: 'function', def: { returnType: null } }]]
+  ])
+
+  assertEquals(toUntypedProperties(declarations), ['OasThing.filler', 'OasThing.inferred'])
+})
+
+Deno.test('each public property of the classes of each recorded package has a type in deno doc', async () => {
+  const root = new URL('..', import.meta.url)
+
+  for (const { directory } of surfaceTargets) {
+    const document = JSON.parse(await runDeno(['doc', '--json', new URL(`${directory}/mod.ts`, root).pathname]))
+
+    assertEquals(toUntypedProperties(collectExports(document)), [], directory)
+  }
 })

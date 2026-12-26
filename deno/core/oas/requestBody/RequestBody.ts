@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, type Nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
@@ -323,7 +323,7 @@ export class OasRequestBody extends OasBase {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler = Object.freeze({
+  static readonly filler: Readonly<Record<'description', Nothing>> = Object.freeze({
     description: nothing
   })
 
