@@ -409,8 +409,8 @@ The result has the `artifacts`, `manifest` and `logs` of the response. With
   each file.
 - The run is synchronous. It does not wait for a promise that `onArtifact`
   returns. If `onArtifact` throws an error, the run fails.
-- `onArtifact` and `attribution: true` cannot be used together. The call
-  rejects with a `TypeError`.
+- Do not give `onArtifact` with `attribution: true`. The call then rejects
+  with a `TypeError`.
 - If `clientSettings` has the wrong shape, the call rejects with a
   `ValiError`. It has the same issues as the `400` response of the route.
 - Text and Swagger 2.0 documents fail the run. Send those to
