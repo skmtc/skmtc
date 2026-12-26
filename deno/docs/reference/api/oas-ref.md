@@ -207,7 +207,7 @@ The parser records the key of each schema it extracts. The answers:
 | A schema that the parser extracted from a request body, a response, a parameter or a header | `true` |
 | A schema that the parser extracted from inside a component (`Pet_properties_owner`) | `true` |
 | An extracted enum, union or intersection, and the extracted items of an array | `true` |
-| A schema that the parser made from others, with no position in the document (a property of a merged `allOf`) | `true` |
+| A schema that the parser made from others, with no position in the document (a property of a merged `allOf`, a union member merged with the keywords next to the union) | `true` |
 | A component that the document has in `components.schemas` | `false` |
 | A place inside a schema (`#/components/schemas/Pet/properties/owner`) | `false` |
 | Nothing (a `$ref` that `settings.parse.danglingRefs` keeps) | `false` |

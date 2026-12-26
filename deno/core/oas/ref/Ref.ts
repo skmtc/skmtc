@@ -582,7 +582,8 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * response, a parameter or a header, from inside a component
    * (`Pet_properties_owner`), an enum, a union, an intersection, the items
    * of an array, and a schema that the parser made from others (a property
-   * of a merged `allOf`).
+   * of a merged `allOf`, a union member merged with the keywords next to the
+   * union).
    *
    * False for a reference to a component that the document has in
    * `components.schemas`, to a place inside a schema

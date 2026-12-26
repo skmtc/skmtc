@@ -175,6 +175,24 @@ for (const openapi of openapis) {
     assertEquals([owner.refName, owner.isExtracted()], ['Merged_allOf_properties_owner', true])
   })
 
+  Deno.test(`${openapi} a member of a union that the parser merged with the keywords next to it is extracted`, () => {
+    // `required` and `properties` next to the `anyOf` are merged into each member, so each member is a new schema.
+    const owner = { required: ['name'], properties: { name: text }, anyOf: [schemaRef('A'), toObject({ b: text })] }
+    const source = toSource(openapi)
+    const parsed = toParsed({ ...source, components: { schemas: { ...source.components.schemas, Holder: toObject({ owner }) } } })
+    const union = toRef(toProperty(parsed, 'Holder', 'owner')).resolve()
+
+    assert(union.type === 'union', 'not a union')
+
+    assertEquals(
+      union.members.map(member => [toRef(member).refName, toRef(member).isExtracted()]),
+      [
+        ['Holder_properties_owner_anyOf_merged_0', true],
+        ['Holder_properties_owner_anyOf_merged_1', true]
+      ]
+    )
+  })
+
   Deno.test(`${openapi} a component that the document has is not extracted`, () => {
     const pets = toDocument({
       ...toSource(openapi),
@@ -329,5 +347,21 @@ for (const openapi of openapis) {
     // The run that gives files early lets `Pet` go and builds it again when a later step reads it.
     assertEquals(new Set(plain.pets).size, 1)
     assert(new Set(early.pets).size > 1, 'Pet was not built again')
+  })
+}
+
+// Webhooks are in OpenAPI 3.1 and 3.2.
+for (const openapi of ['3.1.0', '3.2.0']) {
+  Deno.test(`${openapi} a schema extracted from the body of a webhook is extracted`, () => {
+    const parsed = toParsed({
+      ...toSource(openapi),
+      webhooks: {
+        ping: { post: { requestBody: { content: json(toObject({ at: text })) }, responses: { '200': { description: 'ok' } } } }
+      }
+    })
+    const webhook = parsed.webhooks.find(({ name, method }) => name === 'ping' && method === 'post')
+    const body = toRef(webhook?.requestBody?.resolve().toSchema())
+
+    assertEquals(body.isExtracted(), true)
   })
 }
