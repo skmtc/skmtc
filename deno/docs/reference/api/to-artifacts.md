@@ -321,6 +321,9 @@ if (manifest.parseIssues.some(({ type }) => type === 'RUN_FAILED')) {
   than one subject, because a subject can complete no file.
 - With `attribution.postPass` or `inspect`, the first step runs every subject.
   The steps then give the files.
+- Do not change `document` or `settings` until the generator ends. Each step
+  reads them again. If you change the document between two steps, later files
+  have the new content, and no issue tells you.
 - `manifest.endAt` includes the time that your program waited.
 
 **Drop the files of a run that fails.** A run can fail after it gave files. It
@@ -476,8 +479,8 @@ the same time, give each one a worker.
 
 Your program can start two runs of [`toArtifactsSteps`](#toartifactssteps) in
 one thread, and take a step from each in turn. The state of a run is in the
-contexts that it makes. Core also keeps the active run in a module variable,
-so that the static `toIdentifierName` of a projection can give the name that
+contexts that it makes. Core also keeps the active run in a module variable.
+The static `toIdentifierName` of a projection reads it, to give the name that
 the run gave. Core sets that variable for the time of a step only. Thus,
 between its steps, a run does not change the names of another run.
 

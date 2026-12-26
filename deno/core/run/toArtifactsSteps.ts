@@ -20,6 +20,9 @@ import { toRunResult } from '@/run/toRunResult.ts'
  *   closes what it opened and makes no more files. The caller must drop what
  *   it got.
  *
+ * Do not change `document` or `settings` until the generator ends: each step
+ * reads them again.
+ *
  * Two runs can be open at one time in one process: a run that is paused does
  * not change the names of another.
  *
