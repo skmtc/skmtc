@@ -291,7 +291,7 @@ for the shape. The CLI writes the lines to `.settings/logs.ndjson`, and
 
 ## `toArtifactsSteps`
 
-From core 0.79. The run of `toArtifacts` with [`onArtifact`](#onartifact), in
+From core 0.80. The run of `toArtifacts` with [`onArtifact`](#onartifact), in
 steps. Each step gives one file. The run then stops until you ask for the next
 step, so your program can write the file and wait for the write. Use it when
 the host must not hold the text of every file, or when it sends files while

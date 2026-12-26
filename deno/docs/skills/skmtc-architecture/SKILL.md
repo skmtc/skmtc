@@ -233,7 +233,7 @@ beyond reading. `core/run/toArtifacts.ts`, `worker/mod.ts`, and
 `server/src/createServer.ts` are three independent callers of it —
 study them as the templates for a fourth.
 
-From core 0.79, `toArtifactsSteps` is the same run as a synchronous
+From core 0.80, `toArtifactsSteps` is the same run as a synchronous
 generator. It takes the same arguments without `onArtifact`, stops after
 each file, and returns the result. Use it for a host that must write or
 send a file before the run makes the next one. See
