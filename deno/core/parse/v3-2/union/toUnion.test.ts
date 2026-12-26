@@ -7,6 +7,7 @@ import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const stringMembers = () => [{ type: 'string' }] as OpenAPIV3.SchemaObject[]
 
@@ -22,7 +23,7 @@ Deno.test('toUnion - basic anyOf union type', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
+  assertEquals(oasUnion, new OasUnion({ ...fillers.OasUnion, members: [new OasString(fillers.OasString)] }))
 })
 
 Deno.test('toUnion - allows default:null on a nullable union', () => {
@@ -42,7 +43,7 @@ Deno.test('toUnion - allows default:null on a nullable union', () => {
 
   assertEquals(
     oasUnion,
-    new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)], nullable: true, default: new Present(null) })
+    new OasUnion({ ...fillers.OasUnion, members: [new OasString(fillers.OasString)], nullable: true, default: new Present(null) })
   )
 })
 
@@ -59,7 +60,7 @@ Deno.test('toUnion - keeps a non-null default value', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)], default: new Present('hello') }))
+  assertEquals(oasUnion, new OasUnion({ ...fillers.OasUnion, members: [new OasString(fillers.OasString)], default: new Present('hello') }))
 })
 
 Deno.test('toUnion - rejects null default on a non-nullable union', () => {
@@ -76,7 +77,7 @@ Deno.test('toUnion - rejects null default on a non-nullable union', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
+  assertEquals(oasUnion, new OasUnion({ ...fillers.OasUnion, members: [new OasString(fillers.OasString)] }))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -97,7 +98,7 @@ Deno.test('toUnion - validates the nullable flag', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasUnion, new OasUnion({ ...OasUnion.filler, members: [new OasString(OasString.filler)] }))
+  assertEquals(oasUnion, new OasUnion({ ...fillers.OasUnion, members: [new OasString(fillers.OasString)] }))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })

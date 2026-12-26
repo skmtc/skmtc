@@ -23,6 +23,7 @@ import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import { systemSettings } from '@/types/Settings.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 /** Schemas made by name, and refs that resolve to them. */
 const setup = (
@@ -36,7 +37,7 @@ const setup = (
 
   document.fields = {
     openapi: '3.0.3',
-    info: new OasInfo({ ...OasInfo.filler, title: 't', version: '1' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 't', version: '1' }),
     operations: [],
     components: new OasComponents({
       schemas: Object.fromEntries(Object.entries(schemas).map(([name, schema]) => [name as RefName, schema]))
@@ -53,17 +54,17 @@ const toResolved = (value: OasSchema | OasRef<'schema'> | undefined): OasSchema 
   return value.isRef() ? value.resolve() : value
 }
 
-const toObject = (name: string, fields = {}) => new OasObject({ ...OasObject.filler, properties: { [name]: new OasString(OasString.filler) }, ...fields })
+const toObject = (name: string, fields = {}) => new OasObject({ ...fillers.OasObject, properties: { [name]: new OasString(fillers.OasString) }, ...fields })
 
 Deno.test('OasIntersection - toJsonSchema is an allOf of its members', () => {
   const { ref } = setup(() => ({}))
   const schema = new OasIntersection({
-    ...OasIntersection.filler,
+    ...fillers.OasIntersection,
     title: new Present('title'),
     description: new Present('description'),
     nullable: true,
     readOnly: true,
-    members: [ref('A'), new OasString(OasString.filler)]
+    members: [ref('A'), new OasString(fillers.OasString)]
   })
 
   const json = JSON.parse(JSON.stringify(toJsonSchema(schema, { resolve: false })))
@@ -78,7 +79,7 @@ Deno.test('OasIntersection - toJsonSchema is an allOf of its members', () => {
 })
 
 Deno.test('OasIntersection - resolve and resolveOnce give itself, and it is no ref', () => {
-  const schema = new OasIntersection({ ...OasIntersection.filler, members: [] })
+  const schema = new OasIntersection({ ...fillers.OasIntersection, members: [] })
 
   assertEquals(schema.resolve(), schema)
   assertEquals(schema.resolveOnce(), schema)
@@ -88,7 +89,7 @@ Deno.test('OasIntersection - resolve and resolveOnce give itself, and it is no r
 
 Deno.test('OasIntersection - resolving a ref with keywords beside it copies the intersection', () => {
   const { schemas, ref } = setup(ref => ({
-    A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A'), toObject('a')], description: new Present('a'), extensionFields: { 'x-a': 1 } })
+    A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A'), toObject('a')], description: new Present('a'), extensionFields: { 'x-a': 1 } })
   }))
   const target = schemas.A
   const copy = ref('A', {
@@ -112,8 +113,8 @@ Deno.test('OasIntersection - resolving a ref with keywords beside it copies the 
 })
 
 Deno.test('OasIntersection - the object keywords next to a ref are one more member', () => {
-  const { schemas, ref } = setup(ref => ({ A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A'), toObject('a')] }) }))
-  const site = ref('A', { properties: { z: new OasString(OasString.filler) }, required: ['a'] })
+  const { schemas, ref } = setup(ref => ({ A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A'), toObject('a')] }) }))
+  const site = ref('A', { properties: { z: new OasString(fillers.OasString) }, required: ['a'] })
   const resolved = site.resolve()
 
   assert(resolved.type === 'intersection')
@@ -128,7 +129,7 @@ Deno.test('OasIntersection - the object keywords next to a ref are one more memb
 
 Deno.test('OasIntersection - object keywords next to a ref that its members already say change nothing', () => {
   const { schemas, ref } = setup(ref => ({
-    A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A', { required: ['a'] }), ref('Base'), toObject('a', { required: ['a'] })] }),
+    A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A', { required: ['a'] }), ref('Base'), toObject('a', { required: ['a'] })] }),
     Base: toObject('b', { minProperties: new Present(1) })
   }))
 
@@ -136,7 +137,7 @@ Deno.test('OasIntersection - object keywords next to a ref that its members alre
     { required: ['a'] },
     { required: [] },
     { properties: {} },
-    { properties: { b: new OasString(OasString.filler) } },
+    { properties: { b: new OasString(fillers.OasString) } },
     { minProperties: 1 }
   ]
 
@@ -150,7 +151,7 @@ Deno.test('OasIntersection - object keywords next to a ref that its members alre
   assert(described.type === 'intersection')
   assertEquals(described.members.length, 3)
   assertEquals(ref('A', { required: ['b'] }).hasValueSiblings(), true)
-  assertEquals(ref('A', { properties: { b: new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) }) } }).hasValueSiblings(), true)
+  assertEquals(ref('A', { properties: { b: new OasArray({ ...fillers.OasArray, items: new OasString(fillers.OasString) }) } }).hasValueSiblings(), true)
   assertEquals(ref('A', { minProperties: 2 }).hasValueSiblings(), true)
   assertEquals(ref('A', { additionalProperties: false }).hasValueSiblings(), true)
 })
@@ -158,8 +159,8 @@ Deno.test('OasIntersection - object keywords next to a ref that its members alre
 Deno.test('OasIntersection - a type next to a ref to a union of many subtypes that allOf it is checked at once', () => {
   const names = Array.from({ length: 40 }, (_, index) => `S${index}`)
   const { ref } = setup(ref => ({
-    Details: new OasUnion({ ...OasUnion.filler, members: names.map(name => ref(name)) }),
-    ...Object.fromEntries(names.map(name => [name, new OasIntersection({ ...OasIntersection.filler, members: [ref('Details'), toObject(name)] })]))
+    Details: new OasUnion({ ...fillers.OasUnion, members: names.map(name => ref(name)) }),
+    ...Object.fromEntries(names.map(name => [name, new OasIntersection({ ...fillers.OasIntersection, members: [ref('Details'), toObject(name)] })]))
   }))
   const start = performance.now()
 
@@ -170,12 +171,12 @@ Deno.test('OasIntersection - a type next to a ref to a union of many subtypes th
 
 Deno.test('OasIntersection - a type next to a ref to a union that lists a subtype and then its base agrees', () => {
   const { ref } = setup(ref => ({
-    Details: new OasUnion({ ...OasUnion.filler, members: [ref('S0'), ref('S1')] }),
-    S0: new OasIntersection({ ...OasIntersection.filler, members: [ref('Details'), toObject('a')] }),
-    S1: new OasIntersection({ ...OasIntersection.filler, members: [ref('Details'), toObject('b')] }),
+    Details: new OasUnion({ ...fillers.OasUnion, members: [ref('S0'), ref('S1')] }),
+    S0: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Details'), toObject('a')] }),
+    S1: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Details'), toObject('b')] }),
     // `Details` is first read inside `S0`, where `S0` is not known to agree.
-    Both: new OasUnion({ ...OasUnion.filler, members: [ref('S0'), ref('Details')] }),
-    Loop: new OasUnion({ ...OasUnion.filler, members: [ref('Loop'), ref('S0')] })
+    Both: new OasUnion({ ...fillers.OasUnion, members: [ref('S0'), ref('Details')] }),
+    Loop: new OasUnion({ ...fillers.OasUnion, members: [ref('Loop'), ref('S0')] })
   }))
 
   assertEquals(ref('Both', { _type: 'object' }).toSkippedSiblings(), [])
@@ -187,8 +188,8 @@ Deno.test('OasIntersection - traverse tries each member that has the segment', (
   const { schemas } = setup(ref => ({
     MetaX: toObject('x'),
     MetaY: toObject('y'),
-    Base: new OasObject({ ...OasObject.filler, properties: { meta: ref('MetaX') } }),
-    Sub: new OasIntersection({ ...OasIntersection.filler, members: [ref('Base'), new OasObject({ ...OasObject.filler, properties: { meta: ref('MetaY') } })] })
+    Base: new OasObject({ ...fillers.OasObject, properties: { meta: ref('MetaX') } }),
+    Sub: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Base'), new OasObject({ ...fillers.OasObject, properties: { meta: ref('MetaY') } })] })
   }))
 
   assertEquals(schemas.Sub?.traverse(['meta', 'x']).type, 'string')
@@ -201,12 +202,12 @@ Deno.test('OasIntersection - an example counts an intersection and its base as o
   const { schemas } = setup(ref =>
     Object.fromEntries(
       Array.from({ length }, (_, index) => [
-        [`B${index}`, new OasObject({ ...OasObject.filler, properties: { next: ref(`S${(index + 1) % length}`) } })],
+        [`B${index}`, new OasObject({ ...fillers.OasObject, properties: { next: ref(`S${(index + 1) % length}`) } })],
         [
           `S${index}`,
           new OasIntersection({
-            ...OasIntersection.filler,
-            members: [ref(`B${index}`), new OasObject({ ...OasObject.filler, properties: { v: new OasString({ ...OasString.filler, example: new Present(`${index}`) }) } })]
+            ...fillers.OasIntersection,
+            members: [ref(`B${index}`), new OasObject({ ...fillers.OasObject, properties: { v: new OasString({ ...fillers.OasString, example: new Present(`${index}`) }) } })]
           })
         ]
       ]).flatMap(([base, sub]) => [base, sub])
@@ -221,8 +222,8 @@ Deno.test('OasIntersection - an example counts an intersection and its base as o
 })
 
 Deno.test('OasIntersection - a clone keeps its not, its externalDocs and its trail', () => {
-  const schema = new OasIntersection({ ...OasIntersection.filler, members: [] })
-  schema.not = new OasUnknown(OasUnknown.filler)
+  const schema = new OasIntersection({ ...fillers.OasIntersection, members: [] })
+  schema.not = new OasUnknown(fillers.OasUnknown)
   const copy = schema.clone()
 
   assertEquals(copy.not, schema.not)
@@ -231,12 +232,12 @@ Deno.test('OasIntersection - a clone keeps its not, its externalDocs and its tra
 
 Deno.test('OasIntersection - isReadOnly and isWriteOnly look at every member, and end in a cycle', () => {
   const { schemas } = setup(ref => ({
-    Plain: new OasIntersection({ ...OasIntersection.filler, members: [ref('Plain'), ref('Missing'), toObject('a')] }),
-    Own: new OasIntersection({ ...OasIntersection.filler, members: [ref('Plain')], readOnly: true, writeOnly: true }),
-    OnRef: new OasIntersection({ ...OasIntersection.filler, members: [ref('Plain', { readOnly: true, writeOnly: true })] }),
-    OnTarget: new OasIntersection({ ...OasIntersection.filler, members: [ref('OnTarget'), ref('Read')] }),
-    Nested: new OasIntersection({ ...OasIntersection.filler, members: [ref('Own')] }),
-    Read: new OasObject({ ...OasObject.filler, readOnly: true, writeOnly: true })
+    Plain: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Plain'), ref('Missing'), toObject('a')] }),
+    Own: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Plain')], readOnly: true, writeOnly: true }),
+    OnRef: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Plain', { readOnly: true, writeOnly: true })] }),
+    OnTarget: new OasIntersection({ ...fillers.OasIntersection, members: [ref('OnTarget'), ref('Read')] }),
+    Nested: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Own')] }),
+    Read: new OasObject({ ...fillers.OasObject, readOnly: true, writeOnly: true })
   }))
 
   for (const [name, expected] of Object.entries({ Plain: false, Own: true, OnRef: true, OnTarget: true, Nested: true })) {
@@ -247,11 +248,11 @@ Deno.test('OasIntersection - isReadOnly and isWriteOnly look at every member, an
 
 Deno.test('OasIntersection - traverse reads a segment as the last member that takes it', () => {
   const { schemas } = setup(ref => ({
-    A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A'), ref('Base'), toObject('own')] }),
-    Empty: new OasObject(OasObject.filler),
-    Base: new OasObject({ ...OasObject.filler, properties: { base: new OasString(OasString.filler), own: ref('Empty') } }),
-    List: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasArray({ ...OasArray.filler, items: new OasString(OasString.filler) })] }),
-    Choice: new OasIntersection({ ...OasIntersection.filler, members: [ref('Choice'), new OasUnion({ ...OasUnion.filler, members: [ref('Base'), ref('List')] })] })
+    A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A'), ref('Base'), toObject('own')] }),
+    Empty: new OasObject(fillers.OasObject),
+    Base: new OasObject({ ...fillers.OasObject, properties: { base: new OasString(fillers.OasString), own: ref('Empty') } }),
+    List: new OasIntersection({ ...fillers.OasIntersection, members: [new OasUnknown(fillers.OasUnknown), new OasArray({ ...fillers.OasArray, items: new OasString(fillers.OasString) })] }),
+    Choice: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Choice'), new OasUnion({ ...fillers.OasUnion, members: [ref('Base'), ref('List')] })] })
   }))
 
   assertEquals(schemas.A?.traverse(['base']).type, 'string')
@@ -264,8 +265,8 @@ Deno.test('OasIntersection - traverse reads a segment as the last member that ta
 
 Deno.test('OasIntersection - the keywords next to a reference that it does not take are named', () => {
   const { ref } = setup(ref => ({
-    A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A'), toObject('a')] }),
-    Any: new OasIntersection({ ...OasIntersection.filler, members: [ref('Any'), new OasUnknown(OasUnknown.filler)] })
+    A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A'), toObject('a')] }),
+    Any: new OasIntersection({ ...fillers.OasIntersection, members: [ref('Any'), new OasUnknown(fillers.OasUnknown)] })
   }))
 
   assertEquals(ref('A', { _type: 'object', description: 'd', deprecated: true, default: 1, minLength: 1 }).toSkippedSiblings(), ['minLength'])
@@ -275,11 +276,11 @@ Deno.test('OasIntersection - the keywords next to a reference that it does not t
 
 Deno.test('OasIntersection - an example of it joins the examples of its members', () => {
   const { schemas } = setup(ref => ({
-    A: new OasIntersection({ ...OasIntersection.filler, members: [ref('A'), ref('Base'), new OasObject({ ...OasObject.filler, properties: { a: new OasString({ ...OasString.filler, example: new Present('a') }) } })] }),
-    Base: new OasObject({ ...OasObject.filler, properties: { b: new OasString({ ...OasString.filler, example: new Present('b') }) } }),
-    Text: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasString({ ...OasString.filler, example: new Present('text') })] }),
-    Own: new OasIntersection({ ...OasIntersection.filler, members: [ref('A')], example: new Present('own') }),
-    None: new OasIntersection({ ...OasIntersection.filler, members: [ref('None')] })
+    A: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A'), ref('Base'), new OasObject({ ...fillers.OasObject, properties: { a: new OasString({ ...fillers.OasString, example: new Present('a') }) } })] }),
+    Base: new OasObject({ ...fillers.OasObject, properties: { b: new OasString({ ...fillers.OasString, example: new Present('b') }) } }),
+    Text: new OasIntersection({ ...fillers.OasIntersection, members: [new OasUnknown(fillers.OasUnknown), new OasString({ ...fillers.OasString, example: new Present('text') })] }),
+    Own: new OasIntersection({ ...fillers.OasIntersection, members: [ref('A')], example: new Present('own') }),
+    None: new OasIntersection({ ...fillers.OasIntersection, members: [ref('None')] })
   }))
   const toExample = (name: string) => collateExamples({ objectSchema: schemas[name], depth: 0 })
 
@@ -290,13 +291,13 @@ Deno.test('OasIntersection - an example of it joins the examples of its members'
 })
 
 Deno.test('OasIntersection - an example of it keeps a member example that is falsy', () => {
-  const object = new OasObject({ ...OasObject.filler, properties: { a: new OasString({ ...OasString.filler, example: new Present('a') }) } })
+  const object = new OasObject({ ...fillers.OasObject, properties: { a: new OasString({ ...fillers.OasString, example: new Present('a') }) } })
   const { schemas } = setup(() => ({
-    Zero: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasInteger({ ...OasInteger.filler, example: new Present(0) })] }),
-    False: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasBoolean({ ...OasBoolean.filler, example: new Present(false) })] }),
-    Empty: new OasIntersection({ ...OasIntersection.filler, members: [new OasUnknown(OasUnknown.filler), new OasString({ ...OasString.filler, example: new Present('') })] }),
+    Zero: new OasIntersection({ ...fillers.OasIntersection, members: [new OasUnknown(fillers.OasUnknown), new OasInteger({ ...fillers.OasInteger, example: new Present(0) })] }),
+    False: new OasIntersection({ ...fillers.OasIntersection, members: [new OasUnknown(fillers.OasUnknown), new OasBoolean({ ...fillers.OasBoolean, example: new Present(false) })] }),
+    Empty: new OasIntersection({ ...fillers.OasIntersection, members: [new OasUnknown(fillers.OasUnknown), new OasString({ ...fillers.OasString, example: new Present('') })] }),
     // Not every example is an object, so the first example is the example.
-    ZeroFirst: new OasIntersection({ ...OasIntersection.filler, members: [new OasInteger({ ...OasInteger.filler, example: new Present(0) }), object] })
+    ZeroFirst: new OasIntersection({ ...fillers.OasIntersection, members: [new OasInteger({ ...fillers.OasInteger, example: new Present(0) }), object] })
   }))
   const toExample = (name: string) => collateExamples({ objectSchema: schemas[name], depth: 0 })
 
@@ -307,7 +308,7 @@ Deno.test('OasIntersection - an example of it keeps a member example that is fal
 })
 
 Deno.test('OasIntersection - a body under any media type can be one', () => {
-  const { ref } = setup(() => ({ Body: new OasIntersection({ ...OasIntersection.filler, members: [] }) }))
+  const { ref } = setup(() => ({ Body: new OasIntersection({ ...fillers.OasIntersection, members: [] }) }))
   const schema = ref('Body')
 
   assertEquals(toJsonContent({ '*/*': new OasMediaType({ mediaType: '*/*', schema }) })?.schema, schema)
@@ -316,12 +317,12 @@ Deno.test('OasIntersection - a body under any media type can be one', () => {
 Deno.test('OasIntersection - a union with one as a member is not discriminable', () => {
   const { ref } = setup(() => ({
     Kind: new OasIntersection({
-      ...OasIntersection.filler,
-      members: [new OasObject({ ...OasObject.filler, properties: { kind: new OasString({ ...OasString.filler, enums: new Present(['a']) }) }, required: ['kind'] })]
+      ...fillers.OasIntersection,
+      members: [new OasObject({ ...fillers.OasObject, properties: { kind: new OasString({ ...fillers.OasString, enums: new Present(['a']) }) }, required: ['kind'] })]
     })
   }))
   const union = new OasUnion({
-    ...OasUnion.filler,
+    ...fillers.OasUnion,
     discriminator: new OasDiscriminator({ propertyName: 'kind' }),
     members: [ref('Kind')]
   })

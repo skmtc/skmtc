@@ -29,6 +29,7 @@ import { toStackOf } from '@/test/toStackOf.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import * as v from 'valibot'
+import { fillers } from '@/testing/mod.ts'
 
 // A composite umbrella schema that accepts the empty `{}` subject blocks the
 // variant-collision tests declare per variant. The subject value is never
@@ -51,10 +52,10 @@ const mockLogger: log.Logger = {
 const makeDoc = (refNames: string[]) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(refNames.map(n => [n, new OasString(OasString.filler)]))
+      schemas: Object.fromEntries(refNames.map(n => [n, new OasString(fillers.OasString)]))
     })
   })
 

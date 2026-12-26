@@ -29,6 +29,7 @@ import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -63,10 +64,10 @@ class HookProjection extends HookBase {
 const buildContext = (settings: ClientSettings | undefined) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
       new OasOperation({
-        ...OasOperation.filler,
+        ...fillers.OasOperation,
         path: '/pets',
         method: 'get',
         pathItem: undefined,

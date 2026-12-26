@@ -6,6 +6,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const responses = { '200': { description: 'ok' } }
 
@@ -101,7 +102,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
 Deno.test('an operation built without its document has nothing to inherit', () => {
   const operation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     pathItem: undefined,
     path: '/standalone',
     method: 'get',

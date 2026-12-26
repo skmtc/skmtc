@@ -35,6 +35,7 @@ import { OasComponents } from '@/oas/components/Components.ts'
 import { OasString } from '@/oas/string/String.ts'
 import type { ResultType } from '@/types/Results.ts'
 import type { Method } from '@/types/Method.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -50,14 +51,14 @@ const makeOasDoc = (args: {
 }) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: (args.operations ?? []).map(
-      ({ path, method }) => new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
     ),
     components:
       args.schemaNames && args.schemaNames.length > 0
         ? new OasComponents({
-            schemas: Object.fromEntries(args.schemaNames.map(name => [name, new OasString(OasString.filler)]))
+            schemas: Object.fromEntries(args.schemaNames.map(name => [name, new OasString(fillers.OasString)]))
           })
         : undefined
   })

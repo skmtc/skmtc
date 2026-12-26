@@ -138,17 +138,6 @@ const toCopyWithoutReadOnly = (schema: OasFlatSchema | OasRef<'schema'>): OasFla
  *   empty array means that the operation needs none.
  */
 export class OasOperation extends OasBase {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    summary: nothing,
-    description: nothing,
-    security: nothing,
-    servers: nothing
-  })
-
   /** Type identifier for OAS operation objects */
   oasType: 'operation' = 'operation'
 

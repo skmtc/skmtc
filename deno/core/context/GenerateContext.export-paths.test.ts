@@ -34,6 +34,7 @@ import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { ResultType } from '@/types/Results.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const logger = new Logger('test', 'CRITICAL')
 
@@ -91,10 +92,10 @@ const buildContext = ({
 
   const document = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(['WidgetOwner', 'Widget'].map(name => [name, new OasString(OasString.filler)]))
+      schemas: Object.fromEntries(['WidgetOwner', 'Widget'].map(name => [name, new OasString(fillers.OasString)]))
     })
   })
 

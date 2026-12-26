@@ -30,6 +30,7 @@ import {
   toIndexGeneratorKey,
   toGeneratorId
 } from '@/dsl/GeneratorKeys.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -45,7 +46,7 @@ const createContext = () =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations: []
       })
     },

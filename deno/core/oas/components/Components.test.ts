@@ -6,9 +6,10 @@
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
 import { OasComponents } from '@/oas/components/Components.ts'
 import { OasString } from '@/oas/string/String.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const toComponents = () => {
-  const schemas = Object.fromEntries(['first', 'second', 'third'].map(name => [name, new OasString(OasString.filler)]))
+  const schemas = Object.fromEntries(['first', 'second', 'third'].map(name => [name, new OasString(fillers.OasString)]))
   const components = new OasComponents({ schemas })
   const [first, second, third] = components.toSchemasRefNames()
   assert(first !== undefined && second !== undefined && third !== undefined)
@@ -46,7 +47,7 @@ Deno.test('OasComponents - removeSchema and addSchemas read the schemas without 
   assertEquals(components.toSchemasRefNames(), ['third'])
 
   components.removeEntry('schemas', third)
-  components.addSchemas({ third: schemas.third, fourth: new OasString(OasString.filler) })
+  components.addSchemas({ third: schemas.third, fourth: new OasString(fillers.OasString) })
 
   // `third` is in the schemas again: it was added after its removal.
   assertEquals(components.toSchemasRefNames(), ['third', 'fourth'])

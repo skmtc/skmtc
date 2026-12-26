@@ -6,6 +6,7 @@ import { OasInteger } from '@/oas/integer/Integer.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 type Case = [label: string, left: unknown, right: unknown, expected: boolean]
 
@@ -152,18 +153,18 @@ testCases('class instances', [
   ['one class that differs only in a private field', new Named('a', 1), new Named('a', 2), true],
   ['two classes with equal fields', new Named('a'), new Renamed('a'), false],
   ['an instance against an object literal', new Renamed('a'), { name: 'a' }, false],
-  ['equal schemas', new OasString({ ...OasString.filler, title: new Present('a') }), new OasString({ ...OasString.filler, title: new Present('a') }), true],
+  ['equal schemas', new OasString({ ...fillers.OasString, title: new Present('a') }), new OasString({ ...fillers.OasString, title: new Present('a') }), true],
   [
     'schemas with another keyword',
-    new OasString({ ...OasString.filler, minLength: new Present(1) }),
-    new OasString({ ...OasString.filler, minLength: new Present(2) }),
+    new OasString({ ...fillers.OasString, minLength: new Present(1) }),
+    new OasString({ ...fillers.OasString, minLength: new Present(2) }),
     false
   ],
-  ['schemas of two types', new OasString({ ...OasString.filler, title: new Present('a') }), new OasInteger({ ...OasInteger.filler, title: new Present('a') }), false],
+  ['schemas of two types', new OasString({ ...fillers.OasString, title: new Present('a') }), new OasInteger({ ...fillers.OasInteger, title: new Present('a') }), false],
   [
     'records of schemas, one under a `constructor` name',
-    { constructor: new OasString(OasString.filler) },
-    { constructor: new OasString(OasString.filler) },
+    { constructor: new OasString(fillers.OasString) },
+    { constructor: new OasString(fillers.OasString) },
     true
   ]
 ])

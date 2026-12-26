@@ -61,21 +61,6 @@ export type ArrayFields<Nullable extends boolean | undefined> = {
  */
 export class OasArray<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    title: nothing,
-    description: nothing,
-    example: nothing,
-    examples: nothing,
-    maxItems: nothing,
-    minItems: nothing,
-    enums: nothing,
-    defaultValue: nothing
-  })
-
-  /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.
    */

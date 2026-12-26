@@ -3,9 +3,10 @@ import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasUnknown } from './Unknown.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('OasUnknown - constructor with no arguments creates empty unknown instance', () => {
-  const unknown = new OasUnknown(OasUnknown.filler)
+  const unknown = new OasUnknown(fillers.OasUnknown)
 
   assertEquals(unknown.type, 'unknown')
   assertEquals(unknown.oasType, 'schema')
@@ -18,7 +19,7 @@ Deno.test('OasUnknown - constructor with no arguments creates empty unknown inst
 
 Deno.test('OasUnknown - constructor with title field sets title correctly', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     title: new Present('Unknown Type')
   })
 
@@ -31,7 +32,7 @@ Deno.test('OasUnknown - constructor with title field sets title correctly', () =
 
 Deno.test('OasUnknown - constructor with description field sets description correctly', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     description: new Present('A type that is not specified')
   })
 
@@ -60,7 +61,7 @@ Deno.test('OasUnknown - constructor with all fields', () => {
 
 Deno.test('OasUnknown - constructor with extensionFields only', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     extensionFields: {
       'x-internal': true,
       'x-version': '1.0'
@@ -77,7 +78,7 @@ Deno.test('OasUnknown - constructor with extensionFields only', () => {
 
 Deno.test('OasUnknown - constructor with example field', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present('example value')
   })
 
@@ -86,7 +87,7 @@ Deno.test('OasUnknown - constructor with example field', () => {
 
 Deno.test('OasUnknown - constructor with nullable field', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     nullable: true
   })
 
@@ -94,9 +95,9 @@ Deno.test('OasUnknown - constructor with nullable field', () => {
 })
 
 Deno.test('OasUnknown - oasType property is always "schema"', () => {
-  const unknown1 = new OasUnknown(OasUnknown.filler)
-  const unknown2 = new OasUnknown({ ...OasUnknown.filler, title: new Present('Test') })
-  const unknown3 = new OasUnknown({ ...OasUnknown.filler, extensionFields: {} })
+  const unknown1 = new OasUnknown(fillers.OasUnknown)
+  const unknown2 = new OasUnknown({ ...fillers.OasUnknown, title: new Present('Test') })
+  const unknown3 = new OasUnknown({ ...fillers.OasUnknown, extensionFields: {} })
 
   assertEquals(unknown1.oasType, 'schema')
   assertEquals(unknown2.oasType, 'schema')
@@ -104,9 +105,9 @@ Deno.test('OasUnknown - oasType property is always "schema"', () => {
 })
 
 Deno.test('OasUnknown - type property is always "unknown"', () => {
-  const unknown1 = new OasUnknown(OasUnknown.filler)
-  const unknown2 = new OasUnknown({ ...OasUnknown.filler, description: new Present('Test description') })
-  const unknown3 = new OasUnknown({ ...OasUnknown.filler, nullable: true })
+  const unknown1 = new OasUnknown(fillers.OasUnknown)
+  const unknown2 = new OasUnknown({ ...fillers.OasUnknown, description: new Present('Test description') })
+  const unknown3 = new OasUnknown({ ...fillers.OasUnknown, nullable: true })
 
   assertEquals(unknown1.type, 'unknown')
   assertEquals(unknown2.type, 'unknown')
@@ -114,9 +115,9 @@ Deno.test('OasUnknown - type property is always "unknown"', () => {
 })
 
 Deno.test('OasUnknown - isRef() always returns false', () => {
-  const unknown1 = new OasUnknown(OasUnknown.filler)
-  const unknown2 = new OasUnknown({ ...OasUnknown.filler, title: new Present('Test') })
-  const unknown3 = new OasUnknown({ ...OasUnknown.filler, extensionFields: {} })
+  const unknown1 = new OasUnknown(fillers.OasUnknown)
+  const unknown2 = new OasUnknown({ ...fillers.OasUnknown, title: new Present('Test') })
+  const unknown3 = new OasUnknown({ ...fillers.OasUnknown, extensionFields: {} })
 
   assertEquals(unknown1.isRef(), false)
   assertEquals(unknown2.isRef(), false)
@@ -124,7 +125,7 @@ Deno.test('OasUnknown - isRef() always returns false', () => {
 })
 
 Deno.test('OasUnknown - resolve() returns itself', () => {
-  const unknown = new OasUnknown({ ...OasUnknown.filler, title: new Present('Test') })
+  const unknown = new OasUnknown({ ...fillers.OasUnknown, title: new Present('Test') })
   const resolved = unknown.resolve()
 
   assertStrictEquals(resolved, unknown)
@@ -132,7 +133,7 @@ Deno.test('OasUnknown - resolve() returns itself', () => {
 })
 
 Deno.test('OasUnknown - resolveOnce() returns itself', () => {
-  const unknown = new OasUnknown({ ...OasUnknown.filler, description: new Present('Test description') })
+  const unknown = new OasUnknown({ ...fillers.OasUnknown, description: new Present('Test description') })
   const resolved = unknown.resolveOnce()
 
   assertStrictEquals(resolved, unknown)
@@ -164,7 +165,7 @@ Deno.test('OasUnknown - toJsonSchema() with all fields returns only title, descr
 })
 
 Deno.test('OasUnknown - toJsonSchema() with minimal fields', () => {
-  const unknown = new OasUnknown(OasUnknown.filler)
+  const unknown = new OasUnknown(fillers.OasUnknown)
 
   const jsonSchema = toJsonSchema(unknown)
 
@@ -178,7 +179,7 @@ Deno.test('OasUnknown - toJsonSchema() with minimal fields', () => {
 
 Deno.test('OasUnknown - toJsonSchema() with only example', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present('example value')
   })
 
@@ -194,7 +195,7 @@ Deno.test('OasUnknown - toJsonSchema() with only example', () => {
 
 Deno.test('OasUnknown - toJsonSchema() ignores options parameter', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     title: new Present('Test'),
     description: new Present('Description')
   })
@@ -214,7 +215,7 @@ Deno.test('OasUnknown - toJsonSchema() ignores options parameter', () => {
 
 Deno.test('OasUnknown - toJsonSchema() does NOT include nullable or extensionFields', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     title: new Present('Test'),
     nullable: true,
     extensionFields: { 'x-custom': 'should not appear' }
@@ -230,7 +231,7 @@ Deno.test('OasUnknown - toJsonSchema() does NOT include nullable or extensionFie
 
 Deno.test('OasUnknown - example can be a string', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present('string example')
   })
 
@@ -240,7 +241,7 @@ Deno.test('OasUnknown - example can be a string', () => {
 
 Deno.test('OasUnknown - example can be a number', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present(42)
   })
 
@@ -251,7 +252,7 @@ Deno.test('OasUnknown - example can be a number', () => {
 Deno.test('OasUnknown - example can be an object', () => {
   const exampleObj = { name: 'test', value: 123 }
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present(exampleObj)
   })
 
@@ -262,7 +263,7 @@ Deno.test('OasUnknown - example can be an object', () => {
 Deno.test('OasUnknown - example can be an array', () => {
   const exampleArray = [1, 2, 3, 'four']
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present(exampleArray)
   })
 
@@ -272,7 +273,7 @@ Deno.test('OasUnknown - example can be an array', () => {
 
 Deno.test('OasUnknown - example can be null', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present(null)
   })
 
@@ -281,7 +282,7 @@ Deno.test('OasUnknown - example can be null', () => {
 })
 
 Deno.test('OasUnknown - an example that is left out is nothing', () => {
-  const unknown = new OasUnknown(OasUnknown.filler)
+  const unknown = new OasUnknown(fillers.OasUnknown)
 
   assertEquals(unknown.example, nothing)
   assertEquals(toJsonSchema(unknown).example, undefined)
@@ -289,7 +290,7 @@ Deno.test('OasUnknown - an example that is left out is nothing', () => {
 
 Deno.test('OasUnknown - extensionFields can store custom properties', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     extensionFields: {
       'x-internal': true,
       'x-version': '2.0',
@@ -306,7 +307,7 @@ Deno.test('OasUnknown - extensionFields can store custom properties', () => {
 
 Deno.test('OasUnknown - extensionFields support various value types', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     extensionFields: {
       'x-string': 'text',
       'x-number': 42,
@@ -327,7 +328,7 @@ Deno.test('OasUnknown - extensionFields support various value types', () => {
 
 Deno.test('OasUnknown - extensionFields can be empty object', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     extensionFields: {}
   })
 
@@ -335,8 +336,8 @@ Deno.test('OasUnknown - extensionFields can be empty object', () => {
 })
 
 Deno.test('OasUnknown - constructor with empty object behaves same as no arguments', () => {
-  const unknown1 = new OasUnknown(OasUnknown.filler)
-  const unknown2 = new OasUnknown(OasUnknown.filler)
+  const unknown1 = new OasUnknown(fillers.OasUnknown)
+  const unknown2 = new OasUnknown(fillers.OasUnknown)
 
   assertEquals(unknown1.type, unknown2.type)
   assertEquals(unknown1.oasType, unknown2.oasType)
@@ -348,8 +349,8 @@ Deno.test('OasUnknown - constructor with empty object behaves same as no argumen
 })
 
 Deno.test('OasUnknown - multiple instances are independent', () => {
-  const unknown1 = new OasUnknown({ ...OasUnknown.filler, title: new Present('Unknown 1'), example: new Present('example1') })
-  const unknown2 = new OasUnknown({ ...OasUnknown.filler, title: new Present('Unknown 2'), example: new Present('example2') })
+  const unknown1 = new OasUnknown({ ...fillers.OasUnknown, title: new Present('Unknown 1'), example: new Present('example1') })
+  const unknown2 = new OasUnknown({ ...fillers.OasUnknown, title: new Present('Unknown 2'), example: new Present('example2') })
 
   assertEquals(unknown1 !== unknown2, true)
   assertEquals(unknown1.title, new Present('Unknown 1'))
@@ -360,7 +361,7 @@ Deno.test('OasUnknown - multiple instances are independent', () => {
 
 Deno.test('OasUnknown - the optional fields can be undefined, and the Maybe inputs can be nothing', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     extensionFields: undefined,
     nullable: undefined
   })
@@ -373,9 +374,9 @@ Deno.test('OasUnknown - the optional fields can be undefined, and the Maybe inpu
 })
 
 Deno.test('OasUnknown - nullable flag can be true, false, or undefined', () => {
-  const unknownTrue = new OasUnknown({ ...OasUnknown.filler, nullable: true })
-  const unknownFalse = new OasUnknown({ ...OasUnknown.filler, nullable: false })
-  const unknownUndefined = new OasUnknown({ ...OasUnknown.filler, nullable: undefined })
+  const unknownTrue = new OasUnknown({ ...fillers.OasUnknown, nullable: true })
+  const unknownFalse = new OasUnknown({ ...fillers.OasUnknown, nullable: false })
+  const unknownUndefined = new OasUnknown({ ...fillers.OasUnknown, nullable: undefined })
 
   assertEquals(unknownTrue.nullable, true)
   assertEquals(unknownFalse.nullable, false)
@@ -399,7 +400,7 @@ Deno.test('OasUnknown - typical usage for unspecified schema type', () => {
 
 Deno.test('OasUnknown - usage with extension fields for custom metadata', () => {
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     title: new Present('Custom Type'),
     extensionFields: {
       'x-internal-id': '12345',
@@ -429,7 +430,7 @@ Deno.test('OasUnknown - example field preserves complex nested structures', () =
   }
 
   const unknown = new OasUnknown({
-    ...OasUnknown.filler,
+    ...fillers.OasUnknown,
     example: new Present(complexExample)
   })
 

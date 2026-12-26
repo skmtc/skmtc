@@ -40,6 +40,7 @@ import {
 } from '@skmtc/lang-typescript'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // The form fixtures store a per-variant subject marker (`{}`) at
 // `[id][path][method][variant]`; the composite umbrella parses it as an
@@ -105,10 +106,10 @@ class FormProjection extends FormBase {
 Deno.test('variant-bound fallbackName - each variant produces a distinct body Definition', () => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
       new OasOperation({
-        ...OasOperation.filler,
+        ...fillers.OasOperation,
         path: '/quotes/{id}',
         method: 'patch',
         pathItem: undefined,

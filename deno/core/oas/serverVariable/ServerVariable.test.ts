@@ -3,10 +3,11 @@ import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServerVariable } from './ServerVariable.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('OasServerVariable - constructor with only required field (default)', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1'
   })
 
@@ -19,7 +20,7 @@ Deno.test('OasServerVariable - constructor with only required field (default)', 
 
 Deno.test('OasServerVariable - constructor with description field', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     description: new Present('API subdomain for the service')
   })
@@ -32,7 +33,7 @@ Deno.test('OasServerVariable - constructor with description field', () => {
 
 Deno.test('OasServerVariable - constructor with enums field', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1',
     enums: new Present(['v1', 'v2', 'v3'])
   })
@@ -45,7 +46,7 @@ Deno.test('OasServerVariable - constructor with enums field', () => {
 
 Deno.test('OasServerVariable - constructor with extensionFields', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'prod',
     extensionFields: {
       'x-internal': true,
@@ -78,9 +79,9 @@ Deno.test('OasServerVariable - constructor with all fields', () => {
 })
 
 Deno.test('OasServerVariable - oasType property is always "serverVariable"', () => {
-  const serverVar1 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v1' })
-  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: new Present('Test') })
-  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: new Present(['v3', 'v4']) })
+  const serverVar1 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v1' })
+  const serverVar2 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v2', description: new Present('Test') })
+  const serverVar3 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v3', enums: new Present(['v3', 'v4']) })
 
   assertEquals(serverVar1.oasType, 'serverVariable')
   assertEquals(serverVar2.oasType, 'serverVariable')
@@ -88,9 +89,9 @@ Deno.test('OasServerVariable - oasType property is always "serverVariable"', () 
 })
 
 Deno.test('OasServerVariable - isRef() always returns false', () => {
-  const serverVar1 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v1' })
-  const serverVar2 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v2', description: new Present('Test') })
-  const serverVar3 = new OasServerVariable({ ...OasServerVariable.filler, default: 'v3', enums: new Present(['v3']) })
+  const serverVar1 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v1' })
+  const serverVar2 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v2', description: new Present('Test') })
+  const serverVar3 = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v3', enums: new Present(['v3']) })
 
   assertEquals(serverVar1.isRef(), false)
   assertEquals(serverVar2.isRef(), false)
@@ -99,7 +100,7 @@ Deno.test('OasServerVariable - isRef() always returns false', () => {
 
 Deno.test('OasServerVariable - resolve() returns itself', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     description: new Present('Test')
   })
@@ -112,7 +113,7 @@ Deno.test('OasServerVariable - resolve() returns itself', () => {
 
 Deno.test('OasServerVariable - resolveOnce() returns itself', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'prod',
     enums: new Present(['prod', 'staging'])
   })
@@ -125,7 +126,7 @@ Deno.test('OasServerVariable - resolveOnce() returns itself', () => {
 
 Deno.test('OasServerVariable - toJsonSchema() with minimal fields (only default)', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1'
   })
 
@@ -140,7 +141,7 @@ Deno.test('OasServerVariable - toJsonSchema() with minimal fields (only default)
 
 Deno.test('OasServerVariable - toJsonSchema() with description', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     description: new Present('API subdomain')
   })
@@ -156,7 +157,7 @@ Deno.test('OasServerVariable - toJsonSchema() with description', () => {
 
 Deno.test('OasServerVariable - toJsonSchema() with enums array', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1',
     enums: new Present(['v1', 'v2', 'v3'])
   })
@@ -189,7 +190,7 @@ Deno.test('OasServerVariable - toJsonSchema() with all fields', () => {
 
 Deno.test('OasServerVariable - toJsonSchema() maps enums to enum property', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1',
     enums: new Present(['v1', 'v2'])
   })
@@ -203,7 +204,7 @@ Deno.test('OasServerVariable - toJsonSchema() maps enums to enum property', () =
 
 Deno.test('OasServerVariable - toJsonSchema() excludes extensionFields', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     extensionFields: {
       'x-internal': true,
@@ -221,7 +222,7 @@ Deno.test('OasServerVariable - toJsonSchema() excludes extensionFields', () => {
 
 Deno.test('OasServerVariable - empty enums array', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1',
     enums: new Present([])
   })
@@ -232,7 +233,7 @@ Deno.test('OasServerVariable - empty enums array', () => {
 
 Deno.test('OasServerVariable - empty extensionFields object', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     extensionFields: {}
   })
@@ -242,12 +243,12 @@ Deno.test('OasServerVariable - empty extensionFields object', () => {
 
 Deno.test('OasServerVariable - multiple instances are independent', () => {
   const serverVar1 = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v1',
     description: new Present('Version 1')
   })
   const serverVar2 = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'v2',
     description: new Present('Version 2')
   })
@@ -260,9 +261,9 @@ Deno.test('OasServerVariable - multiple instances are independent', () => {
 })
 
 Deno.test('OasServerVariable - default value can be any string', () => {
-  const emptyDefault = new OasServerVariable({ ...OasServerVariable.filler, default: '' })
-  const specialChars = new OasServerVariable({ ...OasServerVariable.filler, default: 'v1.2.3-beta' })
-  const withSlash = new OasServerVariable({ ...OasServerVariable.filler, default: 'api/v1' })
+  const emptyDefault = new OasServerVariable({ ...fillers.OasServerVariable, default: '' })
+  const specialChars = new OasServerVariable({ ...fillers.OasServerVariable, default: 'v1.2.3-beta' })
+  const withSlash = new OasServerVariable({ ...fillers.OasServerVariable, default: 'api/v1' })
 
   assertEquals(emptyDefault.default, '')
   assertEquals(specialChars.default, 'v1.2.3-beta')
@@ -271,7 +272,7 @@ Deno.test('OasServerVariable - default value can be any string', () => {
 
 Deno.test('OasServerVariable - extensionFields stores custom properties', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'prod',
     extensionFields: {
       'x-internal': true,
@@ -289,7 +290,7 @@ Deno.test('OasServerVariable - extensionFields stores custom properties', () => 
 
 Deno.test('OasServerVariable - extensionFields supports various value types', () => {
   const serverVar = new OasServerVariable({
-    ...OasServerVariable.filler,
+    ...fillers.OasServerVariable,
     default: 'api',
     extensionFields: {
       'x-string': 'text',

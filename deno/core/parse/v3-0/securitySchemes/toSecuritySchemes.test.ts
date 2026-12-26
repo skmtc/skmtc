@@ -13,6 +13,7 @@ import { spy, assertSpyCalls } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toSecuritySchemesV3', async t => {
   await t.step('input handling', async t => {
@@ -108,7 +109,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         basicAuth: new OasHttpSecurityScheme({
-          ...OasHttpSecurityScheme.filler,
+          ...fillers.OasHttpSecurityScheme,
           scheme: 'basic'
         })
       })
@@ -130,7 +131,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         http: new OasHttpSecurityScheme({
-          ...OasHttpSecurityScheme.filler,
+          ...fillers.OasHttpSecurityScheme,
           scheme: 'bearer',
           bearerFormat: 'JWT'
         })
@@ -220,7 +221,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         apiKey: new OasApiKeySecurityScheme({
-          ...OasApiKeySecurityScheme.filler,
+          ...fillers.OasApiKeySecurityScheme,
           name: 'X-API-Key',
           in: 'header'
         })
@@ -613,7 +614,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertEquals(result, {
         openId: new OasOpenIdSecurityScheme({
-          ...OasOpenIdSecurityScheme.filler,
+          ...fillers.OasOpenIdSecurityScheme,
           openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
         })
       })

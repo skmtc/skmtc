@@ -11,6 +11,7 @@ import { toGeneratorOnlyKey } from '@/dsl/GeneratorKeys.ts'
 import { register } from '@skmtc/lang-typescript'
 import type { JsonFile } from '@/dsl/JsonFile.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // Mock logger
 const mockLogger: log.Logger = {
@@ -33,7 +34,7 @@ const createTestContext = (options?: {
     options?.oasDocument ??
     new OasDocument({
       openapi: '3.0.0',
-      info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
+      info: new OasInfo({ ...fillers.OasInfo, title: 'Test API', version: '1.0.0' }),
       operations: []
     })
 
@@ -54,7 +55,7 @@ Deno.test('GenerateContext - Constructor', async t => {
   await t.step('should initialize with all required parameters', () => {
     const oasDocument = new OasDocument({
       openapi: '3.0.0',
-      info: new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }),
+      info: new OasInfo({ ...fillers.OasInfo, title: 'Test API', version: '1.0.0' }),
       operations: []
     })
     const settings = { skip: [] }
@@ -421,7 +422,7 @@ Deno.test('GenerateContext - Integration', async t => {
   await t.step('should handle empty operations array in document', () => {
     const oasDocument = new OasDocument({
       openapi: '3.0.0',
-      info: new OasInfo({ ...OasInfo.filler, title: 'Empty API', version: '1.0.0' }),
+      info: new OasInfo({ ...fillers.OasInfo, title: 'Empty API', version: '1.0.0' }),
       operations: []
     })
 

@@ -10,6 +10,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toPathItemV3 - basic path item', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -20,7 +21,7 @@ Deno.test('toPathItemV3 - basic path item', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasPathItem, new OasPathItem(OasPathItem.filler))
+  assertEquals(oasPathItem, new OasPathItem(fillers.OasPathItem))
   assertEquals(brokenParameters, [])
 })
 

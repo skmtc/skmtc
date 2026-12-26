@@ -36,6 +36,7 @@ import type { Lang } from '@/dsl/Lang.ts'
 import type { RefName } from '@/types/RefName.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // An unconfigured named logger has no handlers, so it is silent.
 const mockLogger: log.Logger = log.getLogger('enrichment-schema-test-silent')
@@ -144,12 +145,12 @@ const buildContext = (toGeneratorConfigMap: ToConfigMap, settings: ClientSetting
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations: [
-          new OasOperation({ ...OasOperation.filler, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+          new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
         ],
         components: new OasComponents({
-          schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString(OasString.filler)]))
+          schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString(fillers.OasString)]))
         })
       })
     },

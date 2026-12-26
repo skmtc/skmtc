@@ -6,6 +6,7 @@ import { OasExample } from '@/oas/example/Example.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toParameterListV3 - basic path parameter', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -290,7 +291,7 @@ Deno.test('toParameterListV3 - threads the singular example through, keyed _defa
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.examples, { _default: new OasExample({ ...OasExample.filler, value: 25 }) })
+  assertEquals(parameter.examples, { _default: new OasExample({ ...fillers.OasExample, value: 25 }) })
 })
 
 Deno.test('toParameterListV3 - threads named examples through under their own keys', () => {
@@ -311,7 +312,7 @@ Deno.test('toParameterListV3 - threads named examples through under their own ke
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
   assertEquals(parameter.examples, {
-    byName: new OasExample({ ...OasExample.filler, summary: new Present('Alphabetical'), value: 'name' })
+    byName: new OasExample({ ...fillers.OasExample, summary: new Present('Alphabetical'), value: 'name' })
   })
 })
 

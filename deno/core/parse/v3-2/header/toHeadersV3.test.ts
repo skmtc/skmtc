@@ -6,6 +6,7 @@ import { OasHeader } from '@/oas/header/Header.ts'
 import { OasExample } from '@/oas/example/Example.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { fillers } from '@/testing/mod.ts'
 Deno.test('toHeadersV3 - undefined headers', () => {
   const stackTrail = new StackTrail(['TEST'])
   const result = toHeadersV3({
@@ -22,8 +23,8 @@ Deno.test('toHeadersV3 - undefined headers', () => {
 
   assertEquals(result, {
     'x-test': new OasHeader({
-      ...OasHeader.filler,
-      schema: new OasString(OasString.filler)
+      ...fillers.OasHeader,
+      schema: new OasString(fillers.OasString)
     })
   })
 })
@@ -38,5 +39,5 @@ Deno.test('toHeadersV3 - threads the singular example through, keyed _default', 
 
   const header = result?.['X-Total-Count']
   assert(header instanceof OasHeader)
-  assertEquals(header.examples, { _default: new OasExample({ ...OasExample.filler, value: 42 }) })
+  assertEquals(header.examples, { _default: new OasExample({ ...fillers.OasExample, value: 42 }) })
 })

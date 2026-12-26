@@ -30,6 +30,7 @@ import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -55,9 +56,9 @@ const METHOD = 'post' as const
 const makeDoc = () =>
   new OasDocument({
     openapi: '3.1.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
-    webhooks: [new OasWebhook({ ...OasWebhook.filler, name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
+    webhooks: [new OasWebhook({ ...fillers.OasWebhook, name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
   })
 
 // ============================================================================

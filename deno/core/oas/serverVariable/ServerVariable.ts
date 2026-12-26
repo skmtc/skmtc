@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 
@@ -40,15 +39,6 @@ export type ServerVariableFields = {
  * ```
  */
 export class OasServerVariable {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing,
-    enums: nothing
-  })
-
   /** Type identifier for OAS server variable objects */
   oasType: 'serverVariable' = 'serverVariable'
   /** Human-readable description of the server variable */

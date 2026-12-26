@@ -29,6 +29,7 @@ import { MockDefinition, MockFile, MockImport } from '@/test/MockFile.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
 import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const neutralLang: Lang = {
   createFile: ({ path }) => new MockFile({ path }),
@@ -88,8 +89,8 @@ const operationEntry = toOasOperationEntry({
 })
 const webhookEntry = toWebhookEntry({ id: WEBHOOKS, toEnrichmentSchema: () => schema, transform: () => {} })
 
-const operation = new OasOperation({ ...OasOperation.filler, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
-const webhook = new OasWebhook({ ...OasWebhook.filler, name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
+const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
+const webhook = new OasWebhook({ ...fillers.OasWebhook, name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 const toContext = (

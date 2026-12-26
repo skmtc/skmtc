@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -74,14 +73,6 @@ export type ApiKeySecuritySchemeJson = OpenAPIV3.ApiKeySecurityScheme & { deprec
 export type OpenIdSecuritySchemeJson = OpenAPIV3.OpenIdSecurityScheme & { deprecated?: boolean }
 
 export class OasHttpSecurityScheme {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'securityScheme' = 'securityScheme'
   type: 'http' = 'http'
   description: Maybe<string>
@@ -120,14 +111,6 @@ export class OasHttpSecurityScheme {
 }
 
 export class OasApiKeySecurityScheme {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'securityScheme' = 'securityScheme'
   type: 'apiKey' = 'apiKey'
   description: Maybe<string>
@@ -176,14 +159,6 @@ export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
 }
 
 export class OasOAuth2SecurityScheme {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'securityScheme' = 'securityScheme'
   type: 'oauth2' = 'oauth2'
   description: Maybe<string>
@@ -250,14 +225,6 @@ export class OasOAuth2SecurityScheme {
 }
 
 export class OasOpenIdSecurityScheme {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'securityScheme' = 'securityScheme'
   type: 'openIdConnect' = 'openIdConnect'
   description: Maybe<string>

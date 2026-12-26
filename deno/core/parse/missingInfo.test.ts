@@ -8,6 +8,7 @@ import { toInfoV3 as toInfoV30 } from '@/parse/v3-0/info/toInfoV3.ts'
 import { toInfoV3 as toInfoV31 } from '@/parse/v3-1/info/toInfoV3.ts'
 import { toInfoV3 as toInfoV32 } from '@/parse/v3-2/info/toInfoV3.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // A document whose `info` is missing, `null` or not an object reads as an
 // empty title and version with one MISSING_INFO warning. A `title` or
@@ -73,7 +74,7 @@ for (const { dialect, toInfoV3 } of trees) {
     Deno.test(`${dialect} info ${label} reads as empty title and version with one warning`, () => {
       const { parsed, logged } = parseInfo(info)
 
-      assertEquals(parsed, new OasInfo({ ...OasInfo.filler, title: '', version: '' }))
+      assertEquals(parsed, new OasInfo({ ...fillers.OasInfo, title: '', version: '' }))
       assertEquals(logged, [missingInfo])
     })
   }

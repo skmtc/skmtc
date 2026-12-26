@@ -10,6 +10,7 @@ import {
   OasOpenIdSecurityScheme
 } from '@/oas/securitySchemes/SecurityScheme.ts'
 import { toSecuritySchemesV3 } from '@/parse/v3-2/securitySchemes/toSecuritySchemes.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const parseSecuritySchemes = (securitySchemes: unknown) => {
   const documentObject = toDocumentObject(
@@ -63,15 +64,15 @@ Deno.test('v3-2 security schemes - 3.2 fields are on the IR with no warning', ()
 
   assertEquals(issues, [])
   assertEquals(result, {
-    basic: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic', deprecated: true }),
-    legacyKey: new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header', deprecated: false }),
+    basic: new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'basic', deprecated: true }),
+    legacyKey: new OasApiKeySecurityScheme({ ...fillers.OasApiKeySecurityScheme, name: 'key', in: 'header', deprecated: false }),
     oidc: new OasOpenIdSecurityScheme({
-      ...OasOpenIdSecurityScheme.filler,
+      ...fillers.OasOpenIdSecurityScheme,
       openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
       deprecated: true
     }),
     oauth: new OasOAuth2SecurityScheme({
-      ...OasOAuth2SecurityScheme.filler,
+      ...fillers.OasOAuth2SecurityScheme,
       deprecated: true,
       oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
       flows: {

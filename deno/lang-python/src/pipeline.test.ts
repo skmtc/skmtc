@@ -34,6 +34,7 @@ import { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjection
 import { register } from '@/src/register.ts'
 import { snakeCase } from '@/src/snakeCase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { fillers } from '@skmtc/core/testing'
 
 const ID = '@test/gen-python'
 const MODELS_ID = '@test/gen-python-models'
@@ -63,7 +64,7 @@ const toStack = () => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
@@ -71,7 +72,7 @@ const toContext = (operations: OasOperation[] = []) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

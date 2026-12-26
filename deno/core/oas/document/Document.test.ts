@@ -19,12 +19,13 @@ import { OasHeader } from '@/oas/header/Header.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // Helper to create minimal DocumentFields for testing
 const createMinimalFields = (): DocumentFields => ({
   openapi: '3.0.0',
   info: new OasInfo({
-    ...OasInfo.filler,
+    ...fillers.OasInfo,
     title: 'Test API',
     version: '1.0.0'
   }),
@@ -41,27 +42,27 @@ const createFullFields = (): DocumentFields => ({
   }),
   servers: [
     new OasServer({
-      ...OasServer.filler,
+      ...fillers.OasServer,
       url: 'https://api.example.com'
     })
   ],
   operations: [
     new OasOperation({
-      ...OasOperation.filler,
+      ...fillers.OasOperation,
       path: '/users',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
-      ...OasOperation.filler,
+      ...fillers.OasOperation,
       path: '/users/{id}',
       method: 'get',
       pathItem: undefined,
       responses: {}
     }),
     new OasOperation({
-      ...OasOperation.filler,
+      ...fillers.OasOperation,
       path: '/users',
       method: 'post',
       pathItem: undefined,
@@ -70,20 +71,20 @@ const createFullFields = (): DocumentFields => ({
   ],
   components: new OasComponents({
     schemas: {
-      User: new OasObject({ ...OasObject.filler, title: new Present('User') }),
-      Post: new OasObject({ ...OasObject.filler, title: new Present('Post') })
+      User: new OasObject({ ...fillers.OasObject, title: new Present('User') }),
+      Post: new OasObject({ ...fillers.OasObject, title: new Present('Post') })
     } as Record<RefName, OasObject>
   }),
   tags: [
-    new OasTag({ ...OasTag.filler, name: 'users' }),
-    new OasTag({ ...OasTag.filler, name: 'posts' })
+    new OasTag({ ...fillers.OasTag, name: 'users' }),
+    new OasTag({ ...fillers.OasTag, name: 'posts' })
   ],
   extensionFields: {
     'x-custom': 'value',
     'x-internal': true
   },
   externalDocs: new OasExternalDocs({
-    ...OasExternalDocs.filler,
+    ...fillers.OasExternalDocs,
     url: 'https://docs.example.com'
   })
 })
@@ -405,14 +406,14 @@ Deno.test('OasDocument', async t => {
     // An entry named `User` in every bucket: each trail removes only its own bucket's entry.
     const user = 'User' as RefName
     const toEntries = () => ({
-      schemas: new OasObject({ ...OasObject.filler, title: new Present('User') }),
-      responses: new OasResponse({ ...OasResponse.filler, description: new Present('user response') }),
-      parameters: new OasParameter({ ...OasParameter.filler, name: 'user', location: 'query' }),
-      examples: new OasExample({ ...OasExample.filler, value: 'user' }),
-      requestBodies: new OasRequestBody({ ...OasRequestBody.filler, content: {} }),
+      schemas: new OasObject({ ...fillers.OasObject, title: new Present('User') }),
+      responses: new OasResponse({ ...fillers.OasResponse, description: new Present('user response') }),
+      parameters: new OasParameter({ ...fillers.OasParameter, name: 'user', location: 'query' }),
+      examples: new OasExample({ ...fillers.OasExample, value: 'user' }),
+      requestBodies: new OasRequestBody({ ...fillers.OasRequestBody, content: {} }),
       headers: new OasHeader({ description: new Present('user header') }),
-      securitySchemes: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'bearer' }),
-      links: new OasLink({ ...OasLink.filler, operationId: 'getUser' })
+      securitySchemes: new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'bearer' }),
+      links: new OasLink({ ...fillers.OasLink, operationId: 'getUser' })
     })
     const toDocument = (entries: ReturnType<typeof toEntries>) =>
       new OasDocument({

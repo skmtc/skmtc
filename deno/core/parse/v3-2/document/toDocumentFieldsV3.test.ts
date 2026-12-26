@@ -6,6 +6,7 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
+import { fillers } from '@/testing/mod.ts'
 Deno.test('toDocumentFieldsV3 - basic document fields', () => {
   const documentObject: OpenAPIV3.Document = {
     openapi: '3.0.0',
@@ -20,7 +21,7 @@ Deno.test('toDocumentFieldsV3 - basic document fields', () => {
   })
 
   assertEquals(documentFields.openapi, '3.0.0')
-  assertEquals(documentFields.info, new OasInfo({ ...OasInfo.filler, title: 'Test API', version: '1.0.0' }))
+  assertEquals(documentFields.info, new OasInfo({ ...fillers.OasInfo, title: 'Test API', version: '1.0.0' }))
   assertEquals(documentFields.operations, [])
 })
 

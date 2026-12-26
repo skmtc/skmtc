@@ -24,6 +24,7 @@ import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { ResultType } from '@/types/Results.ts'
 import type { Preview, PreviewModule } from '@/types/Preview.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const GENERATOR = 'gen'
 
@@ -68,15 +69,15 @@ type Kind = {
 
 const oasDocument = new OasDocument({
   openapi: '3.1.0',
-  info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+  info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
   operations: ['first', 'second'].map(
-    name => new OasOperation({ ...OasOperation.filler, path: `/${name}`, method: 'get', pathItem: undefined, responses: {} })
+    name => new OasOperation({ ...fillers.OasOperation, path: `/${name}`, method: 'get', pathItem: undefined, responses: {} })
   ),
   webhooks: ['first', 'second'].map(
-    name => new OasWebhook({ ...OasWebhook.filler, name, method: 'post', pathItem: undefined, responses: {} })
+    name => new OasWebhook({ ...fillers.OasWebhook, name, method: 'post', pathItem: undefined, responses: {} })
   ),
   components: new OasComponents({
-    schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString(OasString.filler)]))
+    schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString(fillers.OasString)]))
   })
 })
 

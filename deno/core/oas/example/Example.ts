@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -39,15 +38,6 @@ export const SINGULAR_EXAMPLE_KEY = '_default'
  * form in `serializedValue`.
  */
 export class OasExample {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    summary: nothing,
-    description: nothing
-  })
-
   /** Static identifier property for OasExample */
   oasType: 'example' = 'example'
   /** @internal */
