@@ -11,8 +11,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * `ClassName.property` for each public class property that `deno doc` gives
  * no type for. Such a property has an inferred type that the reference and
- * the recorded API surface do not show (`static readonly filler =
- * Object.freeze({...})` was one), so a public property must declare its type.
+ * the recorded API surface do not show (the fillers of the 28 document
+ * classes, `static readonly` and `Object.freeze({...})`, were such properties), so a public property must declare its type.
  */
 const toUntypedProperties = (document: unknown): string[] => {
   const found = new Set<string>()
