@@ -114,7 +114,8 @@ export type RunArtifactsArgs = {
   /** Whether the run makes the sidecars and the generation map. The default
    *  is `false`: such a run uses less memory. */
   attribution?: boolean;
-  /** The folder for the run's log file, as for {@link createServer}. */
+  /** The folder for the run's log file, as for {@link createServer}. It must
+   *  exist. */
   logsPath?: string;
   /** Called once with each file when the file is complete: its path, as a
    *  key of `manifest.files`, and its text. The run does not wait for a
@@ -135,8 +136,10 @@ const settingsField = v.object({
  * `manifest.parseIssues`; it does not reject. The host must then drop each
  * file that `onArtifact` got.
  *
- * It rejects with a `TypeError` for `onArtifact` with `attribution: true`,
- * and with a `ValiError` for a `clientSettings` of the wrong shape.
+ * It rejects when the run cannot start: with a `TypeError` for `onArtifact`
+ * with `attribution: true`, with a `ValiError` for a `clientSettings` of the
+ * wrong shape, and with the file error when it cannot open the log file in
+ * `logsPath`.
  */
 // deno-lint-ignore require-await -- `async` makes each throw a rejection.
 export const runArtifacts = async ({

@@ -690,6 +690,21 @@ Deno.test("the src of a sidecar is schemaSrc, else the resolved source URL, else
   }
 });
 
+Deno.test("runArtifacts - rejects when the logsPath folder does not exist", async () => {
+  const folder = await Deno.makeTempDir();
+  await Deno.remove(folder);
+
+  await assertRejects(
+    () =>
+      runArtifacts({
+        toGeneratorConfigMap: toConfigMap({ shapes }),
+        document: JSON.parse(schema),
+        logsPath: folder,
+      }),
+    Deno.errors.NotFound,
+  );
+});
+
 Deno.test("the route and runArtifacts write the run's log file to logsPath", async () => {
   const toGeneratorConfigMap = toConfigMap({ shapes });
   const runs = [

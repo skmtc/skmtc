@@ -369,7 +369,7 @@ From 0.7.0, `@skmtc/server` exports `runArtifacts`. It does the run of
 its own process. The program gives the OpenAPI document as an object, and it
 can get each file when the file is complete.
 
-```ts
+```ts fragment
 import { runArtifacts } from '@skmtc/server'
 
 const files = new Map<string, string>()
@@ -395,7 +395,7 @@ if (manifest.parseIssues.some(({ type }) => type === 'RUN_FAILED')) {
 | `clientSettings` | Optional. The settings, as in the request body. |
 | `schemaSrc` | Optional. The name of the document in each sidecar. The default is `oas`. |
 | `attribution` | Optional. The default is `false`, as for the route. |
-| `logsPath` | Optional. The folder for the log file of the run, as for `createServer`. |
+| `logsPath` | Optional. The folder for the log file of the run, as for `createServer`. If the folder does not exist, the call rejects with the file error. |
 | `onArtifact` | Optional. The run calls it one time with the path and the text of each file. |
 
 The result has the `artifacts`, `manifest` and `logs` of the response. With
