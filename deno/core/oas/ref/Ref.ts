@@ -571,6 +571,25 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   }
 
   /**
+   * Whether this reference points at a component schema that the parser
+   * extracted from an inline position, and not at one that the document's
+   * author named. From core 0.72 the parser makes each inline object, enum,
+   * union and intersection a component schema and puts a reference in its
+   * place, so the two look the same.
+   *
+   * See {@link OasDocument.isExtractedSchema} for each answer. False for a
+   * reference that is not a schema reference (`OasRef<'response'>`), and for
+   * one that names nothing. It does not resolve the reference, so it does
+   * not throw.
+   *
+   * @returns True when the document's `isExtractedSchema` is true for this
+   * schema reference.
+   */
+  isExtracted(): boolean {
+    return this.isSchemaRef() && this.#document.value.isExtractedSchema(this)
+  }
+
+  /**
    * Navigate an {@link SchemaPath} starting from this reference, resolving it
    * to descend through. See {@link traverseSchema}.
    *
