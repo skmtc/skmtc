@@ -90,6 +90,14 @@ it calls `ParseContext.extractSchema`. An inline schema of one of those kinds
 becomes a schema in `components.schemas`, and the position gets a `$ref` to
 it. The request body of `POST /users` becomes `CreateApiUsersBody`.
 
+So a schema that the author named and a schema that the parser named reach a
+generator in the same form. A generator that must tell them apart, such as
+one that writes the fields of an inline request body under the body's
+heading, asks
+[`OasRef.isExtracted()`](../reference/api/oas-ref.md#isextracted-boolean)
+at a schema position. The parser records the key of each schema it
+extracts.
+
 The parser does not change the input document.
 [`extractInlineSchemas`](../reference/api/extract-inline-schemas.md) runs
 the parser and writes the same change into a copy of the document, and as an

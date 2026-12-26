@@ -69,6 +69,16 @@ does not move it. Its key has `merged` before its index:
 `Pet_properties_owner_anyOf_merged_1`. Thus the components are the same
 with and without the step.
 
+A generator asks
+[`OasRef.isExtracted()`](oas-ref.md#isextracted-boolean) whether the parser
+extracted the schema that a reference points at. The answer is about the
+parse of the document as it is given. A document that this step wrote has
+each moved schema in `components.schemas`, as if the author wrote it there,
+so the answer for a moved schema is `false`. The step writes no mark into
+the document. A schema that the step leaves in place, such as a schema of a
+merged `allOf`, is extracted again in each run, and the answer for it is
+`true`.
+
 ## Source
 
 `skmtc/deno/core/extract/extractInlineSchemas.ts`

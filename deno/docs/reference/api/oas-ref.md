@@ -180,6 +180,45 @@ For `A` a `$ref` to `B`, and `B` a `$ref` to `A`, `A.toLoop()` is
 
 **Throws:** what `resolveOnce()` throws at a step of the chain.
 
+### `isExtracted(): boolean`
+
+True when the reference points at a component schema that the parser
+extracted from an inline position. False when it points at a schema that
+the document's author named. The parser makes each inline object, enum,
+union and intersection a component schema, and puts a reference in its
+place (see
+[Inline schemas become components](../../concepts/the-three-phases.md#inline-schemas-become-components)).
+So a generator that writes the fields of an inline request body under the
+body's heading reads `isExtracted()` at the schema position, as it reads
+`isRef()`:
+
+```ts
+const schema = operation.toRequestBody(({ schema }) => schema)
+
+if (schema?.isRef() && schema.isExtracted()) {
+  // The author wrote this schema inline: write its fields here.
+}
+```
+
+The parser records the key of each schema it extracts. The answers:
+
+| The reference names | Answer |
+| --- | --- |
+| A schema that the parser extracted from a request body, a response, a parameter or a header | `true` |
+| A schema that the parser extracted from inside a component (`Pet_properties_owner`) | `true` |
+| An extracted enum, union or intersection, and the extracted items of an array | `true` |
+| A schema that the parser made from others, with no position in the document (a property of a merged `allOf`, a union member merged with the keywords next to the union) | `true` |
+| A component that the document has in `components.schemas` | `false` |
+| A place inside a schema (`#/components/schemas/Pet/properties/owner`) | `false` |
+| Nothing (a `$ref` that `settings.parse.danglingRefs` keeps) | `false` |
+| A component that is not a schema (`OasRef<'response'>`) | `false` |
+
+It does not resolve the reference, so it does not throw. A copy
+(`clone()`) gives the answer of the reference. The answer is about the
+parse of the document as it is given. A document that
+[`extractInlineSchemas`](extract-inline-schemas.md) wrote has the moved
+schemas as components, so the answer for them is `false`.
+
 ### `toJSON(): OpenAPIV3.ReferenceObject`
 
 Serialization for `JSON.stringify`. Returns `{ $ref }`. For a component
