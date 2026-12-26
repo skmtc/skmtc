@@ -112,4 +112,42 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(toMemberRefs(openapi, toSchemas(toProperty), 'U').includes('A'), false)
   })
+
+  Deno.test(`${openapi}: a nested maxLength on array items or additionalProperties still makes a copy`, () => {
+    const toItems = (example?: string) =>
+      example === undefined
+        ? { type: 'array', items: { type: 'string', maxLength: 10 } }
+        : { type: 'array', items: withExample({ type: 'string' }, example) }
+    const toValues = (example?: string) =>
+      example === undefined
+        ? { type: 'object', additionalProperties: { type: 'string', maxLength: 10 } }
+        : { type: 'object', additionalProperties: withExample({ type: 'string' }, example) }
+
+    assertEquals(toMemberRefs(openapi, toSchemas(toItems), 'U').includes('A'), false)
+    assertEquals(toMemberRefs(openapi, toSchemas(toValues), 'U').includes('A'), false)
+  })
+
+  // A property named `example` is a schema, not an example, so it is compared.
+  Deno.test(`${openapi}: a property named example that the union limits still makes a copy`, () => {
+    const schemas = {
+      A: toObject('example', { type: 'string' }),
+      B: toObject('example', { type: 'string' }),
+      U: { ...toObject('example', { type: 'string', maxLength: 10 }), oneOf: [ref('A'), ref('B')] }
+    }
+
+    assertEquals(toMemberRefs(openapi, schemas, 'U').includes('A'), false)
+  })
+
+  // The decision: an example says nothing about which values are valid. The union only annotates `p`, so the
+  // merge gives `p` the example `z`, and the member is still the same schema as `A`. The example `z` is then on no
+  // schema of the union, as in core 0.77.
+  Deno.test(`${openapi}: an example beside the union does not make a copy`, () => {
+    const schemas = {
+      A: toObject('p', { type: 'string', example: 'a' }),
+      B: toObject('p', { type: 'string', example: 'b' }),
+      U: { type: 'object', properties: { p: { example: 'z' } }, oneOf: [ref('A'), ref('B')] }
+    }
+
+    assertEquals(toMemberRefs(openapi, schemas, 'U'), ['A', 'B'])
+  })
 }

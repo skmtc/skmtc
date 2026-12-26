@@ -37,6 +37,9 @@ Deno.test('isSameSchema - examples are left out at each level', () => {
       properties: { owner: { type: 'object', properties: { name: text } } },
       items: text,
       additionalProperties: text,
+      not: text,
+      prefixItems: [text],
+      patternProperties: { '^x-': text },
       oneOf: [text],
       allOf: [{ anyOf: [text] }]
     }
