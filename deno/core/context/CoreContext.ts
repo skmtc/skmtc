@@ -229,7 +229,7 @@ type SetupLoggerArgs = {
  *   silent: false
  * });
  *
- * const result = await context.toArtifacts({
+ * const result = context.toArtifacts({
  *   document: { type: 'oas', value: openApiDoc },
  *   settings: clientSettings,
  *   toGeneratorConfigMap: () => generators,
@@ -443,7 +443,7 @@ export class CoreContext {
    * @param args.toGeneratorConfigMap - Function returning generator configuration
    * @param args.silent - Whether to suppress console output during generation
    * @param args.stackTrail - Stack trail for distributed tracing
-   * @returns Promise resolving to rendered artifacts and metadata
+   * @returns The rendered artifacts and metadata
    *
    * @example Complete pipeline
    * ```typescript
