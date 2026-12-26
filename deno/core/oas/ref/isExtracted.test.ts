@@ -1,7 +1,7 @@
 /**
- * `OasDocument.isExtractedSchema` and `OasRef.isExtracted` tell a schema that
- * the parser extracted from an inline position from one that the document's
- * author named. Each test is one row of the table in skmtc/skmtc#748.
+ * `OasRef.isExtracted` tells a schema that the parser extracted from an
+ * inline position from one that the document's author named. Each test is
+ * one row of the table in skmtc/skmtc#748.
  */
 import { assert, assertEquals } from '@std/assert'
 import * as log from '@std/log'
@@ -12,7 +12,8 @@ import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import { run, toDocument } from '@/test/dumpRun.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
+import { OasRef } from '@/oas/ref/Ref.ts'
+import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
@@ -103,8 +104,12 @@ const toProperty = (document: OasDocument, component: string, name: string): Oas
   return schema.properties[name]
 }
 
+/** The answer for a reference to the component schema `key`, made as the parser makes one. */
 const isExtractedKey = (document: OasDocument, key: string): boolean =>
-  document.isExtractedSchema({ refName: key as RefName, refPath: '#/components/schemas' })
+  new OasRef(
+    { refType: 'schema', $ref: `#/components/schemas/${key}` },
+    toRefParseContextStub({ type: 'oas', value: document })
+  ).isExtracted()
 
 const openapis = ['3.0.3', '3.1.0', '3.2.0']
 
@@ -292,7 +297,7 @@ for (const openapi of openapis) {
           pets.push(pet)
           answers.push([
             ref.refName,
-            context.document.value.isExtractedSchema(ref),
+            isExtractedKey(context.document.value, ref.refName),
             owner?.isRef() === true && owner.isExtracted()
           ])
         }

@@ -12,7 +12,7 @@ import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import { takeUnlistedOperations } from '@/oas/document/documentSource.ts'
-import type { RefParts } from '@/helpers/refFns.ts'
+import { forgetExtractedSchema, recordExtractedSchemas } from '@/oas/document/extractedSchemas.ts'
 
 /**
  * Fields that define the structure of an OpenAPI v3 document.
@@ -195,14 +195,6 @@ export class OasDocument {
   #refTargets: Map<string, ComponentsEntry> = new Map()
 
   /**
-   * The key of each component schema that the parser extracted from an
-   * inline position ({@link addSchemas}). A key, not a schema: a run that
-   * gives files early lets a component schema go and builds it again when a
-   * generator reads it, and the key stays.
-   */
-  #extractedSchemaKeys: Set<string> = new Set()
-
-  /**
    * Creates a new OasDocument instance.
    *
    * The document is typically created with undefined fields and populated
@@ -308,7 +300,7 @@ export class OasDocument {
         }
 
         if (second === 'schemas') {
-          this.#extractedSchemaKeys.delete(third)
+          forgetExtractedSchema(this, third)
         }
 
         return this.#fields?.components.removeEntry(second, third as RefName)
@@ -346,8 +338,8 @@ export class OasDocument {
   /**
    * Adds the component schemas that the parser extracted from inline
    * positions, after the ones the document has. A document with no
-   * components gets them. {@link isExtractedSchema} is true for each key of
-   * `schemas`, until {@link removeItem} removes the schema.
+   * components gets them. `OasRef.isExtracted()` is true for a reference to
+   * each of them, until {@link removeItem} removes the schema.
    */
   addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
     if (!this.#fields) {
@@ -358,28 +350,7 @@ export class OasDocument {
 
     components.addSchemas(schemas)
     this.#fields.components = components
-    Object.keys(schemas).forEach(key => this.#extractedSchemaKeys.add(key))
-  }
-
-  /**
-   * True when `ref` names a component schema that the parser extracted from
-   * an inline position in this parse: a request body, a response, a
-   * parameter or a header, a schema inside a component
-   * (`Pet_properties_owner`), an enum, a union, an intersection, or a schema
-   * that the parser made from others (a property of a merged `allOf`).
-   *
-   * False for each other ref: a component that the document has in
-   * `components.schemas`, a place inside a schema
-   * (`#/components/schemas/Pet/properties/owner`), a name that the document
-   * does not have, and a schema that the parser removed. A document that
-   * `extractInlineSchemas` wrote has the moved schemas as components, so the
-   * answer for them is false.
-   *
-   * A model generator holds a `RefParts`. At a schema position, read
-   * `OasRef.isExtracted()`.
-   */
-  isExtractedSchema({ refName, refPath }: RefParts): boolean {
-    return refPath === '#/components/schemas' && this.#extractedSchemaKeys.has(refName)
+    recordExtractedSchemas(this, Object.keys(schemas))
   }
 
   /** OpenAPI specification version */
