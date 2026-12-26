@@ -1,4 +1,11 @@
-import { assertEquals, assertExists, assertStringIncludes } from "@std/assert";
+import {
+  assertEquals,
+  assertExists,
+  assertNotStrictEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
+import * as v from "valibot";
 import {
   CodeFileBase,
   DefinitionBase,
@@ -9,21 +16,28 @@ import {
   SnippetBase,
   toModelEntry,
   toModelProjectionBase,
+  toOasOperationEntry,
+  toOasOperationProjectionBase,
   toSchemaComponentRef,
 } from "@skmtc/core";
 import type {
+  ClientSettings,
   Enrichments,
   GeneratedValue,
   GeneratorsMapContainer,
   Lang,
+  ParseIssue,
   RefName,
   TransformModelArgs,
+  TransformOasOperationArgs,
 } from "@skmtc/core";
-import { createServer } from "./createServer.ts";
+import { createServer, runArtifacts } from "./createServer.ts";
+import type { RunArtifactsArgs } from "./createServer.ts";
 
 /**
- * `POST /artifacts` with and without attribution, on generators that write
- * real files. Neutral doubles: the server depends on no language package.
+ * `POST /artifacts` and `runArtifacts` with and without attribution, on
+ * generators that write real files. Neutral doubles: the server depends on
+ * no language package.
  */
 
 class PlainImport extends ImportBase {
@@ -140,12 +154,13 @@ const schema = JSON.stringify({
   },
 });
 
+const toConfigMap = (generators: GeneratorsMapContainer<Enrichments>) =>
+  (() => generators) as <
+    EnrichmentType = undefined,
+  >() => GeneratorsMapContainer<EnrichmentType>;
+
 const toApp = (generators: GeneratorsMapContainer<Enrichments>) =>
-  createServer({
-    toGeneratorConfigMap: (() => generators) as <
-      EnrichmentType = undefined,
-    >() => GeneratorsMapContainer<EnrichmentType>,
-  });
+  createServer({ toGeneratorConfigMap: toConfigMap(generators) });
 
 const post = (
   app: ReturnType<typeof createServer>,
@@ -330,5 +345,401 @@ Deno.test("POST /subjects and /enrichment-defaults ignore attribution, as any un
 
     assertEquals(await unknownKey.json(), expected, path);
     assertEquals(await attribution.json(), expected, path);
+  }
+});
+
+const KindBase = toModelProjectionBase<Enrichments>(PlainSnippet, {
+  id: "kinds",
+  toIdentifierName: ({ ref }) => `${ref.refName}Kind`,
+  toIdentifierType: () => ({ type: "entity" }),
+  toExportPath: ({ ref }) => `@/kinds/${ref.refName}.txt`,
+});
+
+/** Its text comes from the schema, not from its name only. */
+class Kind extends KindBase {
+  override toString(): string {
+    return this.context.resolveSchemaRefOnce(this.ref).type;
+  }
+}
+
+const kinds = toModelEntry<Enrichments>({
+  id: "kinds",
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
+  projections: [Kind],
+  transform({ context, ref }: TransformModelArgs): void {
+    context.insertModel(Kind, ref);
+  },
+});
+
+const CallBase = toOasOperationProjectionBase<Enrichments>(PlainSnippet, {
+  id: "calls",
+  toIdentifierName: ({ operation }) => `${operation.method}Call`,
+  toIdentifierType: () => ({ type: "entity" }),
+  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`,
+});
+
+/** Its text comes from the path item, not from its path only. */
+class Call extends CallBase {
+  override toString(): string {
+    return this.operation.parameters
+      .map((parameter) => parameter.resolve().name)
+      .join(", ");
+  }
+}
+
+const calls = toOasOperationEntry<Enrichments>({
+  id: "calls",
+  toEnrichmentSchema: () => emptyEnrichmentSchema,
+  projections: [Call],
+  transform({ context, operation }: TransformOasOperationArgs): void {
+    context.insertOperation({ projection: Call, operation });
+  },
+});
+
+const toGetOperation = (parameter: string) => ({
+  get: {
+    parameters: [{ name: parameter, in: "query", schema: { type: "string" } }],
+    responses: { 200: { description: "OK" } },
+  },
+});
+
+/** Two paths and three schemas. `Bad` has a parse issue. */
+const shopDocument = {
+  openapi: "3.0.0",
+  info: { title: "Shop", version: "1.0.0" },
+  paths: { "/cakes": toGetOperation("size"), "/shops": toGetOperation("city") },
+  components: {
+    schemas: {
+      Tag: { type: "string" },
+      Zed: { type: "integer" },
+      Bad: { type: "string", minLength: "oops" },
+    },
+  },
+};
+
+const shopConfigMap = toConfigMap({ shapes, kinds, calls });
+
+const shopFiles = {
+  "calls/cakes.generated.txt": "getCall = size",
+  "calls/shops.generated.txt": "getCall = city",
+  "kinds/Tag.generated.txt": "TagKind = string",
+  "kinds/Zed.generated.txt": "ZedKind = integer",
+  "shapes/Tag.generated.txt": "TagShape = shape of Tag",
+  "shapes/Zed.generated.txt": "ZedShape = shape of Zed",
+};
+
+/** The parse issues of a run, without its trace ids and without a stack. */
+const toIssues = (
+  { manifest: { parseIssues } }: { manifest: { parseIssues: ParseIssue[] } },
+) =>
+  parseIssues.map(({ level, type, location, message }) => ({
+    level,
+    type,
+    location: location.replace(/^trace-\d+:span-\d+:/, ""),
+    message,
+  }));
+
+const shopIssues = [{
+  level: "error",
+  type: "INVALID_SCHEMA",
+  location: "parse:components:schemas:Bad",
+  message: 'Invalid type: Expected number but received "oops"',
+}];
+
+Deno.test("runArtifacts - gives what POST /artifacts gives, with and without attribution", async () => {
+  const clientSettings: ClientSettings = { basePath: "./src", generatedSuffix: "out" };
+  const app = createServer({ toGeneratorConfigMap: shopConfigMap });
+
+  for (const attribution of [undefined, false, true]) {
+    const label = `attribution: ${attribution}`;
+    const response = await post(app, "/artifacts", {
+      schema: JSON.stringify(shopDocument),
+      clientSettings,
+      attribution,
+    });
+    assertEquals(response.status, 200, label);
+
+    const body = await response.json();
+    // As the route's JSON, so that a key with no value is not a difference.
+    const result = JSON.parse(JSON.stringify(
+      await runArtifacts({
+        toGeneratorConfigMap: shopConfigMap,
+        document: shopDocument,
+        clientSettings,
+        attribution,
+      }),
+    ));
+
+    assertEquals(result.artifacts, body.artifacts, label);
+    assertEquals(result.manifest.files, body.manifest.files, label);
+    assertEquals(toIssues(result), toIssues(body), label);
+    assertEquals(result.sidecars, body.sidecars, label);
+    assertEquals(result.generationMap, body.generationMap, label);
+    assertEquals(Object.keys(result), Object.keys(body), label);
+
+    // Equal empty results would pass the checks above. The paths show that
+    // both settings had an effect.
+    assertEquals(
+      Object.keys(result.artifacts).sort(),
+      Object.keys(shopFiles).sort()
+        .map((path) => `src/${path.replace(".generated.", ".out.")}`),
+      label,
+    );
+    assertEquals(toIssues(result), shopIssues, label);
+    assertEquals("generationMap" in result, attribution === true, label);
+  }
+});
+
+/** `entries`, read through: each read of an entry gives a new object. */
+const toFreshEntries = (entries: Record<string, unknown>) =>
+  new Proxy(entries, {
+    get: (target, key) => {
+      const value: unknown = Reflect.get(target, key);
+
+      return typeof key === "string" && Object.hasOwn(target, key)
+        ? structuredClone(value)
+        : value;
+    },
+  });
+
+Deno.test("runArtifacts - a document that gives a new object on each read gives the same files", async () => {
+  const paths = toFreshEntries(shopDocument.paths);
+  const schemas = toFreshEntries(shopDocument.components.schemas);
+
+  assertNotStrictEquals(paths["/cakes"], paths["/cakes"]);
+  assertNotStrictEquals(schemas.Tag, schemas.Tag);
+
+  for (const attribution of [false, true]) {
+    const label = `attribution: ${attribution}`;
+    const plain = await runArtifacts({
+      toGeneratorConfigMap: shopConfigMap,
+      document: shopDocument,
+      attribution,
+    });
+    const fresh = await runArtifacts({
+      toGeneratorConfigMap: shopConfigMap,
+      document: { ...shopDocument, paths, components: { schemas } },
+      attribution,
+    });
+
+    assertEquals(plain.artifacts, shopFiles, label);
+    assertEquals(fresh.artifacts, shopFiles, label);
+    assertEquals(fresh.manifest.files, plain.manifest.files, label);
+    assertEquals(toIssues(fresh), toIssues(plain), label);
+  }
+});
+
+Deno.test("runArtifacts - onArtifact gets each file of manifest.files once, and artifacts is empty", async () => {
+  const given: [string, string][] = [];
+
+  const { artifacts, manifest } = await runArtifacts({
+    toGeneratorConfigMap: shopConfigMap,
+    document: shopDocument,
+    onArtifact: (path, content) => {
+      given.push([path, content]);
+    },
+  });
+
+  assertEquals(artifacts, {});
+  assertEquals(
+    given.map(([path]) => path).sort(),
+    Object.keys(manifest.files).sort(),
+  );
+  assertEquals(Object.fromEntries(given), shopFiles);
+});
+
+Deno.test("runArtifacts - rejects onArtifact with attribution: true, before the run", async () => {
+  const given: string[] = [];
+
+  await assertRejects(
+    () =>
+      runArtifacts({
+        toGeneratorConfigMap: () => {
+          throw new Error("the run started");
+        },
+        document: shopDocument,
+        attribution: true,
+        onArtifact: (path) => {
+          given.push(path);
+        },
+      }),
+    TypeError,
+    "cannot be used together",
+  );
+  assertEquals(given, []);
+});
+
+Deno.test("runArtifacts - a run that fails after it gave a file has no files and a RUN_FAILED issue", async () => {
+  const given: string[] = [];
+  const args = {
+    toGeneratorConfigMap: toConfigMap({ shapes, unlisted }),
+    document: JSON.parse(schema),
+  };
+
+  const withCallback = await runArtifacts({
+    ...args,
+    onArtifact: (path) => {
+      given.push(path);
+    },
+  });
+  const collected = await runArtifacts(args);
+
+  // The run gave a file, so the host has one to drop.
+  assertEquals(given, ["shapes/Tag.generated.txt"]);
+
+  for (const result of [withCallback, collected]) {
+    assertEquals(result.artifacts, {});
+    assertEquals(result.manifest.files, {});
+    assertEquals(toRunFailed(result).length, 1);
+  }
+});
+
+Deno.test("runArtifacts - an error that onArtifact throws fails the run", async () => {
+  const result = await runArtifacts({
+    toGeneratorConfigMap: shopConfigMap,
+    document: shopDocument,
+    onArtifact: () => {
+      throw new Error("disk full");
+    },
+  });
+  const [failure] = toRunFailed(result);
+
+  assertExists(failure);
+  assertStringIncludes(failure.message, "disk full");
+  assertEquals(result.artifacts, {});
+});
+
+Deno.test("runArtifacts - an async onArtifact does not type-check", () => {
+  const accepted: RunArtifactsArgs["onArtifact"] = (path) => {
+    path.trim();
+  };
+  // @ts-expect-error the run does not wait for a promise or handle its error
+  const refused: RunArtifactsArgs["onArtifact"] = async (path) => {
+    await Promise.resolve(path);
+  };
+
+  assertExists(accepted);
+  assertExists(refused);
+});
+
+Deno.test("runArtifacts - text and Swagger 2.0 fail the run", async () => {
+  for (const document of [schema, { ...shopDocument, openapi: undefined, swagger: "2.0" }]) {
+    const result = await runArtifacts({
+      toGeneratorConfigMap: shopConfigMap,
+      document,
+    });
+
+    assertEquals(toRunFailed(result).length, 1);
+    assertEquals(result.artifacts, {});
+  }
+});
+
+Deno.test("runArtifacts - rejects a clientSettings of the wrong shape with the issues of the route's 400", async () => {
+  for (const text of ['{"skip":"all"}', '{"basePath":"/absolute"}']) {
+    const clientSettings: ClientSettings = JSON.parse(text);
+    const response = await post(toApp({ shapes }), "/artifacts", {
+      clientSettings,
+    });
+    assertEquals(response.status, 400, text);
+
+    const error = await assertRejects(
+      () =>
+        runArtifacts({
+          toGeneratorConfigMap: toConfigMap({ shapes }),
+          document: JSON.parse(schema),
+          clientSettings,
+        }),
+      v.ValiError,
+    );
+    const { issues } = await response.json();
+
+    assertEquals(
+      error.issues.map((issue) => ({
+        path: v.getDotPath(issue),
+        message: issue.message,
+      })),
+      issues,
+      text,
+    );
+  }
+});
+
+Deno.test("the src of a sidecar is schemaSrc, else the resolved source URL, else oas", async () => {
+  const app = toApp({ shapes });
+  const toSources = (
+    { sidecars = {} }: { sidecars?: Record<string, { src: string }> },
+  ) => [...new Set(Object.values(sidecars).map(({ src }) => src))];
+  const run = (schemaSrc?: string) =>
+    runArtifacts({
+      toGeneratorConfigMap: toConfigMap({ shapes }),
+      document: JSON.parse(schema),
+      attribution: true,
+      schemaSrc,
+    });
+  const request = async (fields: Record<string, unknown>) =>
+    await (await post(app, "/artifacts", { attribution: true, ...fields }))
+      .json();
+
+  assertEquals(toSources(await run()), ["oas"]);
+  assertEquals(toSources(await run("shop.json")), ["shop.json"]);
+  assertEquals(toSources(await request({})), ["oas"]);
+  assertEquals(toSources(await request({ schemaSrc: "shop.json" })), [
+    "shop.json",
+  ]);
+
+  const source = "https://example.com/openapi.json";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => Promise.resolve(new Response(schema));
+
+  try {
+    const fetched = { schema: undefined, source };
+
+    assertEquals(toSources(await request(fetched)), [source]);
+    assertEquals(
+      toSources(await request({ ...fetched, schemaSrc: "shop.json" })),
+      ["shop.json"],
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("runArtifacts - rejects when the logsPath folder does not exist", async () => {
+  const folder = await Deno.makeTempDir();
+  await Deno.remove(folder);
+
+  await assertRejects(
+    () =>
+      runArtifacts({
+        toGeneratorConfigMap: toConfigMap({ shapes }),
+        document: JSON.parse(schema),
+        logsPath: folder,
+      }),
+    Deno.errors.NotFound,
+  );
+});
+
+Deno.test("the route and runArtifacts write the run's log file to logsPath", async () => {
+  const toGeneratorConfigMap = toConfigMap({ shapes });
+  const runs = [
+    (logsPath: string) =>
+      post(createServer({ toGeneratorConfigMap, logsPath }), "/artifacts", {}),
+    (logsPath: string) =>
+      runArtifacts({
+        toGeneratorConfigMap,
+        document: JSON.parse(schema),
+        logsPath,
+      }),
+  ];
+
+  for (const run of runs) {
+    const logsPath = await Deno.makeTempDir();
+
+    try {
+      await run(logsPath);
+      assertEquals([...Deno.readDirSync(logsPath)].length, 1);
+    } finally {
+      await Deno.remove(logsPath, { recursive: true });
+    }
   }
 });

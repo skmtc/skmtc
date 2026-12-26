@@ -362,6 +362,64 @@ With attribution, the response also has the attribution `sidecars` and the
   `manifest.parseIssues`, and `artifacts` is `{}`. Send `attribution: true`
   to such a stack until its generators list their projections.
 
+## Run a stack in your own process
+
+From 0.7.0, `@skmtc/server` exports `runArtifacts`. It does the run of
+`POST /artifacts` without HTTP. Use it when your program loads the stack in
+its own process. The program gives the OpenAPI document as an object, and it
+can get each file when the file is complete.
+
+```ts fragment
+import { runArtifacts } from '@skmtc/server'
+
+const files = new Map<string, string>()
+
+const { manifest } = await runArtifacts({
+  toGeneratorConfigMap,
+  document,
+  clientSettings: { basePath: './src' },
+  onArtifact: (path, content) => {
+    files.set(path, content)
+  }
+})
+
+if (manifest.parseIssues.some(({ type }) => type === 'RUN_FAILED')) {
+  files.clear()
+}
+```
+
+| Argument | Purpose |
+| --- | --- |
+| `toGeneratorConfigMap` | Returns the generators by id, as for `createServer`. |
+| `document` | An OpenAPI 3.0, 3.1 or 3.2 document as an object. `paths` and each kind of `components` can be objects that build an entry when it is read. |
+| `clientSettings` | Optional. The settings, as in the request body. |
+| `schemaSrc` | Optional. The name of the document in each sidecar. The default is `oas`. |
+| `attribution` | Optional. The default is `false`, as for the route. |
+| `logsPath` | Optional. The folder for the log file of the run, as for `createServer`. If the folder does not exist, the call rejects with the file error. |
+| `onArtifact` | Optional. The run calls it one time with the path and the text of each file. |
+
+The result has the `artifacts`, `manifest` and `logs` of the response. With
+`attribution: true`, it also has `sidecars` and `generationMap`.
+
+- **Drop the files of a run that fails.** A run can fail after it gave files
+  to `onArtifact`. The result then has a `RUN_FAILED` issue in
+  `manifest.parseIssues`, and `artifacts` is `{}`. Those files are not a
+  complete result, so your program must delete them.
+- With `onArtifact`, `artifacts` is `{}`. `manifest.files` has the path of
+  each file.
+- The run is synchronous. It does not wait for a promise, so the type of
+  `onArtifact` does not accept an `async` function. If `onArtifact` throws an
+  error, the run fails.
+- To write files from `onArtifact`, start each write and keep its promise in
+  a list. Immediately after the call, await `Promise.allSettled` with the
+  list, and handle each write that failed.
+- Do not give `onArtifact` with `attribution: true`. The call then rejects
+  with a `TypeError`.
+- If `clientSettings` has the wrong shape, the call rejects with a
+  `ValiError`. It has the same issues as the `400` response of the route.
+- Text and Swagger 2.0 documents fail the run. Send those to
+  `POST /artifacts`, which reads and converts them.
+
 ## What gets uploaded
 
 Walks `<project>/` and uploads every file except:
