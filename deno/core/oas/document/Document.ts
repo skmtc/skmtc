@@ -12,6 +12,7 @@ import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import { takeUnlistedOperations } from '@/oas/document/documentSource.ts'
+import { forgetExtractedSchema, recordExtractedSchemas } from '@/oas/document/extractedSchemas.ts'
 
 /**
  * Fields that define the structure of an OpenAPI v3 document.
@@ -298,6 +299,10 @@ export class OasDocument {
           throw new Error(`RefName cannot be a number: ${third}`)
         }
 
+        if (second === 'schemas') {
+          forgetExtractedSchema(this, third)
+        }
+
         return this.#fields?.components.removeEntry(second, third as RefName)
       }
 
@@ -331,8 +336,10 @@ export class OasDocument {
   }
 
   /**
-   * Adds the component schemas `schemas`, after the ones the document has.
-   * A document with no components gets them.
+   * Adds the component schemas that the parser extracted from inline
+   * positions, after the ones the document has. A document with no
+   * components gets them. `OasRef.isExtracted()` is true for a reference to
+   * each of them, until {@link removeItem} removes the schema.
    */
   addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
     if (!this.#fields) {
@@ -343,6 +350,7 @@ export class OasDocument {
 
     components.addSchemas(schemas)
     this.#fields.components = components
+    recordExtractedSchemas(this, Object.keys(schemas))
   }
 
   /** OpenAPI specification version */
