@@ -503,6 +503,11 @@ and no `attribution`. It collects the files itself, because core then
 returns `artifacts: {}`. If the manifest has a `RUN_FAILED` issue, it
 drops the files. A host that uses `onArtifact` must do the same.
 
+From 0.7.0, the package also exports `runArtifacts`: the run of
+`POST /artifacts` without HTTP, for a host in the same process. The host
+gives the document as an object and can pass its own `onArtifact`. See
+[`deploy.md`](../../reference/cli/deploy.md#run-a-stack-in-your-own-process).
+
 ### Where the engine stops — build these at the platform layer
 
 The engine deliberately does **schema in → artifacts out** and

@@ -7,7 +7,11 @@ import {
   toSupportedSubjects,
   validateConfig,
 } from "@skmtc/core";
-import type { GeneratorsMapContainer, SkmtcDocumentInput } from "@skmtc/core";
+import type {
+  ClientSettings,
+  GeneratorsMapContainer,
+  SkmtcDocumentInput,
+} from "@skmtc/core";
 import type { ManifestContent } from "@skmtc/core/Manifest";
 import type { LogLine } from "@skmtc/core/LogLine";
 import type { GenerationMapEntry, Sidecar } from "@skmtc/core/Anchors";
@@ -44,7 +48,10 @@ const readJsonBody = async (c: Context): Promise<unknown> => {
   }
 };
 
-type GenerateResult = {
+/** The result of {@link runArtifacts}. */
+export type GenerateResult = {
+  /** The text of each file by its path. Empty when the run failed, or when
+   *  `onArtifact` got the files. */
   artifacts: Record<string, string>;
   manifest: ManifestContent;
   /** The run's structured log lines at `INFO` and above. They include the
@@ -89,39 +96,86 @@ const toDocumentInput = async (
   }
 };
 
-type DispatchArgs = {
-  resolved: ResolvedSchemaInput;
-  schemaSrc: string | undefined;
-  clientSettings: v.InferOutput<typeof postArtifactsBody>["clientSettings"];
+/** The arguments of {@link runArtifacts}. */
+export type RunArtifactsArgs = {
+  /** The generators of the run by id, as for {@link createServer}. */
   toGeneratorConfigMap: <EnrichmentType = undefined>() =>
     GeneratorsMapContainer<EnrichmentType>;
-  logsPath: string | undefined;
-  /** Whether the run makes the sidecars and the generation map. */
-  attribution: boolean;
+  /** An OpenAPI 3.0, 3.1 or 3.2 document as an object. It is read through
+   *  property reads, so `paths` and each kind of `components` can build an
+   *  entry when it is read. Text and Swagger 2.0 fail the run: use
+   *  `POST /artifacts` for those. */
+  document: unknown;
+  /** The settings of the run, checked as the route's field. */
+  clientSettings?: ClientSettings;
+  /** The name of the document in the `src` field of each sidecar. The
+   *  default is `oas`. It has no effect without `attribution`. */
+  schemaSrc?: string;
+  /** Whether the run makes the sidecars and the generation map. The default
+   *  is `false`: such a run uses less memory. */
+  attribution?: boolean;
+  /** The folder for the run's log file, as for {@link createServer}. */
+  logsPath?: string;
+  /** Called once with each file when the file is complete: its path, as a
+   *  key of `manifest.files`, and its text. The run does not wait for a
+   *  promise it returns, and an error it throws fails the run. It cannot be
+   *  used with `attribution: true`. */
+  onArtifact?: (path: string, content: string) => void;
 };
 
-/** Routes a resolved schema input to the core `toArtifacts` entry point. */
-const dispatchArtifacts = async ({
-  resolved,
-  schemaSrc,
-  clientSettings,
+/** The route's `clientSettings` field, so that an issue has the same path. */
+const settingsField = v.object({
+  clientSettings: postArtifactsBody.entries.clientSettings,
+});
+
+/**
+ * Runs `POST /artifacts` without HTTP, for a host in the same process.
+ *
+ * A run that fails gives `artifacts: {}` and a `RUN_FAILED` issue in
+ * `manifest.parseIssues`; it does not reject. The host must then drop each
+ * file that `onArtifact` got.
+ *
+ * It rejects with a `TypeError` for `onArtifact` with `attribution: true`,
+ * and with a `ValiError` for a `clientSettings` of the wrong shape.
+ */
+// deno-lint-ignore require-await -- `async` makes each throw a rejection.
+export const runArtifacts = async ({
   toGeneratorConfigMap,
+  document,
+  clientSettings,
+  schemaSrc,
+  attribution = false,
   logsPath,
-  attribution,
-}: DispatchArgs): Promise<GenerateResult> => {
+  onArtifact,
+}: RunArtifactsArgs): Promise<GenerateResult> => {
+  if (attribution && onArtifact !== undefined) {
+    throw new TypeError(
+      "`onArtifact` and `attribution: true` cannot be used together: a run " +
+        "with attribution gives every file at the end.",
+    );
+  }
+
+  const { clientSettings: settings } = v.parse(settingsField, {
+    clientSettings,
+  });
+
   const startAt = Date.now();
   const traceId = `trace-${startAt}`;
   const spanId = `span-${startAt}`;
   const stackTrail = new StackTrail([traceId, spanId]);
 
-  const document = await toDocumentInput(resolved);
+  const input: SkmtcDocumentInput = {
+    type: "oas",
+    // Core checks the value: one that it cannot read fails the run.
+    value: document as SkmtcDocumentInput["value"],
+  };
 
   const runArgs: Parameters<typeof toArtifacts>[0] = {
     traceId,
     spanId,
     startAt,
-    document,
-    settings: clientSettings,
+    document: input,
+    settings,
     toGeneratorConfigMap,
     stackTrail,
     logsPath,
@@ -133,13 +187,14 @@ const dispatchArtifacts = async ({
   // A run with a post-pass gives every file at the end. Only a run without
   // one lets each file's objects go when the file is complete.
   if (!attribution) {
-    const given: Record<string, string> = {};
+    // Stays empty when the host takes the files itself.
+    const collected: Record<string, string> = {};
 
     const { manifest, logs } = toArtifacts({
       ...runArgs,
-      onArtifact: (path, content) => {
-        given[path] = content;
-      },
+      onArtifact: onArtifact ?? ((path, content) => {
+        collected[path] = content;
+      }),
     });
 
     const failed = manifest.parseIssues.some(({ type }) =>
@@ -147,7 +202,7 @@ const dispatchArtifacts = async ({
     );
 
     // A failed run has no files: drop those it gave before it failed.
-    return { artifacts: failed ? {} : given, manifest, logs };
+    return { artifacts: failed ? {} : collected, manifest, logs };
   }
 
   // The post-pass runs without a parser (native parsers don't bundle
@@ -159,8 +214,7 @@ const dispatchArtifacts = async ({
     ...runArgs,
     attribution: {
       postPass: {
-        schemaSrc: schemaSrc ?? resolved.source?.resolvedUrl ??
-          resolved.protocol,
+        schemaSrc: schemaSrc ?? input.type,
       },
     },
   });
@@ -271,15 +325,15 @@ export const createServer = (
     const body = v.parse(postArtifactsBody, await readJsonBody(c));
     const resolved = await resolveSchemaInput(body);
 
-    const result = await dispatchArtifacts({
-      resolved,
-      schemaSrc: body.schemaSrc,
-      clientSettings: body.clientSettings,
+    const { value: document } = await toDocumentInput(resolved);
+
+    const result = await runArtifacts({
       toGeneratorConfigMap,
+      document,
+      clientSettings: body.clientSettings,
+      schemaSrc: body.schemaSrc ?? resolved.source?.resolvedUrl,
+      attribution: body.attribution,
       logsPath,
-      // Off unless the request asks for it: a run without the post-pass
-      // lets each file's objects go when the file is complete.
-      attribution: body.attribution ?? false,
     });
 
     return c.json({
