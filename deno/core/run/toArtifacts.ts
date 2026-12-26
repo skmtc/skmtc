@@ -86,6 +86,9 @@ export type TransformArgs = {
    *
    * A run that fails has no files. What it gave before it failed, the host
    * must drop. After the first subject that fails it gives no more.
+   *
+   * The run does not wait for a promise that it returns. A host that writes
+   * each file uses `toArtifactsSteps` instead.
    */
   onArtifact?: (path: string, content: string) => void
 }

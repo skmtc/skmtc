@@ -152,8 +152,15 @@ total elapsed time.
 ### `onArtifact`
 
 Optional. The run calls it with each file when the file is complete: the
-path, which is a key of `artifacts`, and the text. Use it when the host
-writes or sends files while the run goes on, and when memory is the limit.
+path, which is a key of `artifacts`, and the text. Use it when the host can
+use each file immediately, for example to count or hash it, or to keep it in
+memory.
+
+A host that writes or sends files does not need `onArtifact`. Use
+[`toArtifactsSteps`](#toartifactssteps), which can wait for each write. The
+run does not wait for a promise that `onArtifact` returns, and does not catch
+its rejection. The type of `onArtifact` accepts an `async` function, but do
+not give it one.
 
 With `onArtifact`:
 
@@ -325,6 +332,8 @@ if (manifest.parseIssues.some(({ type }) => type === 'RUN_FAILED')) {
   reads them again. If you change the document between two steps, later files
   have the new content, and no issue tells you.
 - `manifest.endAt` includes the time that your program waited.
+- If the folder of `logsPath` does not exist, the first `next()` throws the
+  file error.
 
 **Drop the files of a run that fails.** A run can fail after it gave files. It
 then gives no more files, and returns a result with a `RUN_FAILED` issue and no
