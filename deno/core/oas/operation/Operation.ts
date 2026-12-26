@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, nothing, type Nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -142,15 +142,7 @@ export class OasOperation extends OasBase {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler: Readonly<
-    Record<
-      | 'summary'
-      | 'description'
-      | 'security'
-      | 'servers',
-      Nothing
-    >
-  > = Object.freeze({
+  static readonly filler = Object.freeze({
     summary: nothing,
     description: nothing,
     security: nothing,

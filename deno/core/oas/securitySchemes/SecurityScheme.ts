@@ -1,4 +1,4 @@
-import { nothing, type Nothing } from '@/dsl/Nothing.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -78,7 +78,7 @@ export class OasHttpSecurityScheme {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler: Readonly<Record<'description', Nothing>> = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -124,7 +124,7 @@ export class OasApiKeySecurityScheme {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler: Readonly<Record<'description', Nothing>> = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -180,7 +180,7 @@ export class OasOAuth2SecurityScheme {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler: Readonly<Record<'description', Nothing>> = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
@@ -254,7 +254,7 @@ export class OasOpenIdSecurityScheme {
    * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
    * spread it first, then give the inputs that you set. The parsers give each input by name.
    */
-  static readonly filler: Readonly<Record<'description', Nothing>> = Object.freeze({
+  static readonly filler = Object.freeze({
     description: nothing
   })
 
