@@ -32,6 +32,7 @@ import type {
   TransformOasOperationArgs,
 } from "@skmtc/core";
 import { createServer, runArtifacts } from "./createServer.ts";
+import type { RunArtifactsArgs } from "./createServer.ts";
 
 /**
  * `POST /artifacts` and `runArtifacts` with and without attribution, on
@@ -606,6 +607,19 @@ Deno.test("runArtifacts - an error that onArtifact throws fails the run", async 
   assertExists(failure);
   assertStringIncludes(failure.message, "disk full");
   assertEquals(result.artifacts, {});
+});
+
+Deno.test("runArtifacts - an async onArtifact does not type-check", () => {
+  const accepted: RunArtifactsArgs["onArtifact"] = (path) => {
+    path.trim();
+  };
+  // @ts-expect-error the run does not wait for a promise or handle its error
+  const refused: RunArtifactsArgs["onArtifact"] = async (path) => {
+    await Promise.resolve(path);
+  };
+
+  assertExists(accepted);
+  assertExists(refused);
 });
 
 Deno.test("runArtifacts - text and Swagger 2.0 fail the run", async () => {

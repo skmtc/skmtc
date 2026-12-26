@@ -118,10 +118,12 @@ export type RunArtifactsArgs = {
    *  exist. */
   logsPath?: string;
   /** Called once with each file when the file is complete: its path, as a
-   *  key of `manifest.files`, and its text. The run does not wait for a
-   *  promise it returns, and an error it throws fails the run. It cannot be
-   *  used with `attribution: true`. */
-  onArtifact?: (path: string, content: string) => void;
+   *  key of `manifest.files`, and its text. An error it throws fails the run.
+   *  It cannot be used with `attribution: true`.
+   *
+   *  It returns `undefined`, not `void`, so that an `async` function does not
+   *  type-check: the run does not wait for a promise or handle its error. */
+  onArtifact?: (path: string, content: string) => undefined;
 };
 
 /** The route's `clientSettings` field, so that an issue has the same path. */
