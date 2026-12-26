@@ -22,7 +22,9 @@ import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { Preview } from '@/types/Preview.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { JsonFile } from '@/dsl/JsonFile.ts'
-import type { FilesRenderResult, ToArtifactsResult } from '@/context/generateTypes.ts'
+import type { ArtifactStep, FilesRenderResult, ToArtifactsResult } from '@/context/generateTypes.ts'
+import { runToEnd } from '@/run/runToEnd.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { bold, gray, red, yellow, blue } from '@std/fmt/colors'
 import type { SkmtcParsedDocument, SkmtcDocumentInput } from '@/types/SkmtcDocument.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
@@ -167,6 +169,29 @@ export type ToArtifactsArgs = {
   onArtifact?: (path: string, content: string) => void
 }
 
+type ToStepsArgs = Omit<ToArtifactsArgs, 'onArtifact'> & {
+  /** Whether the run yields its files. If not, it yields nothing, and `artifacts` of the result has every file. */
+  yieldsFiles: boolean
+}
+
+/** The files a run gave before the render phase: `files` as the result has them, and the bytes of their text. */
+type GivenFiles = {
+  files: FilesRenderResult['files']
+  bytes: number
+}
+
+type ToFileStepArgs = {
+  path: WorkspacePath
+  file: FileBase
+  /** The run that made the file, which names while the file renders. */
+  generateRun: GenerateContext
+  basePath: string | undefined
+  /** The trail of the run. */
+  stackTrail: StackTrail
+  /** The file is added to these when the caller asks for the next step. */
+  given: GivenFiles
+}
+
 type RunPhaseName = 'parse' | 'generate' | 'render'
 
 type ToRunFailedIssueArgs = {
@@ -204,7 +229,7 @@ type SetupLoggerArgs = {
  *   silent: false
  * });
  *
- * const result = await context.toArtifacts({
+ * const result = context.toArtifacts({
  *   document: { type: 'oas', value: openApiDoc },
  *   settings: clientSettings,
  *   toGeneratorConfigMap: () => generators,
@@ -418,7 +443,7 @@ export class CoreContext {
    * @param args.toGeneratorConfigMap - Function returning generator configuration
    * @param args.silent - Whether to suppress console output during generation
    * @param args.stackTrail - Stack trail for distributed tracing
-   * @returns Promise resolving to rendered artifacts and metadata
+   * @returns The rendered artifacts and metadata
    *
    * @example Complete pipeline
    * ```typescript
@@ -463,15 +488,47 @@ export class CoreContext {
    *
    * @throws Will throw an error if any phase of the pipeline fails
    */
-  toArtifacts({
+  toArtifacts({ onArtifact, ...args }: ToArtifactsArgs): ToArtifactsResult {
+    if (onArtifact === undefined) {
+      return runToEnd(this.#toSteps({ ...args, yieldsFiles: false }))
+    }
+
+    return runToEnd(this.#toSteps({ ...args, yieldsFiles: true }), ({ path, content }) =>
+      onArtifact(path, content)
+    )
+  }
+
+  /**
+   * The run of {@link toArtifacts} with `onArtifact`, in steps: it yields
+   * each file when the file is complete, and stops there until the caller
+   * asks for the next step. See `toArtifactsSteps` in `run/`.
+   *
+   * The constructor opens the log file, and the run closes it when it ends
+   * or is stopped. A generator that is stopped before its first step runs
+   * nothing, so make the context in the first step.
+   *
+   * @internal
+   */
+  toArtifactsSteps(
+    args: Omit<ToArtifactsArgs, 'onArtifact'>
+  ): Generator<ArtifactStep, ToArtifactsResult, void> {
+    return this.#toSteps({ ...args, yieldsFiles: true })
+  }
+
+  /**
+   * The one run behind {@link toArtifacts} and {@link toArtifactsSteps}. An
+   * error that the caller throws into it at a step fails the run, as an
+   * error in the render of the file does.
+   */
+  *#toSteps({
     document,
     settings,
     toGeneratorConfigMap,
     stackTrail,
     attribution,
     inspect,
-    onArtifact
-  }: ToArtifactsArgs): ToArtifactsResult {
+    yieldsFiles
+  }: ToStepsArgs): Generator<ArtifactStep, ToArtifactsResult, void> {
     const runStartedAt = performance.now()
 
     try {
@@ -487,7 +544,7 @@ export class CoreContext {
       // of the run, so such a run gives no file before then. A run that
       // gives files early can build its operations and schemas again when
       // a generator reads them, so the parse context knows it first.
-      const givesFilesEarly = onArtifact !== undefined && !attribution?.postPass && !inspect
+      const givesFilesEarly = yieldsFiles && !attribution?.postPass && !inspect
 
       const phase = this.#setupParsePhase(document, settings, givesFilesEarly)
       this.#phase = phase
@@ -507,68 +564,42 @@ export class CoreContext {
         ? { sink: undefined }
         : undefined
 
-      // The files a run with `onArtifact` gave before the render phase, as `files` of the result has them.
-      const givenFiles: FilesRenderResult['files'] = {}
-      let givenBytes = 0
+      // The files a run that yields its files gave before the render phase, as `files` of the result has them.
+      const given: GivenFiles = { files: {}, bytes: 0 }
 
-      const { files, previews, inspection, enrichmentWarnings, generateRun } = stackTrail.trace(
-        'generate',
-        st => {
-          this.#phaseName = 'generate'
-          const generatePhase = this.#setupGeneratePhase({
-            toGeneratorConfigMap,
-            document: parsedDocument,
-            settings,
-            captureChannel
-          })
-          this.#phase = generatePhase
-          this.#generateIssues = generatePhase.context.issues
+      this.#phaseName = 'generate'
+      const generatePhase = this.#setupGeneratePhase({
+        toGeneratorConfigMap,
+        document: parsedDocument,
+        settings,
+        captureChannel
+      })
+      const generateRun = generatePhase.context
+      this.#phase = generatePhase
+      this.#generateIssues = generateRun.issues
 
-          const generated = generatePhase.context.toArtifacts(
-            st,
-            givesFilesEarly
-              ? {
-                  reach: phase.context.toReach(),
-                  onFile: (path, file) => {
-                    // A file that is complete is rendered now, as the render
-                    // phase renders the others, with its result at the same place.
-                    this.#phaseName = 'render'
-
-                    const rendered = renderFile({
-                      content: file.toString(),
-                      destinationPath: path,
-                      basePath: settings?.basePath
-                    })
-
-                    onArtifact(rendered.path, rendered.content)
-
-                    if (this.#logsPhaseLines) {
-                      givenBytes += toByteCount({ [rendered.path]: rendered.content })
-                    }
-
-                    givenFiles[rendered.path] = {
-                      destinationPath: rendered.destinationPath,
-                      lines: rendered.lines,
-                      characters: rendered.characters
-                    }
-
-                    this.captureCurrentResult('success', stackTrail.clone().append(['render', path]))
-                    this.#phaseName = 'generate'
-                  }
-                }
-              : undefined
-          )
-          this.#enrichmentWarnings = generated.enrichmentWarnings
-
-          // Opt-in snapshot of the live files graph, taken after generate populates
-          // it and before render replaces the phase. Off unless `inspect` is set.
-          return {
-            ...generated,
-            generateRun: generatePhase.context,
-            inspection: inspect ? toInspection(generatePhase.context.inspectedFiles) : undefined
-          }
-        }
+      const { files, previews, enrichmentWarnings } = yield* generateRun.toArtifactsSteps(
+        stackTrail.clone().append('generate'),
+        givesFilesEarly
+          ? {
+              reach: phase.context.toReach(),
+              onFile: (path, file) =>
+                this.#toFileStep({
+                  path,
+                  file,
+                  generateRun,
+                  basePath: settings?.basePath,
+                  stackTrail,
+                  given
+                })
+            }
+          : undefined
       )
+      this.#enrichmentWarnings = enrichmentWarnings
+
+      // Opt-in snapshot of the live files graph, taken after generate populates
+      // it and before render replaces the phase. Off unless `inspect` is set.
+      const inspection = inspect ? toInspection(generateRun.inspectedFiles) : undefined
 
       // Render is a single capture pass: it renders each File once and,
       // when `attribution.postPass` is configured, simultaneously captures
@@ -599,8 +630,8 @@ export class CoreContext {
         // line counts every file, also those given before that phase.
         const renderedFiles = Object.keys(renderOutput.artifacts).length
         const renderedBytes = toByteCount(renderOutput.artifacts)
-        const fileCount = toCountPhrase(renderedFiles + Object.keys(givenFiles).length, 'file')
-        const byteCount = toCountPhrase(renderedBytes + givenBytes, 'byte')
+        const fileCount = toCountPhrase(renderedFiles + Object.keys(given.files).length, 'file')
+        const byteCount = toCountPhrase(renderedBytes + given.bytes, 'byte')
 
         this.logger.info(
           `render: ${toCountPhrase(renderedFiles, 'file')}, ${toCountPhrase(renderedBytes, 'byte')}, ` +
@@ -613,14 +644,16 @@ export class CoreContext {
         )
       }
 
-      if (onArtifact !== undefined) {
-        Object.entries(renderOutput.artifacts).forEach(([path, content]) => onArtifact(path, content))
+      if (yieldsFiles) {
+        for (const [path, content] of Object.entries(renderOutput.artifacts)) {
+          yield { path, content }
+        }
       }
 
       return {
         ...renderOutput,
-        ...(onArtifact !== undefined
-          ? { artifacts: {}, files: { ...givenFiles, ...renderOutput.files } }
+        ...(yieldsFiles
+          ? { artifacts: {}, files: { ...given.files, ...renderOutput.files } }
           : {}),
         results: this.#results.toTree(),
         parseIssues: [...phase.context.issues, ...this.#generateIssues],
@@ -660,6 +693,44 @@ export class CoreContext {
     } finally {
       this.#closeFileHandlers()
     }
+  }
+
+  /**
+   * Renders a file that is complete before the render phase, as that phase
+   * renders the others, and yields it. The result of the file has the same
+   * place in `results`.
+   *
+   * The run is paused with `render` as its phase, so an error that the caller
+   * throws there is a failure in render.
+   */
+  *#toFileStep({
+    path,
+    file,
+    generateRun,
+    basePath,
+    stackTrail,
+    given
+  }: ToFileStepArgs): Generator<ArtifactStep, void, void> {
+    this.#phaseName = 'render'
+
+    const rendered = whileGenerating(generateRun, () =>
+      renderFile({ content: file.toString(), destinationPath: path, basePath })
+    )
+
+    yield { path: rendered.path, content: rendered.content }
+
+    if (this.#logsPhaseLines) {
+      given.bytes += toByteCount({ [rendered.path]: rendered.content })
+    }
+
+    given.files[rendered.path] = {
+      destinationPath: rendered.destinationPath,
+      lines: rendered.lines,
+      characters: rendered.characters
+    }
+
+    this.captureCurrentResult('success', stackTrail.clone().append(['render', path]))
+    this.#phaseName = 'generate'
   }
 
   /**

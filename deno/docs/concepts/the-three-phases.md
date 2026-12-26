@@ -284,6 +284,10 @@ generator by generator takes the model generators first. Thus, the order
 of the kinds in the config changes no file, in either order. See
 [`onArtifact`](../reference/api/to-artifacts.md#onartifact).
 
+[`toArtifactsSteps`](../reference/api/to-artifacts.md#toartifactssteps) is the
+same run in steps. It stops after each file, so the host can write the file
+before the run makes the next one.
+
 ### The Driver lifecycle
 
 When `transform` calls `context.insertOperation({ projection: TanstackQuery, operation })`:

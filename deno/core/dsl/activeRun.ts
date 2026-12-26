@@ -1,8 +1,9 @@
 /**
- * The run that is generating now. A run is synchronous, so there is one at
- * most. The naming static of a model or operation projection class reads it:
- * the name a run gave a definition, with its counter, is then the answer to a
- * direct call of the static too. Internal: `mod.ts` does not list this file.
+ * The run that is generating now. A step of a run is synchronous, so there is
+ * one at most. A run that is paused between two steps is not it. The naming
+ * static of a model or operation projection class reads it: the name a run
+ * gave a definition, with its counter, is then the answer to a direct call of
+ * the static too. Internal: `mod.ts` does not list this file.
  */
 
 import type { Lang } from '@/dsl/Lang.ts'
@@ -87,7 +88,10 @@ type State = {
 
 const state: State = { run: undefined, baseNames: 0 }
 
-/** Calls `fn` with `run` as the run that is generating. */
+/**
+ * Calls `fn` with `run` as the run that is generating. `fn` is one step of
+ * the run at most, and does not pause: the run stays set until `fn` returns.
+ */
 export const whileGenerating = <Result>(run: ActiveRun, fn: () => Result): Result => {
   const previous = state.run
 

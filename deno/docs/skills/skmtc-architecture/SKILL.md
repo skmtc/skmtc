@@ -212,7 +212,7 @@ happens host-side, before the Worker exists. Detail:
 
 ### The engine entry point
 
-Every host calls one function:
+A host calls one function:
 
 ```ts
 toArtifacts({
@@ -232,6 +232,12 @@ It is pure with respect to its inputs and does no I/O of its own
 beyond reading. `core/run/toArtifacts.ts`, `worker/mod.ts`, and
 `server/src/createServer.ts` are three independent callers of it —
 study them as the templates for a fourth.
+
+From core 0.80, `toArtifactsSteps` is the same run as a synchronous
+generator. It takes the same arguments without `onArtifact`, stops after
+each file, and returns the result. Use it for a host that must write or
+send a file before the run makes the next one. See
+[`to-artifacts.md`](../../reference/api/to-artifacts.md#toartifactssteps).
 
 ## 6. How it works — cross-generator coordination
 
