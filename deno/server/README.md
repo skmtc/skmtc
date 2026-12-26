@@ -4,7 +4,7 @@ The HTTP host of a Skmtc stack. `createServer` gives a Hono app that runs the
 stack's generators on an OpenAPI document. `GET /openapi.json` of the app
 describes each route.
 
-```ts
+```ts fragment
 import { createServer } from '@skmtc/server'
 
 const app = createServer({ toGeneratorConfigMap })
@@ -18,7 +18,7 @@ Deno.serve(app.fetch)
 the document as an object, and gives each file to `onArtifact` when the file
 is complete.
 
-```ts
+```ts fragment
 import { runArtifacts } from '@skmtc/server'
 
 const files = new Map<string, string>()
