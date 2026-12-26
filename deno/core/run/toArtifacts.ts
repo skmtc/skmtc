@@ -106,13 +106,13 @@ export type TransformArgs = {
  * 3. **Render**: Formats and prepares the final code artifacts
  *
  * @param args - Configuration for the transformation process
- * @returns A promise resolving to the generated artifacts and manifest
+ * @returns The generated artifacts, the manifest and the log lines
  *
  * @example Basic usage
  * ```typescript
  * import { toArtifacts } from '@skmtc/core';
  *
- * const result = await toArtifacts({
+ * const result = toArtifacts({
  *   traceId: 'my-api-generation',
  *   spanId: 'user-service',
  *   documentObject: myOpenApiDoc,
@@ -134,10 +134,10 @@ export type TransformArgs = {
  * });
  *
  * // Access generated files
- * Object.entries(result.artifacts).forEach(([path, content]) => {
+ * for (const [path, content] of Object.entries(result.artifacts)) {
  *   console.log(`Generated: ${path}`);
  *   await Deno.writeTextFile(path, content);
- * });
+ * }
  *
  * // Access generation metadata
  * console.log(`Generated ${Object.keys(result.manifest.files).length} files`);
@@ -147,7 +147,7 @@ export type TransformArgs = {
  * @example Error handling
  * ```typescript
  * try {
- *   const result = await toArtifacts(transformArgs);
+ *   const result = toArtifacts(transformArgs);
  *
  *   // Check for generation errors in the results
  *   const hasErrors = Object.values(result.manifest.results)

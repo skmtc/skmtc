@@ -17,25 +17,28 @@ generator map factory — and produces the artifacts and manifest.
 ## Signature
 
 ```ts
-export function toArtifacts<E = undefined>(
-  args: TransformArgs<E>,
-): {
+export function toArtifacts(args: TransformArgs): {
   artifacts: Record<string, string>;
   manifest: ManifestContent;
   logs: LogLine[];
+  sidecars?: Record<string, Sidecar>;
+  generationMap?: GenerationMapEntry[];
+  inspection?: unknown;
 };
 
-export type TransformArgs<E> = {
+export type TransformArgs = {
   traceId: string;
   spanId: string;
   document: SkmtcDocumentInput;
   settings: ClientSettings | undefined;
   logsPath?: string;
   stackTrail: StackTrail;
-  toGeneratorConfigMap: () => GeneratorsMapContainer<E>;
+  toGeneratorConfigMap: <E = undefined>() => GeneratorsMapContainer<E>;
   startAt: number;
   silent: boolean;
   logLevel?: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+  attribution?: AttributionState;
+  inspect?: boolean;
   onArtifact?: (path: string, content: string) => void;
 };
 ```
@@ -98,7 +101,7 @@ to obtain the current set of installed generators:
 ```ts
 type GeneratorsMapContainer<E> = Record<string, GeneratorEntry<E>>;
 
-toGeneratorConfigMap: (() => GeneratorsMapContainer<E>);
+toGeneratorConfigMap: <E = undefined>() => GeneratorsMapContainer<E>;
 ```
 
 **Why a factory function rather than the map directly?** It defers construction
@@ -231,8 +234,14 @@ them one time for each document, not in each step.
   artifacts: Record<string, string>;
   manifest: ManifestContent;
   logs: LogLine[];
+  sidecars?: Record<string, Sidecar>;
+  generationMap?: GenerationMapEntry[];
+  inspection?: unknown;
 }
 ```
+
+A run with `attribution.postPass` returns `sidecars` and `generationMap`. A run
+with `inspect` returns `inspection`.
 
 ### `artifacts`
 
