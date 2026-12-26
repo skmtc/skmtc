@@ -1,7 +1,7 @@
 {
   "@skmtc/core": {
     "minor": "0.78",
-    "deno": "2.9.8",
+    "deno": "2.9.9",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
       "AddRenderDependencyArgs": "4c0dff662e9bdd8d",
@@ -240,7 +240,7 @@
       "OasParameterStyle": "9f8fb6b2c04384e7",
       "OasPathEnrichments": "64e8272c9e444c0f",
       "OasPathItem": "9d1dbcc98fe03496",
-      "OasRef": "96388dcfb3c95a71",
+      "OasRef": "6b073f0bf8be52e5",
       "OasRefData": "d99f4fda6c84562a",
       "OasRequestBody": "6356c3f57b80b5f0",
       "OasRequestBodyRefData": "ece3028647ba949e",
@@ -646,7 +646,7 @@
   },
   "@skmtc/lang-typescript": {
     "minor": "0.20",
-    "deno": "2.9.8",
+    "deno": "2.9.9",
     "exports": {
       "BookendsType": "0f89585728b82193",
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",
