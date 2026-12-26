@@ -438,12 +438,13 @@ limits the values has no examples.
 
 A union member that the merge does not change stays as it is
 in the document. A `$ref` stays a `$ref` and has the examples of its
-target. An inline member keeps its own. A change only to the examples,
-at any depth, is no change. The merge removes the example of a property
-that both schemas limit, and the member stays a `$ref`. This is the
-usual discriminated union, where the union declares the discriminator
-property and each member narrows it. A `nullable` next to the
+target. An inline member keeps its own. A `nullable` next to the
 `allOf` makes the union nullable.
+
+A change only to the examples, at any depth, is no change. The merge
+removes the example of a property that both schemas limit, and the
+member stays a `$ref`. This is the usual discriminated union, where the
+union declares the discriminator property and each member narrows it.
 
 `collateExamples` uses the `example` of a schema when the schema has
 one. If the schema has none, it makes an example from the properties,
