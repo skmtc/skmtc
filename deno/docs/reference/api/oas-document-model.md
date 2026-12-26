@@ -89,6 +89,8 @@ object for each class, with all the `Maybe` inputs of that class as
 `nothing`. Put it first, then add the inputs that you set:
 
 ```ts
+import { Present } from '@skmtc/core/Nothing'
+import { OasString } from '@skmtc/core/OasString'
 import { fillers } from '@skmtc/core/testing'
 
 new OasString(fillers.OasString)
