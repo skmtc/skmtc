@@ -31,7 +31,9 @@ import type {
   OperationEnrichmentDefaults,
   WebhookEnrichmentDefaults
 } from '@/types/EnrichmentDefaults.ts'
+import { runToEnd } from '@/run/runToEnd.ts'
 import type {
+  ArtifactStep,
   BuildModelSettingsArgs,
   GenerateContextType,
   GenerateResult,
@@ -185,8 +187,19 @@ type SubjectCounts = {
 type FileRelease = {
   /** What each subject of the document reaches, from the parse of it. */
   reach: Reach
-  /** Called with a file when no subject left to run holds it. The context then lets the file go. */
-  onFile: (path: WorkspacePath, file: FileBase) => void
+  /**
+   * Called with a file when no subject left to run holds it. It yields the
+   * file to the host, and the run stops there until the host asks for the
+   * next step. The context then lets the file go.
+   */
+  onFile: (path: WorkspacePath, file: FileBase) => Generator<ArtifactStep, void, void>
+}
+
+/** What {@link GenerateContext} runs subject by subject: the steps that are left, last step first, and what each one needs. */
+type PlannedSteps = {
+  pending: Step[]
+  builtOnRead: BuiltOnRead | undefined
+  plan: FilePlan
 }
 
 /** One generator in a run that goes subject by subject: what a run generator by generator keeps in its loop. */
@@ -835,9 +848,24 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
+   * The generate phase in one step. It gives no file before the end.
+   *
    * @internal
    */
-  toArtifacts(stackTrail: StackTrail, release?: FileRelease): GenerateResult {
+  toArtifacts(stackTrail: StackTrail): GenerateResult {
+    return runToEnd(this.toArtifactsSteps(stackTrail))
+  }
+
+  /**
+   * The generate phase. With `release`, it yields each file when the file is
+   * complete. Without it, it yields nothing.
+   *
+   * @internal
+   */
+  *toArtifactsSteps(
+    stackTrail: StackTrail,
+    release?: FileRelease
+  ): Generator<ArtifactStep, GenerateResult, void> {
     const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
 
     this.#assertDeclaredGeneratorsInStack(generators)
@@ -848,14 +876,13 @@ export class GenerateContext implements GenerateContextType {
     // whatever the order of the kinds in the config; a file that more than
     // one generator inserts into can have its definitions in another order.
     // A naming static that a generator calls in the run answers with the
-    // name the run gave the model.
-    whileGenerating(this, () => {
-      if (release !== undefined) {
-        this.#runBySubject(this.document.value, generators, stackTrail, release)
-      } else {
-        this.#runByGenerator(generators, stackTrail)
-      }
-    })
+    // name the run gave the model. The run subject by subject sets that for
+    // each step: another run can run while it is paused.
+    if (release !== undefined) {
+      yield* this.#runBySubject(this.document.value, generators, stackTrail, release)
+    } else {
+      whileGenerating(this, () => this.#runByGenerator(generators, stackTrail))
+    }
 
     // Post-walk consumption audit: every enrichment lookup above was
     // recorded; configured paths no lookup touched are dead config —
@@ -987,33 +1014,22 @@ export class GenerateContext implements GenerateContextType {
    * one generator inserts into has its definitions in the order of the
    * subjects. {@link #runByGenerator} takes the kinds in the same order, so
    * the order of the config does not add to that difference.
+   *
+   * The run is paused only in `onFile`, and it is not the active run then.
    */
-  #runBySubject(
+  *#runBySubject(
     oasDocument: OasDocument,
     generators: GeneratorEntry[],
     stackTrail: StackTrail,
     { reach, onFile }: FileRelease
-  ): void {
-    const { runs, pending, builtOnRead, plan } = this.#toPlannedSteps(oasDocument, generators, stackTrail, reach)
+  ): Generator<ArtifactStep, void, void> {
+    const { runs, ...planned } = whileGenerating(this, () =>
+      this.#toPlannedSteps(oasDocument, generators, stackTrail, reach)
+    )
 
-    // A step leaves `pending` before it runs, so the step and its subject go once it has finished.
-    while (pending.length > 0) {
-      const step = pending.pop()
-
-      if (step === undefined) {
-        break
-      }
-
-      builtOnRead?.start(step.subject)
-      step.run()
-
-      // A run that has failed gives no more files: it will write nothing.
-      const complete = plan.finish(step.subject)
-
-      builtOnRead?.finish(step.subject)
-
-      if (this.#failedItems.length === 0) {
-        complete.forEach(path => this.#release(path, onFile))
+    while (planned.pending.length > 0) {
+      for (const path of whileGenerating(this, () => this.#runNextStep(planned))) {
+        yield* this.#release(path, onFile)
       }
     }
 
@@ -1027,8 +1043,32 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
+   * Runs the next step of {@link #runBySubject}, and returns the paths of the
+   * files that are complete after it. The step leaves `pending` before it
+   * runs, and only this call holds it, so the step and its subject go once it
+   * has finished, also while the run is paused.
+   */
+  #runNextStep({ pending, builtOnRead, plan }: PlannedSteps): readonly WorkspacePath[] {
+    const step = pending.pop()
+
+    if (step === undefined) {
+      return []
+    }
+
+    builtOnRead?.start(step.subject)
+    step.run()
+
+    const complete = plan.finish(step.subject)
+
+    builtOnRead?.finish(step.subject)
+
+    // A run that has failed gives no more files: it will write nothing.
+    return this.#failedItems.length === 0 ? complete : []
+  }
+
+  /**
    * The generator runs and the steps of {@link #runBySubject}, last step
-   * first, with the file plan and the schemas built on read. Nothing else
+   * first,with the file plan and the schemas built on read. Nothing else
    * holds the steps or their subjects: the lists they are ordered and
    * planned with end here.
    */
@@ -1161,7 +1201,10 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** Gives a complete file to the host and lets it go. A file that no generator wrote has nothing to give. */
-  #release(plannedPath: WorkspacePath, onFile: FileRelease['onFile']): void {
+  *#release(
+    plannedPath: WorkspacePath,
+    onFile: FileRelease['onFile']
+  ): Generator<ArtifactStep, void, void> {
     // The plan has its own spelling of a path that differs from another only in case.
     const path = this.#toKeptPath(plannedPath)
     const file = this.#files.get(path)
@@ -1170,7 +1213,7 @@ export class GenerateContext implements GenerateContextType {
       return
     }
 
-    onFile(path, file)
+    yield* onFile(path, file)
     this.#files.delete(path)
     this.#released.add(path)
     // Where a name is one definition in a file, the names of the file go

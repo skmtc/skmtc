@@ -1,5 +1,6 @@
 import type { ClientSettings } from '../types/Settings.ts'
 import { CoreContext } from '../context/CoreContext.ts'
+import { toRunResult } from '@/run/toRunResult.ts'
 import type { ManifestContent } from '../types/Manifest.ts'
 import type { GeneratorsMapContainer } from '../types/GeneratorType.ts'
 import type { StackTrail } from '../context/StackTrail.ts'
@@ -28,7 +29,7 @@ import type { LogLine, LogLineLevel } from '@/types/LogLine.ts'
  * };
  * ```
  */
-type TransformArgs = {
+export type TransformArgs = {
   /** Unique identifier for the transformation trace */
   traceId: string
   /** Unique identifier for this transformation span */
@@ -182,18 +183,7 @@ export const toArtifacts = ({
 } => {
   const context = new CoreContext({ spanId, logsPath, silent, logLevel })
 
-  const {
-    artifacts,
-    files,
-    previews,
-    results,
-    parseIssues,
-    enrichmentWarnings,
-    sidecars,
-    generationMap,
-    inspection,
-    logs
-  } = context.toArtifacts({
+  const result = context.toArtifacts({
     settings,
     toGeneratorConfigMap,
     document,
@@ -204,19 +194,5 @@ export const toArtifacts = ({
     onArtifact
   })
 
-  const manifest: ManifestContent = {
-    files,
-    previews,
-    traceId,
-    spanId,
-    results,
-    parseIssues,
-    enrichmentWarnings,
-    deploymentId: Date.now().toString(),
-    region: undefined,
-    startAt,
-    endAt: Date.now()
-  }
-
-  return { artifacts, manifest, logs, sidecars, generationMap, inspection }
+  return toRunResult({ result, traceId, spanId, startAt })
 }

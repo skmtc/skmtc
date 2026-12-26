@@ -115,6 +115,14 @@ export type RenderResult = {
   results: ResultsItem
 }
 
+/** One file of a run in steps, given when the file is complete. */
+export type ArtifactStep = {
+  /** The path of the file, as a key of `manifest.files`. */
+  path: string
+  /** The text of the file. */
+  content: string
+}
+
 /**
  * Return shape of `CoreContext.toArtifacts` — the {@link RenderResult}
  * plus the parse-time {@link ParseIssue} list collected from the parse
