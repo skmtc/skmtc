@@ -1,5 +1,6 @@
 import type { ClientSettings } from '../types/Settings.ts'
 import { CoreContext } from '../context/CoreContext.ts'
+import { toRunResult } from '@/run/toRunResult.ts'
 import type { ManifestContent } from '../types/Manifest.ts'
 import type { GeneratorsMapContainer } from '../types/GeneratorType.ts'
 import type { StackTrail } from '../context/StackTrail.ts'
@@ -28,7 +29,7 @@ import type { LogLine, LogLineLevel } from '@/types/LogLine.ts'
  * };
  * ```
  */
-type TransformArgs = {
+export type TransformArgs = {
   /** Unique identifier for the transformation trace */
   traceId: string
   /** Unique identifier for this transformation span */
@@ -85,6 +86,9 @@ type TransformArgs = {
    *
    * A run that fails has no files. What it gave before it failed, the host
    * must drop. After the first subject that fails it gives no more.
+   *
+   * The run does not wait for a promise that it returns. A host that writes
+   * each file uses `toArtifactsSteps` instead.
    */
   onArtifact?: (path: string, content: string) => void
 }
@@ -102,13 +106,13 @@ type TransformArgs = {
  * 3. **Render**: Formats and prepares the final code artifacts
  *
  * @param args - Configuration for the transformation process
- * @returns A promise resolving to the generated artifacts and manifest
+ * @returns The generated artifacts, the manifest and the log lines
  *
  * @example Basic usage
  * ```typescript
  * import { toArtifacts } from '@skmtc/core';
  *
- * const result = await toArtifacts({
+ * const result = toArtifacts({
  *   traceId: 'my-api-generation',
  *   spanId: 'user-service',
  *   documentObject: myOpenApiDoc,
@@ -130,10 +134,10 @@ type TransformArgs = {
  * });
  *
  * // Access generated files
- * Object.entries(result.artifacts).forEach(([path, content]) => {
+ * for (const [path, content] of Object.entries(result.artifacts)) {
  *   console.log(`Generated: ${path}`);
  *   await Deno.writeTextFile(path, content);
- * });
+ * }
  *
  * // Access generation metadata
  * console.log(`Generated ${Object.keys(result.manifest.files).length} files`);
@@ -143,7 +147,7 @@ type TransformArgs = {
  * @example Error handling
  * ```typescript
  * try {
- *   const result = await toArtifacts(transformArgs);
+ *   const result = toArtifacts(transformArgs);
  *
  *   // Check for generation errors in the results
  *   const hasErrors = Object.values(result.manifest.results)
@@ -182,18 +186,7 @@ export const toArtifacts = ({
 } => {
   const context = new CoreContext({ spanId, logsPath, silent, logLevel })
 
-  const {
-    artifacts,
-    files,
-    previews,
-    results,
-    parseIssues,
-    enrichmentWarnings,
-    sidecars,
-    generationMap,
-    inspection,
-    logs
-  } = context.toArtifacts({
+  const result = context.toArtifacts({
     settings,
     toGeneratorConfigMap,
     document,
@@ -204,19 +197,5 @@ export const toArtifacts = ({
     onArtifact
   })
 
-  const manifest: ManifestContent = {
-    files,
-    previews,
-    traceId,
-    spanId,
-    results,
-    parseIssues,
-    enrichmentWarnings,
-    deploymentId: Date.now().toString(),
-    region: undefined,
-    startAt,
-    endAt: Date.now()
-  }
-
-  return { artifacts, manifest, logs, sidecars, generationMap, inspection }
+  return toRunResult({ result, traceId, spanId, startAt })
 }

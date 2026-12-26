@@ -9,7 +9,7 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
  * language-agnostic.
  */
 import { assertEquals } from '@std/assert'
-import { toArtifacts } from '@/run/toArtifacts.ts'
+import { toArtifacts, type TransformArgs } from '@/run/toArtifacts.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -198,16 +198,16 @@ export type RunArgs = {
   inspect?: boolean
 }
 
-export const run = ({
+/** The arguments of a run of `document`, for `toArtifacts` and for `toArtifactsSteps`. */
+export const toTransformArgs = ({
   document,
   settings,
-  onArtifact,
   frames = ['TEST'],
   onOperation,
   onModel,
   onResponsesExportPath,
   inspect
-}: RunArgs) => {
+}: Omit<RunArgs, 'onArtifact'>): Omit<TransformArgs, 'onArtifact'> => {
   const ResponsesDump = onResponsesExportPath === undefined ? undefined : toResponsesDump(onResponsesExportPath)
 
   const generators = <E = undefined>(): GeneratorsMapContainer<E> => ({
@@ -254,7 +254,7 @@ export const run = ({
         })
   })
 
-  return toArtifacts({
+  return {
     traceId: 'trace',
     spanId: 'span',
     document: { type: 'oas', value: document },
@@ -263,10 +263,11 @@ export const run = ({
     startAt: 0,
     silent: true,
     stackTrail: new StackTrail(frames),
-    inspect,
-    onArtifact
-  })
+    inspect
+  }
 }
+
+export const run = ({ onArtifact, ...args }: RunArgs) => toArtifacts({ ...toTransformArgs(args), onArtifact })
 
 export type Issue = { level: string; type: string; location: string; message: string }
 
