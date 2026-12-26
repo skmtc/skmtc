@@ -23,6 +23,7 @@ import type { OpenAPIV3 } from 'openapi-types'
 import type { OasSecurityScheme } from '../securitySchemes/SecurityScheme.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
+import { isExtractedSchemaRef } from '@/oas/document/extractedSchemas.ts'
 import {
   changesTarget,
   changesValues,
@@ -568,6 +569,32 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    */
   isSchemaRef(): this is OasRef<'schema'> {
     return this.refType === 'schema'
+  }
+
+  /**
+   * Whether this reference points at a component schema that the parser
+   * extracted from an inline position, and not at one that the document's
+   * author named. From core 0.72 the parser makes each inline object, enum,
+   * union and intersection a component schema and puts a reference in its
+   * place, so the two look the same.
+   *
+   * True for a schema that the parser extracted from a request body, a
+   * response, a parameter or a header, from inside a component
+   * (`Pet_properties_owner`), an enum, a union, an intersection, the items
+   * of an array, and a schema that the parser made from others (a property
+   * of a merged `allOf`, a union member merged with the keywords next to the
+   * union).
+   *
+   * False for a reference to a component that the document has in
+   * `components.schemas`, to a place inside a schema
+   * (`#/components/schemas/Pet/properties/owner`), to nothing, to a schema
+   * that the parser removed, and for a reference that is not a schema
+   * reference (`OasRef<'response'>`). A document that `extractInlineSchemas`
+   * wrote has the moved schemas as components, so the answer for them is
+   * false. It does not resolve the reference, so it does not throw.
+   */
+  isExtracted(): boolean {
+    return this.isSchemaRef() && isExtractedSchemaRef(this.#document.value, this)
   }
 
   /**
