@@ -446,6 +446,34 @@ removes the example of a property that both schemas limit, and the
 member stays a `$ref`. This is the usual discriminated union, where the
 union declares the discriminator property and each member narrows it.
 
+The keywords next to a union can give a property an example, and a
+`$ref` member can give the same property a different example:
+
+```yaml
+# MediaHeader is the same as TextHeader, with `example: video`.
+TextHeader:
+  type: object
+  properties:
+    kind: { type: string, example: text }
+Header:
+  type: object
+  properties:
+    kind: { example: image }
+  oneOf:
+    - $ref: '#/components/schemas/TextHeader'
+    - $ref: '#/components/schemas/MediaHeader'
+```
+
+The member stays a `$ref` to `TextHeader`. The example `image` is then
+in no schema. A generator reads `text`, the example of the member.
+
+This is a decision, not a gap. An example describes a value, and does
+not limit the values. So an example must never change a named schema
+into a copy with a new name. A copy changes the names of types in
+generated code, and code that uses the old names does not compile. The
+test "an example beside the union does not make a copy" in
+`core/parse/unionRefNestedExample.test.ts` holds this decision.
+
 `collateExamples` uses the `example` of a schema when the schema has
 one. If the schema has none, it makes an example from the properties,
 the items, or the union members.
