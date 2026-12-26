@@ -4,7 +4,7 @@ import { mergeSchemasOrRefs } from './merge.ts'
 import { crossProduct } from './cross-product.ts'
 import { isRef } from '@/helpers/refFns.ts'
 import { isSameSchema } from '@/parse/sameSchema.ts'
-import { toCrossProductSide, withMergedExamples, withoutExamples } from '@/parse/mergedExamples.ts'
+import { toCrossProductSide, withMergedExamples } from '@/parse/mergedExamples.ts'
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -216,10 +216,9 @@ const mergePair = ({ first, second, getRef, system, groupType }: MergePairArgs):
   }
 
   // A member that the merge does not change is that member, as written: a `$ref` to its target, or the
-  // member itself. Its examples are not compared, because the merge of two schemas has none.
-  const shape = withoutExamples(merged)
-  const isUnchanged = (read: SchemaOrReference | undefined): boolean =>
-    read !== undefined && isSameSchema(shape, withoutExamples(read))
+  // member itself. Its examples are not compared, at any depth ({@link isSameSchema}), because the merge of two
+  // schemas has none.
+  const isUnchanged = (read: SchemaOrReference | undefined): boolean => read !== undefined && isSameSchema(merged, read)
   const members = [first, second]
   const inline = members.filter(member => !isRef(member))
 

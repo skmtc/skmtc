@@ -24,8 +24,28 @@ Deno.test('isSameSchema - a set in a schema below is a set too', () => {
 
 Deno.test('isSameSchema - a list that is not a set keeps its order', () => {
   assertEquals(isSameSchema({ oneOf: [{ type: 'string' }, { type: 'number' }] }, { oneOf: [{ type: 'number' }, { type: 'string' }] }), false)
-  assertEquals(isSameSchema({ example: { required: ['a', 'b'] } }, { example: { required: ['b', 'a'] } }), false)
+  assertEquals(isSameSchema({ default: { required: ['a', 'b'] } }, { default: { required: ['b', 'a'] } }), false)
   assertEquals(isSameSchema({ default: ['a', 'b'] }, { default: ['b', 'a'] }), false)
+})
+
+Deno.test('isSameSchema - examples are left out at each level', () => {
+  const toSchema = (example?: string) => {
+    const text = example === undefined ? { type: 'string' } : { type: 'string', example, examples: [example] }
+
+    return {
+      type: 'object',
+      properties: { owner: { type: 'object', properties: { name: text } } },
+      items: text,
+      additionalProperties: text,
+      oneOf: [text],
+      allOf: [{ anyOf: [text] }]
+    }
+  }
+
+  assertEquals(isSameSchema(toSchema(), toSchema('a')), true)
+  assertEquals(isSameSchema({ type: 'string', example: 'a' }, { type: 'string' }), true)
+  // A property named `example` is a schema, and is compared.
+  assertEquals(isSameSchema({ properties: { example: { type: 'string' } } }, { properties: {} }), false)
 })
 
 Deno.test('isSameSchema - a property with the name of a set keyword is a schema', () => {
