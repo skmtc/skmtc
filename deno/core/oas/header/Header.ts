@@ -41,19 +41,19 @@ export type HeaderFields = {
  * @example Basic authentication header
  * ```typescript
  * import { OasHeader, OasString, Present } from '@skmtc/core';
+ * import { fillers } from '@skmtc/core/testing';
  *
  * const authHeader = new OasHeader({
- *   ...OasHeader.filler,
  *   description: new Present('Bearer token for API authentication'),
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     ...fillers.OasString,
  *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
  *     description: new Present('JWT bearer token')
  *   }),
  *   examples: {
  *     valid: new OasExample({
- *       ...OasExample.filler,
+ *       ...fillers.OasExample,
  *       summary: new Present('Valid bearer token'),
  *       value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *     })

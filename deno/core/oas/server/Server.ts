@@ -28,7 +28,6 @@ export type ServerFields = {
  * @example Basic server
  * ```typescript
  * const server = new OasServer({
- *   ...OasServer.filler,
  *   url: 'https://api.example.com/v1',
  *   description: new Present('Production API server')
  * });
@@ -37,18 +36,16 @@ export type ServerFields = {
  * @example Server with variables
  * ```typescript
  * const server = new OasServer({
- *   ...OasServer.filler,
  *   url: 'https://{environment}.example.com/{version}',
  *   description: new Present('Configurable API server'),
  *   variables: {
  *     environment: new OasServerVariable({
- *       ...OasServerVariable.filler,
- *       enum: ['api', 'staging', 'dev'],
+ *       enums: new Present(['api', 'staging', 'dev']),
  *       default: 'api',
  *       description: new Present('API environment')
  *     }),
  *     version: new OasServerVariable({
- *       ...OasServerVariable.filler,
+ *       enums: nothing,
  *       default: 'v1',
  *       description: new Present('API version')
  *     })

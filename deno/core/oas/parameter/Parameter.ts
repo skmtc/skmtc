@@ -67,15 +67,16 @@ export type ParameterFields = {
  * @example Basic path parameter
  * ```typescript
  * import { OasParameter, OasString, Present } from '@skmtc/core';
+ * import { fillers } from '@skmtc/core/testing';
  *
  * const userIdParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'userId',
  *   location: 'path',
  *   description: new Present('Unique identifier for the user'),
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     ...fillers.OasString,
  *     pattern: new Present('^[0-9a-f]{24}$'),
  *     example: new Present('507f1f77bcf86cd799439011')
  *   }),
@@ -89,13 +90,13 @@ export type ParameterFields = {
  * @example Query parameter with validation
  * ```typescript
  * const pageSizeParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'pageSize',
  *   location: 'query',
  *   description: new Present('Number of items to return per page'),
  *   required: false,
  *   schema: new OasInteger({
- *     ...OasInteger.filler,
+ *     ...fillers.OasInteger,
  *     minimum: new Present(1),
  *     maximum: new Present(100),
  *     default: new Present(20)
@@ -103,9 +104,9 @@ export type ParameterFields = {
  *   style: 'form',
  *   explode: true,
  *   examples: {
- *     small: new OasExample({ ...OasExample.filler, value: 10 }),
- *     medium: new OasExample({ ...OasExample.filler, value: 25 }),
- *     large: new OasExample({ ...OasExample.filler, value: 50 })
+ *     small: new OasExample({ ...fillers.OasExample, value: 10 }),
+ *     medium: new OasExample({ ...fillers.OasExample, value: 25 }),
+ *     large: new OasExample({ ...fillers.OasExample, value: 50 })
  *   }
  * });
  *
@@ -115,13 +116,13 @@ export type ParameterFields = {
  * @example Header parameter
  * ```typescript
  * const authHeaderParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'Authorization',
  *   location: 'header',
  *   description: new Present('Bearer token for authentication'),
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     ...fillers.OasString,
  *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
  *     example: new Present('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...')
  *   }),
@@ -133,7 +134,7 @@ export type ParameterFields = {
  * @example Complex parameter with content
  * ```typescript
  * const filterParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'filter',
  *   location: 'query',
  *   description: new Present('Complex filter object'),
@@ -141,14 +142,14 @@ export type ParameterFields = {
  *   content: {
  *     'application/json': new OasMediaType({
  *       schema: new OasObject({
- *         ...OasObject.filler,
+ *         ...fillers.OasObject,
  *         properties: {
- *           category: new OasString(OasString.filler),
+ *           category: new OasString(fillers.OasString),
  *           priceRange: new OasObject({
- *             ...OasObject.filler,
+ *             ...fillers.OasObject,
  *             properties: {
- *               min: new OasNumber(OasNumber.filler),
- *               max: new OasNumber(OasNumber.filler)
+ *               min: new OasNumber(fillers.OasNumber),
+ *               max: new OasNumber(fillers.OasNumber)
  *             }
  *           })
  *         }
@@ -165,14 +166,14 @@ export type ParameterFields = {
  * @example Array parameter with explode
  * ```typescript
  * const tagsParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'tags',
  *   location: 'query',
  *   description: new Present('Filter by multiple tags'),
  *   required: false,
  *   schema: new OasArray({
- *     ...OasArray.filler,
- *     items: new OasString(OasString.filler),
+ *     ...fillers.OasArray,
+ *     items: new OasString(fillers.OasString),
  *     minItems: new Present(1),
  *     maxItems: new Present(10)
  *   }),
@@ -187,13 +188,13 @@ export type ParameterFields = {
  * @example Cookie parameter
  * ```typescript
  * const sessionParam = new OasParameter({
- *   ...OasParameter.filler,
+ *   ...fillers.OasParameter,
  *   name: 'sessionId',
  *   location: 'cookie',
  *   description: new Present('Session identifier cookie'),
  *   required: false,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     ...fillers.OasString,
  *     minLength: new Present(32),
  *     maxLength: new Present(128)
  *   }),

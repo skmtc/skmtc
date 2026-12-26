@@ -249,7 +249,10 @@ type ToOasOperationGeneratorKeyArgs =
  * @example With OasOperation object
  * ```typescript
  * const operation = new OasOperation({
- *   ...OasOperation.filler,
+ *   summary: nothing,
+ *   description: nothing,
+ *   security: nothing,
+ *   servers: nothing,
  *   path: '/posts',
  *   method: 'post',
  *   // ... other operation details

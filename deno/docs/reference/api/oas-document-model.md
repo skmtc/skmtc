@@ -77,17 +77,27 @@ The parsers make each `Maybe` value where they read the document. An OAS
 class stores the values it gets, and its constructor does not accept
 `undefined` for a `Maybe` input.
 
-To make an instance yourself, in a generator or in a test, give each `Maybe`
-input a `Present` or `nothing`. Each class has a `filler` constant with all its
-`Maybe` inputs as `nothing`. Put it first, then add the inputs that you set:
+To make an instance yourself, give each `Maybe` input a `Present` or
+`nothing`:
 
 ```ts
-new OasString(OasString.filler)
-new OasString({ ...OasString.filler, format: new Present('email') })
+new OasTag({ name: 'pets', description: new Present('Pets of the store'), summary: nothing })
 ```
 
-You cannot change `filler`. The class stores a text as you give it, so trim
-the text first if it can have whitespace around it.
+A test can use the entry `@skmtc/core/testing`. Its `fillers` object has an
+object for each class, with all the `Maybe` inputs of that class as
+`nothing`. Put it first, then add the inputs that you set:
+
+```ts
+import { fillers } from '@skmtc/core/testing'
+
+new OasString(fillers.OasString)
+new OasString({ ...fillers.OasString, format: new Present('email') })
+```
+
+You cannot change the fillers. The entry is for tests only: `@skmtc/core`
+does not use it. The class stores a text as you give it, so trim the text
+first if it can have whitespace around it.
 
 A `Maybe` renders in a template literal: a `Present` writes its value, and
 `nothing` writes `''`. Do not test a `Maybe` with a truthiness test, `===` or

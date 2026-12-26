@@ -104,28 +104,29 @@ const withoutEntry = <K extends string, T>(
  * @example Basic component access
  * ```typescript
  * import { OasComponents, Present } from '@skmtc/core';
+ * import { fillers } from '@skmtc/core/testing';
  *
  * // Typically created during document parsing
  * const components = new OasComponents({
  *   schemas: {
  *     User: new OasObject({
- *       ...OasObject.filler,
+ *       ...fillers.OasObject,
  *       properties: {
- *         id: new OasString(OasString.filler),
- *         name: new OasString(OasString.filler)
+ *         id: new OasString(fillers.OasString),
+ *         name: new OasString(fillers.OasString)
  *       }
  *     }),
  *     Product: new OasObject({
- *       ...OasObject.filler,
+ *       ...fillers.OasObject,
  *       properties: {
- *         id: new OasString(OasString.filler),
- *         price: new OasNumber(OasNumber.filler)
+ *         id: new OasString(fillers.OasString),
+ *         price: new OasNumber(fillers.OasNumber)
  *       }
  *     })
  *   },
  *   responses: {
  *     NotFound: new OasResponse({
- *       ...OasResponse.filler,
+ *       ...fillers.OasResponse,
  *       description: new Present('404 - Resource not found')
  *     })
  *   }
@@ -159,16 +160,16 @@ const withoutEntry = <K extends string, T>(
  * const components = new OasComponents({
  *   parameters: {
  *     PageSize: new OasParameter({
- *       ...OasParameter.filler,
+ *       ...fillers.OasParameter,
  *       name: 'pageSize',
  *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), maximum: new Present(100), default: new Present(20) })
+ *       schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), maximum: new Present(100), default: new Present(20) })
  *     }),
  *     PageNumber: new OasParameter({
- *       ...OasParameter.filler,
+ *       ...fillers.OasParameter,
  *       name: 'page',
  *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), default: new Present(1) })
+ *       schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), default: new Present(1) })
  *     })
  *   }
  * });
@@ -183,32 +184,32 @@ const withoutEntry = <K extends string, T>(
  * const components = new OasComponents({
  *   responses: {
  *     Success: new OasResponse({
- *       ...OasResponse.filler,
+ *       ...fillers.OasResponse,
  *       description: new Present('Successful operation'),
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({
- *             ...OasObject.filler,
+ *             ...fillers.OasObject,
  *             properties: {
- *               success: new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }),
- *               data: new OasObject({ ...OasObject.filler, additionalProperties: true })
+ *               success: new OasBoolean({ ...fillers.OasBoolean, default: new Present(true) }),
+ *               data: new OasObject({ ...fillers.OasObject, additionalProperties: true })
  *             }
  *           })
  *         }
  *       }
  *     }),
  *     ValidationError: new OasResponse({
- *       ...OasResponse.filler,
+ *       ...fillers.OasResponse,
  *       description: new Present('Validation failed'),
  *       content: {
  *         'application/json': {
  *           schema: new OasObject({
- *             ...OasObject.filler,
+ *             ...fillers.OasObject,
  *             properties: {
- *               error: new OasString(OasString.filler),
+ *               error: new OasString(fillers.OasString),
  *               details: new OasArray({
- *                 ...OasArray.filler,
- *                 items: new OasString(OasString.filler)
+ *                 ...fillers.OasArray,
+ *                 items: new OasString(fillers.OasString)
  *               })
  *             }
  *           })

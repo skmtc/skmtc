@@ -46,7 +46,6 @@ export type InfoFields = {
  * import { OasInfo, Present } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
  *   description: new Present('A sample API that uses a petstore as an example')
@@ -56,7 +55,6 @@ export type InfoFields = {
  * @example Complete API metadata
  * ```typescript
  * const fullApiInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
  *   description: new Present('Comprehensive e-commerce API for managing products, orders, and customers'),
@@ -76,7 +74,6 @@ export type InfoFields = {
  * @example Versioned API with semantic versioning
  * ```typescript
  * const versionedInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'User Management Service',
  *   version: '3.2.1',
  *   description: new Present('RESTful API for user authentication and profile management'),

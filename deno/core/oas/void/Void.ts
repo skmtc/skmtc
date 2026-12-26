@@ -37,9 +37,10 @@ export type VoidFields = {
  * @example Basic void schema for empty responses
  * ```typescript
  * import { OasVoid, Present } from '@skmtc/core';
+ * import { fillers } from '@skmtc/core/testing';
  *
  * const emptyResponse = new OasVoid({
- *   ...OasVoid.filler,
+ *   ...fillers.OasVoid,
  *   title: new Present('No Content'),
  *   description: new Present('Operation completed successfully with no response body')
  * });
@@ -51,26 +52,26 @@ export type VoidFields = {
  * ```typescript
  * const voidSchema = OasVoid.empty();
  *
- * // Equivalent to new OasVoid(OasVoid.filler)
+ * // Equivalent to new OasVoid({ title: nothing, description: nothing })
  * // Commonly used as a fallback or placeholder
  * ```
  *
  * @example In operation responses
  * ```typescript
  * const deleteOperation = new OasOperation({
- *   ...OasOperation.filler,
+ *   ...fillers.OasOperation,
  *   path: '/users/{id}',
  *   method: 'delete',
  *   responses: {
  *     '204': new OasResponse({
- *       ...OasResponse.filler,
+ *       ...fillers.OasResponse,
  *       description: new Present('User deleted successfully'),
  *       content: {
  *         // No content for successful deletion
  *       }
  *     }),
  *     '404': new OasResponse({
- *       ...OasResponse.filler,
+ *       ...fillers.OasResponse,
  *       description: new Present('User not found')
  *     })
  *   }
@@ -94,11 +95,11 @@ export type VoidFields = {
  * @example In optional object properties
  * ```typescript
  * const userProfile = new OasObject({
- *   ...OasObject.filler,
+ *   ...fillers.OasObject,
  *   properties: {
- *     name: new OasString({ ...OasString.filler, description: new Present('User name') }),
+ *     name: new OasString({ ...fillers.OasString, description: new Present('User name') }),
  *     avatar: new OasString({
- *       ...OasString.filler,
+ *       ...fillers.OasString,
  *       description: new Present('Avatar URL'),
  *       nullable: true
  *     }),
@@ -114,21 +115,21 @@ export type VoidFields = {
  *
  * // DELETE - Resource removal
  * const deleteResponse = new OasVoid({
- *   ...OasVoid.filler,
+ *   ...fillers.OasVoid,
  *   title: new Present('Deletion Successful'),
  *   description: new Present('Resource was successfully deleted')
  * });
  *
  * // PUT - Update with no response body
  * const updateResponse = new OasVoid({
- *   ...OasVoid.filler,
+ *   ...fillers.OasVoid,
  *   title: new Present('Update Successful'),
  *   description: new Present('Resource was successfully updated')
  * });
  *
  * // POST - Action with no return value
  * const actionResponse = new OasVoid({
- *   ...OasVoid.filler,
+ *   ...fillers.OasVoid,
  *   title: new Present('Action Completed'),
  *   description: new Present('Action was successfully performed')
  * });

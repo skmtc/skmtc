@@ -1167,7 +1167,7 @@ export class ParseContext {
    * @example
    * ```ts
    * return context.withStackTrail(stackTrail, () =>
-   *   new OasBoolean({ ...OasBoolean.filler, title, ... }, context)
+   *   new OasBoolean({ title, description, ... }, context)
    * )
    * ```
    */

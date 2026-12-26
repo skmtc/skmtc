@@ -51,19 +51,20 @@ export type MediaTypeFields = {
  * @example JSON content type
  * ```typescript
  * import { OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
+ * import { fillers } from '@skmtc/core/testing';
  *
  * const jsonContent = new OasMediaType({
  *   mediaType: 'application/json',
  *   schema: new OasObject({
- *     ...OasObject.filler,
+ *     ...fillers.OasObject,
  *     properties: {
- *       name: new OasString(OasString.filler),
- *       email: new OasString({ ...OasString.filler, format: new Present('email') })
+ *       name: new OasString(fillers.OasString),
+ *       email: new OasString({ ...fillers.OasString, format: new Present('email') })
  *     }
  *   }),
  *   examples: {
  *     user: new OasExample({
- *       ...OasExample.filler,
+ *       ...fillers.OasExample,
  *       summary: new Present('Sample user'),
  *       value: { name: 'John Doe', email: 'john@example.com' }
  *     })
@@ -76,10 +77,10 @@ export type MediaTypeFields = {
  * const fileUpload = new OasMediaType({
  *   mediaType: 'multipart/form-data',
  *   schema: new OasObject({
- *     ...OasObject.filler,
+ *     ...fillers.OasObject,
  *     properties: {
- *       file: new OasString({ ...OasString.filler, format: new Present('binary') }),
- *       description: new OasString(OasString.filler)
+ *       file: new OasString({ ...fillers.OasString, format: new Present('binary') }),
+ *       description: new OasString(fillers.OasString)
  *     }
  *   }),
  *   encoding: {
@@ -96,14 +97,14 @@ export type MediaTypeFields = {
  * const xmlContent = new OasMediaType({
  *   mediaType: 'application/xml',
  *   schema: new OasObject({
- *     ...OasObject.filler,
+ *     ...fillers.OasObject,
  *     properties: {
  *       product: new OasRef({ $ref: '#/components/schemas/Product' })
  *     }
  *   }),
  *   examples: {
  *     sample: new OasExample({
- *       ...OasExample.filler,
+ *       ...fillers.OasExample,
  *       value: '<product><name>Widget</name><price>19.99</price></product>'
  *     })
  *   }
