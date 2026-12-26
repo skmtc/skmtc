@@ -12,17 +12,37 @@ const isTestCode = (path: string): boolean => {
   return path.endsWith('.test.ts') || parts[0] === 'test' || parts[0] === 'testing'
 }
 
-Deno.test('no product file of core imports the test entry', async () => {
-  const importers: string[] = []
+/** A doc comment that sends a reader to the test entry or its `fillers`. */
+const TESTING_MENTION = /@skmtc\/core\/testing|\bfillers\b/
 
+type ProductFile = { path: string; source: string }
+
+const toProductFiles = async (): Promise<ProductFile[]> => {
+  const files: ProductFile[] = []
   for await (const entry of walk(coreDir, { exts: ['.ts', '.tsx'], skip: [/node_modules/, /coverage/] })) {
     if (!entry.isFile || isTestCode(entry.path)) continue
-    const source = await Deno.readTextFile(entry.path)
-    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    if (TESTING_SPECIFIER.test(code)) importers.push(relative(coreDir, entry.path))
+    files.push({ path: relative(coreDir, entry.path), source: await Deno.readTextFile(entry.path) })
   }
+  return files
+}
+
+Deno.test('no product file of core imports the test entry', async () => {
+  const importers = (await toProductFiles())
+    .filter(({ source }) => {
+      const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+      return TESTING_SPECIFIER.test(code)
+    })
+    .map(({ path }) => path)
 
   assertEquals(importers, [])
+})
+
+Deno.test('no doc comment of a product file of core mentions the test entry or its fillers', async () => {
+  const mentions = (await toProductFiles())
+    .filter(({ source }) => TESTING_MENTION.test(source))
+    .map(({ path }) => path)
+
+  assertEquals(mentions, [])
 })
 
 Deno.test('the test entry is its own export and mod.ts does not export it', async () => {

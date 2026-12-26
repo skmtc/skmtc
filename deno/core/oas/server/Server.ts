@@ -27,6 +27,8 @@ export type ServerFields = {
  *
  * @example Basic server
  * ```typescript
+ * import { OasServer, Present } from '@skmtc/core';
+ *
  * const server = new OasServer({
  *   url: 'https://api.example.com/v1',
  *   description: new Present('Production API server')
@@ -35,6 +37,8 @@ export type ServerFields = {
  *
  * @example Server with variables
  * ```typescript
+ * import { OasServer, OasServerVariable, Present, nothing } from '@skmtc/core';
+ *
  * const server = new OasServer({
  *   url: 'https://{environment}.example.com/{version}',
  *   description: new Present('Configurable API server'),

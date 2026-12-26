@@ -172,6 +172,8 @@ export type GeneratorOnlyKey = Brand<string, 'GeneratorOnlyKey'>
  *
  * @example
  * ```typescript
+ * import { toRefParts } from '@skmtc/core/refFns'
+ *
  * // OAS operation generator key
  * const opKey: GeneratorKey = toOasOperationGeneratorKey({
  *   generatorId: 'api-client',
@@ -182,7 +184,7 @@ export type GeneratorOnlyKey = Brand<string, 'GeneratorOnlyKey'>
  * // Model generator key
  * const modelKey: GeneratorKey = toModelGeneratorKey({
  *   generatorId: 'typescript-types',
- *   ref: { refName: 'User', refPath: '#/components/schemas' },
+ *   ref: toRefParts({ $ref: '#/components/schemas/User' }),
  *   variant: 'main'
  * });
  *
@@ -248,14 +250,18 @@ type ToOasOperationGeneratorKeyArgs =
  *
  * @example With OasOperation object
  * ```typescript
+ * import { nothing } from '@skmtc/core/Nothing'
+ * import { OasOperation } from '@skmtc/core/OasOperation'
+ *
  * const operation = new OasOperation({
- *   summary: nothing,
- *   description: nothing,
- *   security: nothing,
- *   servers: nothing,
  *   path: '/posts',
  *   method: 'post',
- *   // ... other operation details
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   responses: {},
+ *   security: nothing,
+ *   servers: nothing
  * });
  *
  * const key = toOasOperationGeneratorKey({
@@ -418,16 +424,18 @@ type ToModelGeneratorKeyArgs = {
  *
  * @example
  * ```typescript
+ * import { toRefParts } from '@skmtc/core/refFns'
+ *
  * const key = toModelGeneratorKey({
  *   generatorId: 'typescript-interfaces',
- *   ref: { refName: 'User', refPath: '#/components/schemas' },
+ *   ref: toRefParts({ $ref: '#/components/schemas/User' }),
  *   variant: 'main'
  * });
  * // Result: 'typescript-interfaces|User|main' (branded)
  *
  * const coercive = toModelGeneratorKey({
  *   generatorId: 'zod-schemas',
- *   ref: { refName: 'CreateUserRequest', refPath: '#/components/schemas' },
+ *   ref: toRefParts({ $ref: '#/components/schemas/CreateUserRequest' }),
  *   variant: 'coercive'
  * });
  * // Result: 'zod-schemas|CreateUserRequest|coercive' (branded)
@@ -529,10 +537,11 @@ export const isGeneratorKey = (arg: unknown): arg is GeneratorKey => {
  * if (isOasOperationGeneratorKey(key)) {
  *   // key is now typed as OasOperationGeneratorKey
  *   const obj = fromGeneratorKey(key);
- *   console.log(obj.type);        // 'oasOperation'
- *   console.log(obj.generatorId); // 'api-client'
- *   console.log(obj.path);        // '/users/{id}'
- *   console.log(obj.method);      // 'get'
+ *   if (obj.type === 'oasOperation') {
+ *     console.log(obj.generatorId); // 'api-client'
+ *     console.log(obj.path);        // '/users/{id}'
+ *     console.log(obj.method);      // 'get'
+ *   }
  * }
  * ```
  */
@@ -662,10 +671,11 @@ export const isIndexGeneratorKey = (arg: unknown): arg is IndexGeneratorKey => {
  * if (isModelGeneratorKey(key)) {
  *   // key is now typed as ModelGeneratorKey
  *   const obj = fromGeneratorKey(key);
- *   console.log(obj.type);        // 'model'
- *   console.log(obj.generatorId); // 'zod-schemas'
- *   console.log(obj.ref.refName); // 'User'
- *   console.log(obj.variant);     // 'main'
+ *   if (obj.type === 'model') {
+ *     console.log(obj.generatorId); // 'zod-schemas'
+ *     console.log(obj.ref.refName); // 'User'
+ *     console.log(obj.variant);     // 'main'
+ *   }
  * }
  * ```
  */
@@ -739,6 +749,8 @@ export const isGeneratorOnlyKey = (arg: unknown): arg is GeneratorOnlyKey => {
  *
  * @example
  * ```typescript
+ * import { toRefParts } from '@skmtc/core/refFns'
+ *
  * const opKey = toOasOperationGeneratorKey({
  *   generatorId: 'api-client',
  *   path: '/users',
@@ -748,7 +760,7 @@ export const isGeneratorOnlyKey = (arg: unknown): arg is GeneratorOnlyKey => {
  *
  * const modelKey = toModelGeneratorKey({
  *   generatorId: 'typescript-types',
- *   ref: { refName: 'User', refPath: '#/components/schemas' },
+ *   ref: toRefParts({ $ref: '#/components/schemas/User' }),
  *   variant: 'main'
  * });
  * console.log(toGeneratorId(modelKey)); // 'typescript-types'

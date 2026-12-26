@@ -54,6 +54,8 @@ export type InfoFields = {
  *
  * @example Complete API metadata
  * ```typescript
+ * import { OasContact, OasInfo, OasLicense, Present } from '@skmtc/core';
+ *
  * const fullApiInfo = new OasInfo({
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
@@ -73,6 +75,8 @@ export type InfoFields = {
  *
  * @example Versioned API with semantic versioning
  * ```typescript
+ * import { OasContact, OasInfo, Present } from '@skmtc/core';
+ *
  * const versionedInfo = new OasInfo({
  *   title: 'User Management Service',
  *   version: '3.2.1',

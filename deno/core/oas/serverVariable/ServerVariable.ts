@@ -27,6 +27,8 @@ export type ServerVariableFields = {
  *
  * @example Basic server variable
  * ```typescript
+ * import { OasServerVariable, Present } from '@skmtc/core';
+ *
  * const serverVar = new OasServerVariable({
  *   default: 'api',
  *   description: new Present('API version subdomain'),

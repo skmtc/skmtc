@@ -90,17 +90,33 @@ export type AddPropertyArgs = {
  *
  * @example Basic object schema
  * ```typescript
- * import { OasObject, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
+ * import { OasObject, OasString, Present, nothing } from '@skmtc/core';
+ *
+ * const toString = (title: string, format?: string) =>
+ *   new OasString({
+ *     title: new Present(title),
+ *     description: nothing,
+ *     format: format === undefined ? nothing : new Present(format),
+ *     default: nothing,
+ *     pattern: nothing,
+ *     enums: nothing,
+ *     maxLength: nothing,
+ *     minLength: nothing,
+ *     example: nothing
+ *   })
  *
  * const userObject = new OasObject({
- *   ...fillers.OasObject,
  *   title: new Present('User'),
  *   description: new Present('A user in the system'),
+ *   default: nothing,
+ *   maxProperties: nothing,
+ *   minProperties: nothing,
+ *   enums: nothing,
+ *   example: nothing,
  *   properties: {
- *     id: new OasString({ ...fillers.OasString, title: new Present('User ID') }),
- *     name: new OasString({ ...fillers.OasString, title: new Present('Full Name') }),
- *     email: new OasString({ ...fillers.OasString, format: new Present('email') })
+ *     id: toString('User ID'),
+ *     name: toString('Full Name'),
+ *     email: toString('Email', 'email')
  *   },
  *   required: ['id', 'name'],
  *   additionalProperties: false
@@ -109,34 +125,37 @@ export type AddPropertyArgs = {
  *
  * @example Dynamic property management
  * ```typescript
- * // Start with empty object
- * let schema = OasObject.empty();
+ * import { OasObject } from '@skmtc/core';
+ * import type { OasRef, OasString } from '@skmtc/core';
  *
- * // Add properties dynamically
- * schema = schema.addProperty({
- *   name: 'id',
- *   schema: new OasString(fillers.OasString),
- *   required: true
- * });
+ * // A string schema, and a `$ref` to the component schema `Metadata`
+ * declare const idSchema: OasString
+ * declare const metadataRef: OasRef<'schema'>
  *
- * schema = schema.addProperty({
- *   name: 'metadata',
- *   schema: new OasObject({ ...fillers.OasObject, additionalProperties: true }),
- *   required: false
- * });
+ * const schema = OasObject.empty()
+ *   .addProperty({ name: 'id', schema: idSchema, required: true })
+ *   .addProperty({ name: 'metadata', schema: metadataRef, required: false });
  *
  * // Remove a property
- * schema = schema.removeProperty('metadata');
+ * const withoutMetadata = schema.removeProperty('metadata');
  * ```
  *
  * @example Record-style object (additional properties)
  * ```typescript
+ * import { OasObject, Present, nothing } from '@skmtc/core';
+ * import type { OasString } from '@skmtc/core';
+ *
+ * declare const valueSchema: OasString
+ *
  * const recordObject = new OasObject({
- *   ...fillers.OasObject,
  *   title: new Present('StringMap'),
  *   description: new Present('A map of string keys to string values'),
- *   additionalProperties: new OasString(fillers.OasString), // Any string key -> string value
- *   minProperties: new Present(1) // At least one property required
+ *   default: nothing,
+ *   maxProperties: nothing,
+ *   minProperties: new Present(1), // At least one property required
+ *   enums: nothing,
+ *   example: nothing,
+ *   additionalProperties: valueSchema // Any string key -> string value
  * });
  *
  * // This allows: { [key: string]: string }
@@ -144,13 +163,23 @@ export type AddPropertyArgs = {
  *
  * @example Nullable object support
  * ```typescript
+ * import { OasObject, Present, nothing } from '@skmtc/core';
+ * import type { OasString } from '@skmtc/core';
+ *
+ * declare const nameSchema: OasString
+ *
  * const nullableUser = new OasObject<true>({
- *   ...fillers.OasObject,
+ *   title: nothing,
+ *   description: nothing,
+ *   default: new Present(null), // Can have null default when nullable
+ *   maxProperties: nothing,
+ *   minProperties: nothing,
+ *   enums: nothing,
+ *   example: nothing,
  *   nullable: true,
  *   properties: {
- *     name: new OasString(fillers.OasString)
- *   },
- *   default: new Present(null) // Can have null default when nullable
+ *     name: nameSchema
+ *   }
  * });
  *
  * // This represents: { name: string } | null
@@ -232,12 +261,23 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * @example
    * ```typescript
+   * import { OasObject, Present, nothing } from '@skmtc/core';
+   * import type { OasString } from '@skmtc/core';
+   *
+   * declare const idSchema: OasString
+   * declare const nameSchema: OasString
+   *
    * const userSchema = new OasObject({
-   *   ...fillers.OasObject,
    *   title: new Present('User'),
+   *   description: nothing,
+   *   default: nothing,
+   *   maxProperties: nothing,
+   *   minProperties: nothing,
+   *   enums: nothing,
+   *   example: nothing,
    *   properties: {
-   *     id: new OasString({ ...fillers.OasString, title: new Present('ID') }),
-   *     name: new OasString({ ...fillers.OasString, title: new Present('Name') })
+   *     id: idSchema,
+   *     name: nameSchema
    *   },
    *   required: ['id'],
    *   additionalProperties: false
@@ -282,20 +322,16 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * @example
    * ```typescript
+   * import { OasObject } from '@skmtc/core';
+   * import type { OasString } from '@skmtc/core';
+   *
+   * declare const idSchema: OasString
+   * declare const nameSchema: OasString
+   *
    * // Start with empty object and build up
-   * let schema = OasObject.empty();
-   *
-   * schema = schema.addProperty({
-   *   name: 'id',
-   *   schema: new OasString(fillers.OasString),
-   *   required: true
-   * });
-   *
-   * schema = schema.addProperty({
-   *   name: 'name',
-   *   schema: new OasString(fillers.OasString),
-   *   required: true
-   * });
+   * const schema = OasObject.empty()
+   *   .addProperty({ name: 'id', schema: idSchema, required: true })
+   *   .addProperty({ name: 'name', schema: nameSchema, required: true });
    * ```
    */
   static empty(): OasObject<false> {
@@ -328,10 +364,16 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * @example Adding a simple property
    * ```typescript
+   * import { OasObject } from '@skmtc/core';
+   * import type { OasString } from '@skmtc/core';
+   *
+   * // A string schema with `minLength: 3`
+   * declare const usernameSchema: OasString
+   *
    * const original = OasObject.empty();
    * const withName = original.addProperty({
    *   name: 'username',
-   *   schema: new OasString({ ...fillers.OasString, minLength: new Present(3) }),
+   *   schema: usernameSchema,
    *   required: true
    * });
    *
@@ -340,22 +382,17 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * @example Chaining property additions
    * ```typescript
+   * import { OasObject } from '@skmtc/core';
+   * import type { OasInteger, OasString } from '@skmtc/core';
+   *
+   * declare const idSchema: OasInteger
+   * declare const emailSchema: OasString
+   * declare const ageSchema: OasInteger
+   *
    * const userSchema = OasObject.empty()
-   *   .addProperty({
-   *     name: 'id',
-   *     schema: new OasInteger(fillers.OasInteger),
-   *     required: true
-   *   })
-   *   .addProperty({
-   *     name: 'email',
-   *     schema: new OasString({ ...fillers.OasString, format: new Present('email') }),
-   *     required: true
-   *   })
-   *   .addProperty({
-   *     name: 'age',
-   *     schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(0) }),
-   *     required: false
-   *   });
+   *   .addProperty({ name: 'id', schema: idSchema, required: true })
+   *   .addProperty({ name: 'email', schema: emailSchema, required: true })
+   *   .addProperty({ name: 'age', schema: ageSchema, required: false });
    * ```
    */
   addProperty({ name, schema, required }: AddPropertyArgs): OasObject {
@@ -395,13 +432,24 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *
    * @example
    * ```typescript
+   * import { OasObject, nothing } from '@skmtc/core';
+   * import type { OasString } from '@skmtc/core';
+   *
+   * declare const stringSchema: OasString
+   *
    * const userSchema = new OasObject({
-   *   ...fillers.OasObject,
+   *   title: nothing,
+   *   description: nothing,
+   *   default: nothing,
+   *   maxProperties: nothing,
+   *   minProperties: nothing,
+   *   enums: nothing,
+   *   example: nothing,
    *   properties: {
-   *     id: new OasString(fillers.OasString),
-   *     name: new OasString(fillers.OasString),
-   *     email: new OasString(fillers.OasString),
-   *     temporaryField: new OasString(fillers.OasString)
+   *     id: stringSchema,
+   *     name: stringSchema,
+   *     email: stringSchema,
+   *     temporaryField: stringSchema
    *   },
    *   required: ['id', 'name', 'temporaryField']
    * });

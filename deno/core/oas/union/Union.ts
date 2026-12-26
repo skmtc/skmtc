@@ -62,16 +62,36 @@ export type UnionFields = {
  *
  * @example Basic union type
  * ```typescript
- * import { OasUnion, OasString, OasInteger, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
+ * import { OasUnion, OasString, OasInteger, Present, nothing } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
- *   ...fillers.OasUnion,
  *   title: new Present('StringOrNumber'),
  *   description: new Present('A value that can be either a string or number'),
+ *   example: nothing,
+ *   default: nothing,
  *   members: [
- *     new OasString({ ...fillers.OasString, title: new Present('String Value') }),
- *     new OasInteger({ ...fillers.OasInteger, title: new Present('Integer Value') })
+ *     new OasString({
+ *       title: new Present('String Value'),
+ *       description: nothing,
+ *       format: nothing,
+ *       default: nothing,
+ *       pattern: nothing,
+ *       enums: nothing,
+ *       maxLength: nothing,
+ *       minLength: nothing,
+ *       example: nothing
+ *     }),
+ *     new OasInteger({
+ *       title: new Present('Integer Value'),
+ *       description: nothing,
+ *       format: nothing,
+ *       default: nothing,
+ *       enums: nothing,
+ *       example: nothing,
+ *       multipleOf: nothing,
+ *       maximum: nothing,
+ *       minimum: nothing
+ *     })
  *   ]
  * });
  *
@@ -80,10 +100,18 @@ export type UnionFields = {
  *
  * @example Discriminated union (tagged union)
  * ```typescript
+ * import { OasDiscriminator, OasUnion, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // `$ref`s to `#/components/schemas/Circle` and `#/components/schemas/Square`
+ * declare const circleRef: OasRef<'schema'>
+ * declare const squareRef: OasRef<'schema'>
+ *
  * const shape = new OasUnion({
- *   ...fillers.OasUnion,
  *   title: new Present('Shape'),
  *   description: new Present('Different types of geometric shapes'),
+ *   example: nothing,
+ *   default: nothing,
  *   discriminator: new OasDiscriminator({
  *     propertyName: 'type',
  *     mapping: {
@@ -91,10 +119,7 @@ export type UnionFields = {
  *       'square': '#/components/schemas/Square'
  *     }
  *   }),
- *   members: [
- *     new OasRef({ $ref: '#/components/schemas/Circle' }),
- *     new OasRef({ $ref: '#/components/schemas/Square' })
- *   ]
+ *   members: [circleRef, squareRef]
  * });
  *
  * // This creates a tagged union that can be narrowed by the 'type' property
@@ -102,62 +127,51 @@ export type UnionFields = {
  *
  * @example Nullable union
  * ```typescript
+ * import { OasString, OasUnion, Present, nothing } from '@skmtc/core';
+ *
+ * const toStatus = (values: string[]) =>
+ *   new OasString({
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: nothing,
+ *     pattern: nothing,
+ *     enums: new Present(values),
+ *     maxLength: nothing,
+ *     minLength: nothing,
+ *     example: nothing
+ *   })
+ *
  * const nullableStatus = new OasUnion({
- *   ...fillers.OasUnion,
  *   title: new Present('NullableStatus'),
+ *   description: nothing,
+ *   example: nothing,
  *   nullable: true,
- *   members: [
- *     new OasString({ ...fillers.OasString, enum: ['active', 'inactive'] }),
- *     new OasString({ ...fillers.OasString, enum: ['pending', 'suspended'] })
- *   ],
+ *   members: [toStatus(['active', 'inactive']), toStatus(['pending', 'suspended'])],
  *   default: new Present(null)
  * });
  *
  * // This represents: ('active' | 'inactive' | 'pending' | 'suspended') | null
  * ```
  *
- * @example Complex nested union
- * ```typescript
- * const apiResponse = new OasUnion({
- *   ...fillers.OasUnion,
- *   title: new Present('ApiResponse'),
- *   description: new Present('Response from API endpoint'),
- *   members: [
- *     new OasObject({
- *       ...fillers.OasObject,
- *       title: new Present('SuccessResponse'),
- *       properties: {
- *         success: new OasBoolean({ ...fillers.OasBoolean, default: new Present(true) }),
- *         data: new OasObject({ ...fillers.OasObject, additionalProperties: true })
- *       }
- *     }),
- *     new OasObject({
- *       ...fillers.OasObject,
- *       title: new Present('ErrorResponse'),
- *       properties: {
- *         error: new OasString(fillers.OasString),
- *         code: new OasInteger(fillers.OasInteger)
- *       }
- *     })
- *   ]
- * });
- *
- * // This represents: { success: boolean; data: Record<string, any> } | { error: string; code: number }
- * ```
- *
  * @example Using with references
  * ```typescript
+ * import { OasUnion, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // The parser makes an object member a component schema, and the union
+ * // has a `$ref` to it: here `User` and `Admin`.
+ * declare const userRef: OasRef<'schema'>
+ * declare const adminRef: OasRef<'schema'>
+ *
  * const userOrAdmin = new OasUnion({
- *   ...fillers.OasUnion,
  *   title: new Present('UserOrAdmin'),
  *   description: new Present('Either a regular user or an admin user'),
- *   members: [
- *     new OasRef({ $ref: '#/components/schemas/User' }),
- *     new OasRef({ $ref: '#/components/schemas/Admin' })
- *   ]
+ *   example: nothing,
+ *   default: nothing,
+ *   members: [userRef, adminRef]
  * });
  *
- * // References will be resolved during processing
  * // This represents: User | Admin
  * ```
  */

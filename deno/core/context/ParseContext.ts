@@ -1166,8 +1166,19 @@ export class ParseContext {
    *
    * @example
    * ```ts
-   * return context.withStackTrail(stackTrail, () =>
-   *   new OasBoolean({ title, description, ... }, context)
+   * import { nothing, Present } from '@skmtc/core/Nothing'
+   * import { OasBoolean } from '@skmtc/core/OasBoolean'
+   * import type { ParseContext } from '@skmtc/core/ParseContext'
+   * import type { StackTrail } from '@skmtc/core/StackTrail'
+   *
+   * declare const context: ParseContext
+   * declare const stackTrail: StackTrail
+   *
+   * const schema = context.withStackTrail(stackTrail, () =>
+   *   new OasBoolean(
+   *     { title: new Present('Active'), description: nothing, example: nothing, enums: nothing, default: nothing },
+   *     context
+   *   )
    * )
    * ```
    */

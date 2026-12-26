@@ -39,20 +39,17 @@ type CreateArgs = {
  * @example Basic usage with single path parameter
  * ```typescript
  * import { ReactRouterPathParams } from '@skmtc/lang-typescript';
+ * import type { GenerateContextType, GeneratorKey, OasOperation } from '@skmtc/core';
  *
- * const operation = new OasOperation({
- *   summary: nothing,
- *   description: nothing,
- *   security: nothing,
- *   servers: nothing,
- *   path: '/users/{id}',
- *   method: 'get',
- *   // ... other operation properties
- * });
+ * // The context, the key and the operation that the generator gets: here
+ * // the operation is `GET /users/{id}`.
+ * declare const generateContext: GenerateContextType
+ * declare const generatorKey: GeneratorKey
+ * declare const operation: OasOperation
  *
  * const pathParams = new ReactRouterPathParams({
  *   context: generateContext,
- *   generatorKey: 'react-router-params',
+ *   generatorKey,
  *   operation,
  *   destinationPath: './UserDetail.tsx'
  * });
@@ -69,19 +66,17 @@ type CreateArgs = {
  *
  * @example Multiple path parameters
  * ```typescript
- * const complexOperation = new OasOperation({
- *   summary: nothing,
- *   description: nothing,
- *   security: nothing,
- *   servers: nothing,
- *   path: '/organizations/{orgId}/projects/{projectId}/issues/{issueId}',
- *   method: 'get',
- *   // ... other properties
- * });
+ * import { ReactRouterPathParams } from '@skmtc/lang-typescript';
+ * import type { GenerateContextType, GeneratorKey, OasOperation } from '@skmtc/core';
+ *
+ * declare const generateContext: GenerateContextType
+ * declare const generatorKey: GeneratorKey
+ * // `GET /organizations/{orgId}/projects/{projectId}/issues/{issueId}`
+ * declare const complexOperation: OasOperation
  *
  * const multiParams = new ReactRouterPathParams({
  *   context: generateContext,
- *   generatorKey: 'react-router-params',
+ *   generatorKey,
  *   operation: complexOperation,
  *   destinationPath: './IssueDetail.tsx'
  * });
@@ -100,19 +95,17 @@ type CreateArgs = {
  *
  * @example No path parameters (empty generation)
  * ```typescript
- * const simpleOperation = new OasOperation({
- *   summary: nothing,
- *   description: nothing,
- *   security: nothing,
- *   servers: nothing,
- *   path: '/users',
- *   method: 'get',
- *   // ... other properties
- * });
+ * import { ReactRouterPathParams } from '@skmtc/lang-typescript';
+ * import type { GenerateContextType, GeneratorKey, OasOperation } from '@skmtc/core';
+ *
+ * declare const generateContext: GenerateContextType
+ * declare const generatorKey: GeneratorKey
+ * // `GET /users`
+ * declare const simpleOperation: OasOperation
  *
  * const emptyParams = new ReactRouterPathParams({
  *   context: generateContext,
- *   generatorKey: 'react-router-params',
+ *   generatorKey,
  *   operation: simpleOperation,
  *   destinationPath: './UserList.tsx'
  * });

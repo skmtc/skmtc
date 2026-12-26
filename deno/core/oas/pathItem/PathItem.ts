@@ -40,20 +40,28 @@ export type PathItemFields = {
  *
  * @example Basic path item with shared parameters
  * ```typescript
- * import { OasPathItem, OasParameter, OasString, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
+ * import { OasPathItem, OasParameter, OasString, Present, nothing } from '@skmtc/core';
  *
  * const userPathItem = new OasPathItem({
- *   ...fillers.OasPathItem,
  *   summary: new Present('User operations'),
  *   description: new Present('Operations for managing individual users'),
+ *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
- *       ...fillers.OasParameter,
  *       name: 'userId',
- *       in: 'path',
+ *       location: 'path',
  *       required: true,
- *       schema: new OasString({ ...fillers.OasString, format: new Present('uuid') }),
+ *       schema: new OasString({
+ *         title: nothing,
+ *         description: nothing,
+ *         format: new Present('uuid'),
+ *         default: nothing,
+ *         pattern: nothing,
+ *         enums: nothing,
+ *         maxLength: nothing,
+ *         minLength: nothing,
+ *         example: nothing
+ *       }),
  *       description: new Present('Unique identifier for the user')
  *     })
  *   ]
@@ -62,53 +70,31 @@ export type PathItemFields = {
  *
  * @example Path with common headers
  * ```typescript
+ * import { OasPathItem, OasParameter, Present, nothing } from '@skmtc/core';
+ * import type { OasString } from '@skmtc/core';
+ *
+ * // A string with `pattern: '^Bearer .+$'`, and one with `enums: ['v1', 'v2']`
+ * declare const bearerSchema: OasString
+ * declare const versionSchema: OasString
+ *
  * const apiPathItem = new OasPathItem({
- *   ...fillers.OasPathItem,
  *   summary: new Present('API endpoint'),
  *   description: new Present('Authenticated endpoint requiring API key'),
+ *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
- *       ...fillers.OasParameter,
  *       name: 'Authorization',
- *       in: 'header',
+ *       location: 'header',
  *       required: true,
- *       schema: new OasString({ ...fillers.OasString, pattern: new Present('^Bearer .+$') }),
+ *       schema: bearerSchema,
  *       description: new Present('Bearer token for authentication')
  *     }),
  *     new OasParameter({
- *       ...fillers.OasParameter,
  *       name: 'Accept-Version',
- *       in: 'header',
+ *       location: 'header',
  *       required: false,
- *       schema: new OasString({ ...fillers.OasString, enum: ['v1', 'v2'] }),
+ *       schema: versionSchema,
  *       description: new Present('API version preference')
- *     })
- *   ]
- * });
- * ```
- *
- * @example RESTful resource path
- * ```typescript
- * const resourcePathItem = new OasPathItem({
- *   ...fillers.OasPathItem,
- *   summary: new Present('Product resource'),
- *   description: new Present('CRUD operations for product management'),
- *   parameters: [
- *     new OasParameter({
- *       ...fillers.OasParameter,
- *       name: 'productId',
- *       in: 'path',
- *       required: true,
- *       schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1) }),
- *       description: new Present('Product identifier')
- *     }),
- *     new OasParameter({
- *       ...fillers.OasParameter,
- *       name: 'include',
- *       in: 'query',
- *       required: false,
- *       schema: new OasString({ ...fillers.OasString, enum: ['details', 'reviews', 'images'] }),
- *       description: new Present('Additional data to include in response')
  *     })
  *   ]
  * });

@@ -46,113 +46,48 @@ export type RequestBodyFields = {
  *
  * @example Basic JSON request body
  * ```typescript
- * import { OasRequestBody, OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
+ * import { OasRequestBody, OasMediaType, Present } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // The parser makes an object schema a component schema, and the media
+ * // type has a `$ref` to it: here `#/components/schemas/NewUser`.
+ * declare const newUserRef: OasRef<'schema'>
  *
  * const createUserRequest = new OasRequestBody({
- *   ...fillers.OasRequestBody,
  *   description: new Present('User data for creating a new user account'),
  *   required: true,
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           name: new OasString({
- *             ...fillers.OasString,
- *             description: new Present('Full name'),
- *             minLength: new Present(1),
- *             maxLength: new Present(100)
- *           }),
- *           email: new OasString({
- *             ...fillers.OasString,
- *             format: new Present('email'),
- *             description: new Present('Email address')
- *           }),
- *           password: new OasString({
- *             ...fillers.OasString,
- *             minLength: new Present(8),
- *             description: new Present('Account password')
- *           })
- *         },
- *         required: ['name', 'email', 'password']
- *       })
- *     })
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: newUserRef })
  *   }
  * });
  * ```
  *
  * @example Multiple content types
  * ```typescript
+ * import { OasRequestBody, OasMediaType, OasString, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to `#/components/schemas/Product`
+ * declare const productRef: OasRef<'schema'>
+ *
  * const multiFormatRequest = new OasRequestBody({
- *   ...fillers.OasRequestBody,
  *   description: new Present('Product data in multiple formats'),
  *   required: true,
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasRef({ $ref: '#/components/schemas/Product' })
- *     }),
- *     'application/xml': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           product: new OasRef({ $ref: '#/components/schemas/Product' })
- *         }
- *       })
- *     }),
- *     'application/x-www-form-urlencoded': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           name: new OasString(fillers.OasString),
- *           price: new OasNumber({ ...fillers.OasNumber, format: new Present('double') }),
- *           category_id: new OasInteger(fillers.OasInteger)
- *         }
- *       })
- *     })
- *   }
- * });
- * ```
- *
- * @example File upload request body
- * ```typescript
- * const fileUploadRequest = new OasRequestBody({
- *   ...fillers.OasRequestBody,
- *   description: new Present('File upload with metadata'),
- *   required: true,
- *   content: {
- *     'multipart/form-data': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           file: new OasString({
- *             ...fillers.OasString,
- *             format: new Present('binary'),
- *             description: new Present('The file to upload')
- *           }),
- *           filename: new OasString({
- *             ...fillers.OasString,
- *             description: new Present('Original filename')
- *           }),
- *           description: new OasString({
- *             ...fillers.OasString,
- *             description: new Present('File description'),
- *             required: false
- *           }),
- *           tags: new OasArray({
- *             ...fillers.OasArray,
- *             items: new OasString(fillers.OasString),
- *             description: new Present('File tags')
- *           })
- *         },
- *         required: ['file', 'filename']
- *       })
- *     }),
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: productRef }),
+ *     'application/xml': new OasMediaType({ mediaType: 'application/xml', schema: productRef }),
  *     'application/octet-stream': new OasMediaType({
+ *       mediaType: 'application/octet-stream',
  *       schema: new OasString({
- *         ...fillers.OasString,
+ *         title: nothing,
+ *         description: new Present('Raw binary file content'),
  *         format: new Present('binary'),
- *         description: new Present('Raw binary file content')
+ *         default: nothing,
+ *         pattern: nothing,
+ *         enums: nothing,
+ *         maxLength: nothing,
+ *         minLength: nothing,
+ *         example: nothing
  *       })
  *     })
  *   }
@@ -161,159 +96,52 @@ export type RequestBodyFields = {
  *
  * @example Optional request body for updates
  * ```typescript
+ * import { OasRequestBody, OasMediaType, Present } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to an object schema with no required properties
+ * declare const userPatchRef: OasRef<'schema'>
+ *
  * const updateUserRequest = new OasRequestBody({
- *   ...fillers.OasRequestBody,
  *   description: new Present('Partial user data for updates (all fields optional)'),
  *   required: false, // Request body itself is optional
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           name: new OasString({ ...fillers.OasString, description: new Present('Updated name') }),
- *           email: new OasString({
- *             ...fillers.OasString,
- *             format: new Present('email'),
- *             description: new Present('Updated email')
- *           }),
- *           bio: new OasString({ ...fillers.OasString, description: new Present('User biography') }),
- *           preferences: new OasObject({
- *             ...fillers.OasObject,
- *             properties: {
- *               notifications: new OasBoolean(fillers.OasBoolean),
- *               theme: new OasString({ ...fillers.OasString, enum: ['light', 'dark'] })
- *             }
- *           })
- *         }
- *         // No required fields - all updates are optional
- *       })
- *     })
- *   }
- * });
- * ```
- *
- * @example Complex nested data structures
- * ```typescript
- * const orderRequest = new OasRequestBody({
- *   ...fillers.OasRequestBody,
- *   description: new Present('Complete order with items and shipping'),
- *   required: true,
- *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           customer: new OasObject({
- *             ...fillers.OasObject,
- *             properties: {
- *               id: new OasString(fillers.OasString),
- *               email: new OasString({ ...fillers.OasString, format: new Present('email') })
- *             },
- *             required: ['id']
- *           }),
- *           items: new OasArray({
- *             ...fillers.OasArray,
- *             items: new OasObject({
- *               ...fillers.OasObject,
- *               properties: {
- *                 productId: new OasString(fillers.OasString),
- *                 quantity: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1) }),
- *                 customizations: new OasArray({
- *                   ...fillers.OasArray,
- *                   items: new OasString(fillers.OasString)
- *                 })
- *               },
- *               required: ['productId', 'quantity']
- *             }),
- *             minItems: new Present(1)
- *           }),
- *           shipping: new OasObject({
- *             ...fillers.OasObject,
- *             properties: {
- *               address: new OasRef({ $ref: '#/components/schemas/Address' }),
- *               method: new OasString({ ...fillers.OasString, enum: ['standard', 'express', 'overnight'] }),
- *               instructions: new OasString(fillers.OasString)
- *             },
- *             required: ['address', 'method']
- *           }),
- *           couponCode: new OasString({ ...fillers.OasString, description: new Present('Optional discount code') })
- *         },
- *         required: ['customer', 'items', 'shipping']
- *       })
- *     })
- *   }
- * });
- * ```
- *
- * @example Form data with validation
- * ```typescript
- * const registrationForm = new OasRequestBody({
- *   ...fillers.OasRequestBody,
- *   description: new Present('User registration form data'),
- *   required: true,
- *   content: {
- *     'application/x-www-form-urlencoded': new OasMediaType({
- *       schema: new OasObject({
- *         ...fillers.OasObject,
- *         properties: {
- *           username: new OasString({
- *             ...fillers.OasString,
- *             pattern: new Present('^[a-zA-Z0-9_]{3,20}$'),
- *             description: new Present('Alphanumeric username, 3-20 characters')
- *           }),
- *           email: new OasString({
- *             ...fillers.OasString,
- *             format: new Present('email'),
- *             description: new Present('Valid email address')
- *           }),
- *           password: new OasString({
- *             ...fillers.OasString,
- *             minLength: new Present(8),
- *             description: new Present('Password, minimum 8 characters')
- *           }),
- *           confirmPassword: new OasString({
- *             ...fillers.OasString,
- *             description: new Present('Password confirmation')
- *           }),
- *           agreeToTerms: new OasBoolean({
- *             ...fillers.OasBoolean,
- *             enum: [true],
- *             description: new Present('Must accept terms of service')
- *           })
- *         },
- *         required: ['username', 'email', 'password', 'confirmPassword', 'agreeToTerms']
- *       })
- *     })
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userPatchRef })
  *   }
  * });
  * ```
  *
  * @example Using in operation definitions
  * ```typescript
+ * import { OasMediaType, OasOperation, OasResponse, Present, nothing } from '@skmtc/core';
+ * import type { OasRef, OasRequestBody } from '@skmtc/core';
+ *
+ * declare const createProductRequest: OasRequestBody
+ * // `$ref`s to `#/components/schemas/Product` and `#/components/schemas/ValidationError`
+ * declare const productRef: OasRef<'schema'>
+ * declare const validationErrorRef: OasRef<'schema'>
+ *
+ * const toJsonResponse = (description: string, schema: OasRef<'schema'>) =>
+ *   new OasResponse({
+ *     summary: nothing,
+ *     description: new Present(description),
+ *     content: {
+ *       'application/json': new OasMediaType({ mediaType: 'application/json', schema })
+ *     }
+ *   })
+ *
  * const createProductOperation = new OasOperation({
- *   ...fillers.OasOperation,
  *   path: '/products',
  *   method: 'post',
- *   requestBody: createUserRequest,
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   security: nothing,
+ *   servers: nothing,
+ *   requestBody: createProductRequest,
  *   responses: {
- *     '201': new OasResponse({
- *       ...fillers.OasResponse,
- *       description: new Present('Product created successfully'),
- *       content: {
- *         'application/json': new OasMediaType({
- *           schema: new OasRef({ $ref: '#/components/schemas/Product' })
- *         })
- *       }
- *     }),
- *     '400': new OasResponse({
- *       ...fillers.OasResponse,
- *       description: new Present('Invalid request data'),
- *       content: {
- *         'application/json': new OasMediaType({
- *           schema: new OasRef({ $ref: '#/components/schemas/ValidationError' })
- *         })
- *       }
- *     })
+ *     '201': toJsonResponse('Product created successfully', productRef),
+ *     '400': toJsonResponse('Invalid request data', validationErrorRef)
  *   }
  * });
  * ```

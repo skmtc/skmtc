@@ -10,11 +10,24 @@ import type { Method } from '@/types/Method.ts'
  *
  * @example
  * ```typescript
- * const getOp = new OasOperation({ summary: nothing, description: nothing, security: nothing, servers: nothing, method: 'get', path: '/users' });
- * console.log(toEndpointType(getOp)); // 'query'
+ * import { nothing } from '@skmtc/core/Nothing'
+ * import { OasOperation } from '@skmtc/core/OasOperation'
+ * import { toEndpointType } from '@skmtc/core/naming'
  *
- * const postOp = new OasOperation({ summary: nothing, description: nothing, security: nothing, servers: nothing, method: 'post', path: '/users' });
- * console.log(toEndpointType(postOp)); // 'mutation'
+ * const toOperation = (method: 'get' | 'post') =>
+ *   new OasOperation({
+ *     path: '/users',
+ *     method,
+ *     pathItem: undefined,
+ *     summary: nothing,
+ *     description: nothing,
+ *     responses: {},
+ *     security: nothing,
+ *     servers: nothing
+ *   })
+ *
+ * console.log(toEndpointType(toOperation('get'))); // 'query'
+ * console.log(toEndpointType(toOperation('post'))); // 'mutation'
  * ```
  */
 export const toEndpointType = (operation: OasOperation): 'query' | 'mutation' => {
@@ -30,7 +43,20 @@ export const toEndpointType = (operation: OasOperation): 'query' | 'mutation' =>
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ summary: nothing, description: nothing, security: nothing, servers: nothing, method: 'post', path: '/users/{id}/profile' });
+ * import { nothing } from '@skmtc/core/Nothing'
+ * import { OasOperation } from '@skmtc/core/OasOperation'
+ * import { toEndpointName } from '@skmtc/core/naming'
+ *
+ * const op = new OasOperation({
+ *   path: '/users/{id}/profile',
+ *   method: 'post',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   responses: {},
+ *   security: nothing,
+ *   servers: nothing
+ * });
  * console.log(toEndpointName(op)); // 'CreateApiUsersIdProfile'
  * ```
  */
@@ -71,7 +97,20 @@ export const toEndpointNameOf = ({
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ summary: nothing, description: nothing, security: nothing, servers: nothing, method: 'get', path: '/users' });
+ * import { nothing } from '@skmtc/core/Nothing'
+ * import { OasOperation } from '@skmtc/core/OasOperation'
+ * import { toResponseName } from '@skmtc/core/naming'
+ *
+ * const op = new OasOperation({
+ *   path: '/users',
+ *   method: 'get',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   responses: {},
+ *   security: nothing,
+ *   servers: nothing
+ * });
  * console.log(toResponseName(op)); // 'getApiUsersResponse'
  * ```
  */
@@ -89,7 +128,20 @@ export const toResponseName = (operation: OasOperation): string => {
  *
  * @example
  * ```typescript
- * const op = new OasOperation({ summary: nothing, description: nothing, security: nothing, servers: nothing, method: 'put', path: '/users/{id}' });
+ * import { nothing } from '@skmtc/core/Nothing'
+ * import { OasOperation } from '@skmtc/core/OasOperation'
+ * import { toArgsName } from '@skmtc/core/naming'
+ *
+ * const op = new OasOperation({
+ *   path: '/users/{id}',
+ *   method: 'put',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   responses: {},
+ *   security: nothing,
+ *   servers: nothing
+ * });
  * console.log(toArgsName(op)); // 'updateApiUsersIdArgs'
  * ```
  */

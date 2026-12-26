@@ -37,10 +37,8 @@ export type VoidFields = {
  * @example Basic void schema for empty responses
  * ```typescript
  * import { OasVoid, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
  *
  * const emptyResponse = new OasVoid({
- *   ...fillers.OasVoid,
  *   title: new Present('No Content'),
  *   description: new Present('Operation completed successfully with no response body')
  * });
@@ -50,6 +48,8 @@ export type VoidFields = {
  *
  * @example Using the empty factory method
  * ```typescript
+ * import { OasVoid } from '@skmtc/core';
+ *
  * const voidSchema = OasVoid.empty();
  *
  * // Equivalent to new OasVoid({ title: nothing, description: nothing })
@@ -58,97 +58,41 @@ export type VoidFields = {
  *
  * @example In operation responses
  * ```typescript
+ * import { OasOperation, OasResponse, Present, nothing } from '@skmtc/core';
+ *
  * const deleteOperation = new OasOperation({
- *   ...fillers.OasOperation,
  *   path: '/users/{id}',
  *   method: 'delete',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   security: nothing,
+ *   servers: nothing,
  *   responses: {
+ *     // No content for successful deletion
  *     '204': new OasResponse({
- *       ...fillers.OasResponse,
- *       description: new Present('User deleted successfully'),
- *       content: {
- *         // No content for successful deletion
- *       }
+ *       summary: nothing,
+ *       description: new Present('User deleted successfully')
  *     }),
  *     '404': new OasResponse({
- *       ...fillers.OasResponse,
+ *       summary: nothing,
  *       description: new Present('User not found')
  *     })
  *   }
  * });
- *
- * // The void response indicates successful deletion with no return value
  * ```
  *
  * @example As a schema fallback
  * ```typescript
- * function processSchema(schema: OasSchema | undefined): OasSchema {
+ * import { OasVoid } from '@skmtc/core';
+ * import type { OasSchema } from '@skmtc/core';
+ *
+ * function processSchema(schema: OasSchema | undefined): OasSchema | OasVoid {
  *   if (!schema) {
  *     return OasVoid.empty(); // Fallback for missing schemas
  *   }
  *   return schema;
  * }
- *
- * // Ensures type safety even when schemas are missing
- * ```
- *
- * @example In optional object properties
- * ```typescript
- * const userProfile = new OasObject({
- *   ...fillers.OasObject,
- *   properties: {
- *     name: new OasString({ ...fillers.OasString, description: new Present('User name') }),
- *     avatar: new OasString({
- *       ...fillers.OasString,
- *       description: new Present('Avatar URL'),
- *       nullable: true
- *     }),
- *     // Some properties might be processed as void if not defined
- *     metadata: processOptionalSchema(rawSchema.metadata) // might return OasVoid
- *   }
- * });
- * ```
- *
- * @example HTTP operations with void responses
- * ```typescript
- * // Common HTTP operations that return void/empty content:
- *
- * // DELETE - Resource removal
- * const deleteResponse = new OasVoid({
- *   ...fillers.OasVoid,
- *   title: new Present('Deletion Successful'),
- *   description: new Present('Resource was successfully deleted')
- * });
- *
- * // PUT - Update with no response body
- * const updateResponse = new OasVoid({
- *   ...fillers.OasVoid,
- *   title: new Present('Update Successful'),
- *   description: new Present('Resource was successfully updated')
- * });
- *
- * // POST - Action with no return value
- * const actionResponse = new OasVoid({
- *   ...fillers.OasVoid,
- *   title: new Present('Action Completed'),
- *   description: new Present('Action was successfully performed')
- * });
- * ```
- *
- * @example In code generation
- * ```typescript
- * class TypeScriptGenerator extends ModelProjectionBase {
- *   generateType(schema: OasSchema): string {
- *     if (schema.type === 'void') {
- *       return 'void'; // TypeScript void type
- *     }
- *     // Handle other types...
- *     return 'unknown';
- *   }
- * }
- *
- * // Generates:
- * // async function deleteUser(id: string): Promise<void>
  * ```
  */
 export class OasVoid extends OasBase {

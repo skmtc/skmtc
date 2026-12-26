@@ -50,22 +50,20 @@ export type MediaTypeFields = {
  *
  * @example JSON content type
  * ```typescript
- * import { OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
- * import { fillers } from '@skmtc/core/testing';
+ * import { OasExample, OasMediaType, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // The parser makes an object schema a component schema, and the media
+ * // type has a `$ref` to it: here `#/components/schemas/User`.
+ * declare const userRef: OasRef<'schema'>
  *
  * const jsonContent = new OasMediaType({
  *   mediaType: 'application/json',
- *   schema: new OasObject({
- *     ...fillers.OasObject,
- *     properties: {
- *       name: new OasString(fillers.OasString),
- *       email: new OasString({ ...fillers.OasString, format: new Present('email') })
- *     }
- *   }),
+ *   schema: userRef,
  *   examples: {
  *     user: new OasExample({
- *       ...fillers.OasExample,
  *       summary: new Present('Sample user'),
+ *       description: nothing,
  *       value: { name: 'John Doe', email: 'john@example.com' }
  *     })
  *   }
@@ -74,15 +72,15 @@ export type MediaTypeFields = {
  *
  * @example File upload with multipart form data
  * ```typescript
+ * import { OasMediaType } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to an object schema with a `file` property of format `binary`
+ * declare const uploadRef: OasRef<'schema'>
+ *
  * const fileUpload = new OasMediaType({
  *   mediaType: 'multipart/form-data',
- *   schema: new OasObject({
- *     ...fillers.OasObject,
- *     properties: {
- *       file: new OasString({ ...fillers.OasString, format: new Present('binary') }),
- *       description: new OasString(fillers.OasString)
- *     }
- *   }),
+ *   schema: uploadRef,
  *   encoding: {
  *     file: {
  *       contentType: 'image/png, image/jpeg',
@@ -92,19 +90,21 @@ export type MediaTypeFields = {
  * });
  * ```
  *
- * @example XML content with namespace
+ * @example XML content
  * ```typescript
+ * import { OasExample, OasMediaType, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to `#/components/schemas/Product`
+ * declare const productRef: OasRef<'schema'>
+ *
  * const xmlContent = new OasMediaType({
  *   mediaType: 'application/xml',
- *   schema: new OasObject({
- *     ...fillers.OasObject,
- *     properties: {
- *       product: new OasRef({ $ref: '#/components/schemas/Product' })
- *     }
- *   }),
+ *   schema: productRef,
  *   examples: {
  *     sample: new OasExample({
- *       ...fillers.OasExample,
+ *       summary: nothing,
+ *       description: nothing,
  *       value: '<product><name>Widget</name><price>19.99</price></product>'
  *     })
  *   }
