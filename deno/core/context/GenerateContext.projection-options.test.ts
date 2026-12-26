@@ -46,6 +46,7 @@ import type { Lang } from '@/dsl/Lang.ts'
 import type { GenerateContextType, InsertModelOptions } from '@/context/generateTypes.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef, type RefParts } from '@/helpers/refFns.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // An unconfigured named logger has no handlers, so it is silent.
 const mockLogger: log.Logger = log.getLogger('projection-options-test-silent')
@@ -207,9 +208,9 @@ const buildContext = <V extends GeneratedValue>(
 ) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...OasOperation.filler, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
     ]
   })
 
@@ -302,14 +303,14 @@ Deno.test('projection options - an undefined option differs from a missing one',
 })
 
 const operation = new OasOperation({
-  ...OasOperation.filler,
+  ...fillers.OasOperation,
   path: '/pets',
   method: 'get',
   pathItem: undefined,
   responses: {}
 })
 const webhook = new OasWebhook({
-  ...OasWebhook.filler,
+  ...fillers.OasWebhook,
   name: 'newPet',
   method: 'post',
   pathItem: undefined,

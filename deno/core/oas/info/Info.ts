@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
@@ -47,7 +46,6 @@ export type InfoFields = {
  * import { OasInfo, Present } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
  *   description: new Present('A sample API that uses a petstore as an example')
@@ -56,8 +54,9 @@ export type InfoFields = {
  *
  * @example Complete API metadata
  * ```typescript
+ * import { OasContact, OasInfo, OasLicense, Present } from '@skmtc/core';
+ *
  * const fullApiInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
  *   description: new Present('Comprehensive e-commerce API for managing products, orders, and customers'),
@@ -76,8 +75,9 @@ export type InfoFields = {
  *
  * @example Versioned API with semantic versioning
  * ```typescript
+ * import { OasContact, OasInfo, Present } from '@skmtc/core';
+ *
  * const versionedInfo = new OasInfo({
- *   ...OasInfo.filler,
  *   title: 'User Management Service',
  *   version: '3.2.1',
  *   description: new Present('RESTful API for user authentication and profile management'),
@@ -89,14 +89,6 @@ export type InfoFields = {
  * ```
  */
 export class OasInfo {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   /** Type identifier for this OAS info object */
   oasType: 'info' = 'info'
   /** Private storage for all info fields */

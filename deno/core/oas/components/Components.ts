@@ -103,74 +103,66 @@ const withoutEntry = <K extends string, T>(
  *
  * @example Basic component access
  * ```typescript
- * import { OasComponents, Present } from '@skmtc/core';
+ * import type { OasDocument } from '@skmtc/core';
  *
- * // Typically created during document parsing
- * const components = new OasComponents({
- *   schemas: {
- *     User: new OasObject({
- *       ...OasObject.filler,
- *       properties: {
- *         id: new OasString(OasString.filler),
- *         name: new OasString(OasString.filler)
- *       }
- *     }),
- *     Product: new OasObject({
- *       ...OasObject.filler,
- *       properties: {
- *         id: new OasString(OasString.filler),
- *         price: new OasNumber(OasNumber.filler)
- *       }
- *     })
- *   },
- *   responses: {
- *     NotFound: new OasResponse({
- *       ...OasResponse.filler,
- *       description: new Present('404 - Resource not found')
- *     })
- *   }
- * });
+ * // Created during document parsing
+ * declare const document: OasDocument
+ * const { components } = document;
  *
- * // Access schemas
- * const userSchema = components.schemas?.['User'];
- * const productSchema = components.schemas?.['Product'];
- *
- * // Access responses
- * const notFoundResponse = components.responses?.['NotFound'];
+ * // Access schemas and responses by name
+ * const [firstName] = components.toSchemasRefNames();
+ * const firstSchema = firstName === undefined ? undefined : components.schemas[firstName];
+ * const responseNames = Object.keys(components.responses);
  * ```
  *
  * @example Schema management
  * ```typescript
+ * import type { OasComponents } from '@skmtc/core';
+ *
+ * declare const components: OasComponents
+ *
  * // Get all schema reference names
  * const schemaNames = components.toSchemasRefNames();
- * console.log(schemaNames); // ['User', 'Product', 'Order']
+ * console.log(schemaNames); // ['User', 'Product', 'ObsoleteSchema']
  *
  * // Remove a schema (useful for processing)
- * const removedSchema = components.removeSchema('ObsoleteSchema');
- * console.log('Removed:', removedSchema);
+ * const obsoleteName = schemaNames.find(name => name === 'ObsoleteSchema');
+ * if (obsoleteName !== undefined) {
+ *   const removedSchema = components.removeSchema(obsoleteName);
+ *   console.log('Removed:', removedSchema);
+ * }
  *
  * // Check remaining schemas
- * const remainingSchemas = components.toSchemasRefNames();
- * console.log('Remaining:', remainingSchemas);
+ * console.log('Remaining:', components.toSchemasRefNames());
  * ```
  *
  * @example Parameter reuse
  * ```typescript
- * const components = new OasComponents({
- *   parameters: {
- *     PageSize: new OasParameter({
- *       ...OasParameter.filler,
- *       name: 'pageSize',
- *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), maximum: new Present(100), default: new Present(20) })
- *     }),
- *     PageNumber: new OasParameter({
- *       ...OasParameter.filler,
- *       name: 'page',
- *       in: 'query',
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1), default: new Present(1) })
+ * import { OasComponents, OasInteger, OasParameter, Present, nothing } from '@skmtc/core';
+ *
+ * const toPageParameter = (name: string, maximum: number | undefined, defaultValue: number) =>
+ *   new OasParameter({
+ *     name,
+ *     location: 'query',
+ *     description: nothing,
+ *     schema: new OasInteger({
+ *       title: nothing,
+ *       description: nothing,
+ *       format: nothing,
+ *       default: new Present(defaultValue),
+ *       enums: nothing,
+ *       example: nothing,
+ *       multipleOf: nothing,
+ *       maximum: maximum === undefined ? nothing : new Present(maximum),
+ *       minimum: new Present(1)
  *     })
- *   }
+ *   })
+ *
+ * const components = new OasComponents({
+ *   parameters: Object.fromEntries([
+ *     ['PageSize', toPageParameter('pageSize', 100, 20)],
+ *     ['PageNumber', toPageParameter('page', undefined, 1)]
+ *   ])
  * });
  *
  * // These parameters can be referenced in operations:
@@ -180,42 +172,27 @@ const withoutEntry = <K extends string, T>(
  *
  * @example Response standardization
  * ```typescript
+ * import { OasComponents, OasMediaType, OasResponse, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // `$ref`s to the object schemas `SuccessBody` and `ValidationErrorBody`
+ * declare const successRef: OasRef<'schema'>
+ * declare const validationErrorRef: OasRef<'schema'>
+ *
+ * const toJsonResponse = (description: string, schema: OasRef<'schema'>) =>
+ *   new OasResponse({
+ *     summary: nothing,
+ *     description: new Present(description),
+ *     content: {
+ *       'application/json': new OasMediaType({ mediaType: 'application/json', schema })
+ *     }
+ *   })
+ *
  * const components = new OasComponents({
- *   responses: {
- *     Success: new OasResponse({
- *       ...OasResponse.filler,
- *       description: new Present('Successful operation'),
- *       content: {
- *         'application/json': {
- *           schema: new OasObject({
- *             ...OasObject.filler,
- *             properties: {
- *               success: new OasBoolean({ ...OasBoolean.filler, default: new Present(true) }),
- *               data: new OasObject({ ...OasObject.filler, additionalProperties: true })
- *             }
- *           })
- *         }
- *       }
- *     }),
- *     ValidationError: new OasResponse({
- *       ...OasResponse.filler,
- *       description: new Present('Validation failed'),
- *       content: {
- *         'application/json': {
- *           schema: new OasObject({
- *             ...OasObject.filler,
- *             properties: {
- *               error: new OasString(OasString.filler),
- *               details: new OasArray({
- *                 ...OasArray.filler,
- *                 items: new OasString(OasString.filler)
- *               })
- *             }
- *           })
- *         }
- *       }
- *     })
- *   }
+ *   responses: Object.fromEntries([
+ *     ['Success', toJsonResponse('Successful operation', successRef)],
+ *     ['ValidationError', toJsonResponse('Validation failed', validationErrorRef)]
+ *   ])
  * });
  *
  * // Standardized responses across all operations
@@ -223,6 +200,8 @@ const withoutEntry = <K extends string, T>(
  *
  * @example Processing components in generators
  * ```typescript
+ * import type { OasDocument } from '@skmtc/core';
+ *
  * class ComponentProcessor {
  *   processDocument(document: OasDocument) {
  *     const components = document.components;
@@ -264,14 +243,18 @@ export class OasComponents {
    *
    * @example
    * ```typescript
+   * import type { OasResponse, OasSchema } from '@skmtc/core';
+   *
+   * declare const userSchema: OasSchema
+   * declare const productSchema: OasSchema
+   * declare const notFoundResponse: OasResponse
+   *
    * const components = new OasComponents({
-   *   schemas: {
-   *     User: userSchema,
-   *     Product: productSchema
-   *   },
-   *   responses: {
-   *     NotFound: notFoundResponse
-   *   }
+   *   schemas: Object.fromEntries([
+   *     ['User', userSchema],
+   *     ['Product', productSchema]
+   *   ]),
+   *   responses: Object.fromEntries([['NotFound', notFoundResponse]])
    * });
    * ```
    */
@@ -301,12 +284,18 @@ export class OasComponents {
    *
    * @example
    * ```typescript
+   * import type { OasSchema } from '@skmtc/core';
+   *
+   * declare const userSchema: OasSchema
+   * declare const productSchema: OasSchema
+   * declare const orderSchema: OasSchema
+   *
    * const components = new OasComponents({
-   *   schemas: {
-   *     User: userSchema,
-   *     Product: productSchema,
-   *     Order: orderSchema
-   *   }
+   *   schemas: Object.fromEntries([
+   *     ['User', userSchema],
+   *     ['Product', productSchema],
+   *     ['Order', orderSchema]
+   *   ])
    * });
    *
    * const schemaNames = components.toSchemasRefNames();
@@ -368,26 +357,33 @@ export class OasComponents {
    *
    * @example
    * ```typescript
+   * import type { OasSchema } from '@skmtc/core';
+   *
+   * declare const userSchema: OasSchema
+   * declare const productSchema: OasSchema
+   * declare const internalSchema: OasSchema
+   *
    * const components = new OasComponents({
-   *   schemas: {
-   *     User: userSchema,
-   *     Product: productSchema,
-   *     Internal: internalSchema
-   *   }
+   *   schemas: Object.fromEntries([
+   *     ['User', userSchema],
+   *     ['Product', productSchema],
+   *     ['Internal', internalSchema]
+   *   ])
    * });
    *
    * // Remove internal schema that shouldn't be exposed
-   * const internalSchema = components.removeSchema('Internal');
-   * console.log('Removed internal schema');
+   * const internalName = components.toSchemasRefNames().find(name => name === 'Internal');
+   * if (internalName !== undefined) {
+   *   const removed = components.removeSchema(internalName);
+   *
+   *   // Process removed schema separately
+   *   if (!removed.isRef()) {
+   *     console.log('Processing internal schema privately');
+   *   }
+   * }
    *
    * // Check remaining schemas
-   * const remainingSchemas = components.toSchemasRefNames();
-   * console.log(remainingSchemas); // ['User', 'Product']
-   *
-   * // Process removed schema separately
-   * if (!internalSchema.isRef()) {
-   *   console.log('Processing internal schema privately');
-   * }
+   * console.log(components.toSchemasRefNames()); // ['User', 'Product']
    * ```
    */
   removeSchema(refName: RefName): OasSchema | OasRef<'schema'> {

@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
@@ -41,19 +40,28 @@ export type PathItemFields = {
  *
  * @example Basic path item with shared parameters
  * ```typescript
- * import { OasPathItem, OasParameter, OasString, Present } from '@skmtc/core';
+ * import { OasPathItem, OasParameter, OasString, Present, nothing } from '@skmtc/core';
  *
  * const userPathItem = new OasPathItem({
- *   ...OasPathItem.filler,
  *   summary: new Present('User operations'),
  *   description: new Present('Operations for managing individual users'),
+ *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
- *       ...OasParameter.filler,
  *       name: 'userId',
- *       in: 'path',
+ *       location: 'path',
  *       required: true,
- *       schema: new OasString({ ...OasString.filler, format: new Present('uuid') }),
+ *       schema: new OasString({
+ *         title: nothing,
+ *         description: nothing,
+ *         format: new Present('uuid'),
+ *         default: nothing,
+ *         pattern: nothing,
+ *         enums: nothing,
+ *         maxLength: nothing,
+ *         minLength: nothing,
+ *         example: nothing
+ *       }),
  *       description: new Present('Unique identifier for the user')
  *     })
  *   ]
@@ -62,69 +70,37 @@ export type PathItemFields = {
  *
  * @example Path with common headers
  * ```typescript
+ * import { OasPathItem, OasParameter, Present, nothing } from '@skmtc/core';
+ * import type { OasString } from '@skmtc/core';
+ *
+ * // A string with `pattern: '^Bearer .+$'`, and one with `enums: ['v1', 'v2']`
+ * declare const bearerSchema: OasString
+ * declare const versionSchema: OasString
+ *
  * const apiPathItem = new OasPathItem({
- *   ...OasPathItem.filler,
  *   summary: new Present('API endpoint'),
  *   description: new Present('Authenticated endpoint requiring API key'),
+ *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
- *       ...OasParameter.filler,
  *       name: 'Authorization',
- *       in: 'header',
+ *       location: 'header',
  *       required: true,
- *       schema: new OasString({ ...OasString.filler, pattern: new Present('^Bearer .+$') }),
+ *       schema: bearerSchema,
  *       description: new Present('Bearer token for authentication')
  *     }),
  *     new OasParameter({
- *       ...OasParameter.filler,
  *       name: 'Accept-Version',
- *       in: 'header',
+ *       location: 'header',
  *       required: false,
- *       schema: new OasString({ ...OasString.filler, enum: ['v1', 'v2'] }),
+ *       schema: versionSchema,
  *       description: new Present('API version preference')
- *     })
- *   ]
- * });
- * ```
- *
- * @example RESTful resource path
- * ```typescript
- * const resourcePathItem = new OasPathItem({
- *   ...OasPathItem.filler,
- *   summary: new Present('Product resource'),
- *   description: new Present('CRUD operations for product management'),
- *   parameters: [
- *     new OasParameter({
- *       ...OasParameter.filler,
- *       name: 'productId',
- *       in: 'path',
- *       required: true,
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) }),
- *       description: new Present('Product identifier')
- *     }),
- *     new OasParameter({
- *       ...OasParameter.filler,
- *       name: 'include',
- *       in: 'query',
- *       required: false,
- *       schema: new OasString({ ...OasString.filler, enum: ['details', 'reviews', 'images'] }),
- *       description: new Present('Additional data to include in response')
  *     })
  *   ]
  * });
  * ```
  */
 export class OasPathItem {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    summary: nothing,
-    description: nothing,
-    servers: nothing
-  })
-
   oasType: 'pathItem' = 'pathItem'
   summary: Maybe<string>
   description: Maybe<string>

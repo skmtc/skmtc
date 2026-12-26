@@ -22,6 +22,7 @@ import type { OasOperationIndexConstructorArgs } from '@/dsl/operation/oas/toOas
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EmptyEnrichments } from '@/types/Enrichments.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -38,7 +39,7 @@ const serviceEntry = toEmptyEntry('@test/gen-service')
 const otherEntry = toEmptyEntry('@test/gen-other')
 
 const toOperation = (method: Method, path: string, tag: string) =>
-  new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, tags: [tag], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: [tag], responses: {} })
 
 const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
   new GenerateContext({
@@ -46,7 +47,7 @@ const createContext = (operations: OasOperation[], settings?: ClientSettings) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

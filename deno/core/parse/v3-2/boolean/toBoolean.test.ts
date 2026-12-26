@@ -6,6 +6,7 @@ import { OasBoolean } from '@/oas/boolean/Boolean.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toBoolean - basic boolean type', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -13,7 +14,7 @@ Deno.test('toBoolean - basic boolean type', () => {
   const oasBoolean = toBoolean({ value: schema, stackTrail, context: mockParseContext })
 
   // Attribution off (default): no location, equals bare instance.
-  assertEquals(oasBoolean, new OasBoolean(OasBoolean.filler))
+  assertEquals(oasBoolean, new OasBoolean(fillers.OasBoolean))
 })
 
 Deno.test('toBoolean - allows default:null on a nullable schema', () => {
@@ -21,7 +22,7 @@ Deno.test('toBoolean - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'boolean', nullable: true, default: null }
   const oasBoolean = toBoolean({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasBoolean, new OasBoolean({ ...OasBoolean.filler, nullable: true, default: new Present(null) }))
+  assertEquals(oasBoolean, new OasBoolean({ ...fillers.OasBoolean, nullable: true, default: new Present(null) }))
 })
 
 Deno.test('toBoolean - rejects null default on a non-nullable schema', () => {
@@ -30,7 +31,7 @@ Deno.test('toBoolean - rejects null default on a non-nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'boolean', default: null }
   const oasBoolean = toBoolean({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasBoolean, new OasBoolean(OasBoolean.filler))
+  assertEquals(oasBoolean, new OasBoolean(fillers.OasBoolean))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })

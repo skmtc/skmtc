@@ -10,6 +10,7 @@ import {
   OasOpenIdSecurityScheme
 } from '@/oas/securitySchemes/SecurityScheme.ts'
 import { toSecuritySchemesV3 } from '@/parse/v3-1/securitySchemes/toSecuritySchemes.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const parseSecuritySchemes = (securitySchemes: unknown) => {
   const documentObject = toDocumentObject(
@@ -79,14 +80,14 @@ Deno.test('v3-1 security schemes - unknown keys warn and stay off the IR', () =>
   ])
 
   assertEquals(result, {
-    basic: new OasHttpSecurityScheme({ ...OasHttpSecurityScheme.filler, scheme: 'basic' }),
+    basic: new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'basic' }),
     oidc: new OasOpenIdSecurityScheme({
-      ...OasOpenIdSecurityScheme.filler,
+      ...fillers.OasOpenIdSecurityScheme,
       openIdConnectUrl: 'https://example.com/.well-known/openid-configuration'
     }),
-    legacyKey: new OasApiKeySecurityScheme({ ...OasApiKeySecurityScheme.filler, name: 'key', in: 'header' }),
+    legacyKey: new OasApiKeySecurityScheme({ ...fillers.OasApiKeySecurityScheme, name: 'key', in: 'header' }),
     oauth: new OasOAuth2SecurityScheme({
-      ...OasOAuth2SecurityScheme.filler,
+      ...fillers.OasOAuth2SecurityScheme,
       flows: {
         implicit: { authorizationUrl: 'https://example.com/authorize', scopes: {} }
       }

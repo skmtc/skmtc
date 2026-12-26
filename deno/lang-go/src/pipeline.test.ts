@@ -28,6 +28,7 @@ import { toGoModelProjectionBase } from '@/src/toGoModelProjectionBase.ts'
 import { toGoOasOperationIndexBase } from '@/src/toGoOasOperationIndexBase.ts'
 import { toGoOasOperationProjectionBase } from '@/src/toGoOasOperationProjectionBase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { fillers } from '@skmtc/core/testing'
 
 const ID = '@test/gen-go'
 const MODELS_ID = '@test/gen-go-models'
@@ -56,7 +57,7 @@ const toStack = () => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
@@ -64,7 +65,7 @@ const toContext = (operations: OasOperation[] = []) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

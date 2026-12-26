@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
@@ -41,21 +40,26 @@ export type HeaderFields = {
  *
  * @example Basic authentication header
  * ```typescript
- * import { OasHeader, OasString, Present } from '@skmtc/core';
+ * import { OasExample, OasHeader, OasString, Present, nothing } from '@skmtc/core';
  *
  * const authHeader = new OasHeader({
- *   ...OasHeader.filler,
  *   description: new Present('Bearer token for API authentication'),
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     title: nothing,
+ *     description: new Present('JWT bearer token'),
+ *     format: nothing,
+ *     default: nothing,
  *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
- *     description: new Present('JWT bearer token')
+ *     enums: nothing,
+ *     maxLength: nothing,
+ *     minLength: nothing,
+ *     example: nothing
  *   }),
  *   examples: {
  *     valid: new OasExample({
- *       ...OasExample.filler,
  *       summary: new Present('Valid bearer token'),
+ *       description: nothing,
  *       value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
  *     })
  *   }
@@ -63,14 +67,6 @@ export type HeaderFields = {
  * ```
  */
 export class OasHeader {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'header' = 'header'
   /** Brief description of header */
   description: Maybe<string>

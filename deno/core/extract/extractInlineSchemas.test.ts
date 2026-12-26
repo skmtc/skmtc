@@ -6,6 +6,7 @@ import { toEndpointName, toEndpointNameOf } from '@/helpers/naming.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import { fillers } from '@/testing/mod.ts'
 
 // These tests are the specification of the step: which schemas move, and
 // the key each one gets. No error in a run says that a key is wrong.
@@ -67,7 +68,7 @@ Deno.test('the body and the response of an operation become components named aft
 // that a generator gives the operation, so both come from one function.
 Deno.test('the key of a body starts with the endpoint name that generators use', () => {
   const operation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     method: 'post',
     path: '/users/{id}/profile',
     pathItem: undefined,

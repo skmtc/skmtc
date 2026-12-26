@@ -36,6 +36,7 @@ import type { Lang } from '@/dsl/Lang.ts'
 import type { ModelProjectionConstructorArgs } from '@/dsl/model/types.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -96,10 +97,10 @@ class UnionAwareModel extends ModelBase {
 const buildContext = (schemaNames: string[]) => {
   const document = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
     components: new OasComponents({
-      schemas: Object.fromEntries(schemaNames.map(name => [name, new OasString(OasString.filler)]))
+      schemas: Object.fromEntries(schemaNames.map(name => [name, new OasString(fillers.OasString)]))
     })
   })
 

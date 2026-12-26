@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServer } from '../server/Server.ts'
@@ -38,7 +37,6 @@ export type LinkFields = {
  * import { OasLink, Present } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
- *   ...OasLink.filler,
  *   operationId: 'getUser',
  *   parameters: { userId: '$response.body#/id' },
  *   description: new Present('The `id` of the created user is the `userId` of GET /users/{userId}')
@@ -46,14 +44,6 @@ export type LinkFields = {
  * ```
  */
 export class OasLink {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   oasType: 'link' = 'link'
   /** A URI reference to a target operation */
   operationRef: string | undefined

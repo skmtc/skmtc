@@ -6,12 +6,13 @@ import { OasInteger } from '@/oas/integer/Integer.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 Deno.test('toInteger - basic integer type', () => {
   const stackTrail = new StackTrail(['TEST'])
   const schema: OpenAPIV3.SchemaObject = { type: 'integer' }
   const oasInteger = toInteger({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInteger, new OasInteger(OasInteger.filler))
+  assertEquals(oasInteger, new OasInteger(fillers.OasInteger))
 })
 
 Deno.test('toInteger - allows default:null on a nullable schema', () => {
@@ -19,7 +20,7 @@ Deno.test('toInteger - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'integer', nullable: true, default: null }
   const oasInteger = toInteger({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInteger, new OasInteger({ ...OasInteger.filler, nullable: true, default: new Present(null) }))
+  assertEquals(oasInteger, new OasInteger({ ...fillers.OasInteger, nullable: true, default: new Present(null) }))
 })
 
 Deno.test('toInteger - rejects null default on a non-nullable schema', () => {
@@ -28,7 +29,7 @@ Deno.test('toInteger - rejects null default on a non-nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'integer', default: null }
   const oasInteger = toInteger({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInteger, new OasInteger(OasInteger.filler))
+  assertEquals(oasInteger, new OasInteger(fillers.OasInteger))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -39,7 +40,7 @@ Deno.test('toInteger - strips a wrong-typed default and logs instead of throwing
   const schema: OpenAPIV3.SchemaObject = { type: 'integer', default: 1.5 }
   const oasInteger = toInteger({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasInteger, new OasInteger(OasInteger.filler))
+  assertEquals(oasInteger, new OasInteger(fillers.OasInteger))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -59,7 +60,7 @@ Deno.test('toInteger - validation fields', () => {
   assertEquals(
     oasInteger,
     new OasInteger({
-      ...OasInteger.filler,
+      ...fillers.OasInteger,
       multipleOf: new Present(10),
       maximum: new Present(100),
       minimum: new Present(0),

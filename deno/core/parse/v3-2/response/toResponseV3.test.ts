@@ -8,6 +8,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 Deno.test('toResponsesV3 - basic response', () => {
   const stackTrail = new StackTrail(['TEST'])
   const responses: OpenAPIV3.ResponsesObject = {
@@ -16,7 +17,7 @@ Deno.test('toResponsesV3 - basic response', () => {
   const oasResponses = toResponsesV3({ responses, stackTrail, context: mockParseContext })
 
   assertEquals(oasResponses, {
-    '200': new OasResponse({ ...OasResponse.filler, description: new Present('Success') })
+    '200': new OasResponse({ ...fillers.OasResponse, description: new Present('Success') })
   })
 })
 

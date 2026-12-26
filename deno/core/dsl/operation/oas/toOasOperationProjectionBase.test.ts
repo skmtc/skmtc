@@ -10,6 +10,7 @@ import type {
 import { toEnrichmentsContext } from '@/test/toEnrichmentsContext.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import * as v from 'valibot'
+import { fillers } from '@/testing/mod.ts'
 
 /**
  * The all-undefined enrichment umbrella that core reads for a generator
@@ -69,7 +70,7 @@ Deno.test('toOasOperationProjectionBase - sets static toIdentifierName from conf
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -101,7 +102,7 @@ Deno.test('toOasOperationProjectionBase - sets static toExportPath from config',
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'post',
     pathItem: undefined,
@@ -126,7 +127,7 @@ Deno.test('toOasOperationProjectionBase - toIdentifierName works with different 
   })
 
   const getUsersOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -141,7 +142,7 @@ Deno.test('toOasOperationProjectionBase - toIdentifierName works with different 
   assertEquals(getUsersName, 'getUsers')
 
   const createProductOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -165,7 +166,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   })
 
   const getUsersOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -182,7 +183,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   )
 
   const createProductOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -208,7 +209,7 @@ Deno.test('toOasOperationProjectionBase - constructor creates correct generatorK
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -242,7 +243,7 @@ Deno.test('toOasOperationProjectionBase - instance is OasOperationProjectionBase
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/products',
     method: 'post',
     pathItem: undefined,
@@ -275,7 +276,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns undefined
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'get',
     pathItem: undefined,
@@ -311,7 +312,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns the compu
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/users',
     method: 'post',
     pathItem: undefined,

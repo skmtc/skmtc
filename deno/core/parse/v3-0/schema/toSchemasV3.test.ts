@@ -16,6 +16,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const realContext = (): ParseContext =>
   new ParseContext({
@@ -664,7 +665,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result, new OasBoolean({ ...OasBoolean.filler, example: new Present(false) }))
+    assertEquals(result, new OasBoolean({ ...fillers.OasBoolean, example: new Present(false) }))
   })
 
   await t.step('should infer string type from string default and log warning', () => {
@@ -681,7 +682,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, default: new Present('default value') }))
+    assertEquals(result, new OasString({ ...fillers.OasString, default: new Present('default value') }))
   })
 
   await t.step('should infer string type from string example and log warning', () => {
@@ -698,7 +699,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, example: new Present('example value') }))
+    assertEquals(result, new OasString({ ...fillers.OasString, example: new Present('example value') }))
   })
 
   await t.step('should infer string type from string enum and log warning', () => {
@@ -715,7 +716,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, enums: new Present(['option1', 'option2', 'option3']) }))
+    assertEquals(result, new OasString({ ...fillers.OasString, enums: new Present(['option1', 'option2', 'option3']) }))
   })
 
   await t.step('should infer string type from format and log warning', () => {
@@ -732,7 +733,7 @@ Deno.test('toSchemaV3 - type inference with warnings', async t => {
     })
 
     assert(result instanceof OasString)
-    assertEquals(result, new OasString({ ...OasString.filler, format: new Present('date-time') }))
+    assertEquals(result, new OasString({ ...fillers.OasString, format: new Present('date-time') }))
   })
 })
 
@@ -768,7 +769,7 @@ Deno.test('toSchemaV3 - edge cases', async t => {
     assert(result instanceof OasUnknown)
     assertEquals(
       result,
-      new OasUnknown({ ...OasUnknown.filler, extensionFields: { 'x-custom': 'value', 'x-internal': true } })
+      new OasUnknown({ ...fillers.OasUnknown, extensionFields: { 'x-custom': 'value', 'x-internal': true } })
     )
   })
 
@@ -852,13 +853,13 @@ Deno.test('toSchemaV3 - extension fields', async t => {
     assertEquals(
       result,
       new OasObject({
-        ...OasObject.filler,
+        ...fillers.OasObject,
         required: ['id', 'name', 'weight', 'color'],
         properties: {
-          id: new OasString(OasString.filler),
-          name: new OasString({ ...OasString.filler, minLength: new Present(3), maxLength: new Present(50) }),
-          weight: new OasInteger({ ...OasInteger.filler, format: new Present('int32'), minimum: new Present(0), maximum: new Present(100) }),
-          color: new OasString({ ...OasString.filler, enums: new Present(['red', 'blue']) })
+          id: new OasString(fillers.OasString),
+          name: new OasString({ ...fillers.OasString, minLength: new Present(3), maxLength: new Present(50) }),
+          weight: new OasInteger({ ...fillers.OasInteger, format: new Present('int32'), minimum: new Present(0), maximum: new Present(100) }),
+          color: new OasString({ ...fillers.OasString, enums: new Present(['red', 'blue']) })
         }
       })
     )

@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.80.0",
+  "version": "0.81.0",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -132,7 +132,8 @@
     "./OasSecurityRequirement": "./oas/securityRequirement/SecurityRequirement.ts",
     "./OasSecurityScheme": "./oas/securitySchemes/SecurityScheme.ts",
     "./OasUnknown": "./oas/unknown/Unknown.ts",
-    "./ModuleSelect": "./types/ModuleSelect.ts"
+    "./ModuleSelect": "./types/ModuleSelect.ts",
+    "./testing": "./testing/mod.ts"
   },
   "tasks": {
     "publish": "deno task publish:deno",

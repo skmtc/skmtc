@@ -3,6 +3,7 @@ import { assertEquals } from '@std/assert/equals'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import { emptyEnrichmentSchema, type Enrichments } from '@/types/Enrichments.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toOperationEntry - returns object with id and type oasOperation', () => {
   const entry = toOasOperationEntry({
@@ -29,7 +30,7 @@ Deno.test('toOperationEntry - includes provided transform function', () => {
   assertEquals(entry.transform, transformFn)
   // Verify transform actually works
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/test',
     method: 'get',
     pathItem: undefined,
@@ -51,7 +52,7 @@ Deno.test('toOperationEntry - isSupported defaults to true when not provided', (
   })
 
   const mockOperation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/test',
     method: 'get',
     pathItem: undefined,

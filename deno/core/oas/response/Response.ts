@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
@@ -53,53 +52,65 @@ export type ResponseFields = {
  *
  * @example Basic JSON response
  * ```typescript
- * import { OasResponse, OasMediaType, OasObject, OasString, Present } from '@skmtc/core';
+ * import { OasResponse, OasMediaType, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // The parser makes an object schema a component schema, and the media
+ * // type has a `$ref` to it: here `#/components/schemas/User`.
+ * declare const userRef: OasRef<'schema'>
  *
  * const successResponse = new OasResponse({
- *   ...OasResponse.filler,
+ *   summary: nothing,
  *   description: new Present('User retrieved successfully'),
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...OasObject.filler,
- *         properties: {
- *           id: new OasString(OasString.filler),
- *           name: new OasString(OasString.filler),
- *           email: new OasString({ ...OasString.filler, format: new Present('email') })
- *         }
- *       })
- *     })
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userRef })
  *   }
  * });
  * ```
  *
  * @example Response with custom headers
  * ```typescript
+ * import { OasArray, OasHeader, OasInteger, OasMediaType, OasResponse, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to `#/components/schemas/Item`
+ * declare const itemRef: OasRef<'schema'>
+ *
+ * const toCountHeader = (description: string, minimum: number) =>
+ *   new OasHeader({
+ *     description: new Present(description),
+ *     schema: new OasInteger({
+ *       title: nothing,
+ *       description: nothing,
+ *       format: nothing,
+ *       default: nothing,
+ *       enums: nothing,
+ *       example: nothing,
+ *       multipleOf: nothing,
+ *       maximum: nothing,
+ *       minimum: new Present(minimum)
+ *     })
+ *   })
+ *
  * const paginatedResponse = new OasResponse({
- *   ...OasResponse.filler,
+ *   summary: nothing,
  *   description: new Present('Paginated list of items'),
  *   headers: {
- *     'X-Total-Count': new OasHeader({
- *       ...OasHeader.filler,
- *       description: new Present('Total number of items'),
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
- *     }),
- *     'X-Page-Number': new OasHeader({
- *       ...OasHeader.filler,
- *       description: new Present('Current page number'),
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(1) })
- *     }),
- *     'Link': new OasHeader({
- *       ...OasHeader.filler,
- *       description: new Present('Pagination links'),
- *       schema: new OasString(OasString.filler)
- *     })
+ *     'X-Total-Count': toCountHeader('Total number of items', 0),
+ *     'X-Page-Number': toCountHeader('Current page number', 1)
  *   },
  *   content: {
  *     'application/json': new OasMediaType({
+ *       mediaType: 'application/json',
  *       schema: new OasArray({
- *         ...OasArray.filler,
- *         items: new OasRef({ $ref: '#/components/schemas/Item' })
+ *         items: itemRef,
+ *         title: nothing,
+ *         description: nothing,
+ *         example: nothing,
+ *         maxItems: nothing,
+ *         minItems: nothing,
+ *         enums: nothing,
+ *         defaultValue: nothing
  *       })
  *     })
  *   }
@@ -108,92 +119,30 @@ export type ResponseFields = {
  *
  * @example Multiple content types
  * ```typescript
+ * import { OasResponse, OasMediaType, OasString, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to `#/components/schemas/User`
+ * declare const userRef: OasRef<'schema'>
+ *
  * const multiFormatResponse = new OasResponse({
- *   ...OasResponse.filler,
+ *   summary: nothing,
  *   description: new Present('User data in multiple formats'),
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasRef({ $ref: '#/components/schemas/User' })
- *     }),
- *     'application/xml': new OasMediaType({
- *       schema: new OasObject({
- *         ...OasObject.filler,
- *         // XML-specific schema definition
- *         properties: {
- *           user: new OasRef({ $ref: '#/components/schemas/User' })
- *         }
- *       })
- *     }),
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userRef }),
+ *     'application/xml': new OasMediaType({ mediaType: 'application/xml', schema: userRef }),
  *     'text/csv': new OasMediaType({
+ *       mediaType: 'text/csv',
  *       schema: new OasString({
- *         ...OasString.filler,
- *         description: new Present('User data in CSV format')
- *       })
- *     })
- *   }
- * });
- * ```
- *
- * @example Error responses
- * ```typescript
- * const errorResponse = new OasResponse({
- *   ...OasResponse.filler,
- *   description: new Present('Validation error occurred'),
- *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...OasObject.filler,
- *         properties: {
- *           error: new OasString({ ...OasString.filler, description: new Present('Error message') }),
- *           code: new OasString({ ...OasString.filler, description: new Present('Error code') }),
- *           details: new OasArray({
- *             ...OasArray.filler,
- *             items: new OasObject({
- *               ...OasObject.filler,
- *               properties: {
- *                 field: new OasString(OasString.filler),
- *                 message: new OasString(OasString.filler)
- *               }
- *             })
- *           })
- *         },
- *         required: ['error', 'code']
- *       })
- *     })
- *   }
- * });
- * ```
- *
- * @example File download response
- * ```typescript
- * const fileDownloadResponse = new OasResponse({
- *   ...OasResponse.filler,
- *   description: new Present('File download'),
- *   headers: {
- *     'Content-Disposition': new OasHeader({
- *       ...OasHeader.filler,
- *       description: new Present('Attachment filename'),
- *       schema: new OasString({ ...OasString.filler, example: new Present('attachment; filename="report.pdf"') })
- *     }),
- *     'Content-Length': new OasHeader({
- *       ...OasHeader.filler,
- *       description: new Present('File size in bytes'),
- *       schema: new OasInteger({ ...OasInteger.filler, minimum: new Present(0) })
- *     })
- *   },
- *   content: {
- *     'application/pdf': new OasMediaType({
- *       schema: new OasString({
- *         ...OasString.filler,
- *         format: new Present('binary'),
- *         description: new Present('PDF file content')
- *       })
- *     }),
- *     'application/octet-stream': new OasMediaType({
- *       schema: new OasString({
- *         ...OasString.filler,
- *         format: new Present('binary'),
- *         description: new Present('Generic binary content')
+ *         title: nothing,
+ *         description: new Present('User data in CSV format'),
+ *         format: nothing,
+ *         default: nothing,
+ *         pattern: nothing,
+ *         enums: nothing,
+ *         maxLength: nothing,
+ *         minLength: nothing,
+ *         example: nothing
  *       })
  *     })
  *   }
@@ -202,8 +151,10 @@ export type ResponseFields = {
  *
  * @example No content response
  * ```typescript
+ * import { OasResponse, Present, nothing } from '@skmtc/core';
+ *
  * const noContentResponse = new OasResponse({
- *   ...OasResponse.filler,
+ *   summary: nothing,
  *   description: new Present('Operation completed successfully, no content returned')
  *   // No content or headers - represents HTTP 204 No Content
  * });
@@ -211,42 +162,38 @@ export type ResponseFields = {
  *
  * @example Using in operation definitions
  * ```typescript
+ * import { OasMediaType, OasOperation, OasResponse, Present, nothing } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * declare const successResponse: OasResponse
+ * // A `$ref` to `#/components/schemas/Error`
+ * declare const errorRef: OasRef<'schema'>
+ * // A `$ref` to `#/components/responses/InternalServerError`
+ * declare const internalServerErrorRef: OasRef<'response'>
+ *
  * const getUserOperation = new OasOperation({
- *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'get',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   security: nothing,
+ *   servers: nothing,
  *   responses: {
  *     '200': successResponse,
  *     '404': new OasResponse({
- *       ...OasResponse.filler,
+ *       summary: nothing,
  *       description: new Present('User not found'),
  *       content: {
- *         'application/json': new OasMediaType({
- *           schema: new OasObject({
- *             ...OasObject.filler,
- *             properties: {
- *               error: new OasString({ ...OasString.filler, example: new Present('User not found') }),
- *               code: new OasString({ ...OasString.filler, example: new Present('USER_NOT_FOUND') })
- *             }
- *           })
- *         })
+ *         'application/json': new OasMediaType({ mediaType: 'application/json', schema: errorRef })
  *       }
  *     }),
- *     '500': new OasRef({ $ref: '#/components/responses/InternalServerError' })
+ *     '500': internalServerErrorRef
  *   }
  * });
  * ```
  */
 export class OasResponse extends OasBase {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    summary: nothing,
-    description: nothing
-  })
-
   oasType: 'response' = 'response'
   summary: Maybe<string>
   description: Maybe<string>

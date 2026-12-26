@@ -8,6 +8,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const toContext = () =>
   new ParseContext({
@@ -27,7 +28,7 @@ Deno.test('toTagsV3 - basic tags', () => {
   const tags: OpenAPIV3.TagObject[] = [{ name: 'users' }]
   const oasTags = toTagsV3({ tags, stackTrail, context: mockParseContext })
 
-  assertEquals(oasTags, [new OasTag({ ...OasTag.filler, name: 'users' })])
+  assertEquals(oasTags, [new OasTag({ ...fillers.OasTag, name: 'users' })])
 })
 
 Deno.test('toTagsV3 - reads the 3.2 summary, parent and kind', () => {

@@ -6,12 +6,13 @@ import { OasNumber } from '@/oas/number/Number.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 Deno.test('toNumber - basic number type', () => {
   const stackTrail = new StackTrail(['TEST'])
   const schema: OpenAPIV3.SchemaObject = { type: 'number' }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
+  assertEquals(oasNumber, new OasNumber(fillers.OasNumber))
 })
 
 Deno.test('toNumber - allows default:null on a nullable schema', () => {
@@ -22,7 +23,7 @@ Deno.test('toNumber - allows default:null on a nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number', nullable: true, default: null }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber({ ...OasNumber.filler, nullable: true, default: new Present(null) }))
+  assertEquals(oasNumber, new OasNumber({ ...fillers.OasNumber, nullable: true, default: new Present(null) }))
 })
 
 Deno.test('toNumber - rejects null default on a non-nullable schema', () => {
@@ -33,7 +34,7 @@ Deno.test('toNumber - rejects null default on a non-nullable schema', () => {
   const schema: OpenAPIV3.SchemaObject = { type: 'number', default: null }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
+  assertEquals(oasNumber, new OasNumber(fillers.OasNumber))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -46,7 +47,7 @@ Deno.test('toNumber - strips a wrong-typed default and logs instead of throwing'
   const schema: OpenAPIV3.SchemaObject = { type: 'number', default: 'abc' }
   const oasNumber = toNumber({ value: schema, stackTrail, context: mockParseContext })
 
-  assertEquals(oasNumber, new OasNumber(OasNumber.filler))
+  assertEquals(oasNumber, new OasNumber(fillers.OasNumber))
   assertSpyCalls(contextSpy, 1)
   contextSpy.restore()
 })
@@ -66,7 +67,7 @@ Deno.test('toNumber - validation fields', () => {
   assertEquals(
     oasNumber,
     new OasNumber({
-      ...OasNumber.filler,
+      ...fillers.OasNumber,
       multipleOf: new Present(10),
       maximum: new Present(100),
       minimum: new Present(0),

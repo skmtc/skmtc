@@ -15,6 +15,7 @@ import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasWebhook } from '@/oas/webhook/Webhook.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // Webhook generator key tests
 
@@ -31,7 +32,7 @@ Deno.test('toWebhookGeneratorKey - creates key with name, method and variant', (
 
 Deno.test('toWebhookGeneratorKey - extracts name and method from an OasWebhook', () => {
   const webhook = new OasWebhook({
-    ...OasWebhook.filler,
+    ...fillers.OasWebhook,
     name: 'newPet',
     method: 'post',
     pathItem: undefined,
@@ -124,7 +125,7 @@ Deno.test('toOasOperationGeneratorKey - encodes a non-default variant', () => {
 
 Deno.test('toOasOperationGeneratorKey - creates key from operation object', () => {
   const operation = new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: '/products/{id}',
     method: 'post',
     pathItem: undefined,

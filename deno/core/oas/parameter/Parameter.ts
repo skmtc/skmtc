@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
@@ -67,17 +66,22 @@ export type ParameterFields = {
  *
  * @example Basic path parameter
  * ```typescript
- * import { OasParameter, OasString, Present } from '@skmtc/core';
+ * import { OasParameter, OasString, Present, nothing } from '@skmtc/core';
  *
  * const userIdParam = new OasParameter({
- *   ...OasParameter.filler,
  *   name: 'userId',
  *   location: 'path',
  *   description: new Present('Unique identifier for the user'),
  *   required: true,
  *   schema: new OasString({
- *     ...OasString.filler,
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: nothing,
  *     pattern: new Present('^[0-9a-f]{24}$'),
+ *     enums: nothing,
+ *     maxLength: nothing,
+ *     minLength: nothing,
  *     example: new Present('507f1f77bcf86cd799439011')
  *   }),
  *   style: 'simple',
@@ -89,72 +93,53 @@ export type ParameterFields = {
  *
  * @example Query parameter with validation
  * ```typescript
+ * import { OasExample, OasInteger, OasParameter, Present, nothing } from '@skmtc/core';
+ *
+ * const toExample = (value: number) => new OasExample({ summary: nothing, description: nothing, value })
+ *
  * const pageSizeParam = new OasParameter({
- *   ...OasParameter.filler,
  *   name: 'pageSize',
  *   location: 'query',
  *   description: new Present('Number of items to return per page'),
  *   required: false,
  *   schema: new OasInteger({
- *     ...OasInteger.filler,
- *     minimum: new Present(1),
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: new Present(20),
+ *     enums: nothing,
+ *     example: nothing,
+ *     multipleOf: nothing,
  *     maximum: new Present(100),
- *     default: new Present(20)
+ *     minimum: new Present(1)
  *   }),
  *   style: 'form',
  *   explode: true,
  *   examples: {
- *     small: new OasExample({ ...OasExample.filler, value: 10 }),
- *     medium: new OasExample({ ...OasExample.filler, value: 25 }),
- *     large: new OasExample({ ...OasExample.filler, value: 50 })
+ *     small: toExample(10),
+ *     medium: toExample(25),
+ *     large: toExample(50)
  *   }
  * });
  *
  * // Used in query: ?pageSize=20
  * ```
  *
- * @example Header parameter
- * ```typescript
- * const authHeaderParam = new OasParameter({
- *   ...OasParameter.filler,
- *   name: 'Authorization',
- *   location: 'header',
- *   description: new Present('Bearer token for authentication'),
- *   required: true,
- *   schema: new OasString({
- *     ...OasString.filler,
- *     pattern: new Present('^Bearer [A-Za-z0-9+/=]+$'),
- *     example: new Present('Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...')
- *   }),
- *   style: 'simple',
- *   explode: false
- * });
- * ```
- *
  * @example Complex parameter with content
  * ```typescript
+ * import { OasMediaType, OasParameter, Present } from '@skmtc/core';
+ * import type { OasRef } from '@skmtc/core';
+ *
+ * // A `$ref` to an object schema with `category` and `priceRange`
+ * declare const filterRef: OasRef<'schema'>
+ *
  * const filterParam = new OasParameter({
- *   ...OasParameter.filler,
  *   name: 'filter',
  *   location: 'query',
  *   description: new Present('Complex filter object'),
  *   required: false,
  *   content: {
- *     'application/json': new OasMediaType({
- *       schema: new OasObject({
- *         ...OasObject.filler,
- *         properties: {
- *           category: new OasString(OasString.filler),
- *           priceRange: new OasObject({
- *             ...OasObject.filler,
- *             properties: {
- *               min: new OasNumber(OasNumber.filler),
- *               max: new OasNumber(OasNumber.filler)
- *             }
- *           })
- *         }
- *       })
- *     })
+ *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: filterRef })
  *   },
  *   style: 'deepObject',
  *   explode: true
@@ -165,17 +150,25 @@ export type ParameterFields = {
  *
  * @example Array parameter with explode
  * ```typescript
+ * import { OasArray, OasParameter, Present, nothing } from '@skmtc/core';
+ * import type { OasString } from '@skmtc/core';
+ *
+ * declare const tagSchema: OasString
+ *
  * const tagsParam = new OasParameter({
- *   ...OasParameter.filler,
  *   name: 'tags',
  *   location: 'query',
  *   description: new Present('Filter by multiple tags'),
  *   required: false,
  *   schema: new OasArray({
- *     ...OasArray.filler,
- *     items: new OasString(OasString.filler),
+ *     items: tagSchema,
+ *     title: nothing,
+ *     description: nothing,
+ *     example: nothing,
+ *     maxItems: new Present(10),
  *     minItems: new Present(1),
- *     maxItems: new Present(10)
+ *     enums: nothing,
+ *     defaultValue: nothing
  *   }),
  *   style: 'form',
  *   explode: true // Results in: ?tags=tech&tags=api&tags=rest
@@ -184,34 +177,8 @@ export type ParameterFields = {
  * // Without explode: ?tags=tech,api,rest
  * // With explode: ?tags=tech&tags=api&tags=rest
  * ```
- *
- * @example Cookie parameter
- * ```typescript
- * const sessionParam = new OasParameter({
- *   ...OasParameter.filler,
- *   name: 'sessionId',
- *   location: 'cookie',
- *   description: new Present('Session identifier cookie'),
- *   required: false,
- *   schema: new OasString({
- *     ...OasString.filler,
- *     minLength: new Present(32),
- *     maxLength: new Present(128)
- *   }),
- *   style: 'form',
- *   explode: false
- * });
- * ```
  */
 export class OasParameter extends OasBase {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   /** Type identifier for OAS parameter objects */
   oasType: 'parameter' = 'parameter'
   /** The name of the parameter */

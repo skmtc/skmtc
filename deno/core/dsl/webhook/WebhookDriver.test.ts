@@ -30,6 +30,7 @@ import { OasWebhook } from '@/oas/webhook/Webhook.ts'
 import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // ============================================================================
 // Test Helpers
@@ -93,7 +94,7 @@ const createMockContext = (options?: {
 
 const createMockWebhook = (options?: { name?: string; method?: Method }): OasWebhook =>
   new OasWebhook({
-    ...OasWebhook.filler,
+    ...fillers.OasWebhook,
     name: options?.name ?? 'newPet',
     method: (options?.method ?? 'post') as Method,
     pathItem: undefined,

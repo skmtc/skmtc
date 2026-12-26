@@ -40,6 +40,7 @@ import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -111,9 +112,9 @@ class FormProjection extends FormBase {
 Deno.test('cross-variant - peer Definition is registered exactly once across two form variants', () => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...OasOperation.filler, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
     ]
   })
 
@@ -177,9 +178,9 @@ Deno.test('cross-variant - peer Definition is registered exactly once across two
 Deno.test('cross-variant - both form variants import from the shared peer file', () => {
   const doc = new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...OasOperation.filler, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
     ]
   })
 

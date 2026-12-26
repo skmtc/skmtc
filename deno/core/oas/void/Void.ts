@@ -39,7 +39,6 @@ export type VoidFields = {
  * import { OasVoid, Present } from '@skmtc/core';
  *
  * const emptyResponse = new OasVoid({
- *   ...OasVoid.filler,
  *   title: new Present('No Content'),
  *   description: new Present('Operation completed successfully with no response body')
  * });
@@ -49,117 +48,54 @@ export type VoidFields = {
  *
  * @example Using the empty factory method
  * ```typescript
+ * import { OasVoid } from '@skmtc/core';
+ *
  * const voidSchema = OasVoid.empty();
  *
- * // Equivalent to new OasVoid(OasVoid.filler)
+ * // Equivalent to new OasVoid({ title: nothing, description: nothing })
  * // Commonly used as a fallback or placeholder
  * ```
  *
  * @example In operation responses
  * ```typescript
+ * import { OasOperation, OasResponse, Present, nothing } from '@skmtc/core';
+ *
  * const deleteOperation = new OasOperation({
- *   ...OasOperation.filler,
  *   path: '/users/{id}',
  *   method: 'delete',
+ *   pathItem: undefined,
+ *   summary: nothing,
+ *   description: nothing,
+ *   security: nothing,
+ *   servers: nothing,
  *   responses: {
+ *     // No content for successful deletion
  *     '204': new OasResponse({
- *       ...OasResponse.filler,
- *       description: new Present('User deleted successfully'),
- *       content: {
- *         // No content for successful deletion
- *       }
+ *       summary: nothing,
+ *       description: new Present('User deleted successfully')
  *     }),
  *     '404': new OasResponse({
- *       ...OasResponse.filler,
+ *       summary: nothing,
  *       description: new Present('User not found')
  *     })
  *   }
  * });
- *
- * // The void response indicates successful deletion with no return value
  * ```
  *
  * @example As a schema fallback
  * ```typescript
- * function processSchema(schema: OasSchema | undefined): OasSchema {
+ * import { OasVoid } from '@skmtc/core';
+ * import type { OasSchema } from '@skmtc/core';
+ *
+ * function processSchema(schema: OasSchema | undefined): OasSchema | OasVoid {
  *   if (!schema) {
  *     return OasVoid.empty(); // Fallback for missing schemas
  *   }
  *   return schema;
  * }
- *
- * // Ensures type safety even when schemas are missing
- * ```
- *
- * @example In optional object properties
- * ```typescript
- * const userProfile = new OasObject({
- *   ...OasObject.filler,
- *   properties: {
- *     name: new OasString({ ...OasString.filler, description: new Present('User name') }),
- *     avatar: new OasString({
- *       ...OasString.filler,
- *       description: new Present('Avatar URL'),
- *       nullable: true
- *     }),
- *     // Some properties might be processed as void if not defined
- *     metadata: processOptionalSchema(rawSchema.metadata) // might return OasVoid
- *   }
- * });
- * ```
- *
- * @example HTTP operations with void responses
- * ```typescript
- * // Common HTTP operations that return void/empty content:
- *
- * // DELETE - Resource removal
- * const deleteResponse = new OasVoid({
- *   ...OasVoid.filler,
- *   title: new Present('Deletion Successful'),
- *   description: new Present('Resource was successfully deleted')
- * });
- *
- * // PUT - Update with no response body
- * const updateResponse = new OasVoid({
- *   ...OasVoid.filler,
- *   title: new Present('Update Successful'),
- *   description: new Present('Resource was successfully updated')
- * });
- *
- * // POST - Action with no return value
- * const actionResponse = new OasVoid({
- *   ...OasVoid.filler,
- *   title: new Present('Action Completed'),
- *   description: new Present('Action was successfully performed')
- * });
- * ```
- *
- * @example In code generation
- * ```typescript
- * class TypeScriptGenerator extends ModelProjectionBase {
- *   generateType(schema: OasSchema): string {
- *     if (schema.type === 'void') {
- *       return 'void'; // TypeScript void type
- *     }
- *     // Handle other types...
- *     return 'unknown';
- *   }
- * }
- *
- * // Generates:
- * // async function deleteUser(id: string): Promise<void>
  * ```
  */
 export class OasVoid extends OasBase {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    title: nothing,
-    description: nothing
-  })
-
   /**
    * Object is part the 'schema' set which is used
    * to define data types in an OpenAPI document.

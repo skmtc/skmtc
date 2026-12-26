@@ -1,4 +1,3 @@
-import { nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
@@ -28,8 +27,9 @@ export type ServerFields = {
  *
  * @example Basic server
  * ```typescript
+ * import { OasServer, Present } from '@skmtc/core';
+ *
  * const server = new OasServer({
- *   ...OasServer.filler,
  *   url: 'https://api.example.com/v1',
  *   description: new Present('Production API server')
  * });
@@ -37,19 +37,19 @@ export type ServerFields = {
  *
  * @example Server with variables
  * ```typescript
+ * import { OasServer, OasServerVariable, Present, nothing } from '@skmtc/core';
+ *
  * const server = new OasServer({
- *   ...OasServer.filler,
  *   url: 'https://{environment}.example.com/{version}',
  *   description: new Present('Configurable API server'),
  *   variables: {
  *     environment: new OasServerVariable({
- *       ...OasServerVariable.filler,
- *       enum: ['api', 'staging', 'dev'],
+ *       enums: new Present(['api', 'staging', 'dev']),
  *       default: 'api',
  *       description: new Present('API environment')
  *     }),
  *     version: new OasServerVariable({
- *       ...OasServerVariable.filler,
+ *       enums: nothing,
  *       default: 'v1',
  *       description: new Present('API version')
  *     })
@@ -58,14 +58,6 @@ export type ServerFields = {
  * ```
  */
 export class OasServer {
-  /**
-   * Every `Maybe` input as `nothing`. For a test, or for an instance that a generator makes itself:
-   * spread it first, then give the inputs that you set. The parsers give each input by name.
-   */
-  static readonly filler = Object.freeze({
-    description: nothing
-  })
-
   /** Type identifier for this OAS server */
   oasType: 'server' = 'server'
   /** Human-readable description of the server */

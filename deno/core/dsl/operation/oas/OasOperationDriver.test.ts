@@ -20,6 +20,7 @@ import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // ============================================================================
 // Test Helpers
@@ -87,7 +88,7 @@ const createMockOperation = (options?: {
   operationId?: string
 }): OasOperation => {
   return new OasOperation({
-    ...OasOperation.filler,
+    ...fillers.OasOperation,
     path: options?.path ?? '/users',
     method: (options?.method ?? 'get') as Method,
     pathItem: undefined,
@@ -1175,7 +1176,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       const projection = createMockProjection()
       const operation = new OasOperation({
-        ...OasOperation.filler,
+        ...fillers.OasOperation,
         path: '/test',
         method: 'get',
         pathItem: undefined,
@@ -1391,7 +1392,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       const projection = createMockProjection()
       const operation = new OasOperation({
-        ...OasOperation.filler,
+        ...fillers.OasOperation,
         path: '/test',
         method: 'get',
         pathItem: undefined,

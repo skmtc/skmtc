@@ -7,6 +7,7 @@ import { toTsOasOperationIndexBase } from '@/src/toTsOasOperationIndexBase.ts'
 import { toTsOasOperationProjectionBase } from '@/src/toTsOasOperationProjectionBase.ts'
 import { TsMethodValue } from '@/src/TsMethodValue.ts'
 import { toStringLiteral } from '@/src/identifiers.ts'
+import { fillers } from '@skmtc/core/testing'
 
 /**
  * The stack of this test: one entry, which transforms nothing, for the
@@ -24,7 +25,7 @@ const toStackOf = (id: string) => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[]) =>
   new GenerateContext({
@@ -32,7 +33,7 @@ const toContext = (operations: OasOperation[]) =>
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations
       })
     },

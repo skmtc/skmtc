@@ -6,6 +6,7 @@ import type { RefFields } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import type { RefName } from '@/types/RefName.ts'
+import { fillers } from '@/testing/mod.ts'
 
 type ToRef = (name: string, siblings?: Partial<RefFields<'schema'>>) => OasRef<'schema'>
 
@@ -32,7 +33,7 @@ export const toSchemaRefs = <Schemas extends Record<string, OasSchema | OasRef<'
 
   document.fields = {
     openapi: '3.0.3',
-    info: new OasInfo({ ...OasInfo.filler, title: 't', version: '1' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 't', version: '1' }),
     operations: [],
     components: new OasComponents({
       schemas: Object.fromEntries(Object.entries(schemas).map(([name, schema]) => [name as RefName, schema]))

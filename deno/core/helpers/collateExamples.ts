@@ -46,29 +46,87 @@ type CollatedExampleArgs = {
  *
  * @example Basic schema examples
  * ```typescript
- * import { collateExamples, Present } from '@skmtc/core';
+ * import { nothing, Present } from '@skmtc/core/Nothing'
+ * import { OasNumber } from '@skmtc/core/OasNumber'
+ * import { OasString } from '@skmtc/core/OasString'
  *
  * // String schema with example
- * const stringSchema = new OasString({ ...OasString.filler, example: new Present('john.doe@example.com') });
+ * const stringSchema = new OasString({
+ *   title: nothing,
+ *   description: nothing,
+ *   format: nothing,
+ *   default: nothing,
+ *   pattern: nothing,
+ *   enums: nothing,
+ *   maxLength: nothing,
+ *   minLength: nothing,
+ *   example: new Present('john.doe@example.com')
+ * });
  * const example = collateExamples({ objectSchema: stringSchema, depth: 0 });
  * console.log(example); // 'john.doe@example.com'
  *
  * // Number schema with example
- * const numberSchema = new OasNumber({ ...OasNumber.filler, example: new Present(42) });
+ * const numberSchema = new OasNumber({
+ *   title: nothing,
+ *   description: nothing,
+ *   default: nothing,
+ *   example: new Present(42),
+ *   enums: nothing,
+ *   format: nothing,
+ *   multipleOf: nothing,
+ *   maximum: nothing,
+ *   minimum: nothing
+ * });
  * const numExample = collateExamples({ objectSchema: numberSchema, depth: 0 });
  * console.log(numExample); // 42
  * ```
  *
  * @example Object schema examples
  * ```typescript
- * // Object schema with nested properties
+ * import { nothing, Present } from '@skmtc/core/Nothing'
+ * import { OasInteger } from '@skmtc/core/OasInteger'
+ * import { OasObject } from '@skmtc/core/OasObject'
+ * import { OasString } from '@skmtc/core/OasString'
+ *
+ * const toInteger = (example: number) =>
+ *   new OasInteger({
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: nothing,
+ *     enums: nothing,
+ *     example: new Present(example),
+ *     multipleOf: nothing,
+ *     maximum: nothing,
+ *     minimum: nothing
+ *   })
+ *
+ * const toString = (example: string) =>
+ *   new OasString({
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: nothing,
+ *     pattern: nothing,
+ *     enums: nothing,
+ *     maxLength: nothing,
+ *     minLength: nothing,
+ *     example: new Present(example)
+ *   })
+ *
  * const userSchema = new OasObject({
- *   ...OasObject.filler,
+ *   title: nothing,
+ *   description: nothing,
+ *   default: nothing,
+ *   maxProperties: nothing,
+ *   minProperties: nothing,
+ *   enums: nothing,
+ *   example: nothing,
  *   properties: {
- *     id: new OasInteger({ ...OasInteger.filler, example: new Present(123) }),
- *     name: new OasString({ ...OasString.filler, example: new Present('John Doe') }),
- *     email: new OasString({ ...OasString.filler, example: new Present('john@example.com') }),
- *     age: new OasInteger({ ...OasInteger.filler, example: new Present(30) })
+ *     id: toInteger(123),
+ *     name: toString('John Doe'),
+ *     email: toString('john@example.com'),
+ *     age: toInteger(30)
  *   }
  * });
  *
@@ -84,36 +142,72 @@ type CollatedExampleArgs = {
  *
  * @example Array schema examples
  * ```typescript
- * // Array of objects
- * const usersArraySchema = new OasArray({
- *   ...OasArray.filler,
- *   items: new OasObject({
- *     ...OasObject.filler,
- *     properties: {
- *       id: new OasInteger({ ...OasInteger.filler, example: new Present(1) }),
- *       name: new OasString({ ...OasString.filler, example: new Present('Jane Smith') })
- *     }
+ * import { nothing, Present } from '@skmtc/core/Nothing'
+ * import { OasArray } from '@skmtc/core/OasArray'
+ * import { OasString } from '@skmtc/core/OasString'
+ *
+ * // Array of strings: the items give the example of one item
+ * const tagsSchema = new OasArray({
+ *   title: nothing,
+ *   description: nothing,
+ *   example: nothing,
+ *   maxItems: nothing,
+ *   minItems: nothing,
+ *   enums: nothing,
+ *   defaultValue: nothing,
+ *   items: new OasString({
+ *     title: nothing,
+ *     description: nothing,
+ *     format: nothing,
+ *     default: nothing,
+ *     pattern: nothing,
+ *     enums: nothing,
+ *     maxLength: nothing,
+ *     minLength: nothing,
+ *     example: new Present('featured')
  *   })
  * });
  *
- * const arrayExample = collateExamples({ objectSchema: usersArraySchema, depth: 0 });
- * console.log(arrayExample);
- * // [
- * //   {
- * //     id: 1,
- * //     name: 'Jane Smith'
- * //   }
- * // ]
+ * const arrayExample = collateExamples({ objectSchema: tagsSchema, depth: 0 });
+ * console.log(arrayExample); // ['featured']
  * ```
  *
  * @example Union schema examples
  * ```typescript
+ * import { nothing, Present } from '@skmtc/core/Nothing'
+ * import { OasNumber } from '@skmtc/core/OasNumber'
+ * import { OasString } from '@skmtc/core/OasString'
+ * import { OasUnion } from '@skmtc/core/OasUnion'
+ *
  * // Union of string and number
  * const unionSchema = new OasUnion({
- *   ...OasUnion.filler,
+ *   title: nothing,
+ *   description: nothing,
+ *   example: nothing,
+ *   default: nothing,
  *   members: [
- *     new OasString({ ...OasString.filler, example: new Present('text-value') }),
- *     new OasNumber({ ...OasNumber.filler, example: new Present(99) })
+ *     new OasString({
+ *       title: nothing,
+ *       description: nothing,
+ *       format: nothing,
+ *       default: nothing,
+ *       pattern: nothing,
+ *       enums: nothing,
+ *       maxLength: nothing,
+ *       minLength: nothing,
+ *       example: new Present('text-value')
+ *     }),
+ *     new OasNumber({
+ *       title: nothing,
+ *       description: nothing,
+ *       default: nothing,
+ *       example: new Present(99),
+ *       enums: nothing,
+ *       format: nothing,
+ *       multipleOf: nothing,
+ *       maximum: nothing,
+ *       minimum: nothing
+ *     })
  *   ]
  * });
  *
@@ -123,17 +217,11 @@ type CollatedExampleArgs = {
  *
  * @example Reference resolution
  * ```typescript
- * // Schema with reference to another schema
- * const addressRef = new OasRef({
- *   $ref: '#/components/schemas/Address',
- *   resolve: () => new OasObject({
- *     ...OasObject.filler,
- *     properties: {
- *       street: new OasString({ ...OasString.filler, example: new Present('123 Main St') }),
- *       city: new OasString({ ...OasString.filler, example: new Present('Springfield') })
- *     }
- *   })
- * });
+ * import type { OasRef } from '@skmtc/core/OasRef'
+ *
+ * // A `$ref` to `#/components/schemas/Address`, as the parser gives it. Its
+ * // target is an object whose properties have the examples below.
+ * declare const addressRef: OasRef<'schema'>
  *
  * const refExample = collateExamples({ objectSchema: addressRef, depth: 0 });
  * console.log(refExample);
@@ -145,17 +233,24 @@ type CollatedExampleArgs = {
  *
  * @example Depth limit and missing schemas
  * ```typescript
- * // `id` is at depth 15 and `name` is at depth 16, past the limit
- * const deepSchema = new OasObject({
- *   ...OasObject.filler,
- *   properties: {
- *     id: new OasInteger({ ...OasInteger.filler, example: new Present(123) }),
- *     owner: new OasObject({ ...OasObject.filler, properties: { name: new OasString({ ...OasString.filler, example: new Present('Jane') }) } })
- *   }
+ * import { nothing, Present } from '@skmtc/core/Nothing'
+ * import { OasString } from '@skmtc/core/OasString'
+ *
+ * const nameSchema = new OasString({
+ *   title: nothing,
+ *   description: nothing,
+ *   format: nothing,
+ *   default: nothing,
+ *   pattern: nothing,
+ *   enums: nothing,
+ *   maxLength: nothing,
+ *   minLength: nothing,
+ *   example: new Present('Jane')
  * });
  *
- * const deepExample = collateExamples({ objectSchema: deepSchema, depth: 14 });
- * console.log(deepExample); // { id: 123 }
+ * // A schema at depth 16 is past the limit
+ * const deepExample = collateExamples({ objectSchema: nameSchema, depth: 16 });
+ * console.log(deepExample); // undefined
  *
  * // A missing schema has no example
  * const emptyExample = collateExamples({ objectSchema: undefined, depth: 0 });
@@ -164,6 +259,8 @@ type CollatedExampleArgs = {
  *
  * @example Using in API documentation generation
  * ```typescript
+ * import type { OasSchema } from '@skmtc/core/OasSchema'
+ *
  * class ApiDocGenerator {
  *   generateExampleResponse(responseSchema: OasSchema) {
  *     const example = collateExamples({ objectSchema: responseSchema, depth: 0 });

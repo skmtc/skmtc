@@ -27,6 +27,7 @@ import type { EmptyEnrichments } from '@/types/Enrichments.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
 import type { RefName } from '@/types/RefName.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
+import { fillers } from '@/testing/mod.ts'
 
 // A named logger with no handlers is silent.
 const logger: log.Logger = log.getLogger('toModelRef-test-silent')
@@ -98,11 +99,11 @@ const toModels = (graph: Graph, shared: string[] = []) => {
       type: 'oas',
       value: new OasDocument({
         openapi: '3.0.0',
-        info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+        info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations: [],
         components: new OasComponents({
           schemas: Object.fromEntries(
-            [...Object.keys(graph), 'Broken'].map(name => [name, new OasString(OasString.filler)])
+            [...Object.keys(graph), 'Broken'].map(name => [name, new OasString(fillers.OasString)])
           )
         })
       })

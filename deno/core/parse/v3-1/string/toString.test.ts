@@ -8,6 +8,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { spy } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toString', async t => {
   await t.step('minimal schema', async t => {
@@ -20,7 +21,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString, new OasString(OasString.filler))
+      assertEquals(oasString, new OasString(fillers.OasString))
     })
   })
 

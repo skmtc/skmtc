@@ -28,6 +28,7 @@ import { OasDocument } from '@/oas/document/Document.ts'
 import { OasInfo } from '@/oas/info/Info.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ResultType } from '@/types/Results.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const mockLogger: log.Logger = {
   debug: () => {},
@@ -49,9 +50,9 @@ type CaptureEntry = { result: ResultType; frames: readonly string[] }
 const makeOasDoc = (ops: Array<{ path: string; method: 'get' | 'post' | 'put' | 'patch' }>) =>
   new OasDocument({
     openapi: '3.0.0',
-    info: new OasInfo({ ...OasInfo.filler, title: 'Test', version: '1.0.0' }),
+    info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: ops.map(
-      ({ path, method }) => new OasOperation({ ...OasOperation.filler, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
     )
   })
 
