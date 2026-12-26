@@ -243,7 +243,7 @@ const NamedBase = toOasOperationProjectionBase<Enrichments>(FolderSnippet, {
   id: 'named',
   toIdentifierName: ({ operation }) => operation.operationId ?? 'none',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/named${operation.path}.txt`
+  toExportPath: ({ name }) => `@/named/${name}.txt`
 })
 
 class Named extends NamedBase {
@@ -269,7 +269,7 @@ class Named extends NamedBase {
 }
 
 /** Operations at `/a`, `/b` and `/c`. The last two claim one name, so the run gives one of them a counter. */
-const toNamedArgs = (name: string): StepsArgs => {
+const toNamedArgs = (name: string, events: string[] = []): StepsArgs => {
   const toOperation = (operationId: string) => ({
     get: { operationId, responses: { '204': { description: 'ok' } } }
   })
@@ -294,6 +294,7 @@ const toNamedArgs = (name: string): StepsArgs => {
         toEnrichmentSchema: () => emptyEnrichmentSchema,
         projections: [Named],
         transform: ({ context, operation }) => {
+          events.push(`run ${operation.path}`)
           context.insertOperation({ projection: Named, operation })
         }
       })
@@ -330,6 +331,25 @@ Deno.test('toArtifactsSteps - two runs that take turns each give the files they 
       [`${name}First`, `${name}Same`, `${name}Same2`].map(given => `built as ${given}, rendered as ${given}`)
     )
   )
+})
+
+// The trap: the plan asks for the path of each file before any step, and the
+// path has the name with its counter only when the run answers for it.
+Deno.test('toArtifactsSteps - a file that a counter names is given when it is complete', () => {
+  const events: string[] = []
+
+  for (const { path } of toArtifactsSteps(toNamedArgs('red', events))) {
+    events.push(`give ${path}`)
+  }
+
+  assertEquals(events, [
+    'run /a',
+    'give named/redFirst.generated.txt',
+    'run /b',
+    'give named/redSame.generated.txt',
+    'run /c',
+    'give named/redSame2.generated.txt'
+  ])
 })
 
 /** Stops a run as a `break` out of a `for...of` loop does: with no value. */
@@ -461,6 +481,8 @@ for (const [label, atTheEnd] of [
     ])
 
     const plain = toArtifacts(args)
+
+    assertEquals(step.value.artifacts, {})
 
     assertEquals(Object.fromEntries(files.map(({ path, content }) => [path, content])), plain.artifacts)
     assert(plain.sidecars !== undefined || plain.inspection !== undefined)

@@ -17,13 +17,13 @@ generator map factory — and produces the artifacts and manifest.
 ## Signature
 
 ```ts
-export async function toArtifacts<E = undefined>(
+export function toArtifacts<E = undefined>(
   args: TransformArgs<E>,
-): Promise<{
+): {
   artifacts: Record<string, string>;
   manifest: ManifestContent;
   logs: LogLine[];
-}>;
+};
 
 export type TransformArgs<E> = {
   traceId: string;
@@ -220,11 +220,11 @@ them one time for each document, not in each step.
 ## Returns
 
 ```ts
-Promise<{
+{
   artifacts: Record<string, string>;
   manifest: ManifestContent;
   logs: LogLine[];
-}>;
+}
 ```
 
 ### `artifacts`
@@ -273,6 +273,71 @@ render and one with the totals. See [manifest format: `logs`](../manifest-format
 for the shape. The CLI writes the lines to `.settings/logs.ndjson`, and
 `@skmtc/server` returns them from `POST /artifacts`.
 
+## `toArtifactsSteps`
+
+From core 0.79. The run of `toArtifacts` with [`onArtifact`](#onartifact), in
+steps. Each step gives one file. The run then stops until you ask for the next
+step, so your program can write the file and wait for the write. Use it when
+the host must not hold the text of every file, or when it sends files while
+the run goes on.
+
+```ts
+export function toArtifactsSteps(
+  args: Omit<TransformArgs, "onArtifact">,
+): Generator<ArtifactStep, ReturnType<typeof toArtifacts>, void>;
+
+export type ArtifactStep = {
+  /** The path of the file, as a key of `manifest.files`. */
+  path: string;
+  /** The text of the file. */
+  content: string;
+};
+```
+
+```ts fragment
+import { toArtifactsSteps } from '@skmtc/core'
+
+using steps = toArtifactsSteps(args)
+let step = steps.next()
+
+while (!step.done) {
+  await write(step.value.path, step.value.content)
+  step = steps.next()
+}
+
+const { manifest } = step.value
+
+if (manifest.parseIssues.some(({ type }) => type === 'RUN_FAILED')) {
+  await removeWrittenFiles()
+}
+```
+
+- The files, their order and the result are the same as with `onArtifact`.
+  The result is the value that the generator returns: `artifacts` is `{}`, and
+  `manifest` and `logs` are complete.
+- `toArtifactsSteps` is a synchronous generator. Your program waits between
+  the steps, not the run. Nothing runs before the first `next()`.
+- The parse of the document is part of the first step. A step can run more
+  than one subject, because a subject can complete no file.
+- With `attribution.postPass` or `inspect`, the first step runs every subject.
+  The steps then give the files.
+- `manifest.endAt` includes the time that your program waited.
+
+**Drop the files of a run that fails.** A run can fail after it gave files. It
+then gives no more files, and returns a result with a `RUN_FAILED` issue and no
+`manifest.files`. The files that you have are not a complete result, so delete
+them.
+
+**Stop early.** Declare the generator with `using`, or leave a `for...of`
+loop with `break`. Each one calls `return()` on the generator, also when your
+program throws an error. The run then closes its log file and makes no more
+files. Drop the files that you have. If you do not stop a run that you leave,
+its log file stays open.
+
+If you give `return()` no value, TypeScript reports an error on the type
+`Generator`. Declare the variable as `Iterator` with the same type arguments,
+and call `steps.return?.()`.
+
 ## Behavior
 
 Internally, `toArtifacts` runs three sequential phases:
@@ -289,8 +354,7 @@ Each phase creates and tears down its own context (`ParseContext`,
 [the three phases concept](../../concepts/the-three-phases.md) for the detailed
 flow.
 
-The phases are sequential and synchronous within the engine (the function is
-`async` for I/O readiness, not concurrency). Errors from Parse cascade to
+The phases are sequential and synchronous, and so is the function. Errors from Parse cascade to
 Generate via `removeErroredItems` (transitive pruning); Generate errors don't
 cascade to Render — the partial output is returned.
 
@@ -305,7 +369,7 @@ import { StackTrail, toArtifacts } from "@skmtc/core";
 import { toGeneratorConfigMap } from "./my-generators.ts";
 
 const startAt = performance.now();
-const result = await toArtifacts({
+const result = toArtifacts({
   traceId: "bench-001",
   spanId: "bench-001",
   document: { type: "oas", value: openApiSpec },
@@ -329,9 +393,9 @@ The standard production path. Worker boots, receives `GENERATE` message, calls
 `toArtifacts`, posts result back:
 
 ```ts
-self.addEventListener("message", async (event) => {
+self.addEventListener("message", (event) => {
   if (event.data.type === "GENERATE") {
-    const { artifacts, manifest } = await toArtifacts(event.data.args);
+    const { artifacts, manifest } = toArtifacts(event.data.args);
     self.postMessage({ type: "RESULT", artifacts, manifest });
   }
 });
@@ -345,8 +409,8 @@ Tests of generator behavior typically build a minimal `openApiSpec` fixture,
 call `toArtifacts`, and assert on `result.artifacts['some/path.ts']`:
 
 ```ts
-test("zod generator produces userBody for User schema", async () => {
-  const result = await toArtifacts({
+test("zod generator produces userBody for User schema", () => {
+  const result = toArtifacts({
     traceId: "t",
     spanId: "t",
     document: { type: "oas", value: minimalSpec },
@@ -401,21 +465,25 @@ The CLI handles:
 
 ### Why `async` if the phases are synchronous?
 
-The `async` is there for the few I/O moments the engine might invoke (e.g.,
-dynamic generator loading in some paths). It's not used for concurrency between
-phases — the phases run sequentially.
-
-The `async` also gives the function a future-compatible signature: if any phase
-later needs awaitable work, the caller signature doesn't change.
+`toArtifacts` is not `async`. It returns the result, not a promise, and the
+thread does nothing else until the run ends. To wait between two files, use
+[`toArtifactsSteps`](#toartifactssteps).
 
 ### Can I run multiple `toArtifacts` invocations in parallel?
 
-Yes, but each call should get fresh `StackTrail` and unique `traceId` instances.
-The function itself is reentrant — its in-memory state lives in the contexts it
-creates, not in module globals.
+Not in one thread: each call ends before the next one starts. To run them at
+the same time, give each one a worker.
 
-In practice, parallelism across invocations is uncommon. The Worker serves one
-request at a time, and bench scripts typically run sequentially.
+Your program can start two runs of [`toArtifactsSteps`](#toartifactssteps) in
+one thread, and take a step from each in turn. The state of a run is in the
+contexts that it makes. Core also keeps the active run in a module variable,
+so that the static `toIdentifierName` of a projection can give the name that
+the run gave. Core sets that variable for the time of a step only. Thus,
+between its steps, a run does not change the names of another run.
+
+Give each run its own `StackTrail` and its own `traceId`. If you use
+`logsPath`, give each run its own `spanId` also: it is the name of the log
+file.
 
 ## Related types
 
