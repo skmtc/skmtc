@@ -25,10 +25,10 @@ const readFile = async (toUrl: () => string): Promise<Uint8Array<ArrayBuffer>> =
 export const toRenewed = (toInstance: () => FormatText): FormatText => {
   const state: { formatText?: FormatText } = {}
 
-  return (path, content) => {
+  return args => {
     const formatText = state.formatText ?? toInstance()
     state.formatText = undefined
-    const formatted = formatText(path, content)
+    const formatted = formatText(args)
     state.formatText = formatText
     return formatted
   }

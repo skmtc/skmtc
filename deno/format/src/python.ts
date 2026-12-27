@@ -1,15 +1,17 @@
+import type { RuffConfig } from '@skmtc/core/FormatterConfig'
 import type { LanguageFormatter } from '@/src/types.ts'
 import { compileFile, toRenewed } from '@/src/wasm.ts'
 
-export type PythonArgs = {
-  /** The columns before a line wraps. The default is Ruff's own, 88. */
-  lineWidth?: number
+export type PythonOptions = Omit<RuffConfig, 'formatter'>
+
+export type PythonArgs = PythonOptions & {
   /** The compiled `@wasm-fmt/ruff_fmt/wasm`, for a bundle or a Cloudflare Worker. */
   wasm?: WebAssembly.Module
 }
 
 /** Formats Python with Ruff. */
-export const python = ({ lineWidth = 88, wasm }: PythonArgs = {}): LanguageFormatter => ({
+export const python = ({ wasm, ...defaults }: PythonArgs = {}): LanguageFormatter => ({
+  name: 'ruff',
   extensions: ['.py', '.pyi'],
   load: async () => {
     const { createFormatter } = await import('@wasm-fmt/ruff_fmt/factory')
@@ -19,7 +21,30 @@ export const python = ({ lineWidth = 88, wasm }: PythonArgs = {}): LanguageForma
 
     return toRenewed(() => {
       const { format } = createFormatter(module)
-      return (path, content) => format(content, path, { line_width: lineWidth })
+      return ({ path, content, config }) => {
+        const options = config?.formatter === 'ruff' ? { ...defaults, ...config } : defaults
+        return format(content, path, toPackageConfig(options))
+      }
     })
   }
+})
+
+/** The options by the names that the package has for them. */
+const toPackageConfig = ({
+  lineLength = 88,
+  indentWidth = 4,
+  indentStyle = 'space',
+  quoteStyle = 'double',
+  skipMagicTrailingComma = false,
+  lineEnding = 'lf',
+  docstringCodeFormat = false
+}: PythonOptions) => ({
+  line_width: lineLength,
+  indent_width: indentWidth,
+  indent_style: indentStyle,
+  quote_style: quoteStyle,
+  magic_trailing_comma: skipMagicTrailingComma ? 'ignore' as const : 'respect' as const,
+  line_ending: lineEnding === 'cr-lf' ? 'crlf' as const : 'lf' as const,
+  // The package declares a boolean, but it takes only these two words.
+  docstring_code: (docstringCodeFormat ? 'enabled' : 'disabled') as unknown as boolean
 })

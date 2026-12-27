@@ -80,10 +80,17 @@ of `settings.parse`) still work and are deprecated: run
     // file as engine-owned. Usually leave it alone.
     "generatedSuffix": ".generated",
 
-    // Optional. `true` formats the TypeScript (oxfmt), Go (gofmt) and
-    // Python (Ruff) files before `generate` writes them. Defaults to
-    // false. It does not read your project's own formatter config.
-    "format": true,
+    // Optional. The formatters that `generate` runs on the files before
+    // it writes them: `oxfmt` (TypeScript), `gofmt` (Go), `ruff`
+    // (Python). A formatter that is not listed does not run. Each takes
+    // its own options: oxfmt those of `.oxfmtrc.json` (`printWidth`,
+    // `semi`, `singleQuote`, …), Ruff those of `ruff.toml` in camel case
+    // (`lineLength`, `quoteStyle`, …), gofmt none. An unknown option is
+    // an error. Your project's own formatter config is not read.
+    "format": [
+      { "formatter": "oxfmt", "singleQuote": true },
+      { "formatter": "gofmt" }
+    ],
 
     // Optional. Multi-package output — route generated files into
     // separate packages of a monorepo. Each entry is

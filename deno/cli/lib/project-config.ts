@@ -233,7 +233,7 @@ export const reportConfigDeprecations = ({
 
 const toFormatterWarning = (projectName: string): string =>
   `Warning: ${projectName} sets settings.formatter, which skmtc no longer runs. ` +
-  `Set settings.format to true, which formats TypeScript, Go and Python files. ` +
+  `Set settings.format, such as [{ "formatter": "oxfmt" }], for TypeScript, Go and Python files. ` +
   `Or run your formatter after skmtc generate. Then remove settings.formatter from ` +
   `.skmtc/${projectName}/.settings/${CONFIG_FILE_NAME}.`
 

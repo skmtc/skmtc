@@ -23,7 +23,7 @@ export type RemoteFormatterArgs = {
 export const remoteFormatter = (
   { url, headers, fetch: send = request => fetch(request) }: RemoteFormatterArgs
 ): Formatter =>
-async files => {
+async ({ files, config }) => {
   const changed: FilesByPath = {}
   const warnings: FormatWarning[] = []
 
@@ -32,7 +32,7 @@ async files => {
       const request = new Request(url, {
         method: 'POST',
         headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify({ files: batch })
+        body: JSON.stringify({ files: batch, config })
       })
       const response = await send(request)
       if (!response.ok) {
@@ -50,7 +50,7 @@ async files => {
     }
   }
 
-  return { files: changed, warnings }
+  return { files: changed, warnings: toDistinct(warnings) }
 }
 
 const toBatches = (files: FilesByPath): FilesByPath[] => {
@@ -68,3 +68,8 @@ const toBatches = (files: FilesByPath): FilesByPath[] => {
 
   return batches
 }
+
+/** Each batch can have the same warning about the config. */
+const toDistinct = (warnings: FormatWarning[]): FormatWarning[] => [
+  ...new Map(warnings.map(warning => [JSON.stringify(warning), warning])).values()
+]

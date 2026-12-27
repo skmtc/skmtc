@@ -35,8 +35,8 @@ shape.
 Two engine facts that shape CLI expectations: generator order never
 affects output (coordination is a memoized cache, not a dependency
 graph — never sequence generators), and render does not run a
-formatter. `settings.format: true` makes `generate` format the
-TypeScript, Go and Python files before it writes them. For another
+formatter. `settings.format` lists the formatters that `generate` runs
+on the TypeScript, Go and Python files before it writes them. For another
 language, run your own formatter after `generate`.
 
 <!-- topic contract: Input modes, --json, exit codes and recipe errors -->

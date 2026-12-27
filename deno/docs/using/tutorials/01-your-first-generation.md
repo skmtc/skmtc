@@ -160,9 +160,9 @@ The CLI ran the engine, which executed the [three phases](../../concepts/the-thr
    artifacts and written to disk.
 
 No formatter ran, because that is the default. To get formatted
-files, set
-[`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional)
-to `true`.
+files, list the formatter in
+[`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional):
+`[{ "formatter": "oxfmt" }]`.
 
 ## Next steps
 

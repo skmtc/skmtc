@@ -627,30 +627,77 @@ regenerate, but expect a large diff.
 
 ### `settings.format` (optional)
 
-Set it to `true`, and `skmtc generate` formats the files before it writes
-them. The default is `false`.
+A list of formatters. `skmtc generate` runs them on the files before it writes
+them. In each item, `formatter` is the name of the formatter, and the other
+keys are its options:
 
-| Files | Formatter | Line width |
+```json
+{
+  "settings": {
+    "basePath": "src",
+    "format": [
+      { "formatter": "oxfmt", "singleQuote": true, "semi": false },
+      { "formatter": "gofmt" },
+      { "formatter": "ruff", "lineLength": 100 }
+    ]
+  }
+}
+```
+
+| `formatter` | Files | Options |
 |---|---|---|
-| TypeScript, JavaScript | oxfmt | 100 |
-| Go | gofmt | none |
-| Python | Ruff | 88 |
+| `oxfmt` | TypeScript, JavaScript | See below |
+| `gofmt` | Go | None |
+| `ruff` | Python | See below |
+
+A formatter that is not in the list does not run. Without the setting, or with
+an empty list, the CLI formats nothing. Each formatter can be in the list one
+time. An option that the formatter does not have is an error.
+
+The options of `oxfmt` have the names that they have in `.oxfmtrc.json`:
+
+| Option | Values | Default |
+|---|---|---|
+| `printWidth` | 1 to 320 | `100` |
+| `tabWidth` | 1 to 16 | `2` |
+| `useTabs` | boolean | `false` |
+| `endOfLine` | `lf`, `crlf` | `lf` |
+| `semi` | boolean | `true` |
+| `singleQuote` | boolean | `false` |
+| `jsxSingleQuote` | boolean | `false` |
+| `quoteProps` | `as-needed`, `consistent`, `preserve` | `as-needed` |
+| `trailingComma` | `all`, `es5`, `none` | `all` |
+| `arrowParens` | `always`, `avoid` | `always` |
+| `bracketSpacing` | boolean | `true` |
+| `bracketSameLine` | boolean | `false` |
+| `objectWrap` | `preserve`, `collapse` | `preserve` |
+| `singleAttributePerLine` | boolean | `false` |
+
+The options of `ruff` have the names that they have in `ruff.toml`, in camel
+case:
+
+| Option | Values | Default |
+|---|---|---|
+| `lineLength` | 1 to 320 | `88` |
+| `indentWidth` | 1 to 16 | `4` |
+| `indentStyle` | `space`, `tab` | `space` |
+| `quoteStyle` | `double`, `single`, `preserve` | `double` |
+| `skipMagicTrailingComma` | boolean | `false` |
+| `lineEnding` | `lf`, `cr-lf` | `lf` |
+| `docstringCodeFormat` | boolean | `false` |
 
 A file of another language stays as the generator wrote it. So does a file
 that the formatter cannot read: the CLI prints a warning on stderr, and the
 run does not fail.
 
 The manifest and the sidecars describe the formatted files. The CLI does not
-read the formatter config of your project, such as `.prettierrc`. If your
-project has its own style, leave `format` out and run your formatter after
-`skmtc generate`.
+read the formatter config of your project, such as `.oxfmtrc.json`. Copy the
+options that you use to this setting.
 
-Files from a deployed stack that has a formatter keep the style of the stack.
-The CLI does not format them again, also not the languages that the stack
-leaves out.
-
-On a server, the `formatter` of `createServer` formats the files. A request with
-`format: false` gets unformatted files. See the
+A deployed stack that has a formatter gets this setting too, and formats the
+files itself. The CLI does not format them again. Without the setting, the
+stack uses all its formatters, with its own options. With an empty list, it
+formats nothing. See the
 [README of `@skmtc/format`](../../../format/README.md).
 
 ### `settings.schemaSource` (accepted, unused)

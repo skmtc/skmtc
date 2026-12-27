@@ -238,10 +238,12 @@ type FormattedResult = GenerateResult & {
 const formatResult = async (
   formatter: Formatter,
   result: GenerateResult,
+  config: ClientSettings["format"],
 ): Promise<FormattedResult> => {
   const { artifacts, manifest, sidecars, warnings } = await formatRun({
     formatter,
     run: result,
+    config,
   });
 
   return {
@@ -262,8 +264,9 @@ type CreateServerArgs = {
    *  self-description. */
   identity?: StackIdentity;
   /** Formats the files of `POST /artifacts` after each run: `localFormatter`
-   *  in this process, `remoteFormatter` on another server. A request turns it
-   *  off with `clientSettings.format: false`. */
+   *  in this process, `remoteFormatter` on another server. A request picks the
+   *  formatters and their options with `clientSettings.format`, and turns them
+   *  off with an empty list. */
   formatter?: Formatter;
 };
 
@@ -371,8 +374,9 @@ export const createServer = (
       logsPath,
     });
 
-    const formatted = formatter && body.clientSettings?.format !== false
-      ? await formatResult(formatter, result)
+    const config = body.clientSettings?.format;
+    const formatted = formatter && config?.length !== 0
+      ? await formatResult(formatter, result, config)
       : result;
 
     return c.json({

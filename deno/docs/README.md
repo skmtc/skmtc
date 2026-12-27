@@ -211,7 +211,7 @@ Per-generator reference: [`reference/stock-generators/`](reference/stock-generat
 
 **Is Skmtc production-ready?** Engine and CLI are stable. Stock generators vary in maturity — TypeScript / Zod / Tanstack Query are well-tested. See [`explanation/status-and-roadmap.md`](explanation/status-and-roadmap.md).
 
-**Does Skmtc format the output?** If you ask it to. Set [`settings.format`](reference/settings/client-json-schema.md#settingsformat-optional) to format TypeScript, Go and Python files. For another language or style, run your own formatter after `skmtc generate`.
+**Does Skmtc format the output?** If you ask it to. Set [`settings.format`](reference/settings/client-json-schema.md#settingsformat-optional) to format TypeScript, Go and Python files. For another language, run your own formatter after `skmtc generate`.
 
 **Can I use Skmtc alongside another codegen tool?** Yes. Skmtc writes only to `basePath`.
 

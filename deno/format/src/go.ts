@@ -6,8 +6,9 @@ export type GoArgs = {
   wasm?: WebAssembly.Module
 }
 
-/** Formats Go with gofmt, which has no settings. */
+/** Formats Go with gofmt, which has no options. */
 export const go = ({ wasm }: GoArgs = {}): LanguageFormatter => ({
+  name: 'gofmt',
   extensions: ['.go'],
   load: async () => {
     const { createFormatter } = await import('@wasm-fmt/gofmt/factory')
@@ -17,7 +18,7 @@ export const go = ({ wasm }: GoArgs = {}): LanguageFormatter => ({
 
     return toRenewed(() => {
       const { format } = createFormatter(module)
-      return (path, content) => format(content, path)
+      return ({ path, content }) => format(content, path)
     })
   }
 })

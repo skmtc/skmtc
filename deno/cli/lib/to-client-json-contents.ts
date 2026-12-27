@@ -23,12 +23,12 @@ const readConfig = (projectPath: string): ReadConfig | undefined => {
 
 /**
  * The config of the project at `projectPath`, with its `overlays`;
- * `undefined` when it has none, or it does not parse.
+ * `undefined` when it has none, or the file is not JSON.
  *
- * Throws a `ConfigValidationError` for `overlays` that is not a list of
- * strings. A run that reads the config as if it had none would generate
- * with no overlays and say nothing. Throws one too for a path in
- * `settings.ejected`: see `assertNoEjectedFiles`.
+ * Throws a `ConfigValidationError` for a config that is not valid. A run that
+ * reads it as if there was none would leave out every setting, write the files
+ * to another folder than `basePath`, and say nothing. Throws one too for a path
+ * in `settings.ejected`: see `assertNoEjectedFiles`.
  */
 export const toClientJsonContents = (projectPath: string) => {
   const read = readConfig(projectPath)
@@ -39,21 +39,9 @@ export const toClientJsonContents = (projectPath: string) => {
 
   const overlays = toConfigOverlays(read.config, read.context)
 
-  const contents = toParsedConfig(read)
-
-  if (contents === undefined) {
-    return undefined
-  }
+  const contents = parseOrExplain(skmtcClientConfig, read.config, read.context)
 
   assertNoEjectedFiles(read.config, read.context)
 
   return { ...contents, overlays }
-}
-
-const toParsedConfig = ({ config, context }: ReadConfig) => {
-  try {
-    return parseOrExplain(skmtcClientConfig, config, context)
-  } catch (_error) {
-    return undefined
-  }
 }

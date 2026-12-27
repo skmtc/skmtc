@@ -1,4 +1,5 @@
 import type { AnchorRow, Sidecar } from '@skmtc/core/Anchors/sidecar'
+import type { FormatterConfig } from '@skmtc/core/FormatterConfig'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import { toFormattedSpan, toOffsetMap } from '@/src/offsetMap.ts'
 import type { FilesByPath, FormattedFiles, FormatWarning, Formatter } from '@/src/types.ts'
@@ -14,6 +15,8 @@ export type RunFiles = {
 export type FormatRunArgs = {
   formatter: Formatter
   run: RunFiles
+  /** `settings.format` of the project. Without it, the host decides. */
+  config?: FormatterConfig[] | undefined
 }
 
 export type FormattedRun = RunFiles & { warnings: FormatWarning[] }
@@ -26,9 +29,11 @@ export type FormattedRun = RunFiles & { warnings: FormatWarning[] }
  * It does not reject. What cannot be formatted stays as the run wrote it, with
  * a warning.
  */
-export const formatRun = async ({ formatter, run }: FormatRunArgs): Promise<FormattedRun> => {
+export const formatRun = async (
+  { formatter, run, config }: FormatRunArgs
+): Promise<FormattedRun> => {
   // In a function, so that a formatter that throws is one that rejects.
-  const format = async () => await formatter(run.artifacts)
+  const format = async () => await formatter({ files: run.artifacts, config })
   const { files, warnings } = await format().catch(toFailure)
 
   const artifacts = { ...run.artifacts }

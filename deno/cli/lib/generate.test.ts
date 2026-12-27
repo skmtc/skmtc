@@ -111,7 +111,7 @@ Deno.test('generate - settings.format writes formatted files, as generateLocal d
   }
 
   try {
-    await generateWith(join(settingsPath, 'manifest.json'), response, false, { basePath: 'src', format: true })
+    await generateWith(join(settingsPath, 'manifest.json'), response, false, { basePath: 'src', format: [{ formatter: 'oxfmt' }] })
     assertEquals(Deno.readTextFileSync(join(root, path)), 'export type A = { id: string };\n')
   } finally {
     Deno.chdir(previousCwd)

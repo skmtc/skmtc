@@ -3,6 +3,7 @@ import { existsSync } from '@std/fs/exists'
 import { join } from '@std/path/join'
 import { stub } from '@std/testing/mock'
 import type { ManifestContent } from '@skmtc/core/Manifest'
+import type { ClientSettings } from '@skmtc/core/Settings'
 import type { LogLine } from '@skmtc/core/LogLine'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
@@ -98,7 +99,7 @@ const artifactPath = 'format-test/a.generated.ts'
 
 /** The root that the CLI writes below, and what the run wrote for the one file. */
 const generateFile = async (
-  format: boolean | undefined,
+  format: ClientSettings['format'],
   formatWarnings?: GenerateResponse['formatWarnings']
 ) => {
   const root = await Deno.realPath(await Deno.makeTempDir())
@@ -146,9 +147,17 @@ const generateFile = async (
 }
 
 Deno.test('generateLocal - settings.format writes formatted files, and the manifest has their size', async () => {
-  const result = await generateFile(true)
+  const result = await generateFile([{ formatter: 'oxfmt' }])
 
   assertEquals(result, { content: formatted, characters: formatted.length })
+})
+
+Deno.test('generateLocal - settings.format gives the style, and only for the languages it lists', async () => {
+  const noSemicolons = await generateFile([{ formatter: 'oxfmt', semi: false }])
+  const other = await generateFile([{ formatter: 'gofmt' }])
+
+  assertEquals(noSemicolons.content, 'export type A = { id: string }\n')
+  assertEquals(other.content, unformatted)
 })
 
 Deno.test('generateLocal - without settings.format the files are as the generators wrote them', async () => {
@@ -158,7 +167,7 @@ Deno.test('generateLocal - without settings.format the files are as the generato
 })
 
 Deno.test('generateLocal - files that a stack server formatted keep the style of the stack', async () => {
-  const result = await generateFile(true, [])
+  const result = await generateFile([{ formatter: 'oxfmt' }], [])
 
   assertEquals(result, { content: unformatted, characters: unformatted.length })
 })

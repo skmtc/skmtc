@@ -8,7 +8,8 @@ import type {
 
 /**
  * Formats in this process. Each language loads when a run first has a file of
- * it, and stays loaded. A file of no listed language stays as it is.
+ * it, and stays loaded. A file of no listed language stays as it is, and so does
+ * one whose formatter is not in the config of the request.
  */
 export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
   const loaded = new Map<LanguageFormatter, Promise<FormatText>>()
@@ -24,11 +25,16 @@ export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
     return loading
   }
 
-  return async files => {
+  return async ({ files, config }) => {
     const changed: FilesByPath = {}
-    const warnings: FormatWarning[] = []
+    const warnings: FormatWarning[] = (config ?? [])
+      .filter(({ formatter }) => !languages.some(({ name }) => name === formatter))
+      .map(({ formatter }) => ({ message: `This host does not have the formatter ${formatter}` }))
 
     for (const language of languages) {
+      const ownConfig = config?.find(({ formatter }) => formatter === language.name)
+      if (config && !ownConfig) continue
+
       const paths = Object.keys(files).filter(path => isOfLanguage(language, path))
       if (paths.length === 0) continue
 
@@ -41,7 +47,7 @@ export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
 
       for (const path of paths) {
         try {
-          const formatted = formatText(path, files[path])
+          const formatted = formatText({ path, content: files[path], config: ownConfig })
           if (formatted !== files[path]) changed[path] = formatted
         } catch (error) {
           warnings.push({ path, message: toMessage(error) })

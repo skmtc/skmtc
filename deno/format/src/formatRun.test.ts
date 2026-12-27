@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import type { FormatterConfig } from '@skmtc/core/FormatterConfig'
 import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import { formatRun, type RunFiles } from '@/src/formatRun.ts'
@@ -94,16 +95,17 @@ Deno.test('formatRun - a file that cannot be read stays as it is, and the others
 Deno.test('localFormatter - loads only the languages that the run has, one time', async () => {
   const loads: string[] = []
   const toCounted = (extension: string): LanguageFormatter => ({
+    name: extension === '.go' ? 'gofmt' : 'oxfmt',
     extensions: [extension],
     load: () => {
       loads.push(extension)
-      return Promise.resolve((_path, content) => content.trim())
+      return Promise.resolve(({ content }) => content.trim())
     }
   })
   const formatter = localFormatter([toCounted('.ts'), toCounted('.go')])
 
-  await formatter({ 'a.ts': ' a ', 'b.ts': ' b ' })
-  await formatter({ 'c.ts': ' c ' })
+  await formatter({ files: { 'a.ts': ' a ', 'b.ts': ' b ' } })
+  await formatter({ files: { 'c.ts': ' c ' } })
 
   assertEquals(loads, ['.ts'])
 })
@@ -111,16 +113,17 @@ Deno.test('localFormatter - loads only the languages that the run has, one time'
 Deno.test('localFormatter - a language that fails to load is tried again on the next run', async () => {
   let isDown = true
   const formatter = localFormatter([{
+    name: 'oxfmt',
     extensions: ['.ts'],
     load: () =>
       isDown
         ? Promise.reject(new Error('no memory'))
-        : Promise.resolve((_path, content) => content.trim())
+        : Promise.resolve(({ content }) => content.trim())
   }])
 
-  const failed = await formatter({ 'a.ts': ' a ' })
+  const failed = await formatter({ files: { 'a.ts': ' a ' } })
   isDown = false
-  const formatted = await formatter({ 'a.ts': ' a ' })
+  const formatted = await formatter({ files: { 'a.ts': ' a ' } })
 
   assertEquals(failed.files, {})
   assertEquals(failed.warnings.length, 1)
@@ -160,15 +163,15 @@ Deno.test('remoteFormatter - a server that fails leaves every file as it is', as
 
 Deno.test('remoteFormatter - splits a large run into requests of a limited size', async () => {
   const sizes: number[] = []
-  const handler = toFormatHandler(files => {
+  const handler = toFormatHandler(({ files }) => {
     sizes.push(Object.keys(files).length)
     return Promise.resolve({ files: {}, warnings: [] })
   })
   const formatter = remoteFormatter({ url: 'http://format.test/', fetch: handler })
   const large = 'x'.repeat(3 * 1024 * 1024)
 
-  await formatter({ 'a.ts': large, 'b.ts': large, 'c.ts': 'c' })
-  await formatter({})
+  await formatter({ files: { 'a.ts': large, 'b.ts': large, 'c.ts': 'c' } })
+  await formatter({ files: {} })
 
   assertEquals(sizes, [1, 2])
 })
@@ -204,4 +207,18 @@ Deno.test('formatRun - a formatter that throws at once is a warning too', async 
 
   assertEquals(result.artifacts, run.artifacts)
   assertEquals(result.warnings, [{ message: 'Could not format: down' }])
+})
+
+Deno.test('formatRun - a config picks the formatters and their options, also over HTTP', async () => {
+  const local = localFormatter([typescript(), go()])
+  const remote = remoteFormatter({ url: 'http://format.test/', fetch: toFormatHandler(local) })
+  const run = toRun({ 'a.ts': 'const a = "b"', 'a.go': 'package a\nvar  x  int' })
+  const config: FormatterConfig[] = [{ formatter: 'oxfmt', singleQuote: true }, { formatter: 'ruff' }]
+
+  for (const formatter of [local, remote]) {
+    const result = await formatRun({ formatter, run, config })
+
+    assertEquals(result.artifacts, { 'a.ts': `const a = 'b';\n`, 'a.go': run.artifacts['a.go'] })
+    assertEquals(result.warnings, [{ message: 'This host does not have the formatter ruff' }])
+  }
 })

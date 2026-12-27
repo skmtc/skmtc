@@ -62,7 +62,7 @@ const post = async (formatter: Formatter, fields: Record<string, unknown>) => {
 };
 
 /** Puts one space where the generator wrote three, after a new first line. */
-const spaces: Formatter = (files) =>
+const spaces: Formatter = ({ files }) =>
   Promise.resolve({
     files: Object.fromEntries(
       Object.entries(files).map((
@@ -90,8 +90,8 @@ Deno.test("POST /artifacts - a formatter changes the files, the manifest and the
   assertEquals(body.formatWarnings, []);
 });
 
-Deno.test("POST /artifacts - format: false gives the files as the generator wrote them", async () => {
-  const body = await post(spaces, { clientSettings: { format: false } });
+Deno.test("POST /artifacts - an empty format list gives the files as the generator wrote them", async () => {
+  const body = await post(spaces, { clientSettings: { format: [] } });
 
   assertEquals(body.artifacts, { [path]: "TagShape = shape   of   Tag" });
   assertEquals("formatWarnings" in body, false);
@@ -102,4 +102,18 @@ Deno.test("POST /artifacts - a formatter that fails costs a warning, not the run
 
   assertEquals(body.artifacts, { [path]: "TagShape = shape   of   Tag" });
   assertEquals(body.formatWarnings, [{ message: "Could not format: down" }]);
+});
+
+Deno.test("POST /artifacts - the formatter gets the config of the request", async () => {
+  const configs: unknown[] = [];
+  const format = [{ formatter: "oxfmt", semi: false }];
+  const formatter: Formatter = ({ config }) => {
+    configs.push(config);
+    return Promise.resolve({ files: {}, warnings: [] });
+  };
+
+  await post(formatter, { clientSettings: { format } });
+  await post(formatter, {});
+
+  assertEquals(configs, [format, undefined]);
 });

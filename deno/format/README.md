@@ -16,13 +16,26 @@ A file of another language stays as the generator wrote it.
 
 ## With the CLI
 
-Set `settings.format` to `true` in `skmtc.config.json`. `skmtc generate`
-then writes formatted files.
+List the formatters in `settings.format` of `skmtc.config.json`, each with its
+options. `skmtc generate` then writes formatted files:
+
+```json
+"format": [
+  { "formatter": "oxfmt", "singleQuote": true },
+  { "formatter": "gofmt" }
+]
+```
+
+The [reference](../docs/reference/settings/client-json-schema.md#settingsformat-optional)
+has each option.
 
 ## With `@skmtc/server`
 
 Give `createServer` a formatter. `POST /artifacts` then returns formatted
-files. A request with `clientSettings.format: false` gets them unformatted.
+files. A request picks its formatters and their options with
+`clientSettings.format`. Its options go before those of the server. With an
+empty list, the request gets unformatted files. Without the setting, all the
+formatters of the server run.
 
 ```ts fragment
 import { createServer } from '@skmtc/server'
@@ -79,10 +92,11 @@ const app = createServer({
 })
 ```
 
-`remoteFormatter` sends only the files, in batches. The server that generates
-moves the attribution itself. The handler has no authentication: put your own
-in front of it, and send its header with the `headers` argument. To call a
-Cloudflare service binding, give its `fetch` in the `fetch` argument.
+`remoteFormatter` sends only the files and the format config, in batches. The
+server that generates moves the attribution itself. The handler has no
+authentication: put your own in front of it, and send its header with the
+`headers` argument. To call a Cloudflare service binding, give its `fetch` in
+the `fetch` argument.
 
 ## In your own host
 
@@ -94,7 +108,8 @@ import { formatRun } from '@skmtc/format/formatRun'
 
 const { artifacts, manifest, sidecars, warnings } = await formatRun({
   formatter,
-  run: { artifacts, manifest, sidecars }
+  run: { artifacts, manifest, sidecars },
+  config: settings.format
 })
 ```
 

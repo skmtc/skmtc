@@ -431,10 +431,10 @@ pipeline. **The output of Render is unformatted.**
 This is a deliberate architectural choice, not an omission: generators make
 syntactically valid code, and the format is a separate step after the run. The
 host can do that step with [`@skmtc/format`](../../format/README.md), which the
-CLI runs when
-[`settings.format`](../reference/settings/client-json-schema.md#settingsformat-optional)
-is `true`. Or the consumer runs their own formatter (typically a pre-commit hook
-or build script).
+CLI runs with the formatters in
+[`settings.format`](../reference/settings/client-json-schema.md#settingsformat-optional).
+Or the consumer runs their own formatter (typically a pre-commit hook or build
+script).
 
 ### Output structure
 

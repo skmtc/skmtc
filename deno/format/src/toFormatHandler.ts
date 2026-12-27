@@ -20,10 +20,11 @@ export const toFormatHandler = (formatter: Formatter): FormatHandler => async re
   const body: unknown = await request.json().catch(() => undefined)
   const parsed = v.safeParse(formatRequest, body)
   if (!parsed.success) {
-    const message = 'Send JSON of the form { "files": { "<path>": "<text>" } }.'
+    const form = '{ "files": { "<path>": "<text>" }, "config"?: settings.format }'
+    const message = `Send JSON of the form ${form}. ${parsed.issues[0].message}`
     return Response.json({ error: 'invalid_request', message }, { status: 400 })
   }
 
-  const result = await formatter(parsed.output.files)
+  const result = await formatter(parsed.output)
   return Response.json(result)
 }

@@ -931,7 +931,153 @@
                 "type": "string"
               },
               "format": {
-                "type": "boolean"
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "oxfmt"
+                        },
+                        "printWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "tabWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "useTabs": {
+                          "type": "boolean"
+                        },
+                        "endOfLine": {
+                          "enum": [
+                            "lf",
+                            "crlf"
+                          ],
+                          "type": "string"
+                        },
+                        "semi": {
+                          "type": "boolean"
+                        },
+                        "singleQuote": {
+                          "type": "boolean"
+                        },
+                        "jsxSingleQuote": {
+                          "type": "boolean"
+                        },
+                        "quoteProps": {
+                          "enum": [
+                            "as-needed",
+                            "consistent",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "trailingComma": {
+                          "enum": [
+                            "all",
+                            "es5",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
+                        "arrowParens": {
+                          "enum": [
+                            "always",
+                            "avoid"
+                          ],
+                          "type": "string"
+                        },
+                        "bracketSpacing": {
+                          "type": "boolean"
+                        },
+                        "bracketSameLine": {
+                          "type": "boolean"
+                        },
+                        "objectWrap": {
+                          "enum": [
+                            "preserve",
+                            "collapse"
+                          ],
+                          "type": "string"
+                        },
+                        "singleAttributePerLine": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "gofmt"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "ruff"
+                        },
+                        "lineLength": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "indentWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "indentStyle": {
+                          "enum": [
+                            "space",
+                            "tab"
+                          ],
+                          "type": "string"
+                        },
+                        "quoteStyle": {
+                          "enum": [
+                            "double",
+                            "single",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "skipMagicTrailingComma": {
+                          "type": "boolean"
+                        },
+                        "lineEnding": {
+                          "enum": [
+                            "lf",
+                            "cr-lf"
+                          ],
+                          "type": "string"
+                        },
+                        "docstringCodeFormat": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
               }
             },
             "required": []
@@ -1356,7 +1502,153 @@
                 "type": "string"
               },
               "format": {
-                "type": "boolean"
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "oxfmt"
+                        },
+                        "printWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "tabWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "useTabs": {
+                          "type": "boolean"
+                        },
+                        "endOfLine": {
+                          "enum": [
+                            "lf",
+                            "crlf"
+                          ],
+                          "type": "string"
+                        },
+                        "semi": {
+                          "type": "boolean"
+                        },
+                        "singleQuote": {
+                          "type": "boolean"
+                        },
+                        "jsxSingleQuote": {
+                          "type": "boolean"
+                        },
+                        "quoteProps": {
+                          "enum": [
+                            "as-needed",
+                            "consistent",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "trailingComma": {
+                          "enum": [
+                            "all",
+                            "es5",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
+                        "arrowParens": {
+                          "enum": [
+                            "always",
+                            "avoid"
+                          ],
+                          "type": "string"
+                        },
+                        "bracketSpacing": {
+                          "type": "boolean"
+                        },
+                        "bracketSameLine": {
+                          "type": "boolean"
+                        },
+                        "objectWrap": {
+                          "enum": [
+                            "preserve",
+                            "collapse"
+                          ],
+                          "type": "string"
+                        },
+                        "singleAttributePerLine": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "gofmt"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "ruff"
+                        },
+                        "lineLength": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "indentWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "indentStyle": {
+                          "enum": [
+                            "space",
+                            "tab"
+                          ],
+                          "type": "string"
+                        },
+                        "quoteStyle": {
+                          "enum": [
+                            "double",
+                            "single",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "skipMagicTrailingComma": {
+                          "type": "boolean"
+                        },
+                        "lineEnding": {
+                          "enum": [
+                            "lf",
+                            "cr-lf"
+                          ],
+                          "type": "string"
+                        },
+                        "docstringCodeFormat": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
               }
             },
             "required": []
@@ -1761,7 +2053,153 @@
                 "type": "string"
               },
               "format": {
-                "type": "boolean"
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "oxfmt"
+                        },
+                        "printWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "tabWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "useTabs": {
+                          "type": "boolean"
+                        },
+                        "endOfLine": {
+                          "enum": [
+                            "lf",
+                            "crlf"
+                          ],
+                          "type": "string"
+                        },
+                        "semi": {
+                          "type": "boolean"
+                        },
+                        "singleQuote": {
+                          "type": "boolean"
+                        },
+                        "jsxSingleQuote": {
+                          "type": "boolean"
+                        },
+                        "quoteProps": {
+                          "enum": [
+                            "as-needed",
+                            "consistent",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "trailingComma": {
+                          "enum": [
+                            "all",
+                            "es5",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
+                        "arrowParens": {
+                          "enum": [
+                            "always",
+                            "avoid"
+                          ],
+                          "type": "string"
+                        },
+                        "bracketSpacing": {
+                          "type": "boolean"
+                        },
+                        "bracketSameLine": {
+                          "type": "boolean"
+                        },
+                        "objectWrap": {
+                          "enum": [
+                            "preserve",
+                            "collapse"
+                          ],
+                          "type": "string"
+                        },
+                        "singleAttributePerLine": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "gofmt"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "formatter": {
+                          "const": "ruff"
+                        },
+                        "lineLength": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 320
+                        },
+                        "indentWidth": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 16
+                        },
+                        "indentStyle": {
+                          "enum": [
+                            "space",
+                            "tab"
+                          ],
+                          "type": "string"
+                        },
+                        "quoteStyle": {
+                          "enum": [
+                            "double",
+                            "single",
+                            "preserve"
+                          ],
+                          "type": "string"
+                        },
+                        "skipMagicTrailingComma": {
+                          "type": "boolean"
+                        },
+                        "lineEnding": {
+                          "enum": [
+                            "lf",
+                            "cr-lf"
+                          ],
+                          "type": "string"
+                        },
+                        "docstringCodeFormat": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "formatter"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
               }
             },
             "required": []
