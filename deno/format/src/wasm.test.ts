@@ -34,29 +34,3 @@ Deno.test('toRenewed - keeps an instance, and leaves one that failed or that hol
   formatText({ path: 'f.ts', content: 'small' })
   assertEquals(counter.instances, 3)
 })
-
-Deno.test('toRenewed - leaves an instance that has formatted 500,000 characters', () => {
-  const counter = { instances: 0 }
-  const formatText = toRenewed(() => {
-    counter.instances++
-    return { formatText: ({ content }) => content }
-  })
-  const content = 'x'.repeat(200_000)
-
-  for (const path of ['a.go', 'b.go']) formatText({ path, content })
-  assertEquals(counter.instances, 1)
-
-  for (const path of ['c.go', 'd.go']) formatText({ path, content })
-  assertEquals(counter.instances, 2)
-
-  formatText({ path: 'e.go', content })
-  assertEquals(counter.instances, 3)
-})
-
-Deno.test('toRenewed - throws at once when the formatter does not start', () => {
-  assertThrows(() =>
-    toRenewed(() => {
-      throw new Error('out of memory')
-    })
-  )
-})

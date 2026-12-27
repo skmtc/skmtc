@@ -28,36 +28,21 @@ export type FormatterInstance = {
 const MAX_IDLE_MEMORY = 16 * 1024 * 1024
 
 /**
- * The most text, in characters, that one instance formats, unless one file has
- * more. The memory of gofmt grows with all that it has formatted: 2 MB of Go in
- * one instance took 96 MB, and 12 MB with this limit. A new instance takes less
- * than a millisecond.
- */
-const MAX_TEXT = 500_000
-
-/**
  * Formats with one instance of a formatter until a file fails, then with a new
  * one. A file that nests too deep runs an instance out of stack, and that
  * instance refuses every file after it. An instance that a large file made too
- * large is left too, which gives its memory back, and so is one that has
- * formatted much text. The first one starts here, so that a formatter that does
- * not start fails once, not once for each file.
+ * large is left too, which gives its memory back. The first one starts here, so
+ * that a formatter that does not start fails once, not once for each file.
  */
 export const toRenewed = (toInstance: () => FormatterInstance): FormatText => {
-  const state: { instance?: FormatterInstance; text: number } = { instance: toInstance(), text: 0 }
+  const state: { instance?: FormatterInstance } = { instance: toInstance() }
 
   return args => {
-    const { length } = args.content
-    if (state.text > 0 && state.text + length > MAX_TEXT) state.instance = undefined
-
-    const kept = state.instance
-    const instance = kept ?? toInstance()
+    const instance = state.instance ?? toInstance()
     state.instance = undefined
     const formatted = instance.formatText(args)
-
     const memory = instance.toMemory?.() ?? 0
     if (memory <= MAX_IDLE_MEMORY) state.instance = instance
-    state.text = (kept ? state.text : 0) + length
     return formatted
   }
 }
