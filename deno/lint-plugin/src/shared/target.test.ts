@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { stub } from '@std/testing/mock'
 import { isGeneratorSource } from './target.ts'
 
 Deno.test('target: generator source under a project .skmtc tree is in scope', () => {
@@ -33,4 +34,41 @@ Deno.test('target: windows paths are scoped the same as posix ones', () => {
   assertEquals(isGeneratorSource('C:\\root\\gen-thing\\demo\\run.ts'), false)
   assertEquals(isGeneratorSource('C:\\root\\gen-thing\\.scripts\\generate.ts'), false)
   assertEquals(isGeneratorSource('C:\\root\\gen-thing\\src\\Value.test.ts'), false)
+})
+
+const CHECKOUT = '/home/u/.orbital/worktrees/x/repo'
+
+Deno.test('target: a dot-directory above the lint root does not take a file out of scope', () => {
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/src/Zod.ts`, CHECKOUT), true)
+  assertEquals(isGeneratorSource(`${CHECKOUT}/.skmtc/lab/gen-thing/src/Value.ts`, CHECKOUT), true)
+  assertEquals(
+    isGeneratorSource(
+      'C:\\u\\.orbital\\worktrees\\x\\repo\\gen-zod\\src\\Zod.ts',
+      'C:\\u\\.orbital\\worktrees\\x\\repo'
+    ),
+    true
+  )
+})
+
+Deno.test('target: an excluded directory below the lint root is out of scope', () => {
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/.scripts/build.ts`, CHECKOUT), false)
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/demo/run.ts`, CHECKOUT), false)
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/src/Zod.test.ts`, CHECKOUT), false)
+})
+
+Deno.test('target: a file outside the lint root is judged by its absolute path', () => {
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/src/Zod.ts`, '/home/u/elsewhere'), false)
+  assertEquals(isGeneratorSource('/home/u/repo/gen-zod/src/Zod.ts', CHECKOUT), true)
+  // `repo-two` starts with the text of the root but is not below it.
+  assertEquals(isGeneratorSource(`${CHECKOUT}-two/gen-zod/src/Zod.ts`, CHECKOUT), false)
+})
+
+// `Deno.cwd()` is stubbed, not the folder deleted: a `Deno.chdir` here would
+// move every test file that runs in parallel with this one.
+Deno.test('target: a file is judged by its absolute path when the working folder was deleted', () => {
+  using _cwd = stub(Deno, 'cwd', () => {
+    throw new Deno.errors.NotFound('No such file or directory (os error 2)')
+  })
+  assertEquals(isGeneratorSource('/home/u/repo/gen-zod/src/Zod.ts'), true)
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/src/Zod.ts`), false)
 })
