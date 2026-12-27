@@ -60,6 +60,12 @@ const nextBatch = (steps: ArtifactSteps): Batch => {
   return { text: lines.join(""), isLast: false };
 };
 
+/** A run does not wait for anything. Without a turn of the event loop between
+ *  two chunks, the server writes none of them, and sees no client leave, until
+ *  the run ends. */
+const nextTurn = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+
 /**
  * A run as lines of JSON: a `file` line for each file, sent before the run
  * makes the files after it, and one last line. A stream with no `result` line
@@ -71,14 +77,19 @@ export const streamArtifacts = (
   steps: ArtifactSteps,
 ): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder();
+  const reader = { hasLeft: false };
 
   return new ReadableStream<Uint8Array>({
-    pull: (controller) => {
+    pull: async (controller) => {
+      await nextTurn();
+      if (reader.hasLeft) return;
+
       const { text, isLast } = nextBatch(steps);
       controller.enqueue(encoder.encode(text));
       if (isLast) controller.close();
     },
     cancel: () => {
+      reader.hasLeft = true;
       steps.return({});
     },
   });

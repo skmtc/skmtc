@@ -229,3 +229,35 @@ Deno.test("a run that throws ends with an error line and no detail of the error"
     },
   ]);
 });
+
+Deno.test("streamArtifacts reaches a client over a socket during the run", async () => {
+  const made: string[] = [];
+
+  function* toSteps(): ArtifactSteps {
+    for (const path of ["a", "b", "c", "d", "e", "f"]) {
+      made.push(path);
+      yield { path, content: "" };
+      // Longer than the wait of one chunk, so that each file has its own.
+      const end = Date.now() + 120;
+      while (Date.now() < end) { /* a run does not wait for anything */ }
+    }
+    return {};
+  }
+
+  const server = Deno.serve(
+    { port: 0, hostname: "127.0.0.1", onListen: () => {} },
+    () => new Response(streamArtifacts(toSteps())),
+  );
+
+  const response = await fetch(`http://127.0.0.1:${server.addr.port}`);
+  const reader = response.body?.getReader();
+  assertExists(reader);
+  await reader.read();
+
+  assert(made.length < 6, `the run made ${made.length} files before the first`);
+
+  await reader.cancel();
+  await server.shutdown();
+
+  assert(made.length < 6, "the run went on after the client left");
+});
