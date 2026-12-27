@@ -18,7 +18,7 @@ export const go = ({ wasm }: GoArgs = {}): LanguageFormatter => ({
 
     return toRenewed(() => {
       const { format } = createFormatter(module)
-      return ({ path, content }) => format(content, path)
+      return { formatText: ({ path, content }) => format(content, path) }
     })
   }
 })

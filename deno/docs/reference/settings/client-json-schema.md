@@ -693,7 +693,8 @@ The manifest and the sidecars describe the formatted files. The CLI does not
 read the formatter config of your project, such as `.oxfmtrc.json`. Set the
 same options here. The tables above have all the options that Skmtc takes. For
 a style that needs another one, leave the formatter out of the list, and run
-your own after `skmtc generate`.
+your own after `skmtc generate`. One result is different from that of the oxfmt
+command: CSS and GraphQL in a template literal stay as they are.
 
 A deployed stack that has a formatter gets this setting too, and formats the
 files itself. The CLI does not format them again. The stack refuses an option

@@ -14,6 +14,12 @@ Deno.test('typescript - formats with oxfmt', async () => {
   assertEquals(toText(format, 'a.tsx', `const a = <b>c</b>`), `const a = <b>c</b>;\n`)
 })
 
+Deno.test('typescript - a byte order mark stays', async () => {
+  const format = await typescript().load()
+
+  assertEquals(toText(format, 'a.ts', '\ufeffa( )'), '\ufeffa();\n')
+})
+
 Deno.test('typescript - takes the style of a project', async () => {
   const format = await typescript({ singleQuote: true }).load()
 

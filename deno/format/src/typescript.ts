@@ -18,10 +18,13 @@ export const typescript = ({ wasm, ...defaults }: TypescriptArgs = {}): Language
     const module = wasm ?? await compileOxfmt()
 
     return toRenewed(() => {
-      const format = toOxfmt(module)
-      return ({ path, content, config }) => {
-        const options = config?.formatter === 'oxfmt' ? { ...defaults, ...config } : defaults
-        return format({ path, content, options: toLines(options) })
+      const { format, toMemory } = toOxfmt(module)
+      return {
+        toMemory,
+        formatText: ({ path, content, config }) => {
+          const options = config?.formatter === 'oxfmt' ? { ...defaults, ...config } : defaults
+          return format({ path, content, options: toLines(options) })
+        }
       }
     })
   }

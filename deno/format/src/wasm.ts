@@ -17,19 +17,31 @@ export const compileFile = async (toUrl: () => string): Promise<WebAssembly.Modu
 const readFile = async (toUrl: () => string): Promise<Uint8Array<ArrayBuffer>> =>
   await Deno.readFile(new URL(toUrl()))
 
+/** One instance of a formatter. */
+export type FormatterInstance = {
+  formatText: FormatText
+  /** The bytes of memory that it holds, when the host can know. They never go down. */
+  toMemory?: () => number
+}
+
+/** A file of 200 KB needs less. A Worker has 128 MB for all that it does. */
+const MAX_IDLE_MEMORY = 16 * 1024 * 1024
+
 /**
  * Formats with one instance of a formatter until a file fails, then with a new
  * one. A file that nests too deep runs an instance out of stack, and that
- * instance refuses every file after it.
+ * instance refuses every file after it. An instance that a large file made too
+ * large is left too, which gives its memory back.
  */
-export const toRenewed = (toInstance: () => FormatText): FormatText => {
-  const state: { formatText?: FormatText } = {}
+export const toRenewed = (toInstance: () => FormatterInstance): FormatText => {
+  const state: { instance?: FormatterInstance } = {}
 
   return args => {
-    const formatText = state.formatText ?? toInstance()
-    state.formatText = undefined
-    const formatted = formatText(args)
-    state.formatText = formatText
+    const instance = state.instance ?? toInstance()
+    state.instance = undefined
+    const formatted = instance.formatText(args)
+    const memory = instance.toMemory?.() ?? 0
+    if (memory <= MAX_IDLE_MEMORY) state.instance = instance
     return formatted
   }
 }

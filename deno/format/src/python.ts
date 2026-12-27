@@ -21,9 +21,11 @@ export const python = ({ wasm, ...defaults }: PythonArgs = {}): LanguageFormatte
 
     return toRenewed(() => {
       const { format } = createFormatter(module)
-      return ({ path, content, config }) => {
-        const options = config?.formatter === 'ruff' ? { ...defaults, ...config } : defaults
-        return format(content, path, toPackageConfig(options))
+      return {
+        formatText: ({ path, content, config }) => {
+          const options = config?.formatter === 'ruff' ? { ...defaults, ...config } : defaults
+          return format(content, path, toPackageConfig(options))
+        }
       }
     })
   }

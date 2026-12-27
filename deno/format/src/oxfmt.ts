@@ -23,7 +23,8 @@ export type OxfmtArgs = {
 }
 
 const encoder = new TextEncoder()
-const decoder = new TextDecoder()
+// A byte order mark at the start of a file stays.
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
 
 /** The build in this package, from text, so that it also loads from JSR and in a bundle. */
 export const compileOxfmt = async (): Promise<WebAssembly.Module> => {
@@ -33,9 +34,16 @@ export const compileOxfmt = async (): Promise<WebAssembly.Module> => {
   return new WebAssembly.Module(await new Response(stream).arrayBuffer())
 }
 
-/** A new instance of oxfmt. Its function throws on text that oxfmt cannot read. */
-export const toOxfmt = (module: WebAssembly.Module): (args: OxfmtArgs) => string => {
-  // The build has these exports: `oxfmt.test.ts` runs each of them.
+export type Oxfmt = {
+  /** Throws on text that oxfmt cannot read. */
+  format: (args: OxfmtArgs) => string
+  /** The bytes of memory that the instance holds. */
+  toMemory: () => number
+}
+
+/** A new instance of oxfmt. */
+export const toOxfmt = (module: WebAssembly.Module): Oxfmt => {
+  // The build has these exports: `languages.test.ts` runs each of them.
   const oxfmt = new WebAssembly.Instance(module).exports as OxfmtExports
 
   const give = (text: string): [number, number] => {
@@ -45,7 +53,7 @@ export const toOxfmt = (module: WebAssembly.Module): (args: OxfmtArgs) => string
     return [address, bytes.length]
   }
 
-  return ({ path, content, options }) => {
+  const format = ({ path, content, options }: OxfmtArgs): string => {
     const answer = oxfmt.format(...give(path), ...give(content), ...give(options)) >>> 0
     const view = new DataView(oxfmt.memory.buffer, answer)
     const length = view.getUint32(0, true)
@@ -56,4 +64,6 @@ export const toOxfmt = (module: WebAssembly.Module): (args: OxfmtArgs) => string
     if (!isFormatted) throw new Error(text)
     return text
   }
+
+  return { format, toMemory: () => oxfmt.memory.buffer.byteLength }
 }
