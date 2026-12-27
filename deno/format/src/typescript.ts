@@ -1,4 +1,5 @@
 import type { LanguageFormatter } from '@/src/types.ts'
+import { assertShallow } from '@/src/nesting.ts'
 import { compileFile } from '@/src/wasm.ts'
 
 export type TypescriptArgs = {
@@ -23,6 +24,9 @@ export const typescript = (
       await compileFile(() => import.meta.resolve('npm:@wasm-fmt/oxc_fmt@0.2.10/wasm'))
     initSync(module)
 
-    return (path, content) => format(content, path, { lineWidth, singleQuote })
+    return (path, content) => {
+      assertShallow(content)
+      return format(content, path, { lineWidth, singleQuote })
+    }
   }
 })

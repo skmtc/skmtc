@@ -81,3 +81,16 @@ Deno.test('each language loads the version that deno.json has', async () => {
     assertStringIncludes(source, `'${imports[`@wasm-fmt/${name}`]}/wasm'`)
   }
 })
+
+// oxfmt takes four times as long for each level, and nothing can stop it.
+Deno.test('typescript - calls that nest too deep are refused, and brackets in text do not count', async () => {
+  const format = await typescript().load()
+  const nest = (depth: number) => `const a = ${'f('.repeat(depth)}1${')'.repeat(depth)}`
+
+  assertThrows(() => format('a.ts', nest(11)), Error, 'more than 10 parentheses')
+  assertThrows(() => format('a.ts', `const a = ${'['.repeat(50_000)}`), Error, '1000 brackets')
+  assertEquals(format('a.ts', nest(10)), `${nest(10)};\n`)
+
+  const text = `// ${'('.repeat(20)}\nconst a = "${'('.repeat(20)}";\n`
+  assertEquals(format('a.ts', text), text)
+})

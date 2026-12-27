@@ -104,6 +104,10 @@ The run does not fail. The file stays as the generator wrote it, and the
 result has a warning. The CLI prints the warnings on stderr, and
 `POST /artifacts` returns them in `formatWarnings`.
 
-gofmt has a small stack. It cannot format a file with a very long or deep
-expression, such as 50 comparisons with `||` between them. The other files of
-the run are not affected.
+Two limits come from the formatters in use. The other files of the run are not
+affected.
+
+- **Go:** gofmt has a small stack. It cannot format a file with a very long or
+  deep expression, such as 50 comparisons with `||` between them.
+- **TypeScript:** a file with more than 10 parentheses inside each other stays
+  unformatted. This version of oxfmt can take minutes on such a file.

@@ -59,8 +59,8 @@ needs facts 1, 2 and 5 most.
    not affect output.
 
 2. **Render does not run Prettier or Biome.** No formatter runs
-   inside `@skmtc/core`. Generated output is unformatted by design;
-   consumers format separately.
+   inside `@skmtc/core`. Render is unformatted by design. The host
+   formats after the run (`settings.format`), or the consumer does.
 
 3. **Generator source code is the customization surface.** Stock
    generators have *deliberately* hardcoded export paths and peer

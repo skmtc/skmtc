@@ -646,6 +646,8 @@ project has its own style, leave `format` out and run your formatter after
 `skmtc generate`.
 
 Files from a deployed stack that has a formatter keep the style of the stack.
+The CLI does not format them again, also not the languages that the stack
+leaves out.
 
 On a server, the `formatter` of `createServer` formats the files. A request with
 `format: false` gets unformatted files. See the
