@@ -80,6 +80,23 @@ of `settings.parse`) still work and are deprecated: run
     // file as engine-owned. Usually leave it alone.
     "generatedSuffix": ".generated",
 
+    // Optional. The formatters that `generate` runs on the files before
+    // it writes them: `oxfmt` (TypeScript), `gofmt` (Go), `ruff`
+    // (Python). A formatter that is not listed does not run. Each takes
+    // its own options: oxfmt those of `.oxfmtrc.json` (`printWidth`,
+    // `semi`, `singleQuote`, …), Ruff those of `ruff.toml` in camel case
+    // (`lineLength`, `quoteStyle`, …), gofmt none. An unknown option is
+    // an error. Your project's own formatter config is not read.
+    // `include` and `exclude` are globs that pick the files of an item.
+    // A path starts at the folder that has `.skmtc`, so it includes
+    // basePath. The first item that takes a file is used. An `include`
+    // glob that matches no file gives a warning on stderr.
+    "format": [
+      { "formatter": "oxfmt", "include": ["src/app/**"], "singleQuote": true },
+      { "formatter": "oxfmt", "exclude": ["src/legacy/**"] },
+      { "formatter": "gofmt" }
+    ],
+
     // Optional. Multi-package output — route generated files into
     // separate packages of a monorepo. Each entry is
     // `{ rootPath, moduleName? }` with a FORWARD `rootPath` (relative
@@ -384,8 +401,8 @@ generator.
 }
 ```
 
-When `generate` cannot read the schema or apply an overlay, it prints
-this object and exits `1`. A bundle that does not build, and `--save`
+When `generate` cannot read the config or the schema, or apply an
+overlay, it prints this object and exits `1`. A bundle that does not build, and `--save`
 with no config to write, print on stderr only:
 
 ```jsonc
@@ -617,7 +634,7 @@ work:
 | Default intuition | Skmtc's stance |
 |---|---|
 | Add a config flag to customize a stock generator | Use `skmtc clone` and edit the source |
-| Run Prettier in the pipeline | Don't — produce valid TS; consumer formats separately |
+| Run Prettier in the pipeline | Don't — produce valid code; `settings.format` formats after the run |
 | Restart from scratch when something's off | Run `skmtc doctor --json` first; targeted fix beats nuke-and-pave |
 | Manually edit `bundle.js` or `worker.ts` | They're derived; `skmtc generate` writes `worker.ts` on every run and builds `bundle.js` again when an input changed |
 | "Publish" a stack to the hub, then deploy it later | One step: `skmtc deploy` stores the immutable semver version (`POST /v1/stacks/{account}/{stack}/versions`) and deploys it (`POST /v1/stacks/{account}/{stack}/servers`), so a version that cannot build fails at once. Deploying never moves the stack's `production` alias. `skmtc promote` moves it, and to go back, you promote the earlier version. |

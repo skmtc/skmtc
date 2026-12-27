@@ -1,4 +1,5 @@
 import type { ClientSettings } from '@skmtc/core/Settings'
+import type { FormatWarning } from '@skmtc/format/types'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import type { GenerationMapEntry } from '@skmtc/core/Anchors/generationMap'
 import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
@@ -118,6 +119,15 @@ export const generateWithServer = async ({
     manifest: body.manifest as ManifestContent,
     logs: toLogLines(body.logs),
     sidecars: body.sidecars as Record<string, Sidecar> | undefined,
-    generationMap: body.generationMap as GenerationMapEntry[] | undefined
+    generationMap: body.generationMap as GenerationMapEntry[] | undefined,
+    formatWarnings: toFormatWarnings(body.formatWarnings)
   }
+}
+
+const formatWarnings = v.array(v.object({ path: v.optional(v.string()), message: v.string() }))
+
+/** `undefined` from a server that did not format. */
+const toFormatWarnings = (value: unknown): FormatWarning[] | undefined => {
+  const parsed = v.safeParse(formatWarnings, value)
+  return parsed.success ? parsed.output : undefined
 }

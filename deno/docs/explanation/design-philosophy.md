@@ -163,9 +163,9 @@ TypeScript-native templates raise the bar vs Mustache. Designers and product man
 
 Each generate is from cold. Acceptable at typical schema sizes (hundreds of operations). Would hurt at very large schemas (10K+ operations).
 
-### Format is the consumer's problem
+### Format is a separate step
 
-Skmtc produces valid but unformatted TypeScript. Consumers need a formatter step (pre-commit hook, build script).
+The engine produces valid but unformatted code. The host can format it after the run: [`settings.format`](../reference/settings/client-json-schema.md#settingsformat-optional) does so for TypeScript, Go and Python. For another language, consumers need their own formatter step (pre-commit hook, build script).
 
 ### Workers can't reach the network
 

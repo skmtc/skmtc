@@ -1,7 +1,7 @@
 {
   "@skmtc/core": {
-    "minor": "0.81",
-    "deno": "2.9.9",
+    "minor": "0.82",
+    "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
       "AddRenderDependencyArgs": "4c0dff662e9bdd8d",
@@ -18,7 +18,7 @@
       "Built": "32907fde32396f0c",
       "CanBeNothing": "90b88e308c9ecf30",
       "ClaimInlineNameArgs": "f339f8d2d141377f",
-      "ClientSettings": "efaac1b688b9855b",
+      "ClientSettings": "6cf4e15ceaabf8d6",
       "CodeFileBase": "5954bc6fbae164b1",
       "ComponentsEntry": "022dfb3462dc1cc1",
       "ComponentsFields": "440227ef7a11d900",
@@ -67,6 +67,8 @@
       "FilesRenderResult": "3053dc0ff8699a85",
       "FindDefinitionArgs": "3abbbc1bc0aa71c1",
       "FindDefinitionsQuery": "c8f87bc0306f199f",
+      "FormatterConfig": "fbd08b8b4ef45b52",
+      "FormatterFiles": "e5679fb1207ab073",
       "GENERATOR_ENRICHMENT_KEY": "0e3c47b2d008bb38",
       "GenerateContext": "9a7593e5cbb21e91",
       "GenerateContextType": "c0d00e43e64d8817",
@@ -85,6 +87,7 @@
       "GeneratorsMapContainer": "5761ebc5b6af937c",
       "GetFileOptions": "c46596801f985529",
       "GetOperationSettingsArgs": "e99fb30603597396",
+      "GofmtConfig": "87ef27a1ba1540f2",
       "Group": "3fc2c1cff75ad1fb",
       "HeaderFields": "c340beb31663797c",
       "HttpSecuritySchemeFields": "90392493e9acb944",
@@ -268,6 +271,7 @@
       "OpenIdSecuritySchemeJson": "94965b693c51875e",
       "OperationEnrichmentDefaults": "de637eb6172f189f",
       "OperationFields": "761f0dab9cfb2022",
+      "OxfmtConfig": "8a943239d1ec8d3b",
       "PackageDenoJson": "89b58e8b93789782",
       "PackageMatch": "d633ac2162980c8d",
       "ParameterFields": "fc0b50a53fb46038",
@@ -310,6 +314,7 @@
       "ResultType": "963646843b306d61",
       "ResultsItem": "dc7d937bbe7f81e7",
       "RootDenoJson": "25684a57ee207525",
+      "RuffConfig": "3b02bb50e1b8d887",
       "SINGULAR_EXAMPLE_KEY": "ebede0002fdc1bd6",
       "STACK_ENRICHMENT_KEY": "7c038742386cfacd",
       "SchemaPath": "25b59ccb1dade2d9",
@@ -452,6 +457,7 @@
       "findUnknownKeys": "e4b72a0702eb13b2",
       "formatEnrichmentPath": "2fc33c497da315c5",
       "formatNumber": "a65eff6e79e16ac4",
+      "formatterConfigs": "aa28ecb1e7bb294d",
       "fromGeneratorKey": "c14f004b89565ac0",
       "fromModelKey": "2397d85b14f33812",
       "generateSettings": "15f3422dde33fe40",
@@ -649,7 +655,7 @@
   },
   "@skmtc/lang-typescript": {
     "minor": "0.20",
-    "deno": "2.9.9",
+    "deno": "2.9.10",
     "exports": {
       "BookendsType": "0f89585728b82193",
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",

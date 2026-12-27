@@ -152,14 +152,14 @@ No formatter (Prettier, Biome, `deno fmt`, or otherwise) runs
 inside `@skmtc/core`. The Render phase is pure serialization —
 it stringifies the file map and returns the result unmodified.
 
-Consumers run their own formatter as a post-generate step. The
-engine deliberately doesn't bundle a formatter: it'd add weight
-to the worker payload and isn't always wanted (some teams prefer
-no formatting, or use a non-Prettier tool).
+The host formats after the run, if you ask it to. The CLI has
+[`settings.format`](../reference/settings/client-json-schema.md#settingsformat-optional),
+and `createServer` has a `formatter` argument. Both use
+[`@skmtc/format`](../../format/README.md), which formats TypeScript,
+Go and Python. The default is no formatting.
 
-A future engine version may add optional in-pipeline formatting
-(see [roadmap](#on-the-roadmap)), but the default is and will
-likely remain "consumer's concern."
+**Mitigation:** for another language, or for a style of your own, run
+your formatter after `skmtc generate`.
 
 ### Same-name collisions in inline schemas
 
@@ -218,8 +218,8 @@ commitments.
 
 - **Improved cascade pruning** — multi-hop dependent removal so
   partial-state surprises don't surface.
-- **Optional internal formatter** — bundling a lightweight
-  formatter for users who don't want a separate Prettier step.
+- **More languages in `@skmtc/format`** — it formats TypeScript, Go
+  and Python today.
 - **Bundle size improvements** — tree-shaking generator code more
   aggressively.
 - **Better diagnostics for same-name collisions** — log a

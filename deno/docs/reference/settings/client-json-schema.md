@@ -77,6 +77,9 @@ individual fields.
     // export paths that differ only in case.
     "generate": { "deduplicate": "increment", "fileCase": "merge" },
 
+    // Optional. The formatters that run on the generated files.
+    "format": [{ "formatter": "oxfmt", "exclude": ["src/legacy/**"] }],
+
     // Optional. Preview/hub concern; ignored by the engine.
     "inputDirs": ["src/fields"]
   }
@@ -624,6 +627,122 @@ The suffix marks a file as engine-owned (overwritten on every
 generate). Changing it mid-project renames every generated file on the
 next run — the stale-artifact prune removes the old names and imports
 regenerate, but expect a large diff.
+
+### `settings.format` (optional)
+
+A list of formatters. `skmtc generate` runs them on the files before it writes
+them. In each item, `formatter` is the name of the formatter, and the other
+keys are its options:
+
+```json
+{
+  "settings": {
+    "basePath": "src",
+    "format": [
+      { "formatter": "oxfmt", "singleQuote": true, "semi": false },
+      { "formatter": "gofmt" },
+      { "formatter": "ruff", "lineLength": 100 }
+    ]
+  }
+}
+```
+
+| `formatter` | Files | Options |
+|---|---|---|
+| `oxfmt` | TypeScript, JavaScript | See below |
+| `gofmt` | Go | None |
+| `ruff` | Python | See below |
+
+A formatter that is not in the list does not run. Without the setting, or with
+an empty list, the CLI formats nothing. An option that the formatter does not
+have is an error.
+
+Each item can also have these two keys. Without them, it takes every file of
+its languages:
+
+| Key | Value |
+|---|---|
+| `include` | Globs. The item takes only the files that one of them matches |
+| `exclude` | Globs. The item does not take these files, also when `include` has them |
+
+A path starts at the folder that contains `.skmtc`, so it includes `basePath`:
+`src/types/user.generated.ts`. These are the paths in `files` of the manifest.
+`*` matches a part of one name, and `**` matches any number of folders. To take
+a whole folder, write `packages/app/**`, not `packages/app`. For a folder with
+brackets in its name, such as `[id]`, write `[[]id]`.
+
+An `include` glob that matches no generated file gives a warning on stderr. An
+`exclude` glob that matches no file does not. A glob that starts with `/`, `./`
+or `!`, or that has `..` or `\` in it, is an error.
+[How to format generated files](../../using/how-to/format-generated-files.md)
+has an example for each case.
+
+A formatter can be in the list more than once, with other options for other
+files. Skmtc uses the first item that takes a file:
+
+```json
+{
+  "settings": {
+    "format": [
+      { "formatter": "oxfmt", "include": ["packages/app/**"], "singleQuote": true },
+      { "formatter": "oxfmt", "exclude": ["packages/legacy/**"] }
+    ]
+  }
+}
+```
+
+A file that no item takes stays as the generator wrote it. Put an item with no
+`include` and no `exclude` after the others of its formatter. An item of the
+same formatter after it gets no files, so it is an error.
+
+The options of `oxfmt` have the names that they have in `.oxfmtrc.json`:
+
+| Option | Values | Default |
+|---|---|---|
+| `printWidth` | 1 to 320 | `100` |
+| `tabWidth` | 1 to 16 | `2` |
+| `useTabs` | boolean | `false` |
+| `endOfLine` | `lf`, `crlf` | `lf` |
+| `semi` | boolean | `true` |
+| `singleQuote` | boolean | `false` |
+| `jsxSingleQuote` | boolean | `false` |
+| `quoteProps` | `as-needed`, `consistent`, `preserve` | `as-needed` |
+| `trailingComma` | `all`, `es5`, `none` | `all` |
+| `arrowParens` | `always`, `avoid` | `always` |
+| `bracketSpacing` | boolean | `true` |
+| `bracketSameLine` | boolean | `false` |
+| `objectWrap` | `preserve`, `collapse` | `preserve` |
+| `singleAttributePerLine` | boolean | `false` |
+
+The options of `ruff` have the names that they have in `ruff.toml`, in camel
+case:
+
+| Option | Values | Default |
+|---|---|---|
+| `lineLength` | 1 to 320 | `88` |
+| `indentWidth` | 1 to 16 | `4` |
+| `indentStyle` | `space`, `tab` | `space` |
+| `quoteStyle` | `double`, `single`, `preserve` | `double` |
+| `skipMagicTrailingComma` | boolean | `false` |
+| `lineEnding` | `lf`, `cr-lf` | `lf` |
+
+A file of another language stays as the generator wrote it. So does a file
+that the formatter cannot read: the CLI prints a warning on stderr, and the
+run does not fail.
+
+The manifest and the sidecars describe the formatted files. The CLI does not
+read the formatter config of your project, such as `.oxfmtrc.json`. Set the
+same options here. The tables above have all the options that Skmtc takes. For
+a style that needs another one, leave the formatter out of the list, and run
+your own after `skmtc generate`. One result is different from that of the oxfmt
+command: CSS and GraphQL in a template literal stay as they are.
+
+A deployed stack that has a formatter gets this setting too, and formats the
+files itself. The CLI does not format them again. The stack refuses an option
+that its version of `@skmtc/server` does not have: deploy the stack again.
+Without the setting, the stack uses all its formatters, with its own options.
+With an empty list, it formats nothing. See the
+[README of `@skmtc/format`](../../../format/README.md).
 
 ### `settings.schemaSource` (accepted, unused)
 

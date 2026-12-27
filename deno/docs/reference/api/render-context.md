@@ -55,9 +55,10 @@ const renderFile = ({ content, destinationPath, basePath }: RenderFileArgs): Fil
 }
 ```
 
-Generated output is **unformatted** by design. Consumers run their
-own formatter (Prettier, Biome, `deno fmt`) as a separate step —
-typically in a pre-commit hook or build script.
+The output of Render is **unformatted** by design. The format is a
+separate step after the run. The host does it with
+[`@skmtc/format`](../../../format/README.md) (`settings.format` in
+the CLI), or consumers run their own formatter.
 
 ## Constructor
 
@@ -209,13 +210,15 @@ Two reasons:
 
 The pragmatic stance is "produce valid, let the consumer format."
 
-### Can I add formatting back into the pipeline?
+### How do I format the output?
 
-You could — call Prettier in the host after `writeGeneratedFiles`.
-The CLI doesn't do this, but a consumer running the engine
-programmatically could. The cleanest pattern is a pre-commit hook
-on the generated output directory, which runs Prettier independent
-of Skmtc.
+In the CLI, set
+[`settings.format`](../settings/client-json-schema.md#settingsformat-optional).
+In your own host, call `formatRun` of
+[`@skmtc/format`](../../../format/README.md) on the result of the run.
+It also moves the attribution to the formatted text. For another
+language or style, run your formatter in a pre-commit hook on the
+generated output directory.
 
 ### Why is Render a separate phase if it's so simple?
 

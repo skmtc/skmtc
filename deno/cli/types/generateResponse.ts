@@ -1,3 +1,4 @@
+import type { FormatWarning } from '@skmtc/format/types'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import type { GenerationMapEntry } from '@skmtc/core/Anchors/generationMap'
 import type { Sidecar } from '@skmtc/core/Anchors/sidecar'
@@ -23,4 +24,9 @@ export type GenerateResponse = {
   logs?: LogLine[]
   sidecars?: Record<string, Sidecar>
   generationMap?: GenerationMapEntry[]
+  /**
+   * What a stack server's formatter could not format. Absent when the server
+   * did not format, so the files are as the generators wrote them.
+   */
+  formatWarnings?: FormatWarning[]
 }

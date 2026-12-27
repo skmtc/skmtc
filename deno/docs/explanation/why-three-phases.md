@@ -84,8 +84,8 @@ target).
 
 The Render phase notably does **not** run Prettier or any other
 formatter. The pipeline renders unformatted (but syntactically
-valid) TypeScript; consumers run their own formatter as a
-post-generation step.
+valid) code. The format is a step after the run, which the host
+(`settings.format`) or the consumer does.
 
 ## What's lost by combining phases
 

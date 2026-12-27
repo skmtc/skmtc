@@ -1,0 +1,34 @@
+{
+  "name": "@skmtc/format",
+  "version": "0.1.2",
+  "license": "Apache-2.0",
+  "exports": {
+    "./formatRun": "./src/formatRun.ts",
+    "./go": "./src/go.ts",
+    "./localFormatter": "./src/localFormatter.ts",
+    "./oxfmt.wasm": "./oxfmt/skmtc_oxfmt.wasm",
+    "./python": "./src/python.ts",
+    "./remoteFormatter": "./src/remoteFormatter.ts",
+    "./toFormatHandler": "./src/toFormatHandler.ts",
+    "./types": "./src/types.ts",
+    "./typescript": "./src/typescript.ts"
+  },
+  "fmt": {
+    "singleQuote": true,
+    "semiColons": false,
+    "lineWidth": 100
+  },
+  "tasks": {
+    "publish": "deno publish --allow-slow-types --allow-dirty",
+    "test": "deno test --allow-all"
+  },
+  "imports": {
+    "@/": "./",
+    "@std/path": "jsr:@std/path@^1.0.9",
+    "@std/encoding": "jsr:@std/encoding@^1.0.10",
+    "@skmtc/core": "jsr:@skmtc/core@^0.82.0",
+    "@wasm-fmt/gofmt": "npm:@wasm-fmt/gofmt@0.8.0",
+    "@wasm-fmt/ruff_fmt": "npm:@wasm-fmt/ruff_fmt@0.17.7",
+    "valibot": "npm:valibot@1.5.0"
+  }
+}

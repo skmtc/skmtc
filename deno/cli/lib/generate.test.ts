@@ -4,6 +4,7 @@ import { join } from '@std/path/join'
 import { stub } from '@std/testing/mock'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import type { LogLine } from '@skmtc/core/LogLine'
+import type { ClientSettings } from '@skmtc/core/Settings'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
 import { generate } from '@/lib/generate.ts'
 import type { GenerateResponse } from '@/types/generateResponse.ts'
@@ -35,7 +36,8 @@ const errorLine: LogLine = {
 const generateWith = async (
   manifestPath: string,
   response: GenerateResponse,
-  countTokens?: boolean
+  countTokens?: boolean,
+  clientSettings?: ClientSettings
 ) => {
   const manager = createMockManager()
   const project = Object.assign(createMockProject(manager), { toManifestPath: () => manifestPath })
@@ -48,7 +50,7 @@ const generateWith = async (
       skmtcRoot: createMockSkmtcRoot(manager, { projects: [project] }),
       schemaContents: '{}',
       fileType: 'json',
-      clientSettings: undefined,
+      clientSettings,
       countTokens
     })
   } finally {
@@ -89,5 +91,30 @@ Deno.test('generate - counts tokens only with countTokens', async () => {
     assertEquals(typeof counted.tokens, 'number')
   } finally {
     Deno.removeSync(settingsPath, { recursive: true })
+  }
+})
+
+Deno.test('generate - settings.format writes formatted files, as generateLocal does', async () => {
+  const root = await Deno.realPath(await Deno.makeTempDir())
+  const settingsPath = join(root, '.skmtc', 'demo', '.settings')
+  Deno.mkdirSync(settingsPath, { recursive: true })
+  const previousCwd = Deno.cwd()
+  Deno.chdir(root)
+
+  const path = 'src/a.generated.ts'
+  const response: GenerateResponse = {
+    artifacts: { [path]: 'export type A = {id: string}' },
+    manifest: {
+      ...manifest,
+      files: { [path]: { destinationPath: '@/a.generated.ts', lines: 1, characters: 28 } }
+    }
+  }
+
+  try {
+    await generateWith(join(settingsPath, 'manifest.json'), response, false, { basePath: 'src', format: [{ formatter: 'oxfmt' }] })
+    assertEquals(Deno.readTextFileSync(join(root, path)), 'export type A = { id: string };\n')
+  } finally {
+    Deno.chdir(previousCwd)
+    Deno.removeSync(root, { recursive: true })
   }
 })

@@ -51,6 +51,7 @@
 
 import { type GeneratorEnrichments, generatorEnrichments } from './Enrichments.ts'
 import * as v from 'valibot'
+import { type FormatterConfig, formatterConfigs } from './FormatterConfig.ts'
 import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { type Method, method } from './Method.ts'
 import { hasParentSegment, isAbsolutePath } from '@/helpers/normalizeWorkspacePath.ts'
@@ -309,7 +310,8 @@ export const clientSettings: v.GenericSchema<ClientSettings> = v.object({
   system: v.optional(parseSettings),
   generate: v.optional(generateSettings),
   inputDirs: v.optional(v.array(v.string())),
-  generatedSuffix: v.optional(v.string())
+  generatedSuffix: v.optional(v.string()),
+  format: v.optional(formatterConfigs)
 })
 
 /**
@@ -696,6 +698,15 @@ export type ClientSettings = {
    * every generate.
    */
   generatedSuffix?: string
+  /**
+   * The formatters that the host runs on the generated files after the run, each
+   * with its options and, if wanted, its files. For each file, the first item
+   * that takes it is used. The engine itself never formats. Files of a language whose
+   * formatter is not in the list stay as they are, and an empty list formats
+   * nothing. Without the setting, the CLI formats nothing, and a server uses the
+   * formatters that it has.
+   */
+  format?: FormatterConfig[]
 }
 
 /**

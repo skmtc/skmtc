@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.81.0",
+  "version": "0.82.0",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -50,6 +50,7 @@
     "./StackTrail": "./context/StackTrail.ts",
     "./EnrichmentDefaults": "./types/EnrichmentDefaults.ts",
     "./EnrichmentWarning": "./enrichments/EnrichmentWarning.ts",
+    "./FormatterConfig": "./types/FormatterConfig.ts",
     "./SkmtcDocument": "./types/SkmtcDocument.ts",
     "./SupportedSubjects": "./types/SupportedSubjects.ts",
     "./toArtifacts": "./run/toArtifacts.ts",

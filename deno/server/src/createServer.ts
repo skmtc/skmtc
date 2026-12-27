@@ -16,6 +16,8 @@ import type { ManifestContent } from "@skmtc/core/Manifest";
 import type { LogLine } from "@skmtc/core/LogLine";
 import type { GenerationMapEntry, Sidecar } from "@skmtc/core/Anchors";
 import { stringToSchema, toV3Document } from "@skmtc/convert";
+import { formatRun } from "@skmtc/format/formatRun";
+import type { FormatWarning, Formatter } from "@skmtc/format/types";
 import * as v from "valibot";
 import { StackTrail } from "@skmtc/core";
 import openApiDocument from "../openapi.json" with { type: "json" };
@@ -227,6 +229,32 @@ export const runArtifacts = async ({
   return { artifacts, manifest, logs, sidecars, generationMap };
 };
 
+/** The result of a run whose files went through a formatter. */
+type FormattedResult = GenerateResult & {
+  /** What was not formatted. Empty when the formatter took every file. */
+  formatWarnings: FormatWarning[];
+};
+
+const formatResult = async (
+  formatter: Formatter,
+  result: GenerateResult,
+  config: ClientSettings["format"],
+): Promise<FormattedResult> => {
+  const { artifacts, manifest, sidecars, warnings } = await formatRun({
+    formatter,
+    run: result,
+    config,
+  });
+
+  return {
+    ...result,
+    artifacts,
+    manifest,
+    ...(sidecars ? { sidecars } : {}),
+    formatWarnings: warnings,
+  };
+};
+
 type CreateServerArgs = {
   toGeneratorConfigMap: <EnrichmentType = undefined>() =>
     GeneratorsMapContainer<EnrichmentType>;
@@ -235,10 +263,15 @@ type CreateServerArgs = {
    *  `/llms.txt`). Optional — without it the page falls back to a generic
    *  self-description. */
   identity?: StackIdentity;
+  /** Formats the files of `POST /artifacts` after each run: `localFormatter`
+   *  in this process, `remoteFormatter` on another server. A request picks the
+   *  formatters and their options with `clientSettings.format`, and turns them
+   *  off with an empty list. */
+  formatter?: Formatter;
 };
 
 export const createServer = (
-  { toGeneratorConfigMap, logsPath, identity }: CreateServerArgs,
+  { toGeneratorConfigMap, logsPath, identity, formatter }: CreateServerArgs,
 ): Hono => {
   const app = new Hono();
 
@@ -341,8 +374,13 @@ export const createServer = (
       logsPath,
     });
 
+    const config = body.clientSettings?.format;
+    const formatted = formatter && config?.length !== 0
+      ? await formatResult(formatter, result, config)
+      : result;
+
     return c.json({
-      ...result,
+      ...formatted,
       ...(resolved.source !== undefined ? { source: resolved.source } : {}),
     }, 200);
   });

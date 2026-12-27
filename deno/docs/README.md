@@ -100,7 +100,7 @@ CLI:    ◀──────── Persist files ◀┘
 
 - **Parse:** schema → typed object model; per-item failures isolated.
 - **Generate:** walk generators; memoized Drivers coordinate cross-generator dependencies.
-- **Render:** serialize to `{ path: content }` strings. (No Prettier — consumers format their own output.)
+- **Render:** serialize to `{ path: content }` strings. (No formatter — the format is a separate step after the run.)
 
 This is not the codegen you know: a file is a keyed map of definitions, not a text buffer, and every generator either creates or reuses its dependencies — which is why generation order can't affect output. See [`concepts/definitions-and-files.md`](concepts/definitions-and-files.md) for the mechanism in one page.
 
@@ -211,7 +211,7 @@ Per-generator reference: [`reference/stock-generators/`](reference/stock-generat
 
 **Is Skmtc production-ready?** Engine and CLI are stable. Stock generators vary in maturity — TypeScript / Zod / Tanstack Query are well-tested. See [`explanation/status-and-roadmap.md`](explanation/status-and-roadmap.md).
 
-**Does Skmtc format the output?** No. Run Prettier or Biome as a separate step.
+**Does Skmtc format the output?** If you ask it to. Set [`settings.format`](reference/settings/client-json-schema.md#settingsformat-optional) to format TypeScript, Go and Python files. For another language, run your own formatter after `skmtc generate`.
 
 **Can I use Skmtc alongside another codegen tool?** Yes. Skmtc writes only to `basePath`.
 

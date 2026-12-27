@@ -3,6 +3,7 @@ import { existsSync } from '@std/fs/exists'
 import { join } from '@std/path/join'
 import { stub } from '@std/testing/mock'
 import type { ManifestContent } from '@skmtc/core/Manifest'
+import type { ClientSettings } from '@skmtc/core/Settings'
 import type { LogLine } from '@skmtc/core/LogLine'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
@@ -90,4 +91,83 @@ Deno.test('generateLocal - sidecars in the response are written only when anchor
     await Deno.remove(offPath, { recursive: true })
     await Deno.remove(onPath, { recursive: true })
   }
+})
+
+const unformatted = `export type A = {id: string}`
+const formatted = `export type A = { id: string };\n`
+const artifactPath = 'format-test/a.generated.ts'
+
+/** The root that the CLI writes below, and what the run wrote for the one file. */
+const generateFile = async (
+  format: ClientSettings['format'],
+  formatWarnings?: GenerateResponse['formatWarnings']
+) => {
+  const root = await Deno.realPath(await Deno.makeTempDir())
+  const projectPath = join(root, '.skmtc', 'demo')
+  Deno.mkdirSync(projectPath, { recursive: true })
+  const previousCwd = Deno.cwd()
+  Deno.chdir(root)
+
+  const response: GenerateResponse = {
+    formatWarnings,
+    artifacts: { [artifactPath]: unformatted },
+    manifest: {
+      ...manifest,
+      files: {
+        [artifactPath]: {
+          destinationPath: `@/a.generated.ts`,
+          lines: 1,
+          characters: unformatted.length
+        }
+      }
+    }
+  }
+  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () => Promise.resolve(response))
+  const manifestPath = join(projectPath, '.settings', 'manifest.json')
+
+  try {
+    await generateLocal({
+      bundlePath: 'bundle.js',
+      schemaContents: '{}',
+      fileType: 'json',
+      clientSettings: { basePath: 'format-test', format },
+      manifestPath,
+      projectPath,
+      schemaSource: undefined
+    })
+    return {
+      content: Deno.readTextFileSync(join(root, artifactPath)),
+      characters: JSON.parse(Deno.readTextFileSync(manifestPath)).files[artifactPath].characters
+    }
+  } finally {
+    workerStub.restore()
+    Deno.chdir(previousCwd)
+    Deno.removeSync(root, { recursive: true })
+  }
+}
+
+Deno.test('generateLocal - settings.format writes formatted files, and the manifest has their size', async () => {
+  const result = await generateFile([{ formatter: 'oxfmt' }])
+
+  assertEquals(result, { content: formatted, characters: formatted.length })
+})
+
+Deno.test('generateLocal - settings.format gives the style, and only for the languages it lists', async () => {
+  const noSemicolons = await generateFile([{ formatter: 'oxfmt', semi: false }])
+  const other = await generateFile([{ formatter: 'gofmt' }])
+
+  assertEquals(noSemicolons.content, 'export type A = { id: string }\n')
+  assertEquals(other.content, unformatted)
+})
+
+Deno.test('generateLocal - without settings.format the files are as the generators wrote them', async () => {
+  const result = await generateFile(undefined)
+
+  assertEquals(result, { content: unformatted, characters: unformatted.length })
+})
+
+Deno.test('generateLocal - files that a stack server formatted keep the style of the stack', async () => {
+  const result = await generateFile([{ formatter: 'oxfmt' }], [])
+
+  assertEquals(result, { content: unformatted, characters: unformatted.length })
 })

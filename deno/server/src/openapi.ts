@@ -366,6 +366,25 @@ const artifactsResponse = (): Schema => ({
         "Present only with `attribution: true` in the request, and absent " +
         "when the run failed.",
     },
+    formatWarnings: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["message"],
+        properties: {
+          path: {
+            type: "string",
+            description:
+              "The file. Absent when the message is about more than one file.",
+          },
+          message: { type: "string" },
+        },
+      },
+      description:
+        "What the server's formatter could not format. Those files are as the " +
+        "generators wrote them. Empty when every file went through, and absent " +
+        "when the server did not format the files.",
+    },
     source: ref("ResolvedSource"),
   },
 });

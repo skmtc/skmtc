@@ -352,3 +352,25 @@ Deno.test('generateWithServer - sends no token to a URL with a user name', async
     assertEquals(seen.authorization, undefined, stackUrl)
   }
 })
+
+Deno.test('generateWithServer - gives the format warnings of the server, and none from a server that did not format', async () => {
+  const generateFrom = async (extra: Record<string, unknown>) => {
+    globalThis.fetch = () => Promise.resolve(okJson({ artifacts: {}, manifest: { files: {} }, ...extra }))
+    try {
+      return await generateWithServer({
+        stackUrl: 'https://stack.example.com',
+        schemaContents: '{}',
+        fileType: 'json',
+        clientSettings: undefined
+      })
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  }
+
+  const formatted = await generateFrom({ formatWarnings: [{ path: 'a.go', message: 'bad' }] })
+  const raw = await generateFrom({})
+
+  assertEquals(formatted.formatWarnings, [{ path: 'a.go', message: 'bad' }])
+  assertEquals(raw.formatWarnings, undefined)
+})

@@ -12,6 +12,15 @@ const app = createServer({ toGeneratorConfigMap })
 Deno.serve(app.fetch)
 ```
 
+## Format the files
+
+Give `createServer` a `formatter`, and `POST /artifacts` returns formatted
+files. The formatter runs in the same process or on another server. See the
+[README of `@skmtc/format`](https://github.com/skmtc/skmtc/blob/main/deno/format/README.md).
+
+`runArtifacts` does not format. Call `formatRun` of `@skmtc/format` on its
+result.
+
 ## Run without HTTP
 
 `runArtifacts` does the run of `POST /artifacts` in your own process. It takes

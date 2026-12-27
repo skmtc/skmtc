@@ -19,7 +19,8 @@ Deno.test('toSyncOrder - a crate and each crate that uses it, in dependency orde
   assertEquals(names(toSyncOrder('skmtc-lint')), ['skmtc-lint'])
   assertEquals(names(toSyncOrder('skmtc-overlays')), ['skmtc-overlays', 'skmtc-convert'])
   assertEquals(names(toSyncOrder('skmtc-convert')), ['skmtc-convert'])
-  assertEquals(names(toSyncOrder('all')), ['skmtc-lint', 'skmtc-overlays', 'skmtc-convert'])
+  assertEquals(names(toSyncOrder('skmtc-oxfmt')), ['skmtc-oxfmt'])
+  assertEquals(names(toSyncOrder('all')), ['skmtc-lint', 'skmtc-overlays', 'skmtc-convert', 'skmtc-oxfmt'])
 })
 
 Deno.test('toSyncOrder - reads the dependencies from the table', () => {
@@ -106,9 +107,9 @@ Deno.test('rewriteReadme - throws when a line is missing or there twice', () => 
   )
 })
 
-Deno.test('rewriteReadme - the READMEs of the CLI each have one size line and one sum line', async () => {
+Deno.test('rewriteReadme - the READMEs each have one size line and one sum line', async () => {
   for (const crate of crates) {
-    const text = await Deno.readTextFile(new URL(`../../${crate.cliDir}/README.md`, import.meta.url))
+    const text = await Deno.readTextFile(new URL(`../../${crate.packageDir}/README.md`, import.meta.url))
     rewriteReadme(text, { size: 1, sha256: '0'.repeat(64) })
   }
 })
@@ -132,12 +133,13 @@ const toFakeRepo = async (readmeOf: (crate: Crate) => string = () => readme) => 
 
   for (const crate of crates) {
     await Deno.mkdir(join(root, crate.name), { recursive: true })
-    await Deno.mkdir(join(root, crate.cliDir), { recursive: true })
-    await Deno.writeTextFile(join(root, crate.cliDir, 'README.md'), readmeOf(crate))
-    await Deno.writeFile(join(root, crate.cliDir, crate.wasm), new Uint8Array([0]))
+    await Deno.mkdir(join(root, crate.packageDir), { recursive: true })
+    await Deno.writeTextFile(join(root, crate.packageDir, 'README.md'), readmeOf(crate))
+    await Deno.writeFile(join(root, crate.packageDir, crate.wasm), new Uint8Array([0]))
   }
 
   await Deno.writeTextFile(join(root, 'skmtc-lint', 'THIRD_PARTY_NOTICES.md'), 'new notices')
+  await Deno.writeTextFile(join(root, 'skmtc-oxfmt', 'THIRD_PARTY_NOTICES.md'), 'new notices')
   await Deno.writeTextFile(join(root, 'deno/cli/lint', 'THIRD_PARTY_NOTICES.md'), 'old notices')
 
   return root
@@ -207,7 +209,7 @@ Deno.test('sync - writes nothing when a build fails or a README lacks its lines'
   )
 
   for (const crate of crates) {
-    assertEquals(await Deno.readFile(join(root, crate.cliDir, crate.wasm)), new Uint8Array([0]))
+    assertEquals(await Deno.readFile(join(root, crate.packageDir, crate.wasm)), new Uint8Array([0]))
   }
   assertEquals(await Deno.readTextFile(join(root, 'deno/cli/lint/README.md')), readme)
   assertEquals(
@@ -218,10 +220,10 @@ Deno.test('sync - writes nothing when a build fails or a README lacks its lines'
   await Deno.remove(root, { recursive: true })
 })
 
-Deno.test('describePlan - names the notices for skmtc-lint only', () => {
+Deno.test('describePlan - names the notices of the crates that have them', () => {
   const plan = describePlan(toSyncOrder('all')).join('\n')
 
   assertEquals(plan.includes('skmtc-lint/THIRD_PARTY_NOTICES.md -> deno/cli/lint/THIRD_PARTY_NOTICES.md'), true)
-  assertEquals(plan.match(/THIRD_PARTY_NOTICES/g)?.length, 2)
-  assertEquals(plan.match(/build-wasm\.sh/g)?.length, 3)
+  assertEquals(plan.match(/THIRD_PARTY_NOTICES/g)?.length, 4)
+  assertEquals(plan.match(/build-wasm\.sh/g)?.length, 4)
 })

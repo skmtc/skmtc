@@ -1,0 +1,65 @@
+name: skmtc-oxfmt
+
+# The Rust crate that builds oxfmt to WebAssembly, and the build of it that
+# `@skmtc/format` ships (`deno/format/oxfmt/skmtc_oxfmt.wasm`). The job checks
+# that the crate passes its tests, and that the file in the package is a build
+# of this crate.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skmtc-oxfmt/**'
+      - 'deno/format/oxfmt/**'
+      - '.github/workflows/skmtc-oxfmt.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'skmtc-oxfmt/**'
+      - 'deno/format/oxfmt/**'
+      - '.github/workflows/skmtc-oxfmt.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: skmtc-oxfmt
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The version that built the wasm file in the package (deno/format/oxfmt/README.md).
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy
+          rustup default 1.100.0
+
+      - name: Run tests
+        run: cargo test --release
+
+      - name: Run clippy
+        run: cargo clippy --release -- -D warnings
+
+      # A change to the crate with no new build in the package fails here, and so
+      # does a file in the package that is not a build of the crate. The script
+      # builds in a container, so the bytes are those of any other machine.
+      - name: Check that the package ships a build of this crate
+        run: |
+          ./build-wasm.sh
+          built=$(sha256sum target/wasm-out/skmtc_oxfmt.wasm | cut -d' ' -f1)
+          shipped=$(sha256sum ../deno/format/oxfmt/skmtc_oxfmt.wasm | cut -d' ' -f1)
+          stated=$(grep -o 'SHA-256: `[0-9a-f]*`' ../deno/format/oxfmt/README.md | grep -o '[0-9a-f]\{64\}')
+          echo "built:   $built"
+          echo "shipped: $shipped"
+          echo "stated:  $stated"
+          test "$built" = "$shipped"
+          test "$built" = "$stated"
+
+      - name: Check that the package has the notices of this crate
+        run: cmp THIRD_PARTY_NOTICES.md ../deno/format/oxfmt/THIRD_PARTY_NOTICES.md
+
+      - name: Check that the notices are those of the crates in the build
+        run: node harness/notices.mjs --check

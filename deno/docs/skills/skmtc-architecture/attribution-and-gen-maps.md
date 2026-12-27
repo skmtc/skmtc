@@ -366,11 +366,15 @@ a file *after a formatter has reshaped it* needs the AST paths and
 so is not possible in this mode; hover, pin, and related-artifact
 flows all work fine without them.
 
-The sidecars and the manifest's `characters` and `lines` always
-describe the raw render. The CLI runs no formatter, so it does not
-realign them to the file on disk. When a project formats the files
-after `skmtc generate`, a reader takes its drift path (the Vite
-plugin's `reanchor.ts`) for each formatted file.
+The sidecars and the manifest's `characters` and `lines` describe
+the files that the host gives out. When the host formats them
+(`settings.format` in the CLI, `formatter` in `createServer`),
+`formatRun` of `@skmtc/format` moves the byte ranges to the formatted
+text. It matches the words and symbols of the two texts, so it needs
+no parser and works for every language. When a project runs its own
+formatter after `skmtc generate`, nothing moves the ranges, and a
+reader takes its drift path (the Vite plugin's `reanchor.ts`) for
+each formatted file.
 
 The serialization detail: `AttributionState` holds a `parser`
 (function-bearing object) and a `generatorMeta` (function) — neither

@@ -59,8 +59,8 @@ needs facts 1, 2 and 5 most.
    not affect output.
 
 2. **Render does not run Prettier or Biome.** No formatter runs
-   inside `@skmtc/core`. Generated output is unformatted by design;
-   consumers format separately.
+   inside `@skmtc/core`. Render is unformatted by design. The host
+   formats after the run (`settings.format`), or the consumer does.
 
 3. **Generator source code is the customization surface.** Stock
    generators have *deliberately* hardcoded export paths and peer
@@ -546,7 +546,7 @@ backend / platform training data; right column = Skmtc reality.
 | Retry a failed run | Runs are deterministic — a retry reproduces the same failure exactly. Fix the input; don't retry. |
 | Wrap `toArtifacts` in try/catch and 500 on throw | It fails *open* — a bad schema logs a `ParseIssue`, it does not throw. Derive status from `manifest.parseIssues`, not from exceptions. |
 | Stream artifacts for large outputs | The Worker batch-`postMessage`s the whole result. No streaming protocol; structured clone handles typical sizes. |
-| Format the output before returning it | Output is unformatted *by design*. Formatting is the consumer's separate step. |
+| Run a formatter inside the engine, or write one for the platform | Render is unformatted *by design*. The host formats after the run with `@skmtc/format`, which also moves the attribution: `formatter` in `createServer`, or `formatRun` in your own host. |
 | Let generators fetch schemas / templates at run time | The Worker has `net: false`. Everything a generator needs must already be in its inputs. Fetching is host-side, pre-engine. |
 | The on-disk `manifest.json` is the run record | It is overwritten every run. Persist each manifest yourself for history. |
 | Add an engine plugin/hook API for the platform | Rejected design. Extend by cloning generators or adding a host. |

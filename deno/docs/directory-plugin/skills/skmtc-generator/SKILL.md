@@ -262,7 +262,7 @@ useful, but another tool already does them. Before you add one, ask:
 | Check the output for a fault that the compiler of the target language reports: a name that two files of a Go package declare, a type that does not exist | The compiler | Nothing. Add a row to the troubleshooting table of the language skill |
 | Repair, merge or compare schemas | The parser | Render what the parser gives. A `settings.parse` key changes the parse |
 | Report a fault in the document | The parser, as issues in the manifest | Nothing |
-| Format the output | The formatter of the project, after generation | Write correct code. Do not align or wrap it |
+| Format the output | The formatters in `settings.format`, or that of the project, after generation | Write correct code. Do not align or wrap it |
 | Generate code that is the same for every document | A hand-written file in the project | Write the file once, by hand |
 
 A check is yours when the target language is silent. Python keeps the

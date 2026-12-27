@@ -1,0 +1,22 @@
+[package]
+name = "skmtc-oxfmt"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# oxfmt is not on crates.io. Cargo.lock has the commit of the tag.
+[dependencies]
+oxc_allocator = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_v0.84.0" }
+oxc_formatter = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_v0.84.0" }
+oxc_formatter_core = { git = "https://github.com/oxc-project/oxc", tag = "oxfmt_v0.84.0" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
