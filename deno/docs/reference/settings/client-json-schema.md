@@ -77,6 +77,9 @@ individual fields.
     // export paths that differ only in case.
     "generate": { "deduplicate": "increment", "fileCase": "merge" },
 
+    // Optional. The formatters that run on the generated files.
+    "format": [{ "formatter": "oxfmt", "exclude": ["src/legacy/**"] }],
+
     // Optional. Preview/hub concern; ignored by the engine.
     "inputDirs": ["src/fields"]
   }
@@ -665,7 +668,14 @@ its languages:
 A path starts at the folder that contains `.skmtc`, so it includes `basePath`:
 `src/types/user.generated.ts`. These are the paths in `files` of the manifest.
 `*` matches a part of one name, and `**` matches any number of folders. To take
-a whole folder, write `packages/app/**`, not `packages/app`.
+a whole folder, write `packages/app/**`, not `packages/app`. For a folder with
+brackets in its name, such as `[id]`, write `[[]id]`.
+
+An `include` glob that matches no generated file gives a warning on stderr. An
+`exclude` glob that matches no file does not. A glob that starts with `/`, `./`
+or `!`, or that has `..` or `\` in it, is an error.
+[How to format generated files](../../using/how-to/format-generated-files.md)
+has an example for each case.
 
 A formatter can be in the list more than once, with other options for other
 files. Skmtc uses the first item that takes a file:

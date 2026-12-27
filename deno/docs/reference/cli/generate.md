@@ -367,6 +367,15 @@ with `{ artifacts, manifest }`). On unrecoverable worker error,
 
 See [the-worker-runtime concept](../../concepts/the-worker-runtime.md).
 
+### Format of the files
+
+With [`settings.format`](../settings/client-json-schema.md#settingsformat-optional)
+in the config, the CLI formats the files before it writes them. Without the
+setting, it writes them as the generators made them. When Skmtc cannot format a
+file, it writes that file as the generator made it. It also prints a warning on
+stderr, and the exit code does not change. See
+[How to format generated files](../../using/how-to/format-generated-files.md).
+
 ### Persisting the manifest
 
 After the worker returns, the CLI writes:

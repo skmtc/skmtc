@@ -2,6 +2,7 @@ import type { AnchorRow, Sidecar } from '@skmtc/core/Anchors/sidecar'
 import type { FormatterConfig } from '@skmtc/core/FormatterConfig'
 import type { ManifestContent } from '@skmtc/core/Manifest'
 import { toFormattedSpan, toOffsetMap } from '@/src/offsetMap.ts'
+import { toUnmatchedGlobs } from '@/src/toConfigOf.ts'
 import type { FilesByPath, FormattedFiles, FormatWarning, Formatter } from '@/src/types.ts'
 
 /** The parts of a run's result that hold, or describe, the text of its files. */
@@ -60,7 +61,23 @@ export const formatRun = async (
     if (sidecars && sidecar) sidecars[path] = moveSidecar({ sidecar, raw, formatted })
   }
 
-  return { artifacts, manifest: { ...run.manifest, files: manifestFiles }, sidecars, warnings }
+  return {
+    artifacts,
+    manifest: { ...run.manifest, files: manifestFiles },
+    sidecars,
+    warnings: [...toGlobWarnings(config ?? [], Object.keys(run.artifacts)), ...warnings]
+  }
+}
+
+/** Here and not in a formatter: a remote one has only a part of the files at a time. */
+const toGlobWarnings = (config: FormatterConfig[], paths: string[]): FormatWarning[] => {
+  const [example] = paths
+  if (example === undefined) return []
+
+  return toUnmatchedGlobs(config, paths).map(({ formatter, glob }) => ({
+    message: `"${glob}" in "include" of ${formatter} matches no file. ` +
+      `A path starts at the folder that has .skmtc, such as "${example}"`
+  }))
 }
 
 const toFailure = (error: unknown): FormattedFiles => ({

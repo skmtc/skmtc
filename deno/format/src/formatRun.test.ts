@@ -253,3 +253,30 @@ Deno.test('formatRun - include and exclude pick the files, and the first item th
     assertEquals(result.warnings, [])
   }
 })
+
+Deno.test('formatRun - warns about an include glob that matches no file', async () => {
+  const formatter = localFormatter([typescript()])
+  const config: FormatterConfig[] = [
+    { formatter: 'oxfmt', include: ['types/**', 'out/types/**'], exclude: ['nothing/**'] }
+  ]
+
+  const result = await formatRun({ formatter, run: toRun({ 'out/types/a.ts': 'a( )' }), config })
+  assertEquals(result.artifacts, { 'out/types/a.ts': 'a();\n' })
+  assertEquals(result.warnings, [{
+    message: '"types/**" in "include" of oxfmt matches no file. ' +
+      'A path starts at the folder that has .skmtc, such as "out/types/a.ts"'
+  }])
+
+  const empty = await formatRun({ formatter, run: toRun({}), config })
+  assertEquals(empty.warnings, [])
+})
+
+Deno.test('formatRun - a folder with brackets in its name matches as [[]name]', async () => {
+  const result = await formatRun({
+    formatter: localFormatter([typescript()]),
+    run: toRun({ 'app/[id]/a.ts': 'a( )', 'app/i/a.ts': 'a( )' }),
+    config: [{ formatter: 'oxfmt', include: ['app/[[]id]/**'] }]
+  })
+
+  assertEquals(result.artifacts, { 'app/[id]/a.ts': 'a();\n', 'app/i/a.ts': 'a( )' })
+})

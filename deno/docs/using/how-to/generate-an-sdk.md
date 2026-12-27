@@ -123,7 +123,8 @@ to `""`. The page of each language says if this is necessary.
 The generators do not wrap long lines. For TypeScript, Go and Python, list
 the formatter in
 [`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional),
-and `skmtc generate` writes formatted files.
+and `skmtc generate` writes formatted files. See
+[How to format generated files](format-generated-files.md).
 
 For the other languages, run the formatter of your language after
 `skmtc generate`. Each run writes a generated file again when it differs

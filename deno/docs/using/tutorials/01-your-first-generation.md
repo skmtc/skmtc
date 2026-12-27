@@ -162,7 +162,8 @@ The CLI ran the engine, which executed the [three phases](../../concepts/the-thr
 No formatter ran, because that is the default. To get formatted
 files, list the formatter in
 [`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional):
-`[{ "formatter": "oxfmt" }]`.
+`[{ "formatter": "oxfmt" }]`. See
+[How to format generated files](../how-to/format-generated-files.md).
 
 ## Next steps
 

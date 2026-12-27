@@ -89,7 +89,8 @@ of `settings.parse`) still work and are deprecated: run
     // an error. Your project's own formatter config is not read.
     // `include` and `exclude` are globs that pick the files of an item.
     // A path starts at the folder that has `.skmtc`, so it includes
-    // basePath. The first item that takes a file is used.
+    // basePath. The first item that takes a file is used. An `include`
+    // glob that matches no file gives a warning on stderr.
     "format": [
       { "formatter": "oxfmt", "include": ["src/app/**"], "singleQuote": true },
       { "formatter": "oxfmt", "exclude": ["src/legacy/**"] },
