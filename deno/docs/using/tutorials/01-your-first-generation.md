@@ -159,9 +159,10 @@ The CLI ran the engine, which executed the [three phases](../../concepts/the-thr
 3. **Render:** the file map was serialized to `{ path: content }`
    artifacts and written to disk.
 
-No Prettier ran — consumers format their own output. See
-[design-philosophy](../../explanation/design-philosophy.md) for
-why.
+No formatter ran, because that is the default. To get formatted
+files, set
+[`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional)
+to `true`.
 
 ## Next steps
 

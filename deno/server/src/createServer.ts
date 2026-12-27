@@ -231,8 +231,8 @@ export const runArtifacts = async ({
 
 /** The result of a run whose files went through a formatter. */
 type FormattedResult = GenerateResult & {
-  /** What was not formatted. Absent when there is nothing to report. */
-  formatWarnings?: FormatWarning[];
+  /** What was not formatted. Empty when the formatter took every file. */
+  formatWarnings: FormatWarning[];
 };
 
 const formatResult = async (
@@ -249,7 +249,7 @@ const formatResult = async (
     artifacts,
     manifest,
     ...(sidecars ? { sidecars } : {}),
-    ...(warnings.length > 0 ? { formatWarnings: warnings } : {}),
+    formatWarnings: warnings,
   };
 };
 

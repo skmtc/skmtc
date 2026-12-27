@@ -155,8 +155,8 @@ first (insertion order), then same-name companions (the
 declaration-merging layout: `class Foo … declare namespace Foo`).
 
 The render contract is **no formatter, no Prettier, no Biome**. By design,
-Skmtc does not format the output; consumers run their own
-formatter as a post-step. See
+Render does not format the output. The host (`settings.format`) or the
+consumer does that after the run. See
 [concepts/the-three-phases.md](../../concepts/the-three-phases.md#phase-3-render).
 
 ## `JsonFile` (core)

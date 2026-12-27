@@ -117,7 +117,7 @@ export const generateLocal = async ({
       flagOverride: anchorsFlag
     })
 
-    const { logs, generationMap, ...generated } = await GenerateArtifacts.generateWithWorker({
+    const generated = await GenerateArtifacts.generateWithWorker({
       bundlePath,
       schemaContents,
       fileType,
@@ -128,9 +128,8 @@ export const generateLocal = async ({
 
     // Before the write and the sidecar upgrade, so that the files, the manifest
     // and the sidecars all have the formatted text.
-    const { artifacts, manifest, sidecars } = clientSettings?.format
-      ? await formatGenerated(generated)
-      : generated
+    const formatted = await formatGenerated({ generated, clientSettings })
+    const { artifacts, manifest, logs, sidecars, generationMap } = formatted
 
     const { escaped } = writeGeneratedFiles({
       manifestPath,

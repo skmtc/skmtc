@@ -7,7 +7,7 @@ const RESYNC_MATCH = 5
 /** How far apart the texts can be, in tokens, when they come back in step. */
 const RESYNC_REACH = 100
 
-/** After this many failed searches the rest stays unmapped, so a file costs bounded time. */
+/** After this many failed searches only anchors are used, so a file costs bounded time. */
 const MAX_FAILED_RESYNCS = 200
 
 /** Above this size a gap of punctuation is not compared. */
@@ -68,6 +68,7 @@ export const toOffsetMap = (raw: string, formatted: string): Int32Array => {
   let rawIndex = 0
   let formattedIndex = 0
   let failedResyncs = 0
+  let anchors: Anchors | undefined
   // Where the gap of punctuation before the next match starts, in each text.
   let rawGap = 0
   let formattedGap = 0
@@ -96,7 +97,9 @@ export const toOffsetMap = (raw: string, formatted: string): Int32Array => {
       continue
     }
 
-    const skip = findResync(rawIndex, formattedIndex, agreeAhead)
+    const skip = failedResyncs < MAX_FAILED_RESYNCS
+      ? findResync(rawIndex, formattedIndex, agreeAhead)
+      : undefined
     if (skip) {
       rawIndex += skip.raw
       formattedIndex += skip.formatted
@@ -104,9 +107,17 @@ export const toOffsetMap = (raw: string, formatted: string): Int32Array => {
     }
 
     failedResyncs++
-    if (failedResyncs > MAX_FAILED_RESYNCS) return map
-    // Text that moved, such as a sorted import: go on from the next raw line.
-    rawIndex = toNextLine(raw, rawTokens, rawIndex)
+    // Text that moved or changed, such as sorted imports: go on from the next
+    // place that is certain.
+    anchors ??= toAnchors(toRuns(raw, rawTokens), toRuns(formatted, formattedTokens))
+    while (
+      anchors.next < anchors.raw.length &&
+      (anchors.raw[anchors.next] < rawIndex || anchors.formatted[anchors.next] < formattedIndex)
+    ) anchors.next++
+    if (anchors.next === anchors.raw.length) return map
+
+    rawIndex = anchors.raw[anchors.next]
+    formattedIndex = anchors.formatted[anchors.next]
   }
 
   mapGap({
@@ -167,13 +178,68 @@ const findResync = (
   return undefined
 }
 
-const toNextLine = (raw: string, { starts, count }: Tokens, rawIndex: number): number => {
-  const lineEnd = raw.indexOf('\n', starts[rawIndex])
-  if (lineEnd === -1) return count
+/** Where the two texts are certain to agree, by token index, in the order of both. */
+type Anchors = { raw: number[]; formatted: number[]; next: number }
 
-  let next = rawIndex
-  while (next < count && starts[next] < lineEnd) next++
-  return next
+/** By run of `RESYNC_MATCH` tokens: the index where it starts, or `REPEATED`. */
+type Runs = Map<string, number>
+
+const REPEATED = -1
+
+const toRuns = (text: string, { starts, ends, count }: Tokens): Runs => {
+  const runs: Runs = new Map()
+  for (let index = 0; index < count; index++) {
+    const tokens: string[] = []
+    // A run that the end of the text cuts short is shorter, so it is its own key.
+    for (let step = index; step < Math.min(index + RESYNC_MATCH, count); step++) {
+      tokens.push(text.slice(starts[step], ends[step]))
+    }
+    const key = tokens.join(' ')
+    runs.set(key, runs.has(key) ? REPEATED : index)
+  }
+  return runs
+}
+
+/**
+ * The runs of tokens that each text has one time, and of those the most that
+ * come in the same order in both: the longest increasing subsequence, as in a
+ * patience diff.
+ */
+const toAnchors = (rawRuns: Runs, formattedRuns: Runs): Anchors => {
+  const raw: number[] = []
+  const formatted: number[] = []
+  // A Map keeps the order of the text, so `raw` increases.
+  for (const [key, rawIndex] of rawRuns) {
+    const formattedIndex = formattedRuns.get(key) ?? REPEATED
+    if (rawIndex === REPEATED || formattedIndex === REPEATED) continue
+    raw.push(rawIndex)
+    formatted.push(formattedIndex)
+  }
+
+  // tails[length]: the pair that ends the best sequence of that length + 1.
+  const tails: number[] = []
+  const previous = new Int32Array(raw.length).fill(-1)
+  for (let pair = 0; pair < raw.length; pair++) {
+    let low = 0
+    let high = tails.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (formatted[tails[middle]] < formatted[pair]) low = middle + 1
+      else high = middle
+    }
+    if (low > 0) previous[pair] = tails[low - 1]
+    tails[low] = pair
+  }
+
+  const kept: number[] = []
+  for (let pair = tails.at(-1) ?? -1; pair !== -1; pair = previous[pair]) kept.push(pair)
+  kept.reverse()
+
+  return {
+    raw: kept.map(pair => raw[pair]),
+    formatted: kept.map(pair => formatted[pair]),
+    next: 0
+  }
 }
 
 type MapGapArgs = {

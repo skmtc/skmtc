@@ -137,11 +137,11 @@ bearing piece.
 - `orval`: runs Prettier on output by default
 - `hey-api`, `kubb`: run Prettier
 - `openapi-generator`: usually formats per target language
-- Skmtc: **doesn't run Prettier**. No formatter in the pipeline;
-  consumer runs their own formatter as a post-generation step.
+- Skmtc: runs no formatter by default. With `settings.format`, the CLI
+  runs oxfmt, gofmt and Ruff on TypeScript, Go and Python files.
 
-This is a small but consequential divergence. Skmtc users need a
-post-generate format step.
+For another language, Skmtc users run their own formatter after the
+run.
 
 ### Runtime cost
 

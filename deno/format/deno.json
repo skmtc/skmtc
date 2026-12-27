@@ -3,9 +3,6 @@
   "version": "0.1.1",
   "license": "Apache-2.0",
   "exports": {
-    "./compiled/go": "./src/compiled/go.ts",
-    "./compiled/python": "./src/compiled/python.ts",
-    "./compiled/typescript": "./src/compiled/typescript.ts",
     "./formatRun": "./src/formatRun.ts",
     "./go": "./src/go.ts",
     "./localFormatter": "./src/localFormatter.ts",

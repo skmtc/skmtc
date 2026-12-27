@@ -41,14 +41,14 @@ of your generators.
 
 ### In a bundle or a Cloudflare Worker
 
-A bundler such as `deno bundle` cannot read the WebAssembly import of the
-formatters. Import the
-language from `compiled/`, and give it the compiled module:
+Without a bundler, Deno reads each formatter from its npm cache, so the
+process needs read permission. A bundle does not have those files. Give each
+language its compiled module:
 
 ```ts fragment
 import oxfmt from '@wasm-fmt/oxc_fmt/wasm'
 import { localFormatter } from '@skmtc/format/localFormatter'
-import { typescript } from '@skmtc/format/compiled/typescript'
+import { typescript } from '@skmtc/format/typescript'
 
 const formatter = localFormatter([typescript({ wasm: oxfmt })])
 ```
@@ -103,3 +103,7 @@ const { artifacts, manifest, sidecars, warnings } = await formatRun({
 The run does not fail. The file stays as the generator wrote it, and the
 result has a warning. The CLI prints the warnings on stderr, and
 `POST /artifacts` returns them in `formatWarnings`.
+
+gofmt has a small stack. It cannot format a file with a very long or deep
+expression, such as 50 comparisons with `||` between them. The other files of
+the run are not affected.

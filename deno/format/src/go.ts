@@ -1,8 +1,23 @@
-import { toGo } from '@/src/languages/go.ts'
 import type { LanguageFormatter } from '@/src/types.ts'
+import { compileFile, toRenewed } from '@/src/wasm.ts'
 
-/**
- * Formats Go with gofmt, which has no settings. For code that runs without a
- * bundler: a bundle uses `@skmtc/format/compiled/go`.
- */
-export const go = (): LanguageFormatter => toGo(() => import('@wasm-fmt/gofmt'))
+export type GoArgs = {
+  /** The compiled `@wasm-fmt/gofmt/wasm`, for a bundle or a Cloudflare Worker. */
+  wasm?: WebAssembly.Module
+}
+
+/** Formats Go with gofmt, which has no settings. */
+export const go = ({ wasm }: GoArgs = {}): LanguageFormatter => ({
+  extensions: ['.go'],
+  load: async () => {
+    const { createFormatter } = await import('@wasm-fmt/gofmt/factory')
+    // The version is the one in deno.json, as in `typescript.ts`.
+    const module = wasm ??
+      await compileFile(() => import.meta.resolve('npm:@wasm-fmt/gofmt@0.8.0/wasm'))
+
+    return toRenewed(() => {
+      const { format } = createFormatter(module)
+      return (path, content) => format(content, path)
+    })
+  }
+})

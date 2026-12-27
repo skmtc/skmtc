@@ -76,3 +76,14 @@ Deno.test('toOffsetMap - unrelated texts cost bounded time', () => {
 
   assertEquals(performance.now() - startAt < 5_000, true)
 })
+
+Deno.test('toOffsetMap - a long part that the formatter rewrites does not move the code after it', () => {
+  const numbers = Array.from({ length: 200 }, (_, index) => index)
+  const raw = `const a = [${numbers.map(n => `${n}.50`).join(',')}]\nexport type B = {x: string}`
+  const formatted = `const a = [${numbers.map(n => `${n}.5`).join(', ')}];\nexport type B = { x: string };\n`
+
+  const from = raw.indexOf('export')
+  const span = toFormattedSpan(toOffsetMap(raw, formatted), { from, to: raw.length })
+
+  assertEquals(formatted.slice(span?.from, span?.to), 'export type B = { x: string }')
+})

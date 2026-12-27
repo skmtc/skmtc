@@ -87,13 +87,14 @@ Deno.test("POST /artifacts - a formatter changes the files, the manifest and the
   );
   assertEquals(texts, ["TagShape = shape of Tag", "shape of Tag"]);
   assertEquals(body.generationMap.length, 1);
-  assertEquals("formatWarnings" in body, false);
+  assertEquals(body.formatWarnings, []);
 });
 
 Deno.test("POST /artifacts - format: false gives the files as the generator wrote them", async () => {
   const body = await post(spaces, { clientSettings: { format: false } });
 
   assertEquals(body.artifacts, { [path]: "TagShape = shape   of   Tag" });
+  assertEquals("formatWarnings" in body, false);
 });
 
 Deno.test("POST /artifacts - a formatter that fails costs a warning, not the run", async () => {

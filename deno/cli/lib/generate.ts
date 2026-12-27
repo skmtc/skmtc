@@ -1,3 +1,4 @@
+import { formatGenerated } from '@/lib/format-generated.ts'
 import { GenerateArtifacts } from '@/lib/generate-artifacts.ts'
 import { writeGeneratedFiles } from '@/lib/write-generated-files.ts'
 import { writeLogLines } from '@/lib/write-log-lines.ts'
@@ -38,13 +39,15 @@ export const generate = async ({
   countTokens
 }: GenerateArgs) => {
   try {
-    const { artifacts, manifest, logs } = await GenerateArtifacts.generateWithWorker({
+    const generated = await GenerateArtifacts.generateWithWorker({
       bundlePath,
       schemaContents,
       fileType,
       clientSettings,
       stackUrl
     })
+
+    const { artifacts, manifest, logs } = await formatGenerated({ generated, clientSettings })
 
     const manifestPath = project.toManifestPath()
 

@@ -5,7 +5,7 @@ import { formatRun, type RunFiles } from '@/src/formatRun.ts'
 import { localFormatter } from '@/src/localFormatter.ts'
 import { remoteFormatter } from '@/src/remoteFormatter.ts'
 import { toFormatHandler } from '@/src/toFormatHandler.ts'
-import type { LanguageFormatter } from '@/src/types.ts'
+import type { Formatter, LanguageFormatter } from '@/src/types.ts'
 import { go } from '@/src/go.ts'
 import { typescript } from '@/src/typescript.ts'
 
@@ -182,4 +182,26 @@ Deno.test('toFormatHandler - refuses what is not a format request', async () => 
   const wrong = await handler(new Request(url, { method: 'POST', body: '{"files":[1]}' }))
 
   assertEquals([get.status, empty.status, wrong.status], [405, 400, 400])
+})
+
+Deno.test('formatRun - a file that was not sent is ignored, also one named like an Object method', async () => {
+  const run = toRun({ 'a.ts': raw })
+  const formatter: Formatter = () =>
+    Promise.resolve({ files: { toString: 'x', 'other.ts': 'x' }, warnings: [] })
+
+  const result = await formatRun({ formatter, run: { ...run, sidecars: {} } })
+
+  assertEquals(result.artifacts, run.artifacts)
+})
+
+Deno.test('formatRun - a formatter that throws at once is a warning too', async () => {
+  const run = toRun({ 'a.ts': raw })
+  const formatter: Formatter = () => {
+    throw new Error('down')
+  }
+
+  const result = await formatRun({ formatter, run })
+
+  assertEquals(result.artifacts, run.artifacts)
+  assertEquals(result.warnings, [{ message: 'Could not format: down' }])
 })

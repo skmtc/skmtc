@@ -97,7 +97,10 @@ const formatted = `export type A = { id: string };\n`
 const artifactPath = 'format-test/a.generated.ts'
 
 /** The root that the CLI writes below, and what the run wrote for the one file. */
-const generateFile = async (format: boolean | undefined) => {
+const generateFile = async (
+  format: boolean | undefined,
+  formatWarnings?: GenerateResponse['formatWarnings']
+) => {
   const root = await Deno.realPath(await Deno.makeTempDir())
   const projectPath = join(root, '.skmtc', 'demo')
   Deno.mkdirSync(projectPath, { recursive: true })
@@ -105,6 +108,7 @@ const generateFile = async (format: boolean | undefined) => {
   Deno.chdir(root)
 
   const response: GenerateResponse = {
+    formatWarnings,
     artifacts: { [artifactPath]: unformatted },
     manifest: {
       ...manifest,
@@ -149,6 +153,12 @@ Deno.test('generateLocal - settings.format writes formatted files, and the manif
 
 Deno.test('generateLocal - without settings.format the files are as the generators wrote them', async () => {
   const result = await generateFile(undefined)
+
+  assertEquals(result, { content: unformatted, characters: unformatted.length })
+})
+
+Deno.test('generateLocal - files that a stack server formatted keep the style of the stack', async () => {
+  const result = await generateFile(true, [])
 
   assertEquals(result, { content: unformatted, characters: unformatted.length })
 })

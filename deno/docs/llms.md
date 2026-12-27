@@ -483,7 +483,7 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | Hardcoded identifier names | Breaks cache-key uniqueness |
 | Assuming generator order | Order isn't controllable; use `insertOperation` to declare dependencies |
 | Suggesting "add a config option" to a stock generator | Customization is via cloning |
-| Assuming Prettier formatting | Not in pipeline; consumer-side concern |
+| Assuming Prettier formatting | Not in pipeline; off by default in the CLI (`settings.format`) |
 | Mutating `this` in `toString()` | May be called multiple times; set state in constructor |
 | Reading another generator's `toString()` | Coordination is by *identifier name*, not source text |
 

@@ -622,7 +622,7 @@ work:
 | Default intuition | Skmtc's stance |
 |---|---|
 | Add a config flag to customize a stock generator | Use `skmtc clone` and edit the source |
-| Run Prettier in the pipeline | Don't — produce valid TS; consumer formats separately |
+| Run Prettier in the pipeline | Don't — produce valid code; `settings.format` formats after the run |
 | Restart from scratch when something's off | Run `skmtc doctor --json` first; targeted fix beats nuke-and-pave |
 | Manually edit `bundle.js` or `worker.ts` | They're derived; `skmtc generate` writes `worker.ts` on every run and builds `bundle.js` again when an input changed |
 | "Publish" a stack to the hub, then deploy it later | One step: `skmtc deploy` stores the immutable semver version (`POST /v1/stacks/{account}/{stack}/versions`) and deploys it (`POST /v1/stacks/{account}/{stack}/servers`), so a version that cannot build fails at once. Deploying never moves the stack's `production` alias. `skmtc promote` moves it, and to go back, you promote the earlier version. |

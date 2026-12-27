@@ -382,8 +382,8 @@ const artifactsResponse = (): Schema => ({
       },
       description:
         "What the server's formatter could not format. Those files are as the " +
-        "generators wrote them. Absent when there is nothing to report, and " +
-        "on a server without a formatter.",
+        "generators wrote them. Empty when every file went through, and absent " +
+        "when the server did not format the files.",
     },
     source: ref("ResolvedSource"),
   },

@@ -27,17 +27,19 @@ export type FormattedRun = RunFiles & { warnings: FormatWarning[] }
  * a warning.
  */
 export const formatRun = async ({ formatter, run }: FormatRunArgs): Promise<FormattedRun> => {
-  const { files, warnings } = await formatter(run.artifacts).catch(toFailure)
+  // In a function, so that a formatter that throws is one that rejects.
+  const format = async () => await formatter(run.artifacts)
+  const { files, warnings } = await format().catch(toFailure)
 
   const artifacts = { ...run.artifacts }
   const manifestFiles = { ...run.manifest.files }
   const sidecars = run.sidecars && { ...run.sidecars }
 
   for (const [path, formatted] of Object.entries(files)) {
-    const raw = run.artifacts[path]
     // A remote formatter could name a file that it was not sent.
-    if (raw === undefined) continue
+    if (!Object.hasOwn(run.artifacts, path)) continue
 
+    const raw = run.artifacts[path]
     artifacts[path] = formatted
 
     const entry = manifestFiles[path]
