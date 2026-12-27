@@ -7,9 +7,14 @@
  * do the things the rules forbid: a demo runner awaits and reads files, a
  * test builds a `{ toString }` double and casts with `as`.
  *
- * A lint rule sees one absolute filename and cannot locate the package
- * root, so the scope is approximated by path shape instead. Both separators
- * are split on: `deno lint` hands rules a backslash path on Windows, and
+ * A lint rule sees one absolute filename and is not told the package root,
+ * so the scope is approximated by path shape instead. Only the part below
+ * the lint root, the folder `deno lint` was started in, is judged: a
+ * checkout under `~/.orbital/worktrees/` is linted like any other. A file
+ * that is not below the lint root, as in an editor whose working folder is
+ * elsewhere, is judged by its absolute path.
+ *
+ * Both separators are split on:`deno lint` hands rules a backslash path on Windows, and
  * splitting on `/` alone there would match no directory segment at all —
  * every excluded tree would come INTO scope, which is the wrong failure
  * direction for a one-directional precision policy. The
@@ -47,12 +52,21 @@ const IN_SCOPE_DOT_SEGMENT = '.skmtc'
 const isExcludedSegment = (segment: string): boolean =>
   EXCLUDED_SEGMENTS.has(segment) || (segment.startsWith('.') && segment !== IN_SCOPE_DOT_SEGMENT)
 
+/** The segments of a file below the root, or all of them when it is not below it. */
+const toJudgedSegments = (filename: string, root: string): string[] => {
+  const segments = filename.split(PATH_SEPARATOR)
+  const rootSegments = root.split(PATH_SEPARATOR)
+  const isBelowRoot = rootSegments.every((segment, index) => segment === segments[index])
+  return isBelowRoot ? segments.slice(rootSegments.length) : segments
+}
+
 /**
  * True when a rule should run against this file. Applied uniformly by
- * every rule, so a rule body never repeats the scope question.
+ * every rule, so a rule body never repeats the scope question. `root` is
+ * the lint root: a rule leaves it out, and a test passes one.
  */
-export const isGeneratorSource = (filename: string): boolean => {
-  const segments = filename.split(PATH_SEPARATOR)
+export const isGeneratorSource = (filename: string, root: string = Deno.cwd()): boolean => {
+  const segments = toJudgedSegments(filename, root)
   const basename = segments.at(-1) ?? ''
   return !TEST_FILE.test(basename) && !segments.slice(0, -1).some(isExcludedSegment)
 }

@@ -51,6 +51,12 @@ any other dot-directory except `.skmtc`. Those trees legitimately do what the
 rules forbid: a demo runner awaits and reads files, a test builds a
 `{ toString }` double and casts with `as`. See `src/shared/target.ts`.
 
+Only the directories below the folder you start `deno lint` in count, so a
+checkout under a dot-directory such as `~/.orbital/worktrees/` is linted like
+any other. It also means that `deno lint` started inside `demo/` lints that
+folder. A file that is not below the working folder, as in an editor started
+elsewhere, is judged by its absolute path. Before 0.1.5 every file was.
+
 ## Signing off a violation
 
 Two escape hatches, in order of preference:

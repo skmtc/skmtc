@@ -24,10 +24,13 @@ type Diagnostic = { code: string }
 
 const lintProject = async (
   denoJson: Record<string, unknown>,
-  source: string = SOURCE
+  source: string = SOURCE,
+  checkout: string = '.'
 ): Promise<{ codes: string[]; exitCode: number }> => {
-  const root = await Deno.makeTempDir({ prefix: 'skmtc-lint-driver-' })
+  const temp = await Deno.makeTempDir({ prefix: 'skmtc-lint-driver-' })
+  const root = join(temp, checkout)
   try {
+    await Deno.mkdir(root, { recursive: true })
     await Deno.writeTextFile(join(root, 'deno.json'), JSON.stringify(denoJson))
     await Deno.mkdir(join(root, 'src'))
     await Deno.writeTextFile(join(root, 'src', 'Value.ts'), source)
@@ -56,7 +59,7 @@ const lintProject = async (
       exitCode: output.code
     }
   } finally {
-    await Deno.remove(root, { recursive: true })
+    await Deno.remove(temp, { recursive: true })
   }
 }
 
@@ -71,6 +74,18 @@ Deno.test('deno lint: an informational rule can be excluded wholesale', async ()
     lint: { plugins: [PLUGIN_PATH], rules: { exclude: ['skmtc/no-emitted-todos'] } }
   })
   assertEquals(codes, ['skmtc/no-as-casts'])
+})
+
+// The trap: a rule that skips a file passes, so this checks that the rules
+// report, not that the run is clean.
+Deno.test('deno lint: a checkout under a dot-directory is linted like any other', async () => {
+  const { codes, exitCode } = await lintProject(
+    { lint: { plugins: [PLUGIN_PATH] } },
+    SOURCE,
+    join('.orbital', 'worktrees', 'x', 'repo')
+  )
+  assertEquals(codes, ['skmtc/no-as-casts', 'skmtc/no-emitted-todos'])
+  assertEquals(exitCode, 1)
 })
 
 const toBranches = (count: number): string =>
