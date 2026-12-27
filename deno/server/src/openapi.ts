@@ -1,3 +1,4 @@
+import { ARTIFACT_STREAM_TYPE } from "./streamArtifacts.ts";
 import { toJsonSchema } from "@valibot/to-json-schema";
 import type { GenericSchema } from "valibot";
 import type { OpenAPIV3 } from "openapi-types";
@@ -488,6 +489,39 @@ const jsonResponse = (
   content: { "application/json": { schema } },
 });
 
+/** One line of the `application/x-ndjson` answer of `POST /artifacts`. */
+const artifactLine = (): Schema => {
+  const { artifacts: _, ...result } = artifactsResponse().properties ?? {};
+
+  return {
+    oneOf: [
+      {
+        type: "object",
+        required: ["type", "path", "content"],
+        properties: {
+          type: { type: "string", enum: ["file"] },
+          path: { type: "string", description: "The file's output path." },
+          content: { type: "string", description: "The file's text." },
+        },
+      },
+      {
+        type: "object",
+        required: ["type", "manifest", "logs"],
+        properties: { type: { type: "string", enum: ["result"] }, ...result },
+      },
+      {
+        type: "object",
+        required: ["type", "error", "message"],
+        properties: {
+          type: { type: "string", enum: ["error"] },
+          error: { type: "string", enum: ["internal_error"] },
+          message: { type: "string" },
+        },
+      },
+    ],
+  };
+};
+
 /** The error responses a route can return, all carrying the structured
  *  `ErrorResponse` body: 400 for a body that fails validation (with
  *  field-level `issues`), 422 for a `source` that could not be fetched or a
@@ -578,10 +612,19 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
           "from the document when omitted.",
         requestBody: jsonBody(ref("ArtifactsRequest")),
         responses: {
-          "200": jsonResponse(
-            "Generated artifacts + manifest + attribution.",
-            artifactsResponse(),
-          ),
+          "200": {
+            description: "Generated artifacts + manifest + attribution. With " +
+              "`Accept: application/x-ndjson`, one JSON value on each line: a " +
+              "`file` line for each file while the run makes the next ones, " +
+              "then one `result` line. A stream with no `result` line did not " +
+              "end, and a `result` line with a `RUN_FAILED` issue is a run " +
+              "that failed: drop the files in both cases. With " +
+              "`attribution: true` or a formatter, every file comes at the end.",
+            content: {
+              "application/json": { schema: artifactsResponse() },
+              [ARTIFACT_STREAM_TYPE]: { schema: artifactLine() },
+            },
+          },
           ...errorResponses,
         },
       },

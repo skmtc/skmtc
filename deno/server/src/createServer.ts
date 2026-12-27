@@ -1,7 +1,9 @@
+import { accepts } from "hono/accepts";
 import { cors } from "hono/cors";
 import { Hono } from "hono";
 import {
   toArtifacts,
+  toArtifactsSteps,
   toEnrichmentDefaults,
   toEnrichmentDescriptor,
   toSupportedSubjects,
@@ -37,6 +39,8 @@ import {
 } from "./schemaInput.ts";
 import type { ResolvedSchemaInput } from "./schemaInput.ts";
 import { homePageHtml, homePageMd } from "./homePage.ts";
+import { ARTIFACT_STREAM_TYPE, streamArtifacts } from "./streamArtifacts.ts";
+import type { ArtifactSteps } from "./streamArtifacts.ts";
 import type { HomePageContext, StackIdentity } from "./homePage.ts";
 
 /** Read a request body as JSON, reporting a malformed body as the typed
@@ -133,6 +137,79 @@ const settingsField = v.object({
   clientSettings: postArtifactsBody.entries.clientSettings,
 });
 
+type RunSettings =
+  & Pick<
+    RunArtifactsArgs,
+    "toGeneratorConfigMap" | "document" | "clientSettings" | "logsPath"
+  >
+  & { attribution: boolean; schemaSrc: string | undefined };
+
+/** The arguments of core's run. */
+const toRunArgs = ({
+  toGeneratorConfigMap,
+  document,
+  clientSettings,
+  logsPath,
+  attribution,
+  schemaSrc,
+}: RunSettings): Parameters<typeof toArtifactsSteps>[0] => {
+  const startAt = Date.now();
+  const traceId = `trace-${startAt}`;
+  const spanId = `span-${startAt}`;
+
+  const input: SkmtcDocumentInput = {
+    type: "oas",
+    // Core checks the value: one that it cannot read fails the run.
+    value: document as SkmtcDocumentInput["value"],
+  };
+
+  return {
+    traceId,
+    spanId,
+    startAt,
+    document: input,
+    settings: clientSettings,
+    toGeneratorConfigMap,
+    stackTrail: new StackTrail([traceId, spanId]),
+    logsPath,
+    // Parse logs its issues only when not silent, as the CLI's worker runs.
+    silent: false,
+    logLevel: "INFO",
+    // The post-pass runs without a parser (native parsers don't bundle
+    // cleanly via `deno bundle`), so AST paths are empty but byte ranges,
+    // generators, schema pointers and variants are still captured — enough
+    // for the hub's gen-map. The host can re-anchor with a parser later if
+    // full AST data is needed.
+    ...(attribution
+      ? { attribution: { postPass: { schemaSrc: schemaSrc ?? input.type } } }
+      : {}),
+  };
+};
+
+/** The files of a run one at a time, then its answer without them. */
+function* toRunSteps(
+  args: RunSettings,
+  source: ResolvedSchemaInput["source"],
+): ArtifactSteps {
+  const { manifest, logs, sidecars, generationMap } = yield* toArtifactsSteps(
+    toRunArgs(args),
+  );
+
+  return { manifest, logs, sidecars, generationMap, source };
+}
+
+/** The files of a run that ended, which a formatter reads all at once. */
+function* toResultSteps(
+  { artifacts, ...result }: GenerateResult,
+  source: ResolvedSchemaInput["source"],
+): ArtifactSteps {
+  for (const [path, content] of Object.entries(artifacts)) {
+    yield { path, content };
+  }
+
+  return { ...result, source };
+}
+
 /**
  * Runs `POST /artifacts` without HTTP, for a host in the same process.
  *
@@ -166,30 +243,14 @@ export const runArtifacts = async ({
     clientSettings,
   });
 
-  const startAt = Date.now();
-  const traceId = `trace-${startAt}`;
-  const spanId = `span-${startAt}`;
-  const stackTrail = new StackTrail([traceId, spanId]);
-
-  const input: SkmtcDocumentInput = {
-    type: "oas",
-    // Core checks the value: one that it cannot read fails the run.
-    value: document as SkmtcDocumentInput["value"],
-  };
-
-  const runArgs: Parameters<typeof toArtifacts>[0] = {
-    traceId,
-    spanId,
-    startAt,
-    document: input,
-    settings,
+  const runArgs = toRunArgs({
     toGeneratorConfigMap,
-    stackTrail,
+    document,
+    clientSettings: settings,
     logsPath,
-    // Parse logs its issues only when not silent, as the CLI's worker runs.
-    silent: false,
-    logLevel: "INFO",
-  };
+    attribution,
+    schemaSrc,
+  });
 
   // A run with a post-pass gives every file at the end. Only a run without
   // one lets each file's objects go when the file is complete.
@@ -212,19 +273,9 @@ export const runArtifacts = async ({
     return { artifacts: failed ? {} : collected, manifest, logs };
   }
 
-  // The post-pass runs without a parser (native parsers don't bundle
-  // cleanly via `deno bundle`), so AST paths are empty but byte ranges,
-  // generators, schema pointers and variants are still captured — enough
-  // for the hub's gen-map. The host can re-anchor with a parser later if
-  // full AST data is needed.
-  const { artifacts, manifest, logs, sidecars, generationMap } = toArtifacts({
-    ...runArgs,
-    attribution: {
-      postPass: {
-        schemaSrc: schemaSrc ?? input.type,
-      },
-    },
-  });
+  const { artifacts, manifest, logs, sidecars, generationMap } = toArtifacts(
+    runArgs,
+  );
 
   return { artifacts, manifest, logs, sidecars, generationMap };
 };
@@ -365,19 +416,40 @@ export const createServer = (
 
     const { value: document } = await toDocumentInput(resolved);
 
-    const result = await runArtifacts({
+    const config = body.clientSettings?.format;
+    const isFormatted = formatter !== undefined && config?.length !== 0;
+    const isStream = accepts(c, {
+      header: "Accept",
+      supports: ["application/json", ARTIFACT_STREAM_TYPE],
+      default: "application/json",
+    }) === ARTIFACT_STREAM_TYPE;
+
+    const toStream = (steps: ArtifactSteps) =>
+      c.body(streamArtifacts(steps), 200, {
+        "content-type": ARTIFACT_STREAM_TYPE,
+        vary: "Accept",
+      });
+
+    const run = {
       toGeneratorConfigMap,
       document,
       clientSettings: body.clientSettings,
       schemaSrc: body.schemaSrc ?? resolved.source?.resolvedUrl,
-      attribution: body.attribution,
+      attribution: body.attribution ?? false,
       logsPath,
-    });
+    };
 
-    const config = body.clientSettings?.format;
-    const formatted = formatter && config?.length !== 0
+    if (isStream && !isFormatted) {
+      return toStream(toRunSteps(run, resolved.source));
+    }
+
+    const result = await runArtifacts(run);
+
+    const formatted = formatter && isFormatted
       ? await formatResult(formatter, result, config)
       : result;
+
+    if (isStream) return toStream(toResultSteps(formatted, resolved.source));
 
     return c.json({
       ...formatted,

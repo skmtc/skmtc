@@ -348,7 +348,8 @@ With attribution, the response also has the attribution `sidecars` and the
 - The server runs core with
   [`onArtifact`](../api/to-artifacts.md#onartifact). When a file is
   complete, the run lets go of what it built for that file. Thus, the run
-  uses less memory. The response still comes when the run ends.
+  uses less memory. The JSON response comes when the run ends. To get each
+  file before that, see [Get each file as a stream](#get-each-file-as-a-stream).
 - The response has the same file paths. If only one generator inserts into
   a file, the file has the same bytes. If more than one generator inserts
   into a file, its definitions can be in a different order. The
@@ -361,6 +362,30 @@ With attribution, the response also has the attribution `sidecars` and the
   for the other causes. The response then has a `RUN_FAILED` issue in
   `manifest.parseIssues`, and `artifacts` is `{}`. Send `attribution: true`
   to such a stack until its generators list their projections.
+
+## Get each file as a stream
+
+From `@skmtc/server` 0.8.0, the `/artifacts` route of a stack server can send
+each file while the run makes the next ones. Send the header
+`Accept: application/x-ndjson`. The response has the same content type, and
+each line is one JSON object:
+
+| `type` | Other fields | When |
+| --- | --- | --- |
+| `file` | `path`, `content` | One line for each file. |
+| `result` | The fields of the JSON response, without `artifacts` | The last line of a run that ended. |
+| `error` | `error`, `message` | The last line of a run that stopped with an error. |
+
+- **Look for the `result` line.** The status is `200` before the run ends. If
+  the stream has no `result` line, the run is not complete. Drop the files.
+- **Drop the files of a run that fails.** The `result` line then has a
+  `RUN_FAILED` issue in `manifest.parseIssues`.
+- With `attribution: true`, or on a server with a formatter, all files come
+  at the end of the run.
+- If the request is not correct, the response has an error status and JSON,
+  as without the header.
+- An older server ignores the header and sends JSON. Read the content type of
+  the response before you read its body.
 
 ## Run a stack in your own process
 
