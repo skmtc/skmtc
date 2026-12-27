@@ -6,7 +6,7 @@
 // crates downloaded (`cargo fetch`).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -35,8 +35,8 @@ const licenseFiles = folder => {
 /** MIT where there is a choice. Unicode-3.0 is never a choice. */
 const texts = ({ license, manifest_path }) => {
   const files = licenseFiles(dirname(manifest_path))
-  const chosen = files.filter(file => /mit/i.test(file) || (/unicode/i.test(file) && /unicode/i.test(license)))
-  const plain = files.filter(file => /licen[cs]e(\.\w+)?$/i.test(file))
+  const chosen = files.filter(file => /mit/i.test(basename(file)) || (/unicode/i.test(basename(file)) && /unicode/i.test(license)))
+  const plain = files.filter(file => /licen[cs]e(\.\w+)?$/i.test(basename(file)))
   return (chosen.length > 0 ? chosen : plain.length > 0 ? plain : files.slice(0, 1)).map(file => readFileSync(file, 'utf8').trim())
 }
 

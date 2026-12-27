@@ -222,3 +222,34 @@ Deno.test('formatRun - a config picks the formatters and their options, also ove
     assertEquals(result.warnings, [{ message: 'This host does not have the formatter ruff' }])
   }
 })
+
+Deno.test('formatRun - include and exclude pick the files, and the first item that takes a file is used', async () => {
+  const local = localFormatter([typescript(), go()])
+  const remote = remoteFormatter({ url: 'http://format.test/', fetch: toFormatHandler(local) })
+  const raw = 'a( "b" )'
+  const run = toRun({
+    'packages/app/a.ts': raw,
+    'packages/app/legacy/a.ts': raw,
+    'packages/sdk/deep/a.ts': raw,
+    'packages/sdk/a.tsx': raw,
+    'packages/other.ts': raw
+  })
+  const config: FormatterConfig[] = [
+    { formatter: 'oxfmt', include: ['packages/app/**'], exclude: ['**/legacy/**'], singleQuote: true },
+    { formatter: 'oxfmt', include: ['packages/{app,sdk}/**/*.ts'], exclude: ['packages/app/**'], semi: false },
+    { formatter: 'oxfmt', include: ['packages/*.ts'] }
+  ]
+
+  for (const formatter of [local, remote]) {
+    const result = await formatRun({ formatter, run, config })
+
+    assertEquals(result.artifacts, {
+      'packages/app/a.ts': `a('b');\n`,
+      'packages/app/legacy/a.ts': raw,
+      'packages/sdk/deep/a.ts': `a("b")\n`,
+      'packages/sdk/a.tsx': raw,
+      'packages/other.ts': `a("b");\n`
+    })
+    assertEquals(result.warnings, [])
+  }
+})

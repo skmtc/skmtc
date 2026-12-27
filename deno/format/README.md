@@ -27,7 +27,8 @@ options. `skmtc generate` then writes formatted files:
 ```
 
 The [reference](../docs/reference/settings/client-json-schema.md#settingsformat-optional)
-has each option.
+has each option, and the `include` and `exclude` keys that pick the files of a
+formatter.
 
 ## With `@skmtc/server`
 

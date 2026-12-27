@@ -1,9 +1,9 @@
-import type { OxfmtConfig } from '@skmtc/core/FormatterConfig'
+import type { FormatterFiles, OxfmtConfig } from '@skmtc/core/FormatterConfig'
 import { compileOxfmt, toOxfmt } from '@/src/oxfmt.ts'
 import type { LanguageFormatter } from '@/src/types.ts'
 import { toRenewed } from '@/src/wasm.ts'
 
-export type TypescriptOptions = Omit<OxfmtConfig, 'formatter'>
+export type TypescriptOptions = Omit<OxfmtConfig, 'formatter' | keyof FormatterFiles>
 
 export type TypescriptArgs = TypescriptOptions & {
   /** The compiled `@skmtc/format/oxfmt.wasm`, for a Cloudflare Worker. */
@@ -22,16 +22,20 @@ export const typescript = ({ wasm, ...defaults }: TypescriptArgs = {}): Language
       return {
         toMemory,
         formatText: ({ path, content, config }) => {
-          const options = config?.formatter === 'oxfmt' ? { ...defaults, ...config } : defaults
-          return format({ path, content, options: toLines(options) })
+          const own = config?.formatter === 'oxfmt' ? toOptions(config) : {}
+          return format({ path, content, options: toLines({ ...defaults, ...own }) })
         }
       }
     })
   }
 })
 
+const toOptions = (
+  { formatter: _formatter, include: _include, exclude: _exclude, ...options }: OxfmtConfig
+): TypescriptOptions => options
+
 const toLines = (options: TypescriptOptions): string =>
   Object.entries(options)
-    .filter(([name, value]) => name !== 'formatter' && value !== undefined)
+    .filter(([, value]) => value !== undefined)
     .map(([name, value]) => `${name}=${value}`)
     .join('\n')

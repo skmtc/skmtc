@@ -940,6 +940,20 @@
                         "formatter": {
                           "const": "oxfmt"
                         },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
                         "printWidth": {
                           "type": "integer",
                           "minimum": 1,
@@ -1019,6 +1033,20 @@
                       "properties": {
                         "formatter": {
                           "const": "gofmt"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         }
                       },
                       "required": [
@@ -1031,6 +1059,20 @@
                       "properties": {
                         "formatter": {
                           "const": "ruff"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         },
                         "lineLength": {
                           "type": "integer",
@@ -1508,6 +1550,20 @@
                         "formatter": {
                           "const": "oxfmt"
                         },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
                         "printWidth": {
                           "type": "integer",
                           "minimum": 1,
@@ -1587,6 +1643,20 @@
                       "properties": {
                         "formatter": {
                           "const": "gofmt"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         }
                       },
                       "required": [
@@ -1599,6 +1669,20 @@
                       "properties": {
                         "formatter": {
                           "const": "ruff"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         },
                         "lineLength": {
                           "type": "integer",
@@ -2056,6 +2140,20 @@
                         "formatter": {
                           "const": "oxfmt"
                         },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
                         "printWidth": {
                           "type": "integer",
                           "minimum": 1,
@@ -2135,6 +2233,20 @@
                       "properties": {
                         "formatter": {
                           "const": "gofmt"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         }
                       },
                       "required": [
@@ -2147,6 +2259,20 @@
                       "properties": {
                         "formatter": {
                           "const": "ruff"
+                        },
+                        "include": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        },
+                        "exclude": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
                         },
                         "lineLength": {
                           "type": "integer",

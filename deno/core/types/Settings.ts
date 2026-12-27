@@ -700,7 +700,8 @@ export type ClientSettings = {
   generatedSuffix?: string
   /**
    * The formatters that the host runs on the generated files after the run, each
-   * with its options. The engine itself never formats. Files of a language whose
+   * with its options and, if wanted, its files. For each file, the first item
+   * that takes it is used. The engine itself never formats. Files of a language whose
    * formatter is not in the list stay as they are, and an empty list formats
    * nothing. Without the setting, the CLI formats nothing, and a server uses the
    * formatters that it has.

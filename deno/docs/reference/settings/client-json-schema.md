@@ -651,8 +651,39 @@ keys are its options:
 | `ruff` | Python | See below |
 
 A formatter that is not in the list does not run. Without the setting, or with
-an empty list, the CLI formats nothing. Each formatter can be in the list one
-time. An option that the formatter does not have is an error.
+an empty list, the CLI formats nothing. An option that the formatter does not
+have is an error.
+
+Each item can also have these two keys. Without them, it takes every file of
+its languages:
+
+| Key | Value |
+|---|---|
+| `include` | Globs. The item takes only the files that one of them matches |
+| `exclude` | Globs. The item does not take these files, also when `include` has them |
+
+A path starts at the folder that contains `.skmtc`, so it includes `basePath`:
+`src/types/user.generated.ts`. These are the paths in `files` of the manifest.
+`*` matches a part of one name, and `**` matches any number of folders. To take
+a whole folder, write `packages/app/**`, not `packages/app`.
+
+A formatter can be in the list more than once, with other options for other
+files. Skmtc uses the first item that takes a file:
+
+```json
+{
+  "settings": {
+    "format": [
+      { "formatter": "oxfmt", "include": ["packages/app/**"], "singleQuote": true },
+      { "formatter": "oxfmt", "exclude": ["packages/legacy/**"] }
+    ]
+  }
+}
+```
+
+A file that no item takes stays as the generator wrote it. Put an item with no
+`include` and no `exclude` after the others of its formatter. An item of the
+same formatter after it gets no files, so it is an error.
 
 The options of `oxfmt` have the names that they have in `.oxfmtrc.json`:
 

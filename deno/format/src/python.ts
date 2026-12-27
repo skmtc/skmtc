@@ -1,8 +1,8 @@
-import type { RuffConfig } from '@skmtc/core/FormatterConfig'
+import type { FormatterFiles, RuffConfig } from '@skmtc/core/FormatterConfig'
 import type { LanguageFormatter } from '@/src/types.ts'
 import { compileFile, toRenewed } from '@/src/wasm.ts'
 
-export type PythonOptions = Omit<RuffConfig, 'formatter'>
+export type PythonOptions = Omit<RuffConfig, 'formatter' | keyof FormatterFiles>
 
 export type PythonArgs = PythonOptions & {
   /** The compiled `@wasm-fmt/ruff_fmt/wasm`, for a bundle or a Cloudflare Worker. */

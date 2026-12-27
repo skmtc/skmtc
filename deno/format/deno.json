@@ -24,6 +24,7 @@
   },
   "imports": {
     "@/": "./",
+    "@std/path": "jsr:@std/path@^1.0.9",
     "@std/encoding": "jsr:@std/encoding@^1.0.10",
     "@skmtc/core": "jsr:@skmtc/core@^0.82.0",
     "@wasm-fmt/gofmt": "npm:@wasm-fmt/gofmt@0.8.0",

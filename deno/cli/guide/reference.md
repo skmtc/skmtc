@@ -87,8 +87,12 @@ of `settings.parse`) still work and are deprecated: run
     // `semi`, `singleQuote`, …), Ruff those of `ruff.toml` in camel case
     // (`lineLength`, `quoteStyle`, …), gofmt none. An unknown option is
     // an error. Your project's own formatter config is not read.
+    // `include` and `exclude` are globs that pick the files of an item.
+    // A path starts at the folder that has `.skmtc`, so it includes
+    // basePath. The first item that takes a file is used.
     "format": [
-      { "formatter": "oxfmt", "singleQuote": true },
+      { "formatter": "oxfmt", "include": ["src/app/**"], "singleQuote": true },
+      { "formatter": "oxfmt", "exclude": ["src/legacy/**"] },
       { "formatter": "gofmt" }
     ],
 

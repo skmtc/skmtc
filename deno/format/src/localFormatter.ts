@@ -1,3 +1,4 @@
+import { toConfigOf } from '@/src/toConfigOf.ts'
 import type {
   FilesByPath,
   FormatText,
@@ -9,7 +10,7 @@ import type {
 /**
  * Formats in this process. Each language loads when a run first has a file of
  * it, and stays loaded. A file of no listed language stays as it is, and so does
- * one whose formatter is not in the config of the request.
+ * one that no item in the config of the request takes.
  */
 export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
   const loaded = new Map<LanguageFormatter, Promise<FormatText>>()
@@ -27,15 +28,15 @@ export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
 
   return async ({ files, config }) => {
     const changed: FilesByPath = {}
-    const warnings: FormatWarning[] = (config ?? [])
-      .filter(({ formatter }) => !languages.some(({ name }) => name === formatter))
-      .map(({ formatter }) => ({ message: `This host does not have the formatter ${formatter}` }))
+    const warnings: FormatWarning[] = [...new Set(config?.map(({ formatter }) => formatter))]
+      .filter(formatter => !languages.some(({ name }) => name === formatter))
+      .map(formatter => ({ message: `This host does not have the formatter ${formatter}` }))
+    const toConfig = toConfigOf(config ?? [])
 
     for (const language of languages) {
-      const ownConfig = config?.find(({ formatter }) => formatter === language.name)
-      if (config && !ownConfig) continue
-
-      const paths = Object.keys(files).filter(path => isOfLanguage(language, path))
+      const paths = Object.keys(files).filter(
+        path => isOfLanguage(language, path) && (!config || toConfig(language, path))
+      )
       if (paths.length === 0) continue
 
       const formatText = await load(language).catch((error: unknown) => {
@@ -47,7 +48,7 @@ export const localFormatter = (languages: LanguageFormatter[]): Formatter => {
 
       for (const path of paths) {
         try {
-          const formatted = formatText({ path, content: files[path], config: ownConfig })
+          const formatted = formatText({ path, content: files[path], config: toConfig(language, path) })
           if (formatted !== files[path]) changed[path] = formatted
         } catch (error) {
           warnings.push({ path, message: toMessage(error) })
