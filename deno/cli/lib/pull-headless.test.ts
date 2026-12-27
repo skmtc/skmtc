@@ -140,3 +140,52 @@ Deno.test('pullHeadless - an empty hub parse drops the local system', async () =
 
   assertEquals(written, { basePath: 'src' })
 })
+
+Deno.test('pullHeadless - a hub format replaces the local one, an empty list too', async () => {
+  const local = { basePath: 'src', format: [{ formatter: 'oxfmt' }] }
+  const format = [{ formatter: 'ruff', lineLength: 100 }]
+
+  assertEquals(await pullInto({ local, hub: { format } }), { basePath: 'src', format })
+  assertEquals(await pullInto({ local, hub: { format: [] } }), { basePath: 'src', format: [] })
+})
+
+Deno.test('pullHeadless - a hub response with no format keeps the local one', async () => {
+  const written = await pullInto({
+    local: { basePath: 'src', format: [{ formatter: 'oxfmt' }] },
+    hub: { include: ['/pets'] }
+  })
+
+  assertEquals(written, {
+    basePath: 'src',
+    format: [{ formatter: 'oxfmt' }],
+    include: ['/pets']
+  })
+})
+
+Deno.test('pullHeadless - a hub format that this CLI does not know fails, and writes nothing', async () => {
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({ settings: { format: [{ formatter: 'ktfmt' }] } }))
+  let wrote = false
+  const clientJson = {
+    path: '/root/.skmtc/my-api/.settings/skmtc.config.json',
+    contents: { project: '@acme/petstore', settings: { basePath: 'src' } },
+    write: () => {
+      wrote = true
+      return Promise.resolve()
+    }
+  }
+  const skmtcRoot = { findProject: () => ({ name: 'my-api', clientJson }) } as unknown as SkmtcRoot
+
+  try {
+    const result = await pullHeadless({
+      skmtcRoot,
+      projectName: 'my-api',
+      token: 'pat',
+      origin: 'https://hub.test'
+    })
+    assertEquals(result.type, 'failed')
+    assertEquals(wrote, false)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})

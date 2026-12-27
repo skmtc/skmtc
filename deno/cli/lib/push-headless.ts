@@ -47,7 +47,8 @@ export const toClientConfigBody = (contents: SkmtcClientConfig) => {
       skip: settings.skip,
       enrichments: settings.enrichments,
       inputDirs: settings.inputDirs,
-      parse: settings.parse ?? settings.system
+      parse: settings.parse ?? settings.system,
+      format: settings.format
     }
   }
 }
@@ -131,6 +132,8 @@ const hasConfigData = (payload: unknown): boolean =>
   (arrayLength(payload, 'enrichments') > 0 ||
     arrayLength(payload, 'include') > 0 ||
     arrayLength(payload, 'skip') > 0 ||
+    // An empty `format` is a setting too: no formatter runs.
+    Array.isArray(payload.format) ||
     (isObject(payload.parse) && Object.keys(payload.parse).length > 0))
 
 export const pushHeadless = async ({

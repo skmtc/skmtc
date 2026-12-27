@@ -1,7 +1,7 @@
 # skmtc pull
 
-> Pull a project's config (enrichments, filters and parse settings) from its skmtc-hub
-> **project** down into the local `skmtc.config.json`.
+> Pull a project's config (enrichments, filters, parse and format settings) from its
+> skmtc-hub **project** down into the local `skmtc.config.json`.
 
 `pull` is the hub→local counterpart to [`push`](push.md). It fetches an
 **existing** hub project's config — the same config the web CMS edits —
@@ -103,6 +103,7 @@ checkout:
 | `settings.enrichments` | **replaced** from the hub |
 | `settings.include` / `settings.skip` | **replaced** from the hub |
 | `settings.parse` (or `settings.system`) | **replaced** from the hub's `parse`, under the key the file already uses; **preserved** when the hub sends no `parse` |
+| `settings.format` | **replaced** from the hub, an empty list too; **preserved** when the hub sends no `format` |
 | `settings.basePath` | **preserved** (where files land in this checkout) |
 | `settings.packages` | **preserved** |
 | `settings.inputDirs` | **preserved** (preview discovery dirs are local) |

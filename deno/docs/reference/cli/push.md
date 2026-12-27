@@ -122,13 +122,17 @@ source is its bound API.
 
 `push` **overwrites** the hub project's config. The destination holds
 config when it has at least one enrichment, `include` or `skip` entry,
-or non-empty `parse` settings. When the destination already holds
+non-empty `parse` settings, or a `format` list. When the destination already holds
 config:
 
 - **Interactive (TTY, no `--force`):** a confirmation prompt — the
   warning. Decline to abort with no change.
 - **Strict / `--json` / `--force`:** overwrites without prompting;
   the result carries `"overwroteExistingConfig": true`.
+
+A local file with no `settings.format` clears the hub's list. The hub
+refuses a `format` that is not valid with a 422 that names each wrong
+key, and stores nothing.
 
 ## JSON output
 

@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.23.30",
+  "cliVersion": "0.23.31",
   "commands": [
     {
       "name": "init",
@@ -554,7 +554,7 @@
     },
     {
       "name": "pull",
-      "description": "Pull this project's config (enrichments, filters and parse settings) from its skmtc-hub project into the local skmtc.config.json — the hub→local counterpart to push. The destination is the `project: \"@account/slug\"` field in skmtc.config.json (or --project). Replaces the local enrichments/include/skip/parse (under `system` in a project not yet migrated; kept when the hub sends no parse settings); preserves local basePath/packages/source. The project must already exist on the hub.",
+      "description": "Pull this project's config (enrichments, filters, parse and format settings) from its skmtc-hub project into the local skmtc.config.json — the hub→local counterpart to push. The destination is the `project: \"@account/slug\"` field in skmtc.config.json (or --project). Replaces the local enrichments/include/skip/parse/format (parse under `system` in a project not yet migrated; parse and format kept when the hub sends none); preserves local basePath/packages/source. The project must already exist on the hub.",
       "args": [
         "<project>"
       ],

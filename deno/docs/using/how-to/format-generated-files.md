@@ -83,6 +83,12 @@ A path starts at the folder that contains `.skmtc`, not at `basePath`. With
 
 A file that no item takes stays as the generator wrote it.
 
+### Use the same style in hub deliveries
+
+Run `skmtc push`. The hub project then stores `settings.format`, and its
+deliveries use the same formatters and options. A hub project with no
+`settings.format` uses each formatter with its defaults.
+
 ## Verification
 
 List the generated files with their paths. The globs match these paths:
