@@ -11,24 +11,29 @@ export type TypescriptArgs = TypescriptOptions & {
 }
 
 /** Formats TypeScript and JavaScript with oxfmt. */
-export const typescript = ({ wasm, ...defaults }: TypescriptArgs = {}): LanguageFormatter => ({
-  name: 'oxfmt',
-  extensions: ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'],
-  load: async () => {
-    const module = wasm ?? await compileOxfmt()
+export const typescript = (args: TypescriptArgs = {}): LanguageFormatter => {
+  // Not destructured above: with a default value too, JSR's npm types make it `never`.
+  const { wasm, ...defaults } = args
 
-    return toRenewed(() => {
-      const { format, toMemory } = toOxfmt(module)
-      return {
-        toMemory,
-        formatText: ({ path, content, config }) => {
-          const own = config?.formatter === 'oxfmt' ? toOptions(config) : {}
-          return format({ path, content, options: toLines({ ...defaults, ...own }) })
+  return {
+    name: 'oxfmt',
+    extensions: ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'],
+    load: async () => {
+      const module = wasm ?? await compileOxfmt()
+
+      return toRenewed(() => {
+        const { format, toMemory } = toOxfmt(module)
+        return {
+          toMemory,
+          formatText: ({ path, content, config }) => {
+            const own = config?.formatter === 'oxfmt' ? toOptions(config) : {}
+            return format({ path, content, options: toLines({ ...defaults, ...own }) })
+          }
         }
-      }
-    })
+      })
+    }
   }
-})
+}
 
 const toOptions = (
   { formatter: _formatter, include: _include, exclude: _exclude, ...options }: OxfmtConfig
