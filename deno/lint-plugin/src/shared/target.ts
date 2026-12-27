@@ -12,7 +12,8 @@
  * the lint root, the folder `deno lint` was started in, is judged: a
  * checkout under `~/.orbital/worktrees/` is linted like any other. A file
  * that is not below the lint root, as in an editor whose working folder is
- * elsewhere, is judged by its absolute path.
+ * elsewhere, is judged by its absolute path. So is every file when the
+ * working folder no longer exists.
  *
  * Both separators are split on: `deno lint` hands rules a backslash path on
  * Windows, and splitting on `/` alone there would match no directory segment
@@ -53,9 +54,20 @@ const IN_SCOPE_DOT_SEGMENT = '.skmtc'
 const isExcludedSegment = (segment: string): boolean =>
   EXCLUDED_SEGMENTS.has(segment) || (segment.startsWith('.') && segment !== IN_SCOPE_DOT_SEGMENT)
 
-/** The segments of a file below the root, or all of them when it is not below it. */
-const toJudgedSegments = (filename: string, root: string): string[] => {
+// `Deno.cwd()` throws when the working folder was deleted, which happens to a
+// language server that outlives the worktree it was started in.
+const toLintRoot = (): string | undefined => {
+  try {
+    return Deno.cwd()
+  } catch {
+    return undefined
+  }
+}
+
+/** The segments of a file below the root, or all of them when it is not below a known root. */
+const toJudgedSegments = (filename: string, root: string | undefined): string[] => {
   const segments = filename.split(PATH_SEPARATOR)
+  if (root === undefined) return segments
   const rootSegments = root.split(PATH_SEPARATOR)
   const isBelowRoot = rootSegments.every((segment, index) => segment === segments[index])
   return isBelowRoot ? segments.slice(rootSegments.length) : segments
@@ -66,7 +78,10 @@ const toJudgedSegments = (filename: string, root: string): string[] => {
  * every rule, so a rule body never repeats the scope question. `root` is
  * the lint root: a rule leaves it out, and a test passes one.
  */
-export const isGeneratorSource = (filename: string, root: string = Deno.cwd()): boolean => {
+export const isGeneratorSource = (
+  filename: string,
+  root: string | undefined = toLintRoot()
+): boolean => {
   const segments = toJudgedSegments(filename, root)
   const basename = segments.at(-1) ?? ''
   return !TEST_FILE.test(basename) && !segments.slice(0, -1).some(isExcludedSegment)

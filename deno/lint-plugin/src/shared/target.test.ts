@@ -1,4 +1,5 @@
 import { assertEquals } from '@std/assert'
+import { stub } from '@std/testing/mock'
 import { isGeneratorSource } from './target.ts'
 
 Deno.test('target: generator source under a project .skmtc tree is in scope', () => {
@@ -60,4 +61,14 @@ Deno.test('target: a file outside the lint root is judged by its absolute path',
   assertEquals(isGeneratorSource('/home/u/repo/gen-zod/src/Zod.ts', CHECKOUT), true)
   // `repo-two` starts with the text of the root but is not below it.
   assertEquals(isGeneratorSource(`${CHECKOUT}-two/gen-zod/src/Zod.ts`, CHECKOUT), false)
+})
+
+// `Deno.cwd()` is stubbed, not the folder deleted: a `Deno.chdir` here would
+// move every test file that runs in parallel with this one.
+Deno.test('target: a file is judged by its absolute path when the working folder was deleted', () => {
+  using _cwd = stub(Deno, 'cwd', () => {
+    throw new Deno.errors.NotFound('No such file or directory (os error 2)')
+  })
+  assertEquals(isGeneratorSource('/home/u/repo/gen-zod/src/Zod.ts'), true)
+  assertEquals(isGeneratorSource(`${CHECKOUT}/gen-zod/src/Zod.ts`), false)
 })
