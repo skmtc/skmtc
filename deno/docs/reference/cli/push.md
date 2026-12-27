@@ -130,6 +130,10 @@ config:
 - **Strict / `--json` / `--force`:** overwrites without prompting;
   the result carries `"overwroteExistingConfig": true`.
 
+A local file with no `settings.format` clears the hub's list. The hub
+refuses a `format` that is not valid with a 422 that names each wrong
+key, and stores nothing.
+
 ## JSON output
 
 ### Success

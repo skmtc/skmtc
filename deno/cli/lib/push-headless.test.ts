@@ -200,6 +200,24 @@ Deno.test('pushHeadless - settings.format is sent, an empty list too, and left o
   assertEquals('format' in (await pushSettings({ basePath: 'src' })), false)
 })
 
+Deno.test('pushHeadless - a hub project with only a format counts as existing config', async () => {
+  stubFetch({ getBody: { enrichments: [], format: [] }, putBody: { enrichments: [] } })
+  const { skmtcRoot } = makeRoot({ project: '@acme/petstore', settings: { basePath: 'src' } })
+
+  try {
+    const result = await pushHeadless({
+      skmtcRoot,
+      projectName: 'my-api',
+      token: 'pat',
+      origin: 'https://hub.test'
+    })
+    if (result.type !== 'pushed') throw new Error('expected pushed')
+    assertEquals(result.overwroteExistingConfig, true)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 Deno.test('pushHeadless - a project with neither parse nor system sends no parse key', async () => {
   const sent = await pushSettings({ basePath: 'src' })
 

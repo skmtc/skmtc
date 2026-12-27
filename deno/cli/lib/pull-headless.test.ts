@@ -161,3 +161,31 @@ Deno.test('pullHeadless - a hub response with no format keeps the local one', as
     include: ['/pets']
   })
 })
+
+Deno.test('pullHeadless - a hub format that this CLI does not know fails, and writes nothing', async () => {
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({ settings: { format: [{ formatter: 'ktfmt' }] } }))
+  let wrote = false
+  const clientJson = {
+    path: '/root/.skmtc/my-api/.settings/skmtc.config.json',
+    contents: { project: '@acme/petstore', settings: { basePath: 'src' } },
+    write: () => {
+      wrote = true
+      return Promise.resolve()
+    }
+  }
+  const skmtcRoot = { findProject: () => ({ name: 'my-api', clientJson }) } as unknown as SkmtcRoot
+
+  try {
+    const result = await pullHeadless({
+      skmtcRoot,
+      projectName: 'my-api',
+      token: 'pat',
+      origin: 'https://hub.test'
+    })
+    assertEquals(result.type, 'failed')
+    assertEquals(wrote, false)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
