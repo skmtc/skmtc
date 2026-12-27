@@ -192,6 +192,14 @@ Deno.test('pushHeadless - settings.system is sent as parse, never as system', as
   assertEquals('system' in sent, false)
 })
 
+Deno.test('pushHeadless - settings.format is sent, an empty list too, and left out when absent', async () => {
+  const format = [{ formatter: 'oxfmt', singleQuote: true }]
+
+  assertEquals((await pushSettings({ basePath: 'src', format })).format, format)
+  assertEquals((await pushSettings({ basePath: 'src', format: [] })).format, [])
+  assertEquals('format' in (await pushSettings({ basePath: 'src' })), false)
+})
+
 Deno.test('pushHeadless - a project with neither parse nor system sends no parse key', async () => {
   const sent = await pushSettings({ basePath: 'src' })
 

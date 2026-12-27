@@ -12,6 +12,8 @@
  *     (the shared, hub-edited config). An empty hub value drops the local key,
  *     so a cleared filter doesn't leave `[]` / `{}` noise behind. A hub
  *     response with no `parse` key keeps the local parse settings.
+ *   - `format` is REPLACED too, an empty list included: it means that no
+ *     formatter runs. A hub response with no `format` keeps the local one.
  *   - The hub's `parse` is written under the key the local file already uses:
  *     `system` for a project not yet migrated, otherwise `parse`. Only
  *     `skmtc migrate config` renames `system`.
@@ -221,6 +223,8 @@ export const pullHeadless = async ({
     // Core reads `parse ?? system`: with `parse` dropped, a `system` left beside it would take effect.
     if (parseKey === 'parse' && !isNonEmpty(hubSettings.parse)) delete mergedSettings.system
   }
+
+  if ('format' in hubSettings) mergedSettings.format = hubSettings.format
 
   // `-u`: an explicit --project is recorded so later pulls are bare `skmtc pull`.
   const withProject = projectFlag?.trim() ? { ...contents, project: destSpec } : contents

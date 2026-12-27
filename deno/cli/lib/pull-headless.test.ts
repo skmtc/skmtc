@@ -140,3 +140,24 @@ Deno.test('pullHeadless - an empty hub parse drops the local system', async () =
 
   assertEquals(written, { basePath: 'src' })
 })
+
+Deno.test('pullHeadless - a hub format replaces the local one, an empty list too', async () => {
+  const local = { basePath: 'src', format: [{ formatter: 'oxfmt' }] }
+  const format = [{ formatter: 'ruff', lineLength: 100 }]
+
+  assertEquals(await pullInto({ local, hub: { format } }), { basePath: 'src', format })
+  assertEquals(await pullInto({ local, hub: { format: [] } }), { basePath: 'src', format: [] })
+})
+
+Deno.test('pullHeadless - a hub response with no format keeps the local one', async () => {
+  const written = await pullInto({
+    local: { basePath: 'src', format: [{ formatter: 'oxfmt' }] },
+    hub: { include: ['/pets'] }
+  })
+
+  assertEquals(written, {
+    basePath: 'src',
+    format: [{ formatter: 'oxfmt' }],
+    include: ['/pets']
+  })
+})
