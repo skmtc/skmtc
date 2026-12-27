@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/cli",
-  "version": "0.23.31",
+  "version": "0.23.32",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "imports": {
@@ -10,7 +10,7 @@
     "@skmtc/core": "jsr:@skmtc/core@^0.82.0",
     "@skmtc/convert": "jsr:@skmtc/convert@^0.1.21",
     "@skmtc/format": "jsr:@skmtc/format@^0.1.4",
-    "@skmtc/server": "jsr:@skmtc/server@^0.7.8",
+    "@skmtc/server": "jsr:@skmtc/server@^0.8.0",
     "@std/yaml": "jsr:@std/yaml@^1.1.0",
     "chokidar": "npm:chokidar@^4.0.3",
     "ink": "npm:ink@^8.0.0",

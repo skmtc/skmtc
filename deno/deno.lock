@@ -1145,7 +1145,7 @@
           "jsr:@skmtc/convert@~0.1.21",
           "jsr:@skmtc/core@0.82",
           "jsr:@skmtc/format@~0.1.4",
-          "jsr:@skmtc/server@~0.7.8",
+          "jsr:@skmtc/server@0.8",
           "jsr:@std/yaml@^1.1.0",
           "npm:@inkjs/ui@2",
           "npm:@types/react@19",

@@ -514,6 +514,11 @@ From 0.7.0, the package also exports `runArtifacts`: the run of
 gives the document as an object and can pass its own `onArtifact`. See
 [`deploy.md`](../../reference/cli/deploy.md#run-a-stack-in-your-own-process).
 
+From 0.8.0, `POST /artifacts` with `Accept: application/x-ndjson` sends
+one line for each file while the run makes the next ones, then one
+`result` line. A stream with no `result` line is not a complete run. See
+[`deploy.md`](../../reference/cli/deploy.md#get-each-file-as-a-stream).
+
 ### Where the engine stops — build these at the platform layer
 
 The engine deliberately does **schema in → artifacts out** and

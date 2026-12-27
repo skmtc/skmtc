@@ -85,7 +85,7 @@
         },
         "responses": {
           "200": {
-            "description": "Generated artifacts + manifest + attribution.",
+            "description": "Generated artifacts + manifest + attribution. With `Accept: application/x-ndjson`, one JSON value on each line: a `file` line for each file while the run makes the next ones, then one `result` line. A stream with no `result` line did not end, and a `result` line with a `RUN_FAILED` issue is a run that failed: drop the files in both cases. With `attribution: true` or a formatter, every file comes at the end.",
             "content": {
               "application/json": {
                 "schema": {
@@ -150,6 +150,123 @@
                       "$ref": "#/components/schemas/ResolvedSource"
                     }
                   }
+                }
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "path",
+                        "content"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "file"
+                          ]
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "The file's output path."
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "The file's text."
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "manifest",
+                        "logs"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "result"
+                          ]
+                        },
+                        "manifest": {
+                          "$ref": "#/components/schemas/Manifest"
+                        },
+                        "logs": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LogLine"
+                          },
+                          "description": "The run's structured log lines at INFO and above. They include the parse phase's error and warning issues, each at its own level, but not its debug issues, and the run's phase lines (parse, each generator, render, totals). A line logged while a subject was generated carries the subject's trail, which is its key in `manifest.results`."
+                        },
+                        "sidecars": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/Sidecar"
+                          },
+                          "description": "Per-file attribution sidecars keyed by output path. Present only with `attribution: true` in the request, and absent when the run failed."
+                        },
+                        "generationMap": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/GenerationMapEntry"
+                          },
+                          "description": "Per-Definition generation-map index (file → schema origin). Present only with `attribution: true` in the request, and absent when the run failed."
+                        },
+                        "formatWarnings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "message"
+                            ],
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "description": "The file. Absent when the message is about more than one file."
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "description": "What the server's formatter could not format. Those files are as the generators wrote them. Empty when every file went through, and absent when the server did not format the files."
+                        },
+                        "source": {
+                          "$ref": "#/components/schemas/ResolvedSource"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "error",
+                        "message"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "error"
+                          ]
+                        },
+                        "error": {
+                          "type": "string",
+                          "enum": [
+                            "internal_error"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
