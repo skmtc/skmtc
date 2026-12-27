@@ -36,15 +36,12 @@ const toPackageConfig = ({
   indentStyle = 'space',
   quoteStyle = 'double',
   skipMagicTrailingComma = false,
-  lineEnding = 'lf',
-  docstringCodeFormat = false
+  lineEnding = 'lf'
 }: PythonOptions) => ({
   line_width: lineLength,
   indent_width: indentWidth,
   indent_style: indentStyle,
   quote_style: quoteStyle,
   magic_trailing_comma: skipMagicTrailingComma ? 'ignore' as const : 'respect' as const,
-  line_ending: lineEnding === 'cr-lf' ? 'crlf' as const : 'lf' as const,
-  // The package declares a boolean, but it takes only these two words.
-  docstring_code: (docstringCodeFormat ? 'enabled' : 'disabled') as unknown as boolean
+  line_ending: lineEnding === 'cr-lf' ? 'crlf' as const : 'lf' as const
 })

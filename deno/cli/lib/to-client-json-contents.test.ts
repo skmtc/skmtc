@@ -1,4 +1,5 @@
 import { assertEquals, assertThrows } from '@std/assert'
+import { join } from '@std/path/join'
 import { ConfigValidationError } from '@/lib/parse-or-explain.ts'
 import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
 import { toProjectPath } from '@/lib/to-project-path.ts'
@@ -24,6 +25,19 @@ Deno.test('toClientJsonContents - a config with a wrong setting is an error that
 Deno.test('toClientJsonContents - a project with no config has no contents', async () => {
   await withConfigRoot({ pets: {} }, () => {
     assertEquals(toClientJsonContents(toProjectPath('pets')), undefined)
+    return Promise.resolve()
+  })
+})
+
+Deno.test('toClientJsonContents - a config that is not JSON is an error that names the file', async () => {
+  await withConfigRoot({ pets: { 'skmtc.config.json': {} } }, ({ settingsPath }) => {
+    Deno.writeTextFileSync(join(settingsPath('pets'), 'skmtc.config.json'), '{"settings":{"basePath":"src",}}')
+
+    assertThrows(
+      () => toClientJsonContents(toProjectPath('pets')),
+      Error,
+      'not valid JSON'
+    )
     return Promise.resolve()
   })
 })

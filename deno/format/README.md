@@ -54,21 +54,22 @@ of your generators.
 
 ### In a bundle or a Cloudflare Worker
 
-Without a bundler, Deno reads each formatter from its npm cache, so the
-process needs read permission. A bundle does not have those files. Give each
-language its compiled module:
+Without a bundler, Deno reads gofmt and Ruff from its npm cache, so the process
+needs read permission. A bundle does not have those files. Give each of the two
+its compiled module. A Cloudflare Worker needs the module of oxfmt too:
 
 ```ts fragment
-import oxfmt from '@wasm-fmt/oxc_fmt/wasm'
+import oxfmt from '@skmtc/format/oxfmt.wasm'
+import ruff from '@wasm-fmt/ruff_fmt/wasm'
 import { localFormatter } from '@skmtc/format/localFormatter'
+import { python } from '@skmtc/format/python'
 import { typescript } from '@skmtc/format/typescript'
 
-const formatter = localFormatter([typescript({ wasm: oxfmt })])
+const formatter = localFormatter([typescript({ wasm: oxfmt }), python({ wasm: ruff })])
 ```
 
-The modules are `@wasm-fmt/oxc_fmt/wasm`, `@wasm-fmt/gofmt/wasm` and
-`@wasm-fmt/ruff_fmt/wasm`. Use the versions in the `deno.json` of this
-package.
+The module of gofmt is `@wasm-fmt/gofmt/wasm`. For gofmt and Ruff, use the
+versions in the `deno.json` of this package.
 
 ### On another server
 
@@ -119,10 +120,6 @@ The run does not fail. The file stays as the generator wrote it, and the
 result has a warning. The CLI prints the warnings on stderr, and
 `POST /artifacts` returns them in `formatWarnings`.
 
-Two limits come from the formatters in use. The other files of the run are not
-affected.
-
-- **Go:** gofmt has a small stack. It cannot format a file with a very long or
-  deep expression, such as 50 comparisons with `||` between them.
-- **TypeScript:** a file with more than 10 parentheses inside each other stays
-  unformatted. This version of oxfmt can take minutes on such a file.
+gofmt has a small stack. It cannot format a file with a very long or deep
+expression, such as 50 comparisons with `||` between them. The other files of
+the run are not affected.

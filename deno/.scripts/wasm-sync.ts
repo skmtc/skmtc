@@ -1,34 +1,36 @@
 #!/usr/bin/env -S deno run --allow-read --allow-write --allow-run
 /**
- * Wasm sync: put a new container build of a Rust crate into the CLI.
+ * Wasm sync: put a new container build of a Rust crate into its package.
  *
- * The CLI ships three wasm modules, each a build of a crate at the root of
- * the repository. A crate also changes the build of each crate that uses it,
+ * The CLI ships three wasm modules, and `@skmtc/format` ships one. Each is a
+ * build of a crate at the root of the repository. A crate also changes the build of each crate that uses it,
  * so a sync of a crate also builds the crates that depend on it:
  *
  *   skmtc-lint      -> skmtc-lint
  *   skmtc-overlays  -> skmtc-overlays, skmtc-convert
  *   skmtc-convert   -> skmtc-convert
+ *   skmtc-oxfmt     -> skmtc-oxfmt
  *
  * For each crate the script runs `<crate>/build-wasm.sh` (Docker, minutes),
- * copies `<crate>/target/wasm-out/<name>.wasm` to the folder of the CLI, and
+ * copies `<crate>/target/wasm-out/<name>.wasm` to the folder of the package, and
  * writes the new size and SHA-256 into the README.md of that folder. For
- * skmtc-lint it also copies THIRD_PARTY_NOTICES.md. It runs all the builds
+ * skmtc-lint and skmtc-oxfmt it also copies THIRD_PARTY_NOTICES.md. It runs all the builds
  * first and writes files only when each build succeeded and each README has
- * its size and sum lines, so a failure leaves the CLI as it was.
+ * its size and sum lines, so a failure leaves the packages as they were.
  *
  * Usage (from deno/):
  *   deno task wasm-sync skmtc-lint
  *   deno task wasm-sync all
  *   deno task wasm-sync skmtc-convert --dry-run   # print the plan, run nothing
  *
- * Then run the tests that the README of each CLI folder names.
+ * Then run the tests that the README of each folder names.
  */
 
+import { encodeBase64 } from '@std/encoding/base64'
 import { encodeHex } from '@std/encoding/hex'
 import { fromFileUrl, join } from '@std/path'
 
-export type CrateName = 'skmtc-lint' | 'skmtc-overlays' | 'skmtc-convert'
+export type CrateName = 'skmtc-lint' | 'skmtc-overlays' | 'skmtc-convert' | 'skmtc-oxfmt'
 
 export type Crate = {
   name: CrateName
@@ -36,10 +38,12 @@ export type Crate = {
   dependsOn: CrateName[]
   /** The file name of the build: `skmtc_lint.wasm`. */
   wasm: string
-  /** The folder of the CLI that ships the build, relative to the repository root. */
-  cliDir: string
-  /** Files that are copied from the crate to the CLI folder with the build. */
+  /** The folder of the package that ships the build, relative to the repository root. */
+  packageDir: string
+  /** Files that are copied from the crate to that folder with the build. */
   extraFiles: string[]
+  /** A module with the build as text, for a package that must load it with no file. */
+  embedded?: string
 }
 
 /** In dependency order: a crate comes after each crate that it uses. */
@@ -48,22 +52,30 @@ export const crates: Crate[] = [
     name: 'skmtc-lint',
     dependsOn: [],
     wasm: 'skmtc_lint.wasm',
-    cliDir: 'deno/cli/lint',
+    packageDir: 'deno/cli/lint',
     extraFiles: ['THIRD_PARTY_NOTICES.md']
   },
   {
     name: 'skmtc-overlays',
     dependsOn: [],
     wasm: 'skmtc_overlays.wasm',
-    cliDir: 'deno/cli/overlays',
+    packageDir: 'deno/cli/overlays',
     extraFiles: []
   },
   {
     name: 'skmtc-convert',
     dependsOn: ['skmtc-overlays'],
     wasm: 'skmtc_convert.wasm',
-    cliDir: 'deno/cli/convert',
+    packageDir: 'deno/cli/convert',
     extraFiles: []
+  },
+  {
+    name: 'skmtc-oxfmt',
+    dependsOn: [],
+    wasm: 'skmtc_oxfmt.wasm',
+    packageDir: 'deno/format/oxfmt',
+    extraFiles: ['THIRD_PARTY_NOTICES.md'],
+    embedded: 'embedded.ts'
   }
 ]
 
@@ -113,7 +125,7 @@ const replaceOnce = (text: string, pattern: RegExp, line: string, label: string)
 }
 
 /**
- * Writes the size and the sum of a new build into the README of a CLI
+ * Writes the size and the sum of a new build into the README of a
  * folder. Throws when the README does not have exactly one size line and
  * one sum line.
  */
@@ -152,9 +164,10 @@ export const describePlan = (order: Crate[]): string[] =>
   order.flatMap((crate, index) => [
     `${index + 1}. ${crate.name}`,
     `   run   ${crate.name}/build-wasm.sh`,
-    `   copy  ${crate.name}/target/wasm-out/${crate.wasm} -> ${crate.cliDir}/${crate.wasm}`,
-    ...crate.extraFiles.map(file => `   copy  ${crate.name}/${file} -> ${crate.cliDir}/${file}`),
-    `   write the size and the SHA-256 in ${crate.cliDir}/README.md`
+    `   copy  ${crate.name}/target/wasm-out/${crate.wasm} -> ${crate.packageDir}/${crate.wasm}`,
+    ...(crate.embedded ? [`   write the build as text in ${crate.packageDir}/${crate.embedded}`] : []),
+    ...crate.extraFiles.map(file => `   copy  ${crate.name}/${file} -> ${crate.packageDir}/${file}`),
+    `   write the size and the SHA-256 in ${crate.packageDir}/README.md`
   ])
 
 const repoRoot = fromFileUrl(new URL('../../', import.meta.url))
@@ -182,30 +195,42 @@ const sha256Of = async (bytes: Uint8Array): Promise<string> =>
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.byteLength === b.byteLength && a.every((byte, index) => byte === b[index])
 
+/** A module with the build as gzip in base64: a third of the bytes, in text. */
+const toEmbedded = async (crate: Crate, wasm: Uint8Array): Promise<Uint8Array> => {
+  const stream = new Blob([new Uint8Array(wasm)]).stream()
+    .pipeThrough(new CompressionStream('gzip'))
+  const gzipped = encodeBase64(await new Response(stream).arrayBuffer())
+
+  return new TextEncoder().encode(
+    `/** \`${crate.wasm}\` as gzip in base64. \`deno task wasm-sync\` writes this file. */\n` +
+      `export const gzipped: string =\n  '${gzipped}'\n`
+  )
+}
+
 type Write = { path: string; data: Uint8Array }
 
 /**
  * Reads the README and the extra files of a crate and returns the files to
  * write and the lines of the report. Writes nothing, so an error here leaves
- * the CLI as it was.
+ * the packages as they were.
  */
 const prepare = async (
   crate: Crate,
   wasm: Uint8Array,
   root: string
 ): Promise<{ writes: Write[]; report: string[] }> => {
-  const cliDir = join(root, crate.cliDir)
-  const readmePath = join(cliDir, 'README.md')
+  const packageDir = join(root, crate.packageDir)
+  const readmePath = join(packageDir, 'README.md')
   const facts = { size: wasm.byteLength, sha256: await sha256Of(wasm) }
   const readme = rewriteReadme(await Deno.readTextFile(readmePath), facts)
 
   const extras = await Promise.all(
     crate.extraFiles.map(async file => {
       const from = await Deno.readFile(join(root, crate.name, file))
-      const to = await Deno.readFile(join(cliDir, file)).catch(() => new Uint8Array())
+      const to = await Deno.readFile(join(packageDir, file)).catch(() => new Uint8Array())
       return {
-        write: { path: join(cliDir, file), data: from },
-        line: `  ${crate.cliDir}/${file}: ${sameBytes(from, to) ? 'unchanged' : 'updated'}`
+        write: { path: join(packageDir, file), data: from },
+        line: `  ${crate.packageDir}/${file}: ${sameBytes(from, to) ? 'unchanged' : 'updated'}`
       }
     })
   )
@@ -215,13 +240,16 @@ const prepare = async (
 
   return {
     writes: [
-      { path: join(cliDir, crate.wasm), data: wasm },
+      { path: join(packageDir, crate.wasm), data: wasm },
       { path: readmePath, data: new TextEncoder().encode(readme.text) },
+      ...(crate.embedded
+        ? [{ path: join(packageDir, crate.embedded), data: await toEmbedded(crate, wasm) }]
+        : []),
       ...extras.map(extra => extra.write)
     ],
     report: [
       `${crate.name}: ${unchanged ? 'same build as before' : 'new build'}`,
-      `  ${crate.cliDir}/${crate.wasm}`,
+      `  ${crate.packageDir}/${crate.wasm}`,
       `  Size:    ${readme.before.size} -> ${newSize} bytes`,
       `  SHA-256: ${readme.before.sha256}`,
       `        -> ${facts.sha256}`,
@@ -233,7 +261,7 @@ const prepare = async (
 /**
  * Builds each crate of `order`, then writes the builds, the READMEs and the
  * extra files. It writes nothing until every build has succeeded and every
- * README has its two lines, so a failure leaves the CLI as it was. Returns
+ * README has its two lines, so a failure leaves the packages as they were. Returns
  * the lines of the report.
  */
 export const sync = async (
@@ -268,7 +296,7 @@ const main = async (args: string[]) => {
   const report = await sync(order)
 
   console.log(`\n${report.join('\n')}`)
-  console.log('\nNow run the tests that the README of each CLI folder names.')
+  console.log('\nNow run the tests that the README of each folder names.')
 }
 
 if (import.meta.main) {

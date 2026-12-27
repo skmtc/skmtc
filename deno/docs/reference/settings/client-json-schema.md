@@ -684,20 +684,22 @@ case:
 | `quoteStyle` | `double`, `single`, `preserve` | `double` |
 | `skipMagicTrailingComma` | boolean | `false` |
 | `lineEnding` | `lf`, `cr-lf` | `lf` |
-| `docstringCodeFormat` | boolean | `false` |
 
 A file of another language stays as the generator wrote it. So does a file
 that the formatter cannot read: the CLI prints a warning on stderr, and the
 run does not fail.
 
 The manifest and the sidecars describe the formatted files. The CLI does not
-read the formatter config of your project, such as `.oxfmtrc.json`. Copy the
-options that you use to this setting.
+read the formatter config of your project, such as `.oxfmtrc.json`. Set the
+same options here. The tables above have all the options that Skmtc takes. For
+a style that needs another one, leave the formatter out of the list, and run
+your own after `skmtc generate`.
 
 A deployed stack that has a formatter gets this setting too, and formats the
-files itself. The CLI does not format them again. Without the setting, the
-stack uses all its formatters, with its own options. With an empty list, it
-formats nothing. See the
+files itself. The CLI does not format them again. The stack refuses an option
+that its version of `@skmtc/server` does not have: deploy the stack again.
+Without the setting, the stack uses all its formatters, with its own options.
+With an empty list, it formats nothing. See the
 [README of `@skmtc/format`](../../../format/README.md).
 
 ### `settings.schemaSource` (accepted, unused)

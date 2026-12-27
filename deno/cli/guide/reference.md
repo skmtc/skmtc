@@ -396,8 +396,8 @@ generator.
 }
 ```
 
-When `generate` cannot read the schema or apply an overlay, it prints
-this object and exits `1`. A bundle that does not build, and `--save`
+When `generate` cannot read the config or the schema, or apply an
+overlay, it prints this object and exits `1`. A bundle that does not build, and `--save`
 with no config to write, print on stderr only:
 
 ```jsonc

@@ -45,17 +45,28 @@ Deno.test('each language throws on text it cannot read', async () => {
   assertThrows(() => toText(formatPython, 'a.py', 'def ('))
 })
 
-// gofmt and Ruff run out of stack on these, and the instance is then dead.
-Deno.test('go and python - a file that nests too deep does not stop the files after it', async () => {
+// Each runs out of stack on these, and the instance is then dead.
+Deno.test('each language - a file that nests too deep does not stop the files after it', async () => {
+  const formatTypescript = await typescript().load()
   const formatGo = await go().load()
   const formatPython = await python().load()
   const goTerms = Array.from({ length: 50 }, (_, index) => `x == "${index}"`).join(' || ')
 
+  assertThrows(() => toText(formatTypescript, 'deep.ts', `a = ${'['.repeat(50_000)}`))
   assertThrows(() => toText(formatGo, 'deep.go', `package a\nfunc f(x string) bool { return ${goTerms} }`))
   assertThrows(() => toText(formatPython, 'deep.py', `x = ${'['.repeat(1000)}${']'.repeat(1000)}`))
 
+  assertEquals(toText(formatTypescript, 'a.ts', 'a( )'), 'a();\n')
   assertEquals(toText(formatGo, 'a.go', 'package a\nvar  x  int'), 'package a\n\nvar x int\n')
   assertEquals(toText(formatPython, 'a.py', 'x=1'), 'x = 1\n')
+})
+
+// The oxfmt of April 2026 took four times as long for each level.
+Deno.test('typescript - calls that nest take no extra time', async () => {
+  const format = await typescript({ printWidth: 320 }).load()
+  const nested = `const a = ${'f('.repeat(40)}1${')'.repeat(40)};\n`
+
+  assertEquals(toText(format, 'a.ts', nested), nested)
 })
 
 Deno.test('each language runs from a module that the host compiled', async () => {
@@ -63,7 +74,9 @@ Deno.test('each language runs from a module that the host compiled', async () =>
     const bytes = await Deno.readFile(new URL(import.meta.resolve(specifier)))
     return new WebAssembly.Module(bytes)
   }
-  const oxfmt = await compile('@wasm-fmt/oxc_fmt/wasm')
+  const oxfmt = new WebAssembly.Module(
+    await Deno.readFile(new URL('../oxfmt/skmtc_oxfmt.wasm', import.meta.url))
+  )
   const gofmt = await compile('@wasm-fmt/gofmt/wasm')
   const ruff = await compile('@wasm-fmt/ruff_fmt/wasm')
 
@@ -80,27 +93,13 @@ Deno.test('each language runs from a module that the host compiled', async () =>
 Deno.test('each language loads the version that deno.json has', async () => {
   const { imports } = JSON.parse(await Deno.readTextFile(new URL('../deno.json', import.meta.url)))
 
-  for (const [name, file] of [['oxc_fmt', 'typescript'], ['gofmt', 'go'], ['ruff_fmt', 'python']]) {
+  for (const [name, file] of [['gofmt', 'go'], ['ruff_fmt', 'python']]) {
     const source = await Deno.readTextFile(new URL(`./${file}.ts`, import.meta.url))
     assertStringIncludes(source, `'${imports[`@wasm-fmt/${name}`]}/wasm'`)
   }
 })
 
-// oxfmt takes four times as long for each level, and nothing can stop it.
-Deno.test('typescript - calls that nest too deep are refused, and brackets in text do not count', async () => {
-  const format = await typescript().load()
-  const nest = (depth: number) => `const a = ${'f('.repeat(depth)}1${')'.repeat(depth)}`
-
-  assertThrows(() => toText(format, 'a.ts', nest(11)), Error, 'more than 10 parentheses')
-  assertThrows(() => toText(format, 'a.ts', `const a = ${'['.repeat(50_000)}`), Error, '1000 brackets')
-  assertEquals(toText(format, 'a.ts', nest(10)), `${nest(10)};\n`)
-
-  const text = `// ${'('.repeat(20)}\nconst a = "${'('.repeat(20)}";\n`
-  assertEquals(toText(format, 'a.ts', text), text)
-})
-
-// The package's type declarations do not match what it takes, so each option
-// is checked by its effect.
+// Each option goes to oxfmt by its name, so it is checked by its effect.
 Deno.test('typescript - each option of settings.format has its effect', async () => {
   const format = await typescript().load()
   const toLine = (options: TypescriptOptions, content: string): string =>
@@ -129,7 +128,6 @@ Deno.test('python - each option of settings.format has its effect', async () => 
   const format = await python().load()
   const toLine = (options: PythonOptions, content: string): string =>
     format({ path: 'a.py', content, config: { formatter: 'ruff', ...options } })
-  const docstring = 'def f():\n    """A.\n\n    >>> g( 1 )\n    """\n'
 
   assertEquals(toLine({ lineLength: 10 }, 'f(aaaa, bbbb)'), 'f(\n    aaaa,\n    bbbb,\n)\n')
   assertEquals(toLine({ indentWidth: 2 }, 'if a:\n    b()'), 'if a:\n  b()\n')
@@ -137,7 +135,6 @@ Deno.test('python - each option of settings.format has its effect', async () => 
   assertEquals(toLine({ quoteStyle: 'single' }, 'a = "b"'), `a = 'b'\n`)
   assertEquals(toLine({ skipMagicTrailingComma: true }, 'f(\n    a,\n)'), 'f(a)\n')
   assertEquals(toLine({ lineEnding: 'cr-lf' }, 'a = 1'), 'a = 1\r\n')
-  assertStringIncludes(toLine({ docstringCodeFormat: true }, docstring), '>>> g(1)')
 })
 
 Deno.test('typescript - the options of a run go before those of the host', async () => {

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 
-/** oxfmt, for TypeScript and JavaScript. Each option has its name and default in `.oxfmtrc.json`. */
+/** oxfmt, for TypeScript and JavaScript. Each option has its name in `.oxfmtrc.json`. */
 export type OxfmtConfig = {
   formatter: 'oxfmt'
   /** The columns before a line wraps, up to 320. Default 100. */
@@ -38,7 +38,11 @@ export type GofmtConfig = {
   formatter: 'gofmt'
 }
 
-/** Ruff, for Python. Each option has its name and default in `ruff.toml`, in camel case. */
+/**
+ * Ruff, for Python. Each option has its name in `ruff.toml`, in camel case.
+ * `docstring-code-format` is not here: the WebAssembly build of Ruff crashes on
+ * a docstring that has a fenced code block.
+ */
 export type RuffConfig = {
   formatter: 'ruff'
   /** The columns before a line wraps, up to 320. Default 88. */
@@ -53,8 +57,6 @@ export type RuffConfig = {
   skipMagicTrailingComma?: boolean | undefined
   /** Default `lf`. */
   lineEnding?: 'lf' | 'cr-lf' | undefined
-  /** Whether the code examples in docstrings are formatted. Default `false`. */
-  docstringCodeFormat?: boolean | undefined
 }
 
 /** A formatter and its options, by the name in `formatter`. */
@@ -92,8 +94,7 @@ const ruffConfig = v.strictObject({
   indentStyle: v.optional(v.picklist(['space', 'tab'])),
   quoteStyle: v.optional(v.picklist(['double', 'single', 'preserve'])),
   skipMagicTrailingComma: v.optional(v.boolean()),
-  lineEnding: v.optional(v.picklist(['lf', 'cr-lf'])),
-  docstringCodeFormat: v.optional(v.boolean())
+  lineEnding: v.optional(v.picklist(['lf', 'cr-lf']))
 })
 
 /** The formatters of a run: each at most once. */
