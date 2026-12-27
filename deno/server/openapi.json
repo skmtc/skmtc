@@ -1066,9 +1066,6 @@
                             "cr-lf"
                           ],
                           "type": "string"
-                        },
-                        "docstringCodeFormat": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1637,9 +1634,6 @@
                             "cr-lf"
                           ],
                           "type": "string"
-                        },
-                        "docstringCodeFormat": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -2188,9 +2182,6 @@
                             "cr-lf"
                           ],
                           "type": "string"
-                        },
-                        "docstringCodeFormat": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
