@@ -20,37 +20,39 @@ export type RemoteFormatterArgs = {
  * in requests of a limited size, one at a time. When a request fails, its files
  * stay unformatted, with one warning.
  */
-export const remoteFormatter = (
-  { url, headers, fetch: send = request => fetch(request) }: RemoteFormatterArgs
-): Formatter =>
-async ({ files, config }) => {
-  const changed: FilesByPath = {}
-  const warnings: FormatWarning[] = []
+export const remoteFormatter = (args: RemoteFormatterArgs): Formatter => {
+  // Takes `args` whole: JSR gives a destructured argument the type `never` in its npm types.
+  const { url, headers, fetch: send = request => fetch(request) } = args
 
-  for (const batch of toBatches(files)) {
-    try {
-      const request = new Request(url, {
-        method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json' },
-        body: JSON.stringify({ files: batch, config })
-      })
-      const response = await send(request)
-      if (!response.ok) {
-        await response.body?.cancel()
-        throw new Error(`the format server answered ${response.status}`)
+  return async ({ files, config }) => {
+    const changed: FilesByPath = {}
+    const warnings: FormatWarning[] = []
+
+    for (const batch of toBatches(files)) {
+      try {
+        const request = new Request(url, {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ files: batch, config })
+        })
+        const response = await send(request)
+        if (!response.ok) {
+          await response.body?.cancel()
+          throw new Error(`the format server answered ${response.status}`)
+        }
+        const body: unknown = await response.json()
+        const result = v.parse(formattedFiles, body)
+        Object.assign(changed, result.files)
+        warnings.push(...result.warnings)
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        const count = Object.keys(batch).length
+        warnings.push({ message: `Could not format ${count} file(s): ${reason}` })
       }
-      const body: unknown = await response.json()
-      const result = v.parse(formattedFiles, body)
-      Object.assign(changed, result.files)
-      warnings.push(...result.warnings)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      const count = Object.keys(batch).length
-      warnings.push({ message: `Could not format ${count} file(s): ${reason}` })
     }
-  }
 
-  return { files: changed, warnings: toDistinct(warnings) }
+    return { files: changed, warnings: toDistinct(warnings) }
+  }
 }
 
 const toBatches = (files: FilesByPath): FilesByPath[] => {

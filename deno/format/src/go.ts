@@ -7,18 +7,23 @@ export type GoArgs = {
 }
 
 /** Formats Go with gofmt, which has no options. */
-export const go = ({ wasm }: GoArgs = {}): LanguageFormatter => ({
-  name: 'gofmt',
-  extensions: ['.go'],
-  load: async () => {
-    const { createFormatter } = await import('@wasm-fmt/gofmt/factory')
-    // The version is the one in deno.json, as in `typescript.ts`.
-    const module = wasm ??
-      await compileFile(() => import.meta.resolve('npm:@wasm-fmt/gofmt@0.8.0/wasm'))
+export const go = (args: GoArgs = {}): LanguageFormatter => {
+  // Takes `args` whole: JSR gives a destructured argument the type `never` in its npm types.
+  const { wasm } = args
 
-    return toRenewed(() => {
-      const { format } = createFormatter(module)
-      return { formatText: ({ path, content }) => format(content, path) }
-    })
+  return {
+    name: 'gofmt',
+    extensions: ['.go'],
+    load: async () => {
+      const { createFormatter } = await import('@wasm-fmt/gofmt/factory')
+      // The version is the one in deno.json, as in `typescript.ts`.
+      const module = wasm ??
+        await compileFile(() => import.meta.resolve('npm:@wasm-fmt/gofmt@0.8.0/wasm'))
+
+      return toRenewed(() => {
+        const { format } = createFormatter(module)
+        return { formatText: ({ path, content }) => format(content, path) }
+      })
+    }
   }
-})
+}
