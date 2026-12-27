@@ -8,7 +8,7 @@ export type GoArgs = {
 
 /** Formats Go with gofmt, which has no options. */
 export const go = (args: GoArgs = {}): LanguageFormatter => {
-  // Takes `args` whole: JSR gives a destructured argument the type `never` in its npm types.
+  // Not destructured above: with a default value too, JSR's npm types make it `never`.
   const { wasm } = args
 
   return {

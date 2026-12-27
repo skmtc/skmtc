@@ -12,7 +12,7 @@ export type TypescriptArgs = TypescriptOptions & {
 
 /** Formats TypeScript and JavaScript with oxfmt. */
 export const typescript = (args: TypescriptArgs = {}): LanguageFormatter => {
-  // Takes `args` whole: JSR gives a destructured argument the type `never` in its npm types.
+  // Not destructured above: with a default value too, JSR's npm types make it `never`.
   const { wasm, ...defaults } = args
 
   return {

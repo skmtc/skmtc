@@ -11,7 +11,7 @@ export type PythonArgs = PythonOptions & {
 
 /** Formats Python with Ruff. */
 export const python = (args: PythonArgs = {}): LanguageFormatter => {
-  // Takes `args` whole: JSR gives a destructured argument the type `never` in its npm types.
+  // Not destructured above: with a default value too, JSR's npm types make it `never`.
   const { wasm, ...defaults } = args
 
   return {
