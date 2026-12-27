@@ -1,7 +1,7 @@
 {
   "@skmtc/core": {
     "minor": "0.81",
-    "deno": "2.9.9",
+    "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
       "AddRenderDependencyArgs": "4c0dff662e9bdd8d",
@@ -18,7 +18,7 @@
       "Built": "32907fde32396f0c",
       "CanBeNothing": "90b88e308c9ecf30",
       "ClaimInlineNameArgs": "f339f8d2d141377f",
-      "ClientSettings": "efaac1b688b9855b",
+      "ClientSettings": "62de1627f4042d1f",
       "CodeFileBase": "5954bc6fbae164b1",
       "ComponentsEntry": "022dfb3462dc1cc1",
       "ComponentsFields": "440227ef7a11d900",
@@ -649,7 +649,7 @@
   },
   "@skmtc/lang-typescript": {
     "minor": "0.20",
-    "deno": "2.9.9",
+    "deno": "2.9.10",
     "exports": {
       "BookendsType": "0f89585728b82193",
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",

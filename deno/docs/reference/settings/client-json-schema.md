@@ -625,6 +625,30 @@ generate). Changing it mid-project renames every generated file on the
 next run — the stale-artifact prune removes the old names and imports
 regenerate, but expect a large diff.
 
+### `settings.format` (optional)
+
+Set it to `true`, and `skmtc generate` formats the files before it writes
+them. The default is `false`.
+
+| Files | Formatter | Line width |
+|---|---|---|
+| TypeScript, JavaScript | oxfmt | 100 |
+| Go | gofmt | none |
+| Python | Ruff | 88 |
+
+A file of another language stays as the generator wrote it. So does a file
+that the formatter cannot read: the CLI prints a warning on stderr, and the
+run does not fail.
+
+The manifest and the sidecars describe the formatted files. The CLI does not
+read the formatter config of your project, such as `.prettierrc`. If your
+project has its own style, leave `format` out and run your formatter after
+`skmtc generate`.
+
+On a server, the `formatter` of `createServer` formats the files. A request with
+`format: false` gets unformatted files. See the
+[README of `@skmtc/format`](../../../format/README.md).
+
 ### `settings.schemaSource` (accepted, unused)
 
 Accepted by the validator (`core/types/Settings.ts`'s

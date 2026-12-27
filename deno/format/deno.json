@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/format",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "exports": {
     "./compiled/go": "./src/compiled/go.ts",
@@ -26,7 +26,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.81.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.81.1",
     "@wasm-fmt/gofmt": "npm:@wasm-fmt/gofmt@0.8.0",
     "@wasm-fmt/oxc_fmt": "npm:@wasm-fmt/oxc_fmt@0.2.10",
     "@wasm-fmt/ruff_fmt": "npm:@wasm-fmt/ruff_fmt@0.17.7",

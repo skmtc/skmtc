@@ -1,0 +1,105 @@
+# @skmtc/format
+
+Formats the code that Skmtc generates, and keeps attribution correct: each
+span of a sidecar covers the same code after the format as before it.
+
+The formatters are the usual ones of each language, as WebAssembly. They run
+in Deno and in a Cloudflare Worker.
+
+| Language | Formatter | Default line width |
+|---|---|---|
+| TypeScript, JavaScript | [oxfmt](https://oxc.rs/docs/guide/usage/formatter) | 100 |
+| Go | gofmt | none |
+| Python | [Ruff](https://docs.astral.sh/ruff/formatter/) | 88 |
+
+A file of another language stays as the generator wrote it.
+
+## With the CLI
+
+Set `settings.format` to `true` in `skmtc.config.json`. `skmtc generate`
+then writes formatted files.
+
+## With `@skmtc/server`
+
+Give `createServer` a formatter. `POST /artifacts` then returns formatted
+files. A request with `clientSettings.format: false` gets them unformatted.
+
+```ts fragment
+import { createServer } from '@skmtc/server'
+import { localFormatter } from '@skmtc/format/localFormatter'
+import { go } from '@skmtc/format/go'
+import { typescript } from '@skmtc/format/typescript'
+
+const app = createServer({
+  toGeneratorConfigMap,
+  formatter: localFormatter([typescript({ singleQuote: true }), go()])
+})
+```
+
+A language loads when a run first has a file of it. List only the languages
+of your generators.
+
+### In a bundle or a Cloudflare Worker
+
+A bundler such as `deno bundle` cannot read the WebAssembly import of the
+formatters. Import the
+language from `compiled/`, and give it the compiled module:
+
+```ts fragment
+import oxfmt from '@wasm-fmt/oxc_fmt/wasm'
+import { localFormatter } from '@skmtc/format/localFormatter'
+import { typescript } from '@skmtc/format/compiled/typescript'
+
+const formatter = localFormatter([typescript({ wasm: oxfmt })])
+```
+
+The modules are `@wasm-fmt/oxc_fmt/wasm`, `@wasm-fmt/gofmt/wasm` and
+`@wasm-fmt/ruff_fmt/wasm`. Use the versions in the `deno.json` of this
+package.
+
+### On another server
+
+To keep the memory of the formatters off the server that generates, run them
+on a second one:
+
+```ts fragment
+// The server that formats.
+import { toFormatHandler } from '@skmtc/format/toFormatHandler'
+
+Deno.serve(toFormatHandler(localFormatter([typescript(), go()])))
+```
+
+```ts fragment
+// The server that generates.
+import { remoteFormatter } from '@skmtc/format/remoteFormatter'
+
+const app = createServer({
+  toGeneratorConfigMap,
+  formatter: remoteFormatter({ url: 'https://format.example.com' })
+})
+```
+
+`remoteFormatter` sends only the files, in batches. The server that generates
+moves the attribution itself. The handler has no authentication: put your own
+in front of it, and send its header with the `headers` argument. To call a
+Cloudflare service binding, give its `fetch` in the `fetch` argument.
+
+## In your own host
+
+`formatRun` formats the result of a run. It updates the files, their `lines`
+and `characters` in the manifest, and the sidecars together.
+
+```ts fragment
+import { formatRun } from '@skmtc/format/formatRun'
+
+const { artifacts, manifest, sidecars, warnings } = await formatRun({
+  formatter,
+  run: { artifacts, manifest, sidecars }
+})
+```
+
+## When a file cannot be formatted
+
+The run does not fail. The file stays as the generator wrote it, and the
+result has a warning. The CLI prints the warnings on stderr, and
+`POST /artifacts` returns them in `formatWarnings`.

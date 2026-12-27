@@ -233,7 +233,8 @@ export const reportConfigDeprecations = ({
 
 const toFormatterWarning = (projectName: string): string =>
   `Warning: ${projectName} sets settings.formatter, which skmtc no longer runs. ` +
-  `Run your formatter after skmtc generate, and remove settings.formatter from ` +
+  `Set settings.format to true, which formats TypeScript, Go and Python files. ` +
+  `Or run your formatter after skmtc generate. Then remove settings.formatter from ` +
   `.skmtc/${projectName}/.settings/${CONFIG_FILE_NAME}.`
 
 const toBothParseKeysWarning = (projectName: string, conflicts: string[]): string =>

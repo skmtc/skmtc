@@ -80,6 +80,11 @@ of `settings.parse`) still work and are deprecated: run
     // file as engine-owned. Usually leave it alone.
     "generatedSuffix": ".generated",
 
+    // Optional. `true` formats the TypeScript (oxfmt), Go (gofmt) and
+    // Python (Ruff) files before `generate` writes them. Defaults to
+    // false. It does not read your project's own formatter config.
+    "format": true,
+
     // Optional. Multi-package output — route generated files into
     // separate packages of a monorepo. Each entry is
     // `{ rootPath, moduleName? }` with a FORWARD `rootPath` (relative

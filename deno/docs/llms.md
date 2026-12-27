@@ -93,7 +93,7 @@ The facts below pin the highest-drift corollaries of the model. These are the as
 
 1. **No plugin registry, no dependency graph, no topological sort — generation is writing definition objects into file objects, and every producer creates its own dependencies.** A file is `{ imports, definitions }` (plus `reExports`), with `definitions` keyed by identifier, so the file map doubles as a cache: `insertOperation` / `insertModel` / `insertNormalizedModel` are create-or-reuse — a dependency already registered at `(name, exportPath)` is returned, not re-created; a miss constructs it on the spot, recursively. Cross-generator coordination is that `Map<(name, exportPath), Definition>` cache. Generator order does not affect output; never propose ordering, priorities, or a pre-generation pass.
 
-2. **Render does not run Prettier or Biome.** No formatter runs inside `@skmtc/core`. Output is whatever generators produced. Consumers format their own output as a post-generation step.
+2. **Render does not run Prettier or Biome.** No formatter runs inside `@skmtc/core`. Output is whatever generators produced. The format is a step after the run. With `settings.format`, the CLI formats TypeScript, Go and Python files. For other languages, consumers run their own formatter.
 
 3. **Generator source code is the customization surface.** Stock generators have hardcoded export paths and peer imports (`gen-shadcn-form/src/ShadcnForm.ts:1` hardcodes `import { TanstackQuery } from '@skmtc/gen-tanstack-query-supabase-zod'`). To customize beyond enrichments: `skmtc clone` and edit.
 
@@ -115,7 +115,7 @@ These overrides exist because well-intentioned TS conventions frequently break S
 |---|---|---|
 | Add a config flag to make X customizable | `skmtc clone` the generator and edit | Customization is via source code, not configuration |
 | Add a plugin API for extensibility | Generators coordinate via memoization; there is no plugin registry | Cross-generator coordination is a `Map` cache keyed by `(name, exportPath)` |
-| Run Prettier or Biome in the pipeline | Don't — produce valid output and stop | Format is the consumer's concern; pipeline renders unformatted output by design |
+| Run Prettier or Biome in the pipeline | Don't — produce valid output and stop | The pipeline renders unformatted output by design; the host formats after the run (`settings.format`), or the consumer does |
 | Provide a runtime client library | Output is committed source code | Zero Skmtc runtime in consumer bundles; generated files are reviewed via git |
 | Fail closed on bad schema input | Fail open, log `ParseIssue`s, prune dependents via `removeErroredItems` | One bad schema mustn't kill the run; manifest is the canonical record |
 | Templates as `.hbs` / `.mustache` files | Templates as template literals inside TypeScript classes | Type safety on interpolated values; full IDE refactoring |

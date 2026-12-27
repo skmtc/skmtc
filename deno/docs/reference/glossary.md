@@ -46,7 +46,7 @@ Skmtc-native definition below; the analogues lose detail.
 | `manifest.json` | A build-output manifest like `stats.json` | Read it for diagnostics before guessing |
 | Parse phase | A schema → AST step | Lenient input, strict diagnostics |
 | Generate phase | The reconcile / render pass | Produces the in-memory `File` map; where every `transform` runs |
-| Render phase | Writing the AST out to source files | No formatter runs — consumers format their own output |
+| Render phase | Writing the AST out to source files | No formatter runs — the host formats after the run (`settings.format`), or the consumer does |
 | `ParseIssue` | A non-fatal compile warning | Prunes downstream dependents without aborting the run |
 | `StackTrail` | A breadcrumb trail | Every issue's location is a trail's `toString` |
 

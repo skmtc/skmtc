@@ -115,7 +115,7 @@ Deno.test('reportConfigDeprecations - a config that sets formatter is told, once
 
     const formatter = stderr.filter(line => line.includes('settings.formatter'))
     assertEquals(formatter.length, 1)
-    assertStringIncludes(formatter[0], 'Run your formatter after skmtc generate')
+    assertStringIncludes(formatter[0], 'Set settings.format to true')
     assertEquals(stdout, [])
   })
 })

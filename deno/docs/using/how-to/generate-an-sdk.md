@@ -120,11 +120,14 @@ The engine puts it in the name of each generated file:
 the name of its type or of its module. For those languages, set it
 to `""`. The page of each language says if this is necessary.
 
-The generators do not wrap long lines. To format the files, run the
-formatter of your language after `skmtc generate`. Each run writes a
-generated file again when it differs from the render. Thus the next run
-replaces a formatted file with an unformatted file. Run the formatter
-after each `skmtc generate`.
+The generators do not wrap long lines. For TypeScript, Go and Python, set
+[`settings.format`](../../reference/settings/client-json-schema.md#settingsformat-optional)
+to `true`, and `skmtc generate` writes formatted files.
+
+For the other languages, run the formatter of your language after
+`skmtc generate`. Each run writes a generated file again when it differs
+from the render. Thus the next run replaces a formatted file with an
+unformatted file. Run the formatter after each `skmtc generate`.
 
 ## Generate the SDK
 

@@ -426,12 +426,15 @@ const renderFile = (
 
 A `grep` for `prettier.format` across `@skmtc/core` returns zero hits. No
 formatter — Prettier, Biome, `deno fmt`, or otherwise — runs inside the
-pipeline. **Generated output is unformatted.** Consumers run their own formatter
-as a separate step (typically a pre-commit hook or build script).
+pipeline. **The output of Render is unformatted.**
 
-This is a deliberate architectural choice, not an omission: formatting is the
-consumer's concern. Generators make syntactically valid code and trust
-the consumer's toolchain to handle aesthetics.
+This is a deliberate architectural choice, not an omission: generators make
+syntactically valid code, and the format is a separate step after the run. The
+host can do that step with [`@skmtc/format`](../../format/README.md), which the
+CLI runs when
+[`settings.format`](../reference/settings/client-json-schema.md#settingsformat-optional)
+is `true`. Or the consumer runs their own formatter (typically a pre-commit hook
+or build script).
 
 ### Output structure
 
