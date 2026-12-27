@@ -14,14 +14,15 @@
  * that is not below the lint root, as in an editor whose working folder is
  * elsewhere, is judged by its absolute path.
  *
- * Both separators are split on:`deno lint` hands rules a backslash path on Windows, and
- * splitting on `/` alone there would match no directory segment at all —
- * every excluded tree would come INTO scope, which is the wrong failure
- * direction for a one-directional precision policy. The
- * approximation is deliberately loose in one direction only: it may skip
- * a file the harness would have read (a generator that happens to live
- * under a directory named `tests`), never the reverse. Consumers narrow
- * further with `lint.exclude` in `deno.json`.
+ * Both separators are split on: `deno lint` hands rules a backslash path on
+ * Windows, and splitting on `/` alone there would match no directory segment
+ * at all — every excluded tree would come INTO scope, which is the wrong
+ * failure direction for a one-directional precision policy. The
+ * approximation is deliberately loose in one direction: it may skip a file
+ * the harness would have read (a generator that happens to live under a
+ * directory named `tests`). The reverse happens only when `deno lint` is
+ * started inside an excluded directory, which then is the lint root.
+ * Consumers narrow further with `lint.exclude` in `deno.json`.
  */
 
 const EXCLUDED_SEGMENTS = new Set([
