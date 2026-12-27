@@ -31,10 +31,11 @@ const MAX_IDLE_MEMORY = 16 * 1024 * 1024
  * Formats with one instance of a formatter until a file fails, then with a new
  * one. A file that nests too deep runs an instance out of stack, and that
  * instance refuses every file after it. An instance that a large file made too
- * large is left too, which gives its memory back.
+ * large is left too, which gives its memory back. The first one starts here, so
+ * that a formatter that does not start fails once, not once for each file.
  */
 export const toRenewed = (toInstance: () => FormatterInstance): FormatText => {
-  const state: { instance?: FormatterInstance } = {}
+  const state: { instance?: FormatterInstance } = { instance: toInstance() }
 
   return args => {
     const instance = state.instance ?? toInstance()
