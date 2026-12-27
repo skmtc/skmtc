@@ -309,7 +309,8 @@ export const clientSettings: v.GenericSchema<ClientSettings> = v.object({
   system: v.optional(parseSettings),
   generate: v.optional(generateSettings),
   inputDirs: v.optional(v.array(v.string())),
-  generatedSuffix: v.optional(v.string())
+  generatedSuffix: v.optional(v.string()),
+  format: v.optional(v.boolean())
 })
 
 /**
@@ -696,6 +697,13 @@ export type ClientSettings = {
    * every generate.
    */
   generatedSuffix?: string
+  /**
+   * Whether the host formats the generated files, each with the formatter of
+   * its language, after the run. The engine itself never formats. The CLI
+   * formats only with `true`. A server with a formatter formats unless this is
+   * `false`.
+   */
+  format?: boolean
 }
 
 /**

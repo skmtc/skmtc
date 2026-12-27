@@ -1,0 +1,88 @@
+import type { AnchorRow, Sidecar } from '@skmtc/core/Anchors/sidecar'
+import type { ManifestContent } from '@skmtc/core/Manifest'
+import { toFormattedSpan, toOffsetMap } from '@/src/offsetMap.ts'
+import type { FilesByPath, FormattedFiles, FormatWarning, Formatter } from '@/src/types.ts'
+
+/** The parts of a run's result that hold, or describe, the text of its files. */
+export type RunFiles = {
+  artifacts: FilesByPath
+  manifest: ManifestContent
+  /** By artifact path, as the artifacts are. */
+  sidecars?: Record<string, Sidecar> | undefined
+}
+
+export type FormatRunArgs = {
+  formatter: Formatter
+  run: RunFiles
+}
+
+export type FormattedRun = RunFiles & { warnings: FormatWarning[] }
+
+/**
+ * Formats the files of a run, and moves its attribution with them: the spans of
+ * each sidecar and the sizes in the manifest describe the formatted text. The
+ * three change together or not at all.
+ *
+ * It does not reject. What cannot be formatted stays as the run wrote it, with
+ * a warning.
+ */
+export const formatRun = async ({ formatter, run }: FormatRunArgs): Promise<FormattedRun> => {
+  const { files, warnings } = await formatter(run.artifacts).catch(toFailure)
+
+  const artifacts = { ...run.artifacts }
+  const manifestFiles = { ...run.manifest.files }
+  const sidecars = run.sidecars && { ...run.sidecars }
+
+  for (const [path, formatted] of Object.entries(files)) {
+    const raw = run.artifacts[path]
+    // A remote formatter could name a file that it was not sent.
+    if (raw === undefined) continue
+
+    artifacts[path] = formatted
+
+    const entry = manifestFiles[path]
+    if (entry) {
+      manifestFiles[path] = {
+        ...entry,
+        lines: formatted.split('\n').length,
+        characters: formatted.length
+      }
+    }
+
+    const sidecar = sidecars?.[path]
+    if (sidecars && sidecar) sidecars[path] = moveSidecar({ sidecar, raw, formatted })
+  }
+
+  return { artifacts, manifest: { ...run.manifest, files: manifestFiles }, sidecars, warnings }
+}
+
+const toFailure = (error: unknown): FormattedFiles => ({
+  files: {},
+  warnings: [{
+    message: `Could not format: ${error instanceof Error ? error.message : String(error)}`
+  }]
+})
+
+type MoveSidecarArgs = { sidecar: Sidecar; raw: string; formatted: string }
+
+/** The sidecar with the spans of the formatted text. A row whose text is gone goes too. */
+const moveSidecar = ({ sidecar, raw, formatted }: MoveSidecarArgs): Sidecar => {
+  if (sidecar.A.length === 0) return sidecar
+
+  const offsetMap = toOffsetMap(raw, formatted)
+  const A: AnchorRow[] = []
+  // Parallel to `A`: a row that goes takes its producer with it.
+  const An: number[] = []
+
+  sidecar.A.forEach((row, index) => {
+    const [landmark, path, generator, schema, variant, from, to] = row
+    const span = toFormattedSpan(offsetMap, { from, to })
+    if (!span) return
+
+    A.push([landmark, path, generator, schema, variant, span.from, span.to])
+    const producer = sidecar.An?.[index]
+    if (producer !== undefined) An.push(producer)
+  })
+
+  return { ...sidecar, A, ...(sidecar.An ? { An } : {}) }
+}

@@ -26,6 +26,7 @@
     "./cli",
     "./convert",
     "./core",
+    "./format",
     "./lang-csharp",
     "./lang-erlang",
     "./lang-go",

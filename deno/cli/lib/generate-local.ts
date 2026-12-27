@@ -12,6 +12,7 @@ import type { EnrichmentWarning } from '@skmtc/core/EnrichmentWarning'
 import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { toAttributionPayload } from '@/lib/to-attribution-payload.ts'
 import { writeLogLines } from '@/lib/write-log-lines.ts'
+import { formatGenerated } from '@/lib/format-generated.ts'
 
 type GenerateLocalArgs = {
   /** URL of the bundle the caller just built. Unused with `stackUrl`. */
@@ -116,15 +117,20 @@ export const generateLocal = async ({
       flagOverride: anchorsFlag
     })
 
-    const { artifacts, manifest, logs, sidecars, generationMap } =
-      await GenerateArtifacts.generateWithWorker({
-        bundlePath,
-        schemaContents,
-        fileType,
-        clientSettings,
-        attribution,
-        stackUrl
-      })
+    const { logs, generationMap, ...generated } = await GenerateArtifacts.generateWithWorker({
+      bundlePath,
+      schemaContents,
+      fileType,
+      clientSettings,
+      attribution,
+      stackUrl
+    })
+
+    // Before the write and the sidecar upgrade, so that the files, the manifest
+    // and the sidecars all have the formatted text.
+    const { artifacts, manifest, sidecars } = clientSettings?.format
+      ? await formatGenerated(generated)
+      : generated
 
     const { escaped } = writeGeneratedFiles({
       manifestPath,

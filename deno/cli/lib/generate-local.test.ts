@@ -91,3 +91,64 @@ Deno.test('generateLocal - sidecars in the response are written only when anchor
     await Deno.remove(onPath, { recursive: true })
   }
 })
+
+const unformatted = `export type A = {id: string}`
+const formatted = `export type A = { id: string };\n`
+const artifactPath = 'format-test/a.generated.ts'
+
+/** The root that the CLI writes below, and what the run wrote for the one file. */
+const generateFile = async (format: boolean | undefined) => {
+  const root = await Deno.realPath(await Deno.makeTempDir())
+  const projectPath = join(root, '.skmtc', 'demo')
+  Deno.mkdirSync(projectPath, { recursive: true })
+  const previousCwd = Deno.cwd()
+  Deno.chdir(root)
+
+  const response: GenerateResponse = {
+    artifacts: { [artifactPath]: unformatted },
+    manifest: {
+      ...manifest,
+      files: {
+        [artifactPath]: {
+          destinationPath: `@/a.generated.ts`,
+          lines: 1,
+          characters: unformatted.length
+        }
+      }
+    }
+  }
+  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () => Promise.resolve(response))
+  const manifestPath = join(projectPath, '.settings', 'manifest.json')
+
+  try {
+    await generateLocal({
+      bundlePath: 'bundle.js',
+      schemaContents: '{}',
+      fileType: 'json',
+      clientSettings: { basePath: 'format-test', format },
+      manifestPath,
+      projectPath,
+      schemaSource: undefined
+    })
+    return {
+      content: Deno.readTextFileSync(join(root, artifactPath)),
+      characters: JSON.parse(Deno.readTextFileSync(manifestPath)).files[artifactPath].characters
+    }
+  } finally {
+    workerStub.restore()
+    Deno.chdir(previousCwd)
+    Deno.removeSync(root, { recursive: true })
+  }
+}
+
+Deno.test('generateLocal - settings.format writes formatted files, and the manifest has their size', async () => {
+  const result = await generateFile(true)
+
+  assertEquals(result, { content: formatted, characters: formatted.length })
+})
+
+Deno.test('generateLocal - without settings.format the files are as the generators wrote them', async () => {
+  const result = await generateFile(undefined)
+
+  assertEquals(result, { content: unformatted, characters: unformatted.length })
+})
