@@ -1,10 +1,11 @@
 /**
- * The Cloudflare Access service token for the local hub. The `local`
- * environment (`lib/hub-env.ts`) is the `skmtc.co.uk` tunnel, which Access
- * closes to every request with no session. A request that carries the
- * service token's two headers passes Access with no browser.
+ * The Cloudflare Access service token for the `local` and `staging` hubs
+ * (`lib/hub-env.ts`). Access closes both to every request with no session. A
+ * request that carries the service token's two headers passes Access with no
+ * browser. Each hub has its own token, so the variables hold the one of the
+ * hub in use.
  *
- * The headers go only to the hosts that Access covers for the tunnel, never
+ * The headers go only to the hosts that Access covers for the hubs, never
  * to another host, also not across a redirect.
  */
 
@@ -15,8 +16,8 @@ export type AccessCredentials = {
   clientSecret: string
 }
 
-/** The domains of the tunnel's Access application, with their subdomains. */
-const ACCESS_DOMAINS = ['skmtc.co.uk', 'skmtc.xyz'] as const
+/** The domains of the local tunnel and of staging that Access covers, with their subdomains. */
+const ACCESS_DOMAINS = ['skmtc.co.uk', 'skmtc.xyz', 'skmtc.net'] as const
 
 const MAX_REDIRECTS = 20
 
@@ -28,7 +29,7 @@ const BODY_HEADERS = [
   'content-type',
 ] as const
 
-/** Whether `url` is an https host that the tunnel's Access application covers. */
+/** Whether `url` is an https host that Access covers. */
 export const isAccessProtected = (url: URL): boolean =>
   url.protocol === 'https:' &&
   url.port === '' &&
