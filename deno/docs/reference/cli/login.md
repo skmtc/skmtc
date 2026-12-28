@@ -53,9 +53,10 @@ Cloudflare Access closes `local` and `staging` to a request with no browser
 session. To reach one from the CLI, set `CF_ACCESS_CLIENT_ID` and
 `CF_ACCESS_CLIENT_SECRET` to an Access service token that the Access
 application of that hub allows. Every command then sends the two values as the
-`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers, but only to
-`https` hosts of `skmtc.co.uk`, `skmtc.xyz` and `skmtc.net`, their subdomains
+`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. Only `https` hosts
+of `skmtc.co.uk`, `skmtc.xyz` and `skmtc.net` get them, their subdomains
 included.
+
 A redirect to another host gets the request without them. A redirect to
 another origin also gets the request without `Authorization`, so the hub
 token stays with the hub. Set both variables or neither: one alone stops the
