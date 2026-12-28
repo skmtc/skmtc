@@ -49,12 +49,14 @@ The hub environment to sign in to: `production` (the default),
 The CLI stores the environment with the token, and later hub commands use
 it whenever the token comes from the stored file.
 
-Cloudflare Access closes the tunnel to a request with no browser session.
-To reach it from the CLI, set `CF_ACCESS_CLIENT_ID` and
-`CF_ACCESS_CLIENT_SECRET` to an Access service token that the tunnel's
-Access application allows. Every command then sends the two values as the
-`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers, but only to
-`https` hosts of `skmtc.co.uk` and `skmtc.xyz`, their subdomains included.
+Cloudflare Access closes `local` and `staging` to a request with no browser
+session. To reach one from the CLI, set `CF_ACCESS_CLIENT_ID` and
+`CF_ACCESS_CLIENT_SECRET` to an Access service token that the Access
+application of that hub allows. Every command then sends the two values as the
+`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. Only `https` hosts
+of `skmtc.co.uk`, `skmtc.xyz` and `skmtc.net` get them, their subdomains
+included.
+
 A redirect to another host gets the request without them. A redirect to
 another origin also gets the request without `Authorization`, so the hub
 token stays with the hub. Set both variables or neither: one alone stops the

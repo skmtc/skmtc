@@ -35,8 +35,8 @@ const envSchema = v.object({
   ),
   SKMTC_HUB_TOKEN: v.optional(v.string()),
   /**
-   * A Cloudflare Access service token for the local hub's tunnel hosts
-   * (`lib/access-token.ts`). Set both or neither.
+   * A Cloudflare Access service token for the hosts of the local or staging
+   * hub (`lib/access-token.ts`). Set both or neither.
    */
   CF_ACCESS_CLIENT_ID: v.optional(v.string()),
   CF_ACCESS_CLIENT_SECRET: v.optional(v.string()),

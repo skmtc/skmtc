@@ -33,12 +33,14 @@ const fakeFetch = (answers: Record<string, () => Response> = {}) => {
   return { sent, fetchFn }
 }
 
-Deno.test('sends the headers to the tunnel hosts and their subdomains, over https only', () => {
+Deno.test('sends the headers to the hosts of the tunnel and of staging, with their subdomains, over https only', () => {
   const covered = [
     'https://skmtc.co.uk/v1/x',
     'https://api.skmtc.co.uk/v1/x',
     'https://acme.skmtc.xyz/srv',
     'https://skmtc.xyz/',
+    'https://skmtc.net/',
+    'https://api.skmtc.net/v1/x',
   ]
   const notCovered = [
     'http://skmtc.co.uk/',
@@ -46,6 +48,7 @@ Deno.test('sends the headers to the tunnel hosts and their subdomains, over http
     'https://evilskmtc.co.uk/',
     'https://skmtc.co.uk.example.com/',
     'https://skmtc.dev/',
+    'https://evilskmtc.net/',
     'https://user:pw@skmtc.co.uk/',
   ]
   assertEquals(

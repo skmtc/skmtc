@@ -81,7 +81,8 @@ const IDENTITY_TIMEOUT_MS = 20_000
 
 // `origin` is the site that serves sign-in. Identity asks for it on a request
 // that carries a cookie: Cloudflare Access adds its `CF_Authorization` cookie
-// to each request it lets through to the local hub (`lib/access-token.ts`).
+// to each request it lets through to the local or staging hub
+// (`lib/access-token.ts`).
 const postForm = (url: string, fields: Record<string, string>): Promise<Response> =>
   fetch(url, {
     method: 'POST',

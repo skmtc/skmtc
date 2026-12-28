@@ -84,10 +84,11 @@ API and site hosts; the client id, resource and scopes are constants in
 `lib/device-login.ts`, registered in skmtc-hub's identity Worker. A stored
 token is never sent to another environment.
 
-The `local` hub sits behind Cloudflare Access. With `CF_ACCESS_CLIENT_ID` and
+The `local` and `staging` hubs sit behind Cloudflare Access, each with a service
+token of its own. With `CF_ACCESS_CLIENT_ID` and
 `CF_ACCESS_CLIENT_SECRET` set, `mod.ts` wraps the global `fetch` once
-(`lib/access-token.ts`): each request to an `https` host of `skmtc.co.uk` or
-`skmtc.xyz` gets the two `CF-Access-Client-*` headers, and that wrapper follows
+(`lib/access-token.ts`): each request to an `https` host of `skmtc.co.uk`,
+`skmtc.xyz` or `skmtc.net` gets the two `CF-Access-Client-*` headers, and that wrapper follows
 the redirects itself so another host never gets them. Access adds its
 `CF_Authorization` cookie to the requests it lets through, and identity then
 asks for an `Origin`, so `lib/device-login.ts` sends one on its requests.
