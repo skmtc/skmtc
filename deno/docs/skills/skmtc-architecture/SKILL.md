@@ -355,8 +355,9 @@ What an infra builder must internalize:
   and `region` come from Deno Deploy env vars on the hosted path.
   Wire these straight into an observability backend.
 - **Exit / status derives from `parseIssues`, not from throws.** The
-  CLI returns exit 1 iff any `parseIssue.level === 'error'`. The
-  engine *fails open* — a bad schema does not throw, it logs. Your
+  CLI returns exit 1 for any parse issue with `level: 'error'` and no
+  `leftOut: true` (an error in an operation that no generator in the
+  stack takes), and for a failed `--typecheck`. The engine *fails open* — a bad schema does not throw, it logs. Your
   HTTP host must compute status from `manifest.parseIssues`, not from
   a `try/catch` around `toArtifacts`.
 - **`results` outcomes:** `success` means "the transform ran without

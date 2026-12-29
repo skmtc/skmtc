@@ -61,9 +61,11 @@ documented no-ops), `2` required input missing or invalid (recipe
 error on stderr) or the named project did not load (one line,
 `Project "<name>" did not load: <reason>`, no recipe: repair that
 folder in `.skmtc/`), `1` anything else (registry unreachable, schema
-parse failure, fatal parseIssue, typecheck failure). For `generate
---json`, an empty `errors` array is the success condition — not the
-exit code alone.
+parse failure, fatal parseIssue, typecheck failure). For `generate`, a
+parseIssue is fatal when it has the level `error` and no `leftOut: true`:
+an error in an operation that no generator in the stack takes is not
+fatal. An empty `errors` array alone does not show success, because
+`errors` names only the subjects that a generator failed on.
 
 `lint` is the exception: it has the exit codes of `spectral lint`. `1`
 means that the documents have problems, and `2` means that the lint

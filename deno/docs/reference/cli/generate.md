@@ -38,9 +38,10 @@ project's config file. Later runs then need no schema argument.
 
 - The command stores the value as you typed it: a URL, or a path from
   the folder that holds `.skmtc/`.
-- The command stores the source after a run with no error. A run with
+- The command stores the source after a run that did not fail. A run with
   an `error` level issue stores nothing, and the source that was there
-  stays. `generate` takes any text a URL returns as the schema. Thus
+  stays. An issue with `leftOut: true` does not count (see
+  [Exit codes](#exit-codes)). `generate` takes any text a URL returns as the schema. Thus
   the command stores a source only after it gave a result.
 - No other key of the config changes. The file keeps its indent and
   its trailing newline, and a `source` that was there keeps its place.
@@ -450,7 +451,7 @@ A generator that prints its own lines must use `console.error`.
     "source": "./schema.json",
     "configPath": ".../.skmtc/my-api/.settings/skmtc.config.json",
     "changed": true,                       // false when it was already stored
-    "stored": true                         // false when the run had an error
+    "stored": true                         // false when the run failed
   }
 }
 ```
@@ -493,7 +494,8 @@ prints this object, prints the reason on stderr too, and exits 1:
   error, look up the item with the `toExportPath` of the generator.
 - **`parseIssues`**: forwarded verbatim from
   `manifest.parseIssues`. Each issue has `protocol`, `level`,
-  `type`, `location`, `message`, optional `cause`.
+  `type`, `location`, `message`, optional `cause`. An `error` issue in
+  an operation that no generator takes also has `leftOut: true`.
 - **`typecheck`**: present only with `--typecheck`. See subsection.
 
 ### `--typecheck` output shape
@@ -590,11 +592,41 @@ No schema argument needed.
 | Code | Meaning |
 |---|---|
 | `0` | Success — no fatal parse issues, typecheck (if requested) passed |
-| `1` | Fatal parseIssue at level `error`, OR `--typecheck` returned `type: "failed"`, OR worker error, OR the bundle build failed, OR the module graph holds more than one copy of `@skmtc/core` or a `@skmtc/lang-*` package, OR the schema could not be read (for a URL: a status that is not 2xx, or a body that is not a schema) |
+| `1` | parseIssue at level `error` without `leftOut: true`, OR `--typecheck` returned `type: "failed"`, OR worker error, OR the bundle build failed, OR the module graph holds more than one copy of `@skmtc/core` or a `@skmtc/lang-*` package, OR the schema could not be read (for a URL: a status that is not 2xx, or a body that is not a schema) |
 | `2` | Required argument missing (recipe error on stderr), OR `--watch` passed with `--json`, `--save` or `--typecheck` |
 
 With `--watch`, the command exits 0 on `Ctrl+C`. A run that fails does
 not end it.
+
+### An invalid part of the document
+
+An invalid operation makes the run fail only when the project generates
+from it:
+
+| What is wrong | Exit code |
+|---|---|
+| An operation or a webhook that no generator in the stack takes is invalid | `0`. The issue stays in `parseIssues` with `leftOut: true`, and in the text output |
+| An operation or a webhook that a generator in the stack takes is invalid | `1` |
+| A component schema is invalid, or another part outside one operation | `1` |
+| A generator throws | `1`, and the run writes no files |
+| `--typecheck` fails | `1` |
+
+A generator takes an operation unless one of these is true:
+
+- It is not an operation generator. For a webhook, it is not a webhook
+  generator. A model generator takes no operation, also when it makes a
+  model from a schema in the operation.
+- `settings.skip` names the whole generator.
+- The generator has an `include` filter for operations, and the filter
+  does not name the operation.
+- Its `skip` filter names the operation for every variant, with an empty
+  list.
+
+`isSupported` has no effect here. The parser removed the operation, so a
+generator with no filter takes it.
+
+The project bundle must have a `@skmtc/core` that writes `leftOut`. With
+an earlier core, each `error` issue makes the run exit `1`.
 
 ## Worker-side failures
 

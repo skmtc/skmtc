@@ -343,10 +343,24 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
   }
 }
 
-type MatchesPathFilterArgs = {
+type ToNamedVariantsArgs = {
   paths: SkipPaths | IncludePaths | undefined
   path: string
   method: Method
+}
+
+/**
+ * The variants that an operation-shaped skip or include entry names for a
+ * `(path, method)`: an empty list is every variant. `undefined` when the
+ * entry does not name the `(path, method)`, or when there is no entry.
+ */
+export const toNamedVariants = ({
+  paths,
+  path,
+  method
+}: ToNamedVariantsArgs): readonly string[] | undefined => paths?.[path]?.[method]
+
+type MatchesPathFilterArgs = ToNamedVariantsArgs & {
   variant: string
 }
 
@@ -365,26 +379,10 @@ type MatchesPathFilterArgs = {
  * - the method's variant array is empty (matches every variant)
  * - the method's variant array contains `variant`
  */
-const matchesPathFilter = ({ paths, path, method, variant }: MatchesPathFilterArgs): boolean => {
-  if (!paths) {
-    return false
-  }
+const matchesPathFilter = ({ variant, ...named }: MatchesPathFilterArgs): boolean => {
+  const variants = toNamedVariants(named)
 
-  const methodMap = paths[path]
-  if (!methodMap) {
-    return false
-  }
-
-  const variants = methodMap[method]
-  if (variants === undefined) {
-    return false
-  }
-
-  if (variants.length === 0) {
-    return true
-  }
-
-  return variants.includes(variant)
+  return variants !== undefined && (variants.length === 0 || variants.includes(variant))
 }
 
 type MatchesRefFilterArgs = {

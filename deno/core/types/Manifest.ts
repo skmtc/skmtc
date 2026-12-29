@@ -114,7 +114,8 @@ const parseIssue: v.GenericSchema<unknown, ParseIssue> = v.variant('protocol', [
       type: oasIssueType,
       location: v.string(),
       message: v.string(),
-      cause: v.optional(issueCause)
+      cause: v.optional(issueCause),
+      leftOut: v.optional(v.literal(true))
     }),
     v.object({
       protocol: v.literal('oas'),

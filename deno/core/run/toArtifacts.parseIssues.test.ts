@@ -107,6 +107,14 @@ Deno.test('manifestContent schema - round-trips a manifest carrying mixed parseI
         type: 'UNEXPECTED_PROPERTY',
         location: 'components.schemas.User.foo',
         message: 'Unexpected property'
+      },
+      {
+        protocol: 'oas' as const,
+        level: 'error' as const,
+        type: 'INVALID_OPERATION',
+        location: 'paths:/bad:get',
+        message: 'bad',
+        leftOut: true
       }
     ],
     startAt: 0,
@@ -114,10 +122,15 @@ Deno.test('manifestContent schema - round-trips a manifest carrying mixed parseI
   }
 
   const parsed = v.parse(manifestContent, manifest)
-  assertEquals(parsed.parseIssues.length, 2)
   assertEquals(
     parsed.parseIssues.map(({ level }) => level),
-    ['error', 'warning']
+    ['error', 'warning', 'error']
+  )
+
+  // An error of a core without `leftOut` parses, and gets no such key.
+  assertEquals(
+    parsed.parseIssues.map(issue => ('leftOut' in issue ? issue.leftOut : 'no key')),
+    ['no key', 'no key', true]
   )
 })
 

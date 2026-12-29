@@ -718,6 +718,81 @@ Deno.test('generateSwitch - --save does not store the source of a run that had a
   })
 })
 
+type OperationIssue = ManifestContent['parseIssues'][number]
+
+const leftOutIssue: OperationIssue = {
+  protocol: 'oas',
+  level: 'error',
+  type: 'INVALID_OPERATION',
+  location: 'trace:span:parse:paths:/bad:get',
+  message: 'invalid',
+  leftOut: true
+}
+
+/** An error as a core without `leftOut` gives it, or one in an operation that a generator takes. */
+const unmarkedIssue: OperationIssue = {
+  protocol: 'oas',
+  level: 'error',
+  type: 'INVALID_OPERATION',
+  location: 'trace:span:parse:paths:/taken:get',
+  message: 'invalid'
+}
+
+for (const { name, parseIssues, exitCode, stored } of [
+  { name: 'only errors that are left out', parseIssues: [leftOutIssue], exitCode: 0, stored: true },
+  {
+    name: 'one error that is not left out',
+    parseIssues: [leftOutIssue, unmarkedIssue],
+    exitCode: 1,
+    stored: false
+  }
+]) {
+  Deno.test(`generateSwitch - a run with ${name} exits ${exitCode}, and --save ${stored ? 'stores' : 'does not store'} the source`, async () => {
+    await withJsrRegistryServer(twoCoreRegistry, async () => {
+      await withRegistryProject(
+        { generatorVersion: '0.1.0' },
+        async ({ tempRoot, projectName, projectPath }) => {
+          const configPath = join(projectPath, '.settings', 'skmtc.config.json')
+          const schemaPath = join(tempRoot, 'openapi.json')
+          const settings = { basePath: 'src/api' }
+          const exitCodes: (number | undefined)[] = []
+
+          await Deno.writeTextFile(configPath, JSON.stringify({ settings }))
+
+          const [output] = await captureStdout(async () => {
+            const captured = await withCapturedExit(() =>
+              generateSwitch({
+                projectName,
+                schemaSourceString: schemaPath,
+                watch: undefined,
+                jsonFlag: true,
+                saveFlag: true,
+                generateLocalFn: () =>
+                  Promise.resolve({
+                    stats: { lines: 0, totalTime: 0, errors: [], files: 0 },
+                    parseIssues,
+                    enrichmentWarnings: [],
+                    filePaths: [],
+                    escaped: []
+                  })
+              })
+            )
+
+            exitCodes.push(captured.exitCode)
+          })
+
+          assertEquals(exitCodes, [exitCode])
+          assertEquals(JSON.parse(output).savedSource.stored, stored)
+          assertEquals(
+            JSON.parse(await Deno.readTextFile(configPath)).source,
+            stored ? schemaPath : undefined
+          )
+        }
+      )
+    })
+  })
+}
+
 // The trap: `generate` reads a config that does not fit its schema as no
 // config. A source written into that file reported a save, and the next
 // run did not find it.
