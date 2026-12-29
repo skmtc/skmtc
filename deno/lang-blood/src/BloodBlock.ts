@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { BloodIndented } from '@/src/BloodIndented.ts'
-import { BloodList, type BloodListItem } from '@/src/BloodList.ts'
 
 /** Options for {@link BloodBlock}. */
 export type BloodBlockOptions = {
@@ -17,21 +18,20 @@ export type BloodBlockOptions = {
  * with no items renders `{}`.
  */
 export class BloodBlock {
-  items: BloodListItem<Stringable>[]
-  separator: string
+  items: List
 
-  constructor(items: BloodListItem<Stringable>[], { separator = '\n' }: BloodBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+  constructor(
+    items: (Stringable | Maybe<Stringable>)[],
+    { separator = '\n' }: BloodBlockOptions = {}
+  ) {
+    this.items = new List(items, separator)
   }
 
   toString(): string {
-    const items = new BloodList(this.items, { separator: this.separator })
-
-    return items.values.length === 0
+    return this.items.isNothing()
       ? '{}'
       : `{
-${new BloodIndented(items)}
+${new BloodIndented(this.items)}
 }`
   }
 }

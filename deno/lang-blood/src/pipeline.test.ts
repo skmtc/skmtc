@@ -5,6 +5,7 @@
  */
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { GenerateContext } from '@skmtc/core/GenerateContext'
+import { Present } from '@skmtc/core/Nothing'
 import { OasDocument } from '@skmtc/core/OasDocument'
 import { OasInfo } from '@skmtc/core/OasInfo'
 import { OasOperation } from '@skmtc/core/OasOperation'
@@ -90,7 +91,7 @@ class MoneyModel extends ModelBase {
 }
 
 class CakeModel extends ModelBase {
-  description = 'A cake.'
+  description = new Present('A cake.')
   attributes = [new BloodAttribute({ name: 'derive', arguments: ['Eq'] })]
   implementations = [
     new BloodTraitImpl({ trait: 'Show', body: new BloodBlock(['fn show(x: Self) -> str { "cake" }']) })

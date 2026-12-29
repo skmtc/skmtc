@@ -21,7 +21,6 @@
     "./BloodDocComment": "./src/BloodDocComment.ts",
     "./BloodGeneric": "./src/BloodGeneric.ts",
     "./BloodIndented": "./src/BloodIndented.ts",
-    "./BloodList": "./src/BloodList.ts",
     "./BloodMember": "./src/BloodMember.ts",
     "./BloodName": "./src/BloodName.ts",
     "./BloodNameScope": "./src/BloodNameScope.ts",

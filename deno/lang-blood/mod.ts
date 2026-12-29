@@ -14,8 +14,8 @@
  *   {@link BloodVec}, {@link BloodMap}, {@link BloodOption},
  *   {@link BloodAttribute}, {@link BloodNamedArgument},
  *   {@link BloodTraitImpl}, {@link BloodBlock}, {@link BloodIndented},
- *   {@link BloodList} and {@link BloodDocComment}. Each is a class that
- *   stores its parts and renders them in `toString()`.
+ *   and {@link BloodDocComment}. Each is a class that stores its parts and
+ *   renders them in `toString()`. A list is the `List` of `@skmtc/core`.
  * - Names and literals: {@link BloodName}, {@link BloodNameScope},
  *   {@link BloodStringLiteral}, {@link toNamespace}.
  *
@@ -90,7 +90,6 @@ export { BloodBlock, type BloodBlockOptions } from '@/src/BloodBlock.ts'
 export { BloodDocComment } from '@/src/BloodDocComment.ts'
 export { BloodMap, BloodOption, BloodVec } from '@/src/BloodGeneric.ts'
 export { BloodIndented } from '@/src/BloodIndented.ts'
-export { BloodList, type BloodListItem, type BloodListOptions } from '@/src/BloodList.ts'
 export {
   BloodField,
   BloodVariant,

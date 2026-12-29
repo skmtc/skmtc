@@ -1,3 +1,6 @@
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
+
 /**
  * A doc comment above a declaration, a field or a function, with a line
  * break after it.
@@ -8,17 +11,17 @@
  * /// It has at least one layer.
  * ```
  *
- * Text that is `undefined` or empty renders nothing.
+ * Text that is `nothing` or empty renders nothing.
  */
 export class BloodDocComment {
-  text: string | undefined
+  text: Stringable | Maybe<Stringable>
 
-  constructor(text: string | undefined) {
+  constructor(text: Stringable | Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    const text = (this.text ?? '').toWellFormed().replaceAll('\0', '').trim()
+    const text = `${this.text}`.toWellFormed().replaceAll('\0', '').trim()
 
     if (text === '') {
       return ''

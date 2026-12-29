@@ -3,11 +3,11 @@ import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { ImportBase } from '@skmtc/core/ImportBase'
+import { List } from '@skmtc/core/List'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 import { BloodIdentifier } from '@/src/BloodIdentifier.ts'
-import { BloodList } from '@/src/BloodList.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
 
 /** Constructor arguments for {@link BloodFile}: the `Lang.createFile` shape. */
@@ -71,11 +71,11 @@ export class BloodFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const sections = BloodList.toParagraphs([
+    const sections = new List([
       this.custom ?? GENERATED_NOTICE,
       `namespace ${this.namespace}`,
       ...this.index.definitions.values()
-    ])
+    ], '\n\n')
 
     return `${sections}\n`
   }

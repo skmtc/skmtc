@@ -16,7 +16,7 @@ Renders: `'.blood'`. Generated code targets Blood 0.0.26 or later.
 | The language seam | `blood`, `BloodSnippet`, `BloodFile`, `BloodImport`, `BloodIdentifier`, `BloodDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toBloodModelProjectionBase`, `toBloodOasOperationProjectionBase`, `toBloodOasOperationIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createService`, `createFunction`, `createImpl` |
-| Producers | `BloodField`, `BloodVariant`, `BloodAttribute`, `BloodNamedArgument`, `BloodTraitImpl`, `BloodBlock`, `BloodIndented`, `BloodList`, `BloodVec`, `BloodMap`, `BloodOption`, `BloodDocComment` |
+| Producers | `BloodField`, `BloodVariant`, `BloodAttribute`, `BloodNamedArgument`, `BloodTraitImpl`, `BloodBlock`, `BloodIndented`, `BloodVec`, `BloodMap`, `BloodOption`, `BloodDocComment` |
 | Names and literals | `BloodName`, `BloodNameScope`, `BloodStringLiteral`, `toNamespace` |
 
 ## What Blood changes

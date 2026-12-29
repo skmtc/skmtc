@@ -1,3 +1,4 @@
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { BloodAttribute } from '@/src/BloodAttribute.ts'
 import { BloodDocComment } from '@/src/BloodDocComment.ts'
@@ -7,10 +8,10 @@ export type BloodFieldArgs = {
   /** The Blood name, in snake case. */
   name: string
   type: Stringable
-  attribute?: BloodAttribute
-  description?: string
+  attribute?: BloodAttribute | Maybe<BloodAttribute>
+  description?: Maybe<Stringable>
   /** The value of the field where the code that builds the struct gives none. */
-  defaultValue?: Stringable
+  defaultValue?: Maybe<Stringable>
 }
 
 /**
@@ -25,11 +26,17 @@ export type BloodFieldArgs = {
 export class BloodField {
   name: string
   type: Stringable
-  attribute: BloodAttribute | undefined
+  attribute: BloodAttribute | Maybe<BloodAttribute>
   comment: BloodDocComment
-  defaultValue: Stringable | undefined
+  defaultValue: Maybe<Stringable>
 
-  constructor({ name, type, attribute, description, defaultValue }: BloodFieldArgs) {
+  constructor({
+    name,
+    type,
+    attribute = nothing,
+    description = nothing,
+    defaultValue = nothing
+  }: BloodFieldArgs) {
     this.name = name
     this.type = type
     this.attribute = attribute
@@ -38,9 +45,9 @@ export class BloodField {
   }
 
   toString(): string {
-    const defaultValue = this.defaultValue === undefined ? '' : ` = ${this.defaultValue}`
+    const defaultValue = this.defaultValue.map(value => ` = ${value}`)
 
-    return `${this.comment}${this.attribute ?? ''}pub ${this.name}: ${this.type}${defaultValue},`
+    return `${this.comment}${this.attribute}pub ${this.name}: ${this.type}${defaultValue},`
   }
 }
 
@@ -48,24 +55,26 @@ export class BloodField {
 export type BloodVariantArgs = {
   /** The Blood name, in upper camel case. */
   name: string
-  attribute?: BloodAttribute
+  attribute?: BloodAttribute | Maybe<BloodAttribute>
   /** The type of the value that the variant holds. With none, the variant is only its name. */
-  type?: Stringable
+  type?: Maybe<Stringable>
 }
 
 /** One variant of an enum: `RedVelvet,`, or `Topper(Topper),` with a value. */
 export class BloodVariant {
   name: string
-  attribute: BloodAttribute | undefined
-  type: Stringable | undefined
+  attribute: BloodAttribute | Maybe<BloodAttribute>
+  type: Maybe<Stringable>
 
-  constructor({ name, attribute, type }: BloodVariantArgs) {
+  constructor({ name, attribute = nothing, type = nothing }: BloodVariantArgs) {
     this.name = name
     this.attribute = attribute
     this.type = type
   }
 
   toString(): string {
-    return `${this.attribute ?? ''}${this.name}${this.type === undefined ? '' : `(${this.type})`},`
+    const type = this.type.map(held => `(${held})`)
+
+    return `${this.attribute}${this.name}${type},`
   }
 }

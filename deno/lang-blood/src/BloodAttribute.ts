@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { BloodList, type BloodListItem } from '@/src/BloodList.ts'
 
 /** Constructor arguments for {@link BloodAttribute}. */
 export type BloodAttributeArgs = {
   /** The name of the attribute: `derive`, `std.Json`, `http.get`. */
   name: string
-  /** What is in its brackets. `undefined` and `null` are absent items. */
-  arguments: BloodListItem<Stringable>[]
+  /** What is in its brackets. An item that is `nothing` is absent. */
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -18,15 +19,15 @@ export type BloodAttributeArgs = {
  */
 export class BloodAttribute {
   name: string
-  arguments: BloodList
+  arguments: List
 
   constructor({ name, arguments: items }: BloodAttributeArgs) {
     this.name = name
-    this.arguments = BloodList.toArguments(items)
+    this.arguments = new List(items)
   }
 
   toString(): string {
-    return this.arguments.values.length === 0 ? '' : `@${this.name}(${this.arguments})\n`
+    return this.arguments.isNothing() ? '' : `@${this.name}(${this.arguments})\n`
   }
 }
 

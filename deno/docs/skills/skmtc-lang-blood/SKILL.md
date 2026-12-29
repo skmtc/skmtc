@@ -90,7 +90,7 @@ definition reads three fields of its value:
 
 | Field | Type | Where it renders |
 |---|---|---|
-| `description` | `string` or `undefined` | `/// …` above the declaration |
+| `description` | `Maybe<Stringable>` | `/// …` above the declaration |
 | `attributes` | `BloodAttribute[]` | Above the declaration, below the comment |
 | `implementations` | `BloodTraitImpl[]` | `impl <trait> for <name> { … }` after the declaration |
 
@@ -122,7 +122,6 @@ states `toIndex: () => TheIndex` and no `toExportPath`.
 |---|---|
 | `BloodBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
 | `BloodIndented(content)` | The content one level deeper. It is the only code that writes an indent |
-| `BloodList.toArguments(items)`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line, a blank line between items |
 | `BloodField({ name, type, attribute?, description?, defaultValue? })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
 | `BloodVariant({ name, attribute?, type? })` | `Lemon,` or `Topper(Topper),` |
 | `BloodAttribute({ name, arguments })` | `@std.Json(omit_empty)`, and nothing for no arguments |
@@ -131,7 +130,11 @@ states `toIndex: () => TheIndex` and no `toExportPath`.
 | `BloodVec`, `BloodMap`, `BloodOption` | `Vec<T>`, `Map<str, T>`, `Option<T>` |
 | `BloodDocComment(text)` | `/// text` on each line, or nothing |
 
-An item that is `undefined` or `null` is absent.
+A list is the `List` of `@skmtc/core/List`: `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. An item that
+is `nothing` is absent, here and in `BloodBlock` and `BloodAttribute`. The
+`description`, `defaultValue` and `type` of a field or a variant are `Maybe`
+values: `new Present('.None')`.
 
 ## 9. Names and literals
 
