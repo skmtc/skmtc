@@ -546,7 +546,7 @@ Self-contained playbooks. Read only the one you need.
 #### Debugging a failing generation
 
 1. Re-run with `--json`: `skmtc generate <project> --json`.
-2. Inspect `parseIssues` — `level: 'error'` causes exit 1.
+2. Inspect `parseIssues` — `level: 'error'` causes exit 1, unless the issue has `leftOut: true` (an operation that no generator takes).
 3. Per-operation results in manifest: `'success' | 'notSupported' | 'skipped' | 'error'`.
 4. No output for an operation: check `isSupported`, `skip`/`include`, schema shape.
 5. Wrong output: bug is in the generator; clone for inspection.

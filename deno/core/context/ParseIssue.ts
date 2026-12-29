@@ -9,7 +9,8 @@
  * `Error`, which is stored in `cause` as a {@link SerializedError} so its
  * name, message and stack survive `JSON.stringify`.
  *
- * Three severities: `error` (broken — drives exit status), `warning` (a
+ * Three severities: `error` (broken — drives exit status, unless the issue
+ * has `leftOut: true`), `warning` (a
  * real deviation that was handled, e.g. a 3.0 schema missing `type`), and
  * `debug` (informational — the parser handled the input gracefully and
  * recorded what it assumed or dropped; spec-legal-but-lossy or
@@ -31,6 +32,11 @@ export type ParseIssue =
       location: string
       message: string
       cause?: SerializedError
+      /**
+       * The error is at or below one operation or webhook that no generator
+       * in the stack takes, so it does not fail the run.
+       */
+      leftOut?: true
     }
   | {
       protocol: 'oas'

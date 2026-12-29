@@ -130,8 +130,10 @@ It is deterministic: the same schema always produces the same output.
    [...]} for a bad body; 422 {"error": "source_fetch_failed" |
    "invalid_schema", "message"} when the source can't be fetched or the
    document can't be read. A document that reads but has problems returns
-   200 with issues in manifest.parseIssues - treat level "error" entries as
-   failures; do not retry, fix the schema instead. One exception: a
+   200 with issues in manifest.parseIssues - treat level "error" entries
+   without "leftOut": true as failures; do not retry, fix the schema
+   instead. "leftOut": true means that the error is in an operation or a
+   webhook that no generator in this stack takes. One exception: a
    RUN_FAILED issue whose message says that a file "was complete and given
    to the host" comes from the stack, not from the schema. Retry once with
    "attribution": true in the body.
@@ -191,8 +193,10 @@ echoes the final URL and a content digest, so the run is reproducible.
 A \`source\` that can't be fetched, or a document that can't be read, returns
 a structured 4xx with a \`message\` saying what to fix. A document that reads
 but has problems returns 200 with issues in \`manifest.parseIssues\` — treat
-\`level: "error"\` entries as failures. Retrying will not help; fix the schema
-instead. One exception: a \`RUN_FAILED\` issue whose message says that a file
+\`level: "error"\` entries without \`leftOut: true\` as failures. Retrying will
+not help; fix the schema instead. \`leftOut: true\` means that the error is in
+an operation or a webhook that no generator in this stack takes. One
+exception: a \`RUN_FAILED\` issue whose message says that a file
 "was complete and given to the host" comes from the stack, not from the
 schema. Send the request once more with \`"attribution": true\` in the body.
 That field also adds the attribution \`sidecars\` and the \`generationMap\`

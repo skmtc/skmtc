@@ -74,6 +74,7 @@ import { toVariantList } from '@/helpers/toVariantList.ts'
 import {
   ModelSubject,
   OasOperationSubject,
+  toNamedVariants,
   WebhookSubject,
   type PlannedSubject,
   type Subject
@@ -90,6 +91,7 @@ import {
   type NameSlot
 } from '@/context/NameClaims.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
+import { toIssuePlace, type IssuePlace } from '@/context/toIssuePlace.ts'
 import {
   isNamedModelProjection,
   isNamedOperationProjection,
@@ -2588,6 +2590,39 @@ export class GenerateContext implements GenerateContextType {
       include: toIncludePaths(toGeneratorFilter(this.settings?.include, generatorId), generatorId),
       skip: toSkipPaths(toGeneratorFilter(this.settings?.skip, generatorId), generatorId)
     }
+  }
+
+  /**
+   * @internal
+   * `issues`, with `leftOut: true` on each error at or below one operation
+   * or webhook that no entry of the stack takes. `isSupported` is not asked:
+   * a generator with no filter takes the operation.
+   */
+  markLeftOut(issues: readonly ParseIssue[]): ParseIssue[] {
+    const entries: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
+    const active = entries
+      .filter(({ id }) => !this.settings?.skip?.includes(id))
+      .map(({ id, type }) => ({ type, filters: this.#toPathFilters(id) }))
+
+    const isTaken = ({ type, path, method }: IssuePlace): boolean =>
+      active.some(entry => {
+        const { include, skip } = entry.filters
+        const isIncluded =
+          include === undefined || toNamedVariants({ paths: include, path, method }) !== undefined
+        const isSkipped = toNamedVariants({ paths: skip, path, method })?.length === 0
+
+        return entry.type === type && isIncluded && !isSkipped
+      })
+
+    return issues.map(issue => {
+      if (issue.level !== 'error') {
+        return issue
+      }
+
+      const place = toIssuePlace(issue.location)
+
+      return place === undefined || isTaken(place) ? issue : { ...issue, leftOut: true }
+    })
   }
 
   /**

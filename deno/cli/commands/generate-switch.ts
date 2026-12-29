@@ -61,7 +61,7 @@ const SAVE_USAGE = 'skmtc generate <project> <schema> --save'
 type SaveSchemaSourceArgs = {
   projectPath: string
   source: string
-  /** The run had an error-level issue, so the source is not known to work. */
+  /** The run had an error-level issue that is not `leftOut`, so the source is not known to work. */
   runFailed: boolean
 }
 
@@ -85,7 +85,8 @@ const checkSaveTarget = (projectName: string): void => {
 }
 
 /**
- * Stores the schema source of a run that had no error. A source is stored
+ * Stores the schema source of a run that had no `error` issue without
+ * `leftOut`. A failed typecheck does not stop it. A source is stored
  * only after it gave a result: `generate` takes any text a URL returns as
  * the schema, the page of a 404 too, and a source stored before the run
  * would replace one that works with one that does not.
@@ -271,7 +272,9 @@ export const generateSwitch = async ({
       : undefined
 
     // If any parseIssue came back at `error` level, the run isn't a
-    // success even when the JSON payload has `type: "generated"`.
+    // success even when the JSON payload has `type: "generated"`. An
+    // error with `leftOut: true` does not count: it is in an operation
+    // that no generator in the stack takes.
     // Core's CoreContext catches top-level failures and synthesizes
     // a RUN_FAILED error so this branch can detect them — see
     // `core/context/CoreContext.ts` around the toArtifacts catch.
@@ -283,7 +286,9 @@ export const generateSwitch = async ({
     // issues" matches the original silent-success behavior for old
     // bundles; new bundles populate the field and get the proper
     // exit-1 signal.
-    const fatalParseIssue = (result.parseIssues ?? []).some(issue => issue.level === 'error')
+    const fatalParseIssue = (result.parseIssues ?? []).some(
+      issue => issue.level === 'error' && issue.leftOut !== true
+    )
 
     const savedSource =
       saveFlag && schemaSourceString

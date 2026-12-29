@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
-import { dirname, fromFileUrl, join, relative, resolve } from '@std/path'
+import { basename, dirname, fromFileUrl, join, relative, resolve } from '@std/path'
 
 /**
  * End-to-end smoke test for the schema → CLI → output pipeline.
@@ -9,7 +9,8 @@ import { dirname, fromFileUrl, join, relative, resolve } from '@std/path'
  * + bundle.js), drops a fixture schema next to it, and shells out to
  * `cli/mod.ts generate <project> <schema>` via `Deno.Command`. The tests
  * check which stream a parse warning's log line goes to, with and without
- * `--json`, and how a schema URL that answers with an error fails.
+ * `--json`, how a schema URL that answers with an error fails, and which
+ * errors in the document or in a generator make the command exit 1.
  *
  * Slow (one bundle build per test run, ~1s) but full end-to-end —
  * catches any wire-shape regression in the worker → host channel
@@ -84,13 +85,44 @@ export default toModelEntry({
 })
 `
 
-const FIXTURE_CLIENT_JSON = JSON.stringify(
-  {
-    settings: { basePath: './generated' }
+/**
+ * An operation generator that writes one file for each operation, and throws
+ * for the operation with the id `throws`.
+ */
+const FIXTURE_OPERATION_GENERATOR = `
+import { emptyEnrichmentSchema, toOasOperationEntry } from '@skmtc/core'
+import type { EmptyEnrichments } from '@skmtc/core'
+import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
+
+const OperationBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
+  id: '@fake/gen-minimal',
+  toIdentifierName: ({ operation }) => operation.operationId ?? 'unnamed',
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath: ({ operation }) => '@/operations/' + operation.operationId + '.ts'
+})
+
+class FakeProjection extends OperationBase {
+  toString() {
+    return '{ stub: true }'
+  }
+}
+
+export default toOasOperationEntry({
+  id: '@fake/gen-minimal',
+  transform: ({ context, operation }) => {
+    if (operation.operationId === 'throws') {
+      throw new Error('this generator cannot write the operation')
+    }
+
+    context.insertOperation({ projection: FakeProjection, operation })
   },
-  null,
-  2
-)
+  toEnrichmentSchema: () => emptyEnrichmentSchema
+})
+`
+
+type FixtureSettings = { basePath: string; include?: Record<string, unknown>[] }
+
+const FIXTURE_SETTINGS: FixtureSettings = { basePath: './generated' }
 
 /**
  * An OpenAPI document with one parse warning: a property OpenAPI does not
@@ -114,10 +146,18 @@ const WARNING_SCHEMA = {
   })
 }
 
+type SetupOptions = {
+  schema?: { fileName: string; contents: string }
+  /** The source of the fixture's one generator, `@fake/gen-minimal`. */
+  generator?: string
+  settings?: FixtureSettings
+}
+
 type SetupResult = {
   /** Acts as the SKMTC root for the CLI invocation (contains `.skmtc/`). */
   fixtureRoot: string
   schemaPath: string
+  configPath: string
 }
 
 /**
@@ -127,7 +167,11 @@ type SetupResult = {
  */
 const setup = async (
   uniqueSuffix: string,
-  schema: { fileName: string; contents: string } = WARNING_SCHEMA
+  {
+    schema = WARNING_SCHEMA,
+    generator = FIXTURE_GENERATOR,
+    settings = FIXTURE_SETTINGS
+  }: SetupOptions = {}
 ): Promise<SetupResult> => {
   const fixtureRoot = join(FIXTURES_DIR, `${PROJECT_NAME}-${uniqueSuffix}`)
   // Wipe any leftover state from a previous interrupted run.
@@ -139,18 +183,19 @@ const setup = async (
 
   const generatorPath = join(projectPath, 'gen-minimal')
   await Deno.mkdir(generatorPath)
-  await Deno.writeTextFile(join(generatorPath, 'mod.ts'), FIXTURE_GENERATOR)
+  await Deno.writeTextFile(join(generatorPath, 'mod.ts'), generator)
   await Deno.writeTextFile(
     join(generatorPath, 'deno.json'),
     JSON.stringify({ name: '@fake/gen-minimal', version: '0.0.1', exports: './mod.ts' })
   )
-  await Deno.writeTextFile(join(settingsPath, 'client.json'), FIXTURE_CLIENT_JSON)
+  const configPath = join(settingsPath, 'client.json')
+  await Deno.writeTextFile(configPath, JSON.stringify({ settings }, null, 2))
   await Deno.writeTextFile(join(projectPath, 'deno.json'), toFixtureDenoJson(projectPath))
 
   const schemaPath = join(fixtureRoot, schema.fileName)
   await Deno.writeTextFile(schemaPath, schema.contents)
 
-  return { fixtureRoot, schemaPath }
+  return { fixtureRoot, schemaPath, configPath }
 }
 
 const teardown = async (fixtureRoot: string): Promise<void> => {
@@ -250,6 +295,146 @@ Deno.test({
       const counted = await runGenerate(fixtureRoot, schemaPath, ['--count-tokens'])
 
       assertMatch(counted.stdout, /Generated \d[\d,]* tokens, /)
+    } finally {
+      await teardown(fixtureRoot)
+    }
+  }
+})
+
+const generatedResult = v.object({
+  type: v.literal('generated'),
+  files: v.array(v.string()),
+  errors: v.array(v.array(v.string())),
+  parseIssues: v.array(
+    v.object({
+      level: v.string(),
+      type: v.string(),
+      location: v.string(),
+      message: v.string(),
+      leftOut: v.optional(v.boolean())
+    })
+  )
+})
+
+const toGeneratedResult = (stdout: string) => v.parse(generatedResult, JSON.parse(stdout))
+
+const toOperation = (operationId: string) => ({
+  operationId,
+  responses: { '200': { description: 'ok' } }
+})
+
+/** A document with one valid operation, and one whose parameter has a wrong `in`. */
+const INVALID_OPERATION_SCHEMA = {
+  fileName: 'schema.json',
+  contents: JSON.stringify({
+    openapi: '3.0.3',
+    info: { title: 'Invalid operation', version: '1.0.0' },
+    paths: {
+      '/good': { get: toOperation('good') },
+      '/bad/{id}': {
+        get: {
+          ...toOperation('bad'),
+          parameters: [{ name: 'id', in: 'nowhere', schema: { type: 'string' } }]
+        }
+      }
+    }
+  })
+}
+
+Deno.test({
+  name: 'CLI smoke - generate --json exits 0 when the only invalid operation is left out, and --save stores the source',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    const { fixtureRoot, schemaPath, configPath } = await setup('left-out', {
+      schema: INVALID_OPERATION_SCHEMA,
+      generator: FIXTURE_OPERATION_GENERATOR,
+      settings: {
+        ...FIXTURE_SETTINGS,
+        include: [{ '@fake/gen-minimal': { '/good': { get: [] } } }]
+      }
+    })
+    try {
+      const { code, stdout, stderr } = await runGenerateCommand(fixtureRoot, schemaPath, [
+        '--json',
+        '--save'
+      ])
+
+      assertEquals(code, 0, stderr)
+
+      const { files, errors, parseIssues } = toGeneratedResult(stdout)
+
+      assertEquals(files.map(file => basename(file)), ['good.generated.ts'])
+      assertEquals(errors, [])
+      assertEquals(
+        parseIssues.map(({ level, type, leftOut }) => ({ level, type, leftOut })),
+        [{ level: 'error', type: 'INVALID_OPERATION', leftOut: true }]
+      )
+      assertStringIncludes(parseIssues[0].location, 'paths:/bad/{id}:get')
+      assertEquals(JSON.parse(await Deno.readTextFile(configPath)).source, schemaPath)
+    } finally {
+      await teardown(fixtureRoot)
+    }
+  }
+})
+
+Deno.test({
+  name: 'CLI smoke - generate --json exits 1 when a generator takes the invalid operation',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    const { fixtureRoot, schemaPath } = await setup('invalid-operation', {
+      schema: INVALID_OPERATION_SCHEMA,
+      generator: FIXTURE_OPERATION_GENERATOR
+    })
+    try {
+      const { code, stdout } = await runGenerateCommand(fixtureRoot, schemaPath, ['--json'])
+      const { files, parseIssues } = toGeneratedResult(stdout)
+
+      assertEquals(code, 1)
+      assertEquals(files.map(file => basename(file)), ['good.generated.ts'])
+      assertEquals(
+        parseIssues.map(({ level, type, leftOut }) => ({ level, type, leftOut })),
+        [{ level: 'error', type: 'INVALID_OPERATION', leftOut: undefined }]
+      )
+    } finally {
+      await teardown(fixtureRoot)
+    }
+  }
+})
+
+Deno.test({
+  name: 'CLI smoke - generate --json exits 1 when a generator throws, and names the subject and the error',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    const { fixtureRoot, schemaPath } = await setup('generator-throws', {
+      schema: {
+        fileName: 'schema.json',
+        contents: JSON.stringify({
+          openapi: '3.0.3',
+          info: { title: 'Generator throws', version: '1.0.0' },
+          paths: {
+            '/good': { get: toOperation('good') },
+            '/throws': { get: toOperation('throws') }
+          }
+        })
+      },
+      generator: FIXTURE_OPERATION_GENERATOR
+    })
+    try {
+      const { code, stdout } = await runGenerateCommand(fixtureRoot, schemaPath, ['--json'])
+      const { files, errors, parseIssues } = toGeneratedResult(stdout)
+
+      assertEquals(code, 1)
+      assertEquals(files, [])
+      // The first two frames are the trace id and the span id.
+      assertEquals(errors.map(path => path.slice(2)), [
+        ['generate', '@fake/gen-minimal', '/throws', 'get', 'variant', 'main']
+      ])
+      assertEquals(parseIssues.map(({ type }) => type), ['RUN_FAILED'])
+      assertStringIncludes(parseIssues[0].message, 'this generator cannot write the operation')
+      assertStringIncludes(parseIssues[0].message, '/throws:get')
     } finally {
       await teardown(fixtureRoot)
     }

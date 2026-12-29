@@ -98,6 +98,14 @@ The engine applies filters in this order:
 
 So an operation present in both `include` and `skip` is **skipped**.
 
+### Invalid operations that you leave out
+
+When no generator in the stack takes an invalid operation, the run still
+exits 0. The issue stays in `parseIssues` with `leftOut: true`. An
+invalid component schema makes the run exit 1, also when only operations
+that you leave out use it. See
+[the full rule](../../reference/cli/generate.md#an-invalid-part-of-the-document).
+
 ## Verification
 
 After regenerating, check the on-disk manifest's `results` tree
