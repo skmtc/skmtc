@@ -615,7 +615,8 @@ A generator takes an operation unless one of these is true:
 
 - It is not an operation generator. For a webhook, it is not a webhook
   generator. A model generator takes no operation, also when it makes a
-  model from a schema in the operation.
+  model from a schema in the operation. When that operation is invalid,
+  the run does not make the model.
 - `settings.skip` names the whole generator.
 - The generator has an `include` filter for operations, and the filter
   does not name the operation.
