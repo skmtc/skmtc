@@ -12,10 +12,20 @@ export const bloodKeywords: ReadonlySet<string> = new Set([
 
 /**
  * The names that a declared type cannot have: three words of the
- * language, and the types of `std` that generated code writes with no path.
+ * language, and the types and traits of `std` that generated code writes
+ * with no path (`Vec<str>`, `@derive(Copy, Eq, Show)`).
  */
 export const bloodReservedTypeNames: ReadonlySet<string> = new Set([
-  'Map', 'Option', 'Self', 'String', 'Substring', 'Vec'
+  'Copy', 'Eq', 'Map', 'Option', 'Self', 'Show', 'String', 'Substring', 'Vec'
+])
+
+/**
+ * The namespaces that a project cannot have: the standard library, the
+ * package `http`, and the packages that `http` depends on. Blood refuses a
+ * namespace with the name of a package that the project uses.
+ */
+export const bloodPackageNamespaces: ReadonlySet<string> = new Set([
+  'html', 'http', 'schedule', 'std', 'tls'
 ])
 
 /** The files that Blood reads as the description of a package: `package.blood`. */

@@ -51,6 +51,8 @@ Deno.test('BloodName writes a keyword in the form of its place', () => {
 
 Deno.test('BloodName keeps a type from the names that generated code reads', () => {
   assertEquals(new BloodName('Map').toType(), 'Map_')
+  // A type with this name would hide the trait in `@derive(Eq, Show)`.
+  assertEquals(new BloodName('show').toType(), 'Show_')
   assertEquals(new BloodName('Self').toVariant(), 'Self_')
   assertEquals(new BloodName('Map').toVariant(), 'Map')
 })
@@ -102,6 +104,7 @@ Deno.test('the namespace is the folder of the file', () => {
   assertEquals(toNamespace('@/models/cake.blood', settings), 'models')
   assertEquals(toNamespace('@/cake.blood', undefined), 'api')
   assertEquals(toNamespace('@/std/cake.blood', settings), 'api')
+  assertEquals(toNamespace('@/http/cake.blood', settings), 'api')
   assertEquals(toNamespace('@/test/cake.blood', settings), 'api')
 })
 

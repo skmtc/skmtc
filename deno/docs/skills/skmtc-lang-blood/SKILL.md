@@ -49,7 +49,8 @@ Every file of one folder is one namespace, and Blood has no imports.
   for it. It stops the run when that file is in another folder.
 - **The `namespace` line comes from the folder.** `'@/'` is the project's
   `basePath`: `./cake-shop` gives `namespace cake_shop`. With no folder name
-  that Blood can use, the namespace is `api`.
+  that Blood can use, the namespace is `api`. The name of a package, such as
+  `http`, is one that it cannot use.
 - **A file name can be a rule.** `package.blood` and `workspace.blood`
   describe a package. Blood reads a name that ends in `_tests` or `_spec` as
   a test. `BloodName.toFileName()` gives a name with
@@ -173,4 +174,4 @@ repository: the README of `pkg/http`, and `examples/llm-gateway`.
 |---|---|
 | A function has the name `get_api_cakes_cake_id`, not `get` | The name comes from the method and the path, which do not change without notice |
 | A union has a hand-written `std.Json` | The derive refuses a tag that a member declares, as OpenAPI has it |
-| A function has no `fails` | The client gives each status outside 200 to 299 as `http.ClientError` |
+| A function has no `fails` | The client gives each status outside 200 to 299 as `http.ClientError`. A function that returns `http.Response` gives every status to its caller |

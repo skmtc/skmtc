@@ -2,7 +2,7 @@ import { basename } from '@std/path/posix/basename'
 import { dirname } from '@std/path/posix/dirname'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import { bloodKeywords } from '@/src/keywords.ts'
+import { bloodKeywords, bloodPackageNamespaces } from '@/src/keywords.ts'
 
 /** The namespace of a file whose folder has no name that Blood can use. */
 export const DEFAULT_NAMESPACE = 'api'
@@ -16,7 +16,7 @@ export const DEFAULT_NAMESPACE = 'api'
  * - `@/models/cake.blood` → `models`
  * - `@/cake.blood`, with no `basePath` → `api` ({@link DEFAULT_NAMESPACE})
  *
- * `std` is the standard library, so it gives the default too.
+ * The name of a package gives the default too ({@link bloodPackageNamespaces}).
  */
 export const toNamespace = (path: string, settings: ClientSettings | undefined): string => {
   const folder = dirname(toWorkspacePath(path))
@@ -25,5 +25,7 @@ export const toNamespace = (path: string, settings: ClientSettings | undefined):
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '_')
 
-  return /^[a-z]/.test(name) && !bloodKeywords.has(name) && name !== 'std' ? name : DEFAULT_NAMESPACE
+  const isFree = !bloodKeywords.has(name) && !bloodPackageNamespaces.has(name)
+
+  return /^[a-z]/.test(name) && isFree ? name : DEFAULT_NAMESPACE
 }
