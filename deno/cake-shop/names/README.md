@@ -20,9 +20,9 @@ The document has more than names. Its patterns are of these kinds:
 
 | File             | OpenAPI | Patterns |
 | ---------------- | ------- | -------- |
-| `names.3.0.json` | 3.0     | 147      |
-| `names.3.1.json` | 3.1     | 147      |
-| `names.3.2.json` | 3.2     | 147      |
+| `names.3.0.json` | 3.0     | 151      |
+| `names.3.1.json` | 3.1     | 151      |
+| `names.3.2.json` | 3.2     | 151      |
 
 ```ts
 import names from '@skmtc/cake-shop/names/3.1' with { type: 'json' }
@@ -59,8 +59,8 @@ key `x-skmtc-pattern` with the `id`:
 
 | Pattern                   | Where it is                                                                                                                         |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A model pattern (77)      | A component schema, the `subject` of the pattern. The pattern can have more schemas that the subject refers to, or that refer to it |
-| An operation pattern (70) | An operation. Its `operationId` is the `id` in camel case                                                                           |
+| A model pattern (79)      | A component schema, the `subject` of the pattern. The pattern can have more schemas that the subject refers to, or that refer to it |
+| An operation pattern (72) | An operation. Its `operationId` is the `id` in camel case                                                                           |
 
 A name in Names is the pattern, so the schemas keep their own names: the model
 with the name `String` cannot have a prefix. Thus two patterns cannot have a
@@ -73,13 +73,13 @@ complete for each language. Add a word that a generator fails on.
 
 ## What is not in Names
 
-`patterns.ts` has two more lists. They say where a pattern of the test documents
-of the generators is, when it is not here.
+`patterns.ts` has two more lists. They say why a pattern of the test documents
+of the generators, or of a review of a generator, is not here.
 
-| List               | What it has                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `patternsInMain`   | A pattern that Cake Shop Main has, such as a map property. A plain part of OpenAPI that Skmtc supports is in Main |
-| `patternsNotValid` | A pattern that makes a document not valid, such as one parameter two times. `spectral:oas` has a result for it    |
+| List               | What it has                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `patternsInMain`   | A pattern that Cake Shop Main has, such as a map property. A plain part of OpenAPI that Skmtc supports is in Main                               |
+| `patternsNotValid` | A pattern that makes a document not valid, such as one parameter two times. Its `reason` names the rule of `spectral:oas`, or gives the reason |
 
 A property with the key `const` is not in `Keywords`, and no schema has a
 property with the key `$id`. `@skmtc/openapi-down-convert` reads such a key

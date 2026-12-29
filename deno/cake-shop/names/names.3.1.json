@@ -2047,6 +2047,109 @@
           }
         }
       },
+      "Bread": {
+        "x-skmtc-pattern": "union-members-share-each-discriminator-value",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BreadLoaf"
+          },
+          {
+            "$ref": "#/components/schemas/BreadRoll"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "BreadKind": {
+        "type": "string",
+        "enum": [
+          "white",
+          "rye"
+        ]
+      },
+      "BreadLoaf": {
+        "type": "object",
+        "required": [
+          "kind",
+          "slices"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/BreadKind"
+          },
+          "slices": {
+            "type": "integer"
+          }
+        }
+      },
+      "BreadRoll": {
+        "type": "object",
+        "required": [
+          "kind",
+          "seeds"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/BreadKind"
+          },
+          "seeds": {
+            "type": "string"
+          }
+        }
+      },
+      "Jam": {
+        "x-skmtc-pattern": "union-members-share-one-discriminator-value",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/JamJar"
+          },
+          {
+            "$ref": "#/components/schemas/JamTube"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "JamJar": {
+        "type": "object",
+        "required": [
+          "kind",
+          "lid"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "apricot",
+              "cherry"
+            ]
+          },
+          "lid": {
+            "type": "string"
+          }
+        }
+      },
+      "JamTube": {
+        "type": "object",
+        "required": [
+          "kind",
+          "length"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "cherry",
+              "plum"
+            ]
+          },
+          "length": {
+            "type": "integer"
+          }
+        }
+      },
       "Platter": {
         "x-skmtc-pattern": "inline-discriminated-union-property",
         "type": "object",
@@ -2548,6 +2651,22 @@
           }
         }
       },
+      "Show": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "Eq": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
       "LibraryHolder": {
         "type": "object",
         "properties": {
@@ -2583,6 +2702,12 @@
           },
           "field": {
             "$ref": "#/components/schemas/Field"
+          },
+          "show": {
+            "$ref": "#/components/schemas/Show"
+          },
+          "eq": {
+            "$ref": "#/components/schemas/Eq"
           }
         }
       },
@@ -3131,6 +3256,39 @@
           {
             "name": "sort_by",
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/names/path-case/{cakeId}/{cake_id}": {
+      "get": {
+        "operationId": "twoPathParametersClashAfterChangeOfCase",
+        "x-skmtc-pattern": "two-path-parameters-clash-after-change-of-case",
+        "description": "A path has two parameters whose names give one name in the code.",
+        "tags": [
+          "names"
+        ],
+        "parameters": [
+          {
+            "name": "cakeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cake_id",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -3842,6 +4000,21 @@
               "type": "integer"
             }
           }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          }
+        }
+      }
+    },
+    "/paths/cakes*": {
+      "get": {
+        "operationId": "pathWithAsterisk",
+        "x-skmtc-pattern": "path-with-asterisk",
+        "description": "The literal part of a path has a `*`.",
+        "tags": [
+          "paths"
         ],
         "responses": {
           "204": {

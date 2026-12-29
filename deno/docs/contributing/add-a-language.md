@@ -122,15 +122,22 @@ language package owns.
     - `producers.test.ts`;
     - `pipeline.test.ts`, which runs a model, an operation and an Index
       through a real `GenerateContext`.
-12. Add `"./lang-<x>"` to `workspace` in `deno/deno.json`. Commit the
+12. Add a test of names. It has one model for each type, trait and package
+    name that generated code writes. For example, Blood code writes `Show`
+    and `Eq` in `@derive(Eq, Show)`. The test makes sure that no model
+    hides a name that the code needs. Also add each such word to Cake Shop
+    Names, if it is not there. "Add a pattern" in
+    [the README of Cake Shop Names](../../cake-shop/names/README.md#add-a-pattern)
+    has the steps.
+13. Add `"./lang-<x>"` to `workspace` in `deno/deno.json`. Commit the
     change that this causes in `deno/deno.lock`.
-13. Set the first version:
+14. Set the first version:
     - For a new folder, set `"version": "0.1.0"` and `"private": false`.
     - For a private stub that is already in `deno/lang-<x>`, run
       `deno task bump lang-<x> --minor` from `deno/`. Then set
       `"private": false`. The version check fails a version below the
       version of the stub.
-14. Do the release steps in the `## Releasing` section of
+15. Do the release steps in the `## Releasing` section of
     [`deno/CLAUDE.md`](../../CLAUDE.md). The language package has no
     dependents, so the bump changes no other package.
     `deno task record-api-surface` records only core and

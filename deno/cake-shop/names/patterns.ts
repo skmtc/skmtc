@@ -1118,6 +1118,45 @@ const modelPatterns: ModelPattern[] = [
   },
   {
     kind: 'model',
+    id: 'union-members-share-each-discriminator-value',
+    title:
+      'Two members of a union refer to one enum for the discriminator, and there is no `mapping`',
+    why: 'Each value of the discriminator is a value of both members, so the value does not say which member the JSON has.',
+    subject: 'Bread',
+    schemas: {
+      Bread: {
+        oneOf: [ref('BreadLoaf'), ref('BreadRoll')],
+        discriminator: { propertyName: 'kind' }
+      },
+      BreadKind: { type: 'string', enum: ['white', 'rye'] },
+      BreadLoaf: object({ kind: ref('BreadKind'), slices: integer }, ['kind', 'slices']),
+      BreadRoll: object({ kind: ref('BreadKind'), seeds: text }, ['kind', 'seeds'])
+    }
+  },
+  {
+    kind: 'model',
+    id: 'union-members-share-one-discriminator-value',
+    title:
+      'Two members of a union have their own enums for the discriminator, one value is in both, and there is no `mapping`',
+    why: 'The value `cherry` does not say which member the JSON has, and each other value does.',
+    subject: 'Jam',
+    schemas: {
+      Jam: {
+        oneOf: [ref('JamJar'), ref('JamTube')],
+        discriminator: { propertyName: 'kind' }
+      },
+      JamJar: object({ kind: { type: 'string', enum: ['apricot', 'cherry'] }, lid: text }, [
+        'kind',
+        'lid'
+      ]),
+      JamTube: object({ kind: { type: 'string', enum: ['cherry', 'plum'] }, length: integer }, [
+        'kind',
+        'length'
+      ])
+    }
+  },
+  {
+    kind: 'model',
     id: 'inline-discriminated-union-property',
     title: 'A property is an inline union with a discriminator',
     why: 'The union has no component name.',
@@ -1232,7 +1271,7 @@ const modelPatterns: ModelPattern[] = [
     kind: 'model',
     id: 'model-named-as-library-or-generated-name',
     title: 'Models have the names of types of a library, or of what each generated file declares',
-    why: 'The model hides that name: `JsonNode` of Jackson, `JsonSerializable` of PHP, `Value` of serde_json, `CodingKeys` of Swift, `BaseModel` of pydantic, `Encoder` and `Decoder` of circe, the modules `Models` and `Inline` of an SDK.',
+    why: 'The model hides that name: `JsonNode` of Jackson, `JsonSerializable` of PHP, `Value` of serde_json, `CodingKeys` of Swift, `BaseModel` of pydantic, `Encoder` and `Decoder` of circe, the traits `Show` and `Eq` of Blood, the modules `Models` and `Inline` of an SDK.',
     subject: 'JsonNode',
     schemas: {
       JsonNode: object({ id: text }),
@@ -1246,6 +1285,8 @@ const modelPatterns: ModelPattern[] = [
       Inline: object({ id: text }),
       Schema: object({ id: text }),
       Field: object({ id: text }),
+      Show: object({ id: text }),
+      Eq: object({ id: text }),
       LibraryHolder: object({
         jsonNode: ref('JsonNode'),
         jsonSerializable: ref('JsonSerializable'),
@@ -1257,7 +1298,9 @@ const modelPatterns: ModelPattern[] = [
         models: ref('Models'),
         inline: ref('Inline'),
         schema: ref('Schema'),
-        field: ref('Field')
+        field: ref('Field'),
+        show: ref('Show'),
+        eq: ref('Eq')
       })
     }
   },
@@ -1413,6 +1456,18 @@ const operationPatterns: OperationPattern[] = [
         query('sort-by', text),
         query('sort_by', text)
       ],
+      responses: done
+    })
+  },
+  {
+    kind: 'operation',
+    id: 'two-path-parameters-clash-after-change-of-case',
+    title: 'A path has two parameters whose names give one name in the code',
+    why: 'After the change of case, `cakeId` and `cake_id` are one argument name, and the path has a place for each of the two values.',
+    path: '/names/path-case/{cakeId}/{cake_id}',
+    method: 'get',
+    operation: operation(['names'], {
+      parameters: [inPath('cakeId'), inPath('cake_id')],
       responses: done
     })
   },
@@ -1667,6 +1722,15 @@ const operationPatterns: OperationPattern[] = [
       parameters: [inPath('from', integer), inPath('to', integer)],
       responses: done
     })
+  },
+  {
+    kind: 'operation',
+    id: 'path-with-asterisk',
+    title: 'The literal part of a path has a `*`',
+    why: 'Some HTTP libraries read `*` in a path as a wildcard, or refuse it. In a name from the path, it is no character of a name.',
+    path: '/paths/cakes*',
+    method: 'get',
+    operation: operation(['paths'], { responses: done })
   },
 
   // Responses
@@ -2385,18 +2449,19 @@ export const patternsInMain: PatternInMain[] = [
   { id: 'octet-stream-response', where: '`getCakePhoto`' }
 ]
 
-/** A pattern of the gathered fixtures that is not valid OpenAPI. */
+/** A pattern that is not valid OpenAPI in at least one of 3.0, 3.1 and 3.2. */
 export type PatternNotValid = {
-  /** The name of the pattern in the list of the gathered fixtures. */
+  /** The name of the pattern. */
   id: string
   /** The rule of `spectral:oas` that has a result for it, or the reason. */
   reason: string
 }
 
 /**
- * The patterns of the gathered fixtures that are not in Names, because a
- * document with one of them is not valid. Names has only valid patterns. Core
- * reports no issue for the first three.
+ * The patterns that are not in Names, because a document with one of them is
+ * not valid. Names has only valid patterns. The last three are from the review
+ * of the Blood generators, and the others are from the gathered fixtures. Core
+ * reports no issue for the first three and the last three.
  */
 export const patternsNotValid: PatternNotValid[] = [
   { id: 'duplicate-enum-value', reason: 'The rule `duplicated-entry-in-enum`.' },
@@ -2415,5 +2480,17 @@ export const patternsNotValid: PatternNotValid[] = [
     id: 'all-of-with-self-reference',
     reason:
       'It is an edge case of the list: an `allOf` that keeps a reference. Cake Shop Full has it.'
+  },
+  {
+    id: 'path-with-question-mark',
+    reason: 'The path template of OpenAPI 3.2 permits no `?`, `#` or space in a literal part.'
+  },
+  {
+    id: 'path-with-hash',
+    reason: 'The path template of OpenAPI 3.2 permits no `?`, `#` or space in a literal part.'
+  },
+  {
+    id: 'path-with-space',
+    reason: 'The path template of OpenAPI 3.2 permits no `?`, `#` or space in a literal part.'
   }
 ]

@@ -48,6 +48,20 @@ Deno.test('each operation pattern has a path and a method of its own', () => {
   assertEquals(toRepeated(operations), [])
 })
 
+// The path template of OpenAPI 3.2: a literal part has only the signs of `pchar`
+// (RFC 3986), so it has no `?`, `#` or space. `*` is one of the signs.
+Deno.test('the literal parts of each path have only the signs that OpenAPI 3.2 permits', () => {
+  const literal = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*$/
+
+  const wrong = patterns.flatMap(pattern =>
+    pattern.kind === 'operation' && !literal.test(pattern.path.replace(/\{[^{}]+\}/g, ''))
+      ? [pattern.path]
+      : []
+  )
+
+  assertEquals(wrong, [])
+})
+
 Deno.test('the subject of a model pattern is one of its schemas', () => {
   const wrong = patterns
     .filter(pattern => pattern.kind === 'model' && !(pattern.subject in pattern.schemas))
