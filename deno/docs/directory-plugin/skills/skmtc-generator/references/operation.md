@@ -17,8 +17,8 @@ output is nearest:
 | A function for each operation: a client call, a handler | `@skmtc/gen-effect-http`. `producers.md` walks through its ten classes |
 | A hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
 | A form or other UI for each operation, with variants | `@skmtc/gen-shadcn-form` |
-| A member for each operation in one class or interface | An Index: `@skmtc/gen-md-docs`, its contents pages (`engine.md`, "Shapes of generator") |
-| Many operations in one file | An accumulator: `@skmtc/gen-msw`, `@skmtc/gen-express` (`engine.md`, "Shapes of generator") |
+| A member for each operation in one class or interface | An Index: any SDK generator, such as `@skmtc/gen-go-http` (`engine.md`, "Shapes of generator") |
+| Many operations in one definition | An accumulator: `@skmtc/gen-express` (`engine.md`, "Shapes of generator") |
 
 Then follow the steps in `SKILL.md`: write the output for two
 operations by hand, name its parts, and make one producer for each. The
@@ -59,16 +59,23 @@ a response shape) breaks the moment the schema evolves.
   parameters only. A parameter with neither `schema` nor `content`
   reads as the empty schema `{}` (unknown), with a
   `MISSING_PARAMETER_SCHEMA` warning.
-- **Request body**: `operation.toRequestBody(({ schema }) => schema)`.
-- **Response**: `operation.toSuccessResponse()?.resolve().toSchema()
-  ?? OasVoid.empty()` — selection and void-fallback in one idiom.
+- **Request body**: `operation.toRequestBodySchema()`, a `Maybe` of a
+  ref. `operation.toRequestBody(({ schema, requestBody }) => …)` also
+  gives `requestBody.required`, and `undefined` when there is no body.
+- **Response**: `operation.toSuccessSchema()`, a `Maybe` of a ref. It is
+  `nothing` when the operation has no success response, or when the
+  response has no body. Build from it with `map`, and give the fallback
+  for `nothing` with `valueOr` or `valueOrElse`.
+- **The schema of a body or a response is always a ref.** The parser makes
+  each one a component. `ref.origin` says where the schema comes from
+  (`engine.md`, "A model is a `ref`").
 - **Media type**: with no argument, both lookups read the JSON media
   type: `application/json`, else the first `application/…+json` or
   `application/json;…` key, else `*/*` when its schema is an object,
   array, union, intersection or `$ref` (the parser logs a
   `WILDCARD_MEDIA_TYPE` warning for that body). A body with only `text/plain`, `application/*` or a
-  scalar under `*/*` gives `undefined`; to read it, pass the media type,
-  for example `toSchema('text/plain')`. `toJsonContent()` names the key it
+  scalar under `*/*` gives `nothing`; to read it, pass the media type,
+  for example `operation.toSuccessSchema('text/plain')`. `toJsonContent()` names the key it
   chose (`mediaType`) and the type to send it as (`contentType`:
   `application/json` for `*/*`); `toRequestBody`'s map gets both.
 - **Request line**: `operation.path` and `operation.method` are stored
@@ -85,63 +92,66 @@ operation-generator failure is rendering one inline: it compiles, then
 duplicates the model, drifts from the canonical definition, and its
 imports never settle.
 
-An inline schema (one with no name) goes through
-`insertNormalizedModel`, with a fallback name derived from **your own
-settings identifier**, so variants stay apart:
+A body and a response are refs, so each one is a model that you insert:
 
 ```ts
-const args = this.insertNormalizedModel(PeerProjection, {
-  schema: operation.toParametersObject(),
-  fallbackName: `${capitalize(settings.identifier.name)}Args`
-})
+const response = operation
+  .toSuccessSchema()
+  .map((ref) => this.insert({ projection: PeerProjection, ref }))
 
-const response = this.insertNormalizedModel(PeerProjection, {
-  schema: operation.toSuccessResponse()?.resolve().toSchema() ?? OasVoid.empty(),
-  fallbackName: `${decapitalize(settings.identifier.name)}Response`
-})
-this.responseName = response.identifier.name   // the NAME is yours; the definition is theirs
+this.response = response
+  .map((model) => new ResponseRead({ context, schemaName: model.toName() }))
+  .valueOrElse(() => new ResponseVoid({ context }))
 ```
 
-From core 0.72 the parser makes each inline object, enum, union and
-intersection a component. The body of `POST /users` is then a `$ref` to
-`CreateApiUsersBody`, and `insertNormalizedModel` passes it on as a model
-with that name. `fallbackName` names what stays inline: an array, a scalar,
-and the object that `toParametersObject()` builds. To tell such a schema from
-one that the author named, read `isExtracted()` on the `$ref`.
+The inline body of `POST /users` is the model `CreateApiUsersBody`. The
+name and the file are the peer's. Pass on the `OasRef` itself. Its
+`refPath` tells a ref into a `$defs` entry, a property or `#/paths/…`
+apart from the component of the same name. The peer renders the schema
+once, at its own path. The engine adds the import to your file, and only
+the name is in your tree.
+
+The object that `toParametersObject()` builds has no component. Insert it
+with `schema`, and give it a `name` from **your own settings identifier**,
+so that variants stay apart:
+
+```ts
+const args = this.insert({
+  projection: PeerProjection,
+  schema: operation.toParametersObject(),
+  name: `${capitalize(settings.identifier.name)}Args`
+})
+this.argsName = args.toName()
+```
+
+The peer renders the schema, and the definition is in YOUR file. The
+engine can add a counter to `name`. Read the name from the result of the
+insert, and do not write the `name` that you asked for into your output.
+The counter is there when a model or an operation has the name in the
+scope, and when your operation has a counter itself
+(`settings.generate.deduplicate`).
 
 A snippet inserts through `context`, with the path of the file it
-renders into:
-`context.insertNormalizedModel(PeerProjection, { schema, fallbackName, destinationPath })`.
+renders into: `context.insert({ projection, ref, destinationPath })`.
 Put each insert in the producer that uses its result, so that the
-projection's constructor stays small (`producers.md`, rule 7).
+projection's constructor stays small (`producers.md`, rule 7). Import peer
+projections through their package alias (`@skmtc/gen-zod`), never by
+relative path.
 
-Named `$ref` schemas go through `insertModel(Peer, ref)` with the
-`OasRef` itself (name via `.toName()`): its `refPath` tells a ref into a
-`$defs` entry, a property or `#/paths/…` apart from the component of the
-same name. `insertNormalizedModel` passes a `$ref` schema on the same
-way. Either way: the
-peer renders the schema ONCE at its own
-path, your file's import is stitched by the engine, and only the
-identifier lands in your tree. Import peer projections through their
-package alias (`@skmtc/gen-zod`), never by relative path.
+In a language with types, a method often has the type of a root array or
+scalar in place (`[]Pet`), and no model for it. Give the peer's router
+`ref.origin === 'root' ? ref.resolve() : ref`. `@skmtc/gen-go-http` does
+this with `toGoJsonType`.
 
-When the peer declares caller options, the trailing argument is
-required and typed by the peer:
-`this.insertModel(Peer, ref, { options: { suffix: 'Input' } })` —
-a fresh object per insertion; a peer that declares none refuses the
-key. On `insertNormalizedModel` the options reach the `$ref` branch
-only: the inline branch constructs no projection, so put whatever
-distinguishes the call into `fallbackName`.
+When the peer declares caller options, `options` is required, and the
+peer gives its type:
+`this.insert({ projection: Peer, ref, options: { suffix: 'Input' } })`.
+Pass a new object on each insert. A peer that declares none refuses the
+key. The `schema` form takes no options, because it builds no projection.
+Put what tells the call apart into `name`.
 
-The engine can add a counter to `fallbackName`. Read the name from
-the result of the insert (`.identifier.name`), and do not write
-`fallbackName` into your output. The counter is there when a model or
-an operation has the name in the scope, and when your operation has a
-counter itself (`settings.generate.deduplicate`).
-
-What the insert gives you is the convention: the name, the file (a
-normalized model goes into YOUR export path) and the form of the
-declaration. When it is not what you want, follow `engine.md`, "Another
+What the insert gives you is the convention: the name, the file and the
+form of the declaration. When it is not what you want, follow `engine.md`, "Another
 generator's output". Do not call the peer's statics, build a `ref` from
 a string, or read fields of the peer's value other than its definition
 and its name.
@@ -154,9 +164,9 @@ a response or none. The producer that holds the part chooses, in its
 constructor (`producers.md`, rule 4):
 
 ```ts
-this.response = responseSchema === undefined
-  ? new ResponseVoid({ context })
-  : new ResponseRead({ context, destinationPath, schemaName: response.name })
+this.response = response
+  .map((model) => new ResponseRead({ context, destinationPath, schemaName: model.toName() }))
+  .valueOrElse(() => new ResponseVoid({ context }))
 ```
 
 Each kind is a snippet class of its own. Its constructor stores
@@ -171,11 +181,11 @@ generator.
 ## 5. Variants
 
 `transform({ context, operation, variant })` — pass `variant` through:
-`context.insertOperation({ projection, operation, variant })`.
+`context.insert({ projection, operation, variant })`.
 Dropping it constructs every variant as `'main'` and dies on the
 second with `Registered definition mismatch`. Names fold the variant
 via `withVariant` in the base; anything you derive from
-`settings.identifier.name` (the fallback names of section 3 too)
+`settings.identifier.name` (the `name` of an insert in section 3 too)
 inherits it. That is one reason to derive those names and not write
 them by hand.
 
@@ -187,13 +197,17 @@ Same three-scope umbrella as models; the subject key for operations is
 
 ## 7. Verify
 
-Generation is sub-second — run after every change. Operation-specific
-reading order: (1) your artifact's **import header** — every consumed
-model must appear as an import of the peer's file (missing = a string
-swallowed a schema); (2) the peer's files — each consumed schema
-defined exactly ONCE, named as expected (an `Args`/`Response`
-explosion or a `...2` suffix means fallback names collided or weren't
-identifier-derived); (3) unsupported operations absent, not errored.
+Generation is sub-second, so run it after every change. For an operation,
+read in this order:
+
+1. The **import header** of your file. Each model that you use is there as
+   an import of the peer's file. When one is missing, a string holds a
+   schema.
+2. The peer's files. Each schema that you use has one definition, with
+   the name that you expect. When you see many `Args` or a `…2` suffix, look
+   at the `name` of each insert. Two inserts asked for one `name`, or the
+   `name` is not from your identifier.
+3. The operations that you do not support. They are absent, with no error.
 
 ## 8. Operation pitfalls
 
@@ -201,8 +215,8 @@ identifier-derived); (3) unsupported operations absent, not errored.
 |---|---|
 | Names change when the spec author edits `operationId` | Derive from method+path via `toEndpointName` |
 | Response/body/params rendered inline in your file | Section 3: insert into a model generator; only the name is in your tree |
-| Peer model duplicated per operation | `fallbackName` not derived from `settings.identifier.name`, or peer referenced by hand-written name |
-| `Registered definition mismatch` on the second variant | Thread `variant` into `insertOperation` |
+| Peer model duplicated per operation | A ref was resolved and inserted with `schema`. Insert the ref: `{ projection, ref }` |
+| `Registered definition mismatch` on the second variant | Pass `variant` to `insert` |
 | `Registered definition mismatch` naming `Cached options` | The peer's name ignores options its output depends on — fix the peer's `toIdentifierName`, not your call |
 | Run fails on operations you never meant to handle | Missing/loose `isSupported` |
 | Path renders with wrong interpolation | Path template belongs to the lang layer, at render — never build it into a stored string |
@@ -214,8 +228,8 @@ identifier-derived); (3) unsupported operations absent, not errored.
 
 ## 9. Where the rest is
 
-- The cache, the two return shapes of an insert, enrichments and
-  variants: `engine.md`.
+- The cache, the forms of `insert`, enrichments and variants:
+  `engine.md`.
 - The base factory (`toTsOasOperationProjectionBase`), `List`,
   `FunctionParameter`, `toPathTemplate` and import forms:
   `typescript.md`.
