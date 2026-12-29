@@ -27,6 +27,7 @@
     "./convert",
     "./core",
     "./format",
+    "./lang-blood",
     "./lang-csharp",
     "./lang-erlang",
     "./lang-go",
