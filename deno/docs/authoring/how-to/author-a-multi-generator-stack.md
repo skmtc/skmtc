@@ -31,12 +31,15 @@ exports: `import { TsProjection } from '@skmtc/gen-typescript'`.
 
 ### 2. Decide your projection base
 
-Two options:
+The usual options:
 
 - `toTsOasOperationProjectionBase` — one artifact per
   `(path, method)`. The form and table both use this.
 - `toTsModelProjectionBase` — one artifact per schema. Used by
   `gen-typescript`, `gen-zod`, etc.
+- `toTsParamsProjectionBase` — one artifact for each value of the params
+  that you state. Use it when many operations add to one definition, as in
+  `gen-express`.
 
 Your `base.ts` declares `id`, `toIdentifierName`,
 `toIdentifierType` and `toExportPath`, takes the type of your
@@ -50,8 +53,8 @@ The Projection class extends your base, takes
 models), and in the constructor:
 
 - Pulls peer artifacts via
-  `this.insertNormalizedModel(PeerProjection, args)` or
-  `this.insertOperation(PeerProjection, operation)`. Stash
+  `this.insert({ projection: PeerProjection, ref })` or
+  `this.insert({ projection: PeerProjection, operation })`. Stash
   `.toName()` (or the full `Inserted`) on `this`.
 - Constructs child Snippets and stashes them on `this`. Pass each
   child `destinationPath: this.settings.exportPath` so its
@@ -71,14 +74,14 @@ export const myEntry = toOasOperationEntry<EnrichmentSchema>({
   isSupported,                  // pick which operations apply
   toEnrichmentSchema,           // accept user enrichments
   transform: ({ context, operation }) => {
-    context.insertOperation({ projection: MyProjection, operation })
+    context.insert({ projection: MyProjection, operation })
   }
 })
 export default myEntry
 ```
 
 Note: `transform` is the entry point. It must call
-`context.insertOperation({ projection: MyProjection, operation })`
+`context.insert({ projection: MyProjection, operation })`
 to instantiate your Projection — without this, your class is
 never constructed. See
 [how-generators-produce-output.md](../../concepts/how-generators-produce-output.md#projections-are-pull-based).
@@ -94,8 +97,9 @@ they produced output — verify the `files` map).
 ## Variations
 
 - **Operation generator depending on multiple model generators.**
-  Pull in each via `insertNormalizedModel(MyModelProjection,
-  { schema, fallbackName })`. The pattern scales —
+  Pull in each via `insert({ projection: MyModelProjection, ref })`. For a
+  schema that you build, such as the props, use
+  `insert({ projection: MyModelProjection, schema, name })`. The pattern scales —
   `gen-shadcn-form` pulls in three TS types (request body, props,
   path params) plus a Zod validator.
 - **Model generator depending on another model generator.**
@@ -117,7 +121,7 @@ mismatch" tells you both the cached and the proposed generators.
 An insert does not ask the peer. `isSupported` is a key of an
 entry. It says which operations that generator takes in a run. An
 insert from your generator does not read it. Your
-`insertOperation` call builds the peer's Projection for the
+`insert` call builds the peer's Projection for the
 operation you give it. If the peer cannot render that operation,
 its constructor throws and your item fails, or the output is wrong.
 

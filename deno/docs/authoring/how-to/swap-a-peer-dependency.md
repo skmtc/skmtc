@@ -52,7 +52,7 @@ The two generators export Projections with the **same shape**:
 
 - A `static toIdentifierName` method returning the identifier
   name string
-- A `static toExportPath` method returning a path
+- A `static toExportPath` method that gives a `WorkspacePath`
 - A constructor accepting `{ context, operation, settings }`
 - A `toString()` returning the generated value
 

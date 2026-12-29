@@ -110,7 +110,7 @@ const MyGenEntry = toOasOperationEntry<EnrichmentSchema>({
   },
 
   transform({ context, operation }) {
-    context.insertOperation({ projection: MyProjection, operation })
+    context.insert({ projection: MyProjection, operation })
   }
 })
 
@@ -119,20 +119,19 @@ export default MyGenEntry
 
 `isSupported` is the capability gate; `transform` is the per-item
 hook. Output happens through side effects on `context` —
-`register`, `insertOperation`, `insertModel`,
-`insertNormalizedModel`. `transform` returns `void`; any return value
+`register` and `insert`. `transform` returns `void`; any return value
 is ignored. See
 [how-generators-produce-output](how-generators-produce-output.md).
 
 **Model entry** — same skeleton, but it takes the model's `ref`
-(`{ refName, refPath }`) instead of `operation`:
+(`{ refName, refPath, origin }`) instead of `operation`:
 
 ```ts
 const ZodEntry = toModelEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
   transform({ context, ref }) {
-    context.insertModel(ZodProjection, ref)
+    context.insert({ projection: ZodProjection, ref })
   }
 })
 ```
@@ -155,7 +154,8 @@ customization seams when the generator is cloned:
 
 ```ts
 // gen-x/src/base.ts
-import { capitalize, camelCase } from '@skmtc/core'
+import { capitalize, camelCase } from '@skmtc/core/strings'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
@@ -173,10 +173,10 @@ export const MyGenBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ operation, enrichments, variant }): string {
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath {
     // Where output files land. Must align with consumer's @ alias.
     const name = this.toIdentifierName({ operation, enrichments, variant })
-    return `@/my-gen/${name}.generated.ts`
+    return toWorkspacePath(`@/my-gen/${name}.generated.ts`)
   }
 })
 ```

@@ -107,14 +107,14 @@ the same. The engine keys any other target by its whole pointer. In
 (`"#/components/schemas/ChatResponse/properties/result": { "main": … }`).
 
 The model API takes a model's ref as one value, `ref: RefParts`
-(`{ refName, refPath }`), never a bare `refName`. An `OasRef` has both
-fields and fits it as it is. A component's `refPath` is
+(`{ refName, refPath, origin }`), never a bare `refName`. An `OasRef` has
+these fields and fits it as it is. A component's `refPath` is
 `#/components/schemas`. Code that holds only a component's name builds
 its ref with `toSchemaComponentRef(refName)`.
 
-Pass the `ref` as it is: to `insertModel(Peer, ref)`, to
+Pass the `ref` as it is: to `insert({ projection: Peer, ref })`, to
 `toModelRef({ …, ref })`, and to `resolveSchemaRefOnce(ref)` in the
-projection. The two parts travel together, so no call can drop one.
+projection. The parts travel together, so no call can drop one.
 
 The model generator's identity statics receive the `ref` too. The name
 is the generator's: `ref.refName` alone repeats across positions, as two
@@ -123,6 +123,39 @@ that must tell such targets apart reads `ref.refPath`, or calls
 `toModelName(ref)`, as the `skmtc create` scaffolds do. It names a
 component by its `refName`, and any other target by its whole pointer
 (`Order_items`, `Pet_properties_tag`).
+
+## Where a model comes from: `origin`
+
+The parser makes a component of some inline schemas, and puts a ref in
+their place. The `origin` of a ref says where its model comes from:
+
+| `origin` | The model |
+| --- | --- |
+| `'document'` | The document has it in `components.schemas`. |
+| `'structure'` | The parser made it from an inline object, union, intersection or enum, at any place of the document. |
+| `'root'` | The parser made it from an array or a scalar, because it is the `schema` of a media type: of a body, of a response, or of the `content` of a parameter or a header. |
+
+The `schema` of each media type is thus a ref.
+`operation.toRequestBodySchema()` and `operation.toSuccessSchema()` give
+that ref as a `Maybe<OasRef<'schema'>>`.
+
+An array or a scalar with a name of its own is useful to a validator,
+such as a Zod schema. A typed language usually writes `[]Pet` in place,
+with no name. A generator for such a language does two things:
+
+- The model generator does not write root models:
+
+  ```ts fragment
+  isSupported({ ref }) {
+    return ref.origin !== 'root'
+  }
+  ```
+
+- The SDK generator reads a root schema in place:
+
+  ```ts fragment
+  const schema = ref.origin === 'root' ? ref.resolve() : ref
+  ```
 
 ## The forward-ref problem
 

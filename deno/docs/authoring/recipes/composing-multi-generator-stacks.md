@@ -10,7 +10,7 @@
 The pattern that the Skmtc stock catalogue calls "UI" generators.
 These compose tier-1 (types, validators) and tier-2 (query hooks,
 MSW handlers) output into a rendered React component. By the end you'll be able to read `ShadcnForm.ts` and
-know exactly what each `insert*` call buys you. When you're ready
+know exactly what each `insert` call buys you. When you're ready
 to write your own, the distilled steps are in
 [author a multi-generator stack](../how-to/author-a-multi-generator-stack.md).
 
@@ -57,8 +57,8 @@ has no plugin registry; you import what you need directly.
 Every multi-generator Projection's constructor does the same
 three things, in this order:
 
-1. **Pull in peer artifacts** via `this.insertNormalizedModel(...)`
-   and `this.insertOperation(...)`. Each call returns an
+1. **Pull in peer artifacts** via `this.insert(...)`, for a model, an
+   operation, or a schema that you build. Each call returns an
    `Inserted` whose `.toName()` is the peer's identifier name.
 2. **Register consumer-side library imports** via
    `this.register({ imports })` — the things the rendered template
@@ -69,7 +69,7 @@ three things, in this order:
 
 The pattern relies on the [pull-based Projection
 model](../../concepts/how-generators-produce-output.md#projections-are-pull-based):
-every `insert*` call instantiates the peer Projection on demand
+every `insert` call instantiates the peer Projection on demand
 (or hits the cache if a previous call already did). The
 [Driver](../../concepts/files-and-dedup.md#what-drivers-do--in-one-sentence-each)
 handles the cache, the cross-file import stitch, and the
@@ -95,34 +95,28 @@ If no request body, the form has nothing to render — the
 **(b) Pull in the TypeScript type for the request body.**
 
 ```ts
-const tsRequestBody = this.insertNormalizedModel(TsProjection, {
-  schema: requestBody,
-  fallbackName: `${capitalize(settings.identifier.name)}Body`
-})
-this.tsRequestBodyName = tsRequestBody.identifier.name
+const tsRequestBody = this.insert({ projection: TsProjection, ref: requestBody })
+this.tsRequestBodyName = tsRequestBody.toName()
 ```
 
-If `requestBody` is a `$ref`, this delegates to `insertModel` and
-hits the existing `TsProjection` for that ref. If it's inline,
-this constructs a one-off `TsProjection` under `<FormName>Body`.
-Either way, `tsRequestBody.identifier.name` is the peer's
+`requestBody` is always a ref. If the document writes the body inline,
+the parser makes it a component first. The insert uses the `TsProjection`
+of that model, or builds it if the run does not have it yet.
+`tsRequestBody.toName()` is the peer's
 identifier — stashed on `this` for later interpolation.
 
 **(c) Same dance for the Zod validator.**
 
 ```ts
-const zodRequestBody = this.insertNormalizedModel(ZodProjection, {
-  schema: requestBody,
-  fallbackName: `${decapitalize(settings.identifier.name)}Body`
-})
-this.zodRequestBodyName = zodRequestBody.identifier.name
+const zodRequestBody = this.insert({ projection: ZodProjection, ref: requestBody })
+this.zodRequestBodyName = zodRequestBody.toName()
 ```
 
-Two facts buried here: (1) `ZodProjection` and `TsProjection`
+Two facts are important here. `ZodProjection` and `TsProjection`
 have different `id`s, so their `Definition`s live at different
-`(name, exportPath)` cache keys; (2) typical conventions are
-title-cased for the TS type, camel-cased for the Zod validator
-— hence the `capitalize` / `decapitalize` divergence.
+`(name, exportPath)` cache keys. Each peer also names its own
+definition: the TS type is title-cased and the Zod validator is
+camel-cased. The form states neither name.
 
 **(d) Build a synthetic schema for the form's `props`.**
 
@@ -170,9 +164,10 @@ below.
 **(f) Pull in a TS type for the form's props.**
 
 ```ts
-const typeDefinition = this.insertNormalizedModel(TsProjection, {
+const typeDefinition = this.insert({
+  projection: TsProjection,
   schema: formArgsSchema,
-  fallbackName: `${settings.identifier.name}Props`
+  name: `${settings.identifier.name}Props`
 })
 // The form's `props` arg is wrapped in a FunctionParameter Snippet
 // using `typeDefinition`. Stored on `this.parameter` for the
@@ -182,11 +177,12 @@ const typeDefinition = this.insertNormalizedModel(TsProjection, {
 The form's `props` parameter needs a typed signature
 (`(props: <FormName>Props) => ...`). That type is produced by a
 second `TsProjection` against the synthetic schema from step (d).
+That schema is not a model, so the form gives the `name`.
 
 **(g) Pull in the TanStack Query mutation hook.**
 
 ```ts
-this.clientName = this.insertOperation(TanstackQuery, operation).toName()
+this.clientName = this.insert({ projection: TanstackQuery, operation }).toName()
 ```
 
 This is the biggest cross-generator pull. `TanstackQuery` is its
@@ -197,9 +193,10 @@ The form only needs the name; the Driver handles the rest.
 **(h) Side-effect: produce a path-params type for sibling consumers.**
 
 ```ts
-this.insertNormalizedModel(TsProjection, {
+this.insert({
+  projection: TsProjection,
   schema: operation.toParametersObject(['path']),
-  fallbackName: capitalize(`${settings.identifier.name}PathParams`)
+  name: capitalize(`${settings.identifier.name}PathParams`)
 })
 ```
 
@@ -212,10 +209,19 @@ peer artifacts.
 **(i) Demo-stitch: register an import in `@/demo.tsx`.**
 
 ```ts
-this.registerInto('@/demo.tsx', {
+const demo = context.toOperationContentSettings({
+  projection: ShadcnFormDemo,
+  operation,
+  variant: settings.variant
+})
+
+this.registerInto(demo.exportPath, {
   imports: { [this.settings.exportPath]: [this.settings.identifier.name] }
 })
 ```
+
+`registerInto` takes a `WorkspacePath`, not a plain string. The settings
+of the demo projection give that path.
 
 A scaffolded demo page imports every generated form. The form
 generator registers the import side-effect-style — a useful
@@ -245,8 +251,8 @@ lines in template literals bypass both. See
 
 By the time the constructor returns, the file map has:
 
-- A `<FormName>Body` TypeScript type (from `TsProjection`).
-- A `<formName>Body` Zod validator (from `ZodProjection`).
+- The TypeScript type of the request body model (from `TsProjection`).
+- The Zod validator of the same model (from `ZodProjection`).
 - A `<FormName>Props` TypeScript type (from `TsProjection`).
 - A `<FormName>PathParams` TypeScript type (from `TsProjection`).
 - A `use<Operation>` mutation hook (from `TanstackQuery`).
@@ -308,10 +314,10 @@ constructor({ context, operation, settings }: ConstructorArgs) {
   // Column definitions — produced by a sibling Projection in the
   // same package, registered with `noExport: true` because it's
   // a local helper, not a public artifact.
-  this.columnsName = this.insertOperation(TanstackColumns, operation, { noExport: true }).toName()
+  this.columnsName = this.insert({ projection: TanstackColumns, operation, noExport: true }).toName()
 
   // The list-fetching hook.
-  this.clientName = this.insertOperation(TanstackQuery, operation).toName()
+  this.clientName = this.insert({ projection: TanstackQuery, operation }).toName()
 
   // Path-params destructuring helper Snippet (local to this Projection).
   this.pathParams = new PathParams({
@@ -330,7 +336,7 @@ Two pulls (one for columns, one for the hook), one local Snippet,
 one library import. Same shape as the form, less coordination
 because a table is a simpler artifact.
 
-Notable: the columns Projection uses `{ noExport: true }`. That
+Notable: the insert of the columns has `noExport: true`. That
 suppresses the `export ` prefix on the rendered `Definition` —
 the columns array is a file-local helper that the table component
 references directly, not part of the file's public API.
@@ -386,7 +392,7 @@ for the full clone-and-customize walkthrough.
 ## Inter-generator coupling via enrichments
 
 The most subtle coordination pattern in `gen-shadcn-form` happens
-via enrichments, not via `insert*`. A user can supply a
+via enrichments, not via `insert`. A user can supply a
 `references` enrichment on a form field:
 
 ```json

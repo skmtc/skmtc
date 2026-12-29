@@ -38,7 +38,7 @@ sit between an `OasSchema` (the parsed schema) and the rendered
 target-language code. A model generator declares a static
 `schemaToValueFn: SchemaToValueFn` that takes a schema-and-context
 bag and returns the matching variant value. The engine invokes
-this function on demand to fill peer generators' inline schemas.
+this function when a peer generator inserts a schema that it built.
 
 ## Where the type system fits
 
@@ -114,7 +114,7 @@ export type SchemaToValueFn = <Schema extends SchemaType>(
 
 export type TypeSystemArgs<Schema extends SchemaType> = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   schema: Schema
   required: boolean | undefined
 }
@@ -340,12 +340,12 @@ The static `schemaToValueFn` exposes the same function for external
 callers; the constructor uses the local helper directly. Either
 works.
 
-### 2. `context.insertNormalizedModel` (inline schemas)
+### 2. `insert` with a `schema`
 
-When a peer generator (a form generator, an MSW handler, etc.)
-needs the model generator's representation of an *inline* schema
-(one without a `$ref`), it calls
-`context.insertNormalizedModel(MyProjection, { schema, fallbackName, destinationPath })`.
+A peer generator can build a schema itself, such as an object of the
+parameters of an operation. That schema has no `$ref`. To get the model
+generator's representation of it, the peer calls
+`context.insert({ projection: MyProjection, schema, name, destinationPath })`.
 The engine then calls the projection's `schemaToValueFn`:
 
 ```ts
@@ -358,16 +358,15 @@ const value = projection.schemaToValueFn({
 })
 ```
 
-`insertNormalizedModel` wraps the result in a `Definition` and
-registers it. The static `schemaToValueFn` is the contract that
-makes inline-schema cross-generator coordination work — without
-it, the engine couldn't construct a `Definition` for a schema
-that has no `$ref` of its own.
+`insert` wraps the result in a `Definition` with the name `name`, and
+registers it. Without the static `schemaToValueFn`, the engine couldn't
+construct a `Definition` for a schema that has no `$ref` of its own.
 
-(If the schema *is* a `$ref`, `insertNormalizedModel` delegates to
-`insertModel` instead, which goes through the full Driver flow —
-including the constructor's own internal `schemaToValueFn` call.
-See [how-generators-produce-output.md](how-generators-produce-output.md#contextinsertnormalizedmodelmyprojection--schema-fallbackname-destinationpath-).)
+For a model with a ref, the peer calls `insert({ projection, ref })`.
+That goes through the full Driver flow, and the constructor makes its
+own `schemaToValueFn` call. The schema of each body and response is a
+ref. See
+[how-generators-produce-output.md](how-generators-produce-output.md#a-schema-that-the-generator-builds).
 
 ## Why no default visitor?
 
@@ -476,7 +475,7 @@ projection for it.
 A ref snippet asks for its model through `toModelRef`:
 
 ```
-1.  context.insertModel(ZodProjection, toSchemaComponentRef('User'))
+1.  context.insert({ projection: ZodProjection, ref: toSchemaComponentRef('User') })
        │
        ▼
 2.  ModelDriver: cache miss  →  pending entry for User
@@ -627,11 +626,10 @@ No. `schemaToValueFn` is a contract on `ModelProjection` only
 (`core/dsl/model/types.ts`). Operation generators
 (`OasOperationProjectionBase`) don't
 have it because operations aren't schema variants — they're path-
-and-method-keyed entities. Operation generators that need to
-render a schema *property* delegate to a model generator via
-`context.insertNormalizedModel(SomeModelProjection, { schema, fallbackName, destinationPath })`,
-which calls the model generator's `schemaToValueFn` on their
-behalf.
+and-method-keyed entities. An operation generator that needs a
+schema inserts the projection of a model generator. It passes `ref`
+for a model, or `schema` and `name` for a schema that it built. The
+second form calls the model generator's `schemaToValueFn` for it.
 
 ### Why is `OasVoid` in `SchemaType` but not in `OasSchema`?
 
@@ -670,8 +668,8 @@ keeps the side effects co-located with the rendering.
 ## Further reading
 
 - [How generators produce output](how-generators-produce-output.md)
-  — `GenerateContext.toArtifacts` and `insertNormalizedModel`, the
-  call sites that invoke `schemaToValueFn` for inline schemas
+  — `GenerateContext.toArtifacts` and `insert`, which invokes
+  `schemaToValueFn` for a schema that a generator builds
 - [Composing output with Stringable](stringable-composition.md) —
   how a returned `TsString` / `ZodString` / etc. composes into a
   parent template

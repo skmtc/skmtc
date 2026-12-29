@@ -92,7 +92,7 @@ cat src/generated/Pet.generated.ts | head -3
 
 Cross-generator references (e.g., a form generator importing the
 Zod schema) follow the new name automatically — they discover
-it via `insertModel(...).toName()`, not by hardcoded reference.
+it via `insert(...).toName()`, not by hardcoded reference.
 
 ## Troubleshooting
 

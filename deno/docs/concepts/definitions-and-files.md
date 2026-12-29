@@ -56,8 +56,8 @@ class TsFile {
 ```
 
 During Generate, `GenerateContext` holds a map of path → file object,
-and generators write into those objects through `register` and the
-`insert*` methods. At Render time each file serializes its maps in a
+and generators write into those objects through `register` and
+`insert`. At Render time each file serializes its maps in a
 fixed order (re-exports, then imports, then definitions) into the
 final source text. Two consequences fall out immediately:
 
@@ -75,18 +75,15 @@ the Zod schema for a response body, so it inserts it:
 
 ```ts fragment
 // inside the hook Projection's constructor
-const zodResponse = this.insertNormalizedModel(ZodProjection, {
-  schema: operation.toSuccessResponse()?.resolve().toSchema() ?? OasVoid.empty(),
-  fallbackName: `${decapitalize(settings.identifier.name)}Response`
-})
-
-this.zodResponseName = zodResponse.identifier.name
+this.zodResponseName = operation
+  .toSuccessSchema() // a Maybe: `nothing` for a response with no schema
+  .map(ref => this.insert({ projection: ZodProjection, ref }).toName())
 ```
 
 What the engine does with that call:
 
 ```
-insertNormalizedModel / insertModel / insertOperation
+insert({ projection, ref })
         │
         ▼
 is (identifier.name, exportPath) already in the

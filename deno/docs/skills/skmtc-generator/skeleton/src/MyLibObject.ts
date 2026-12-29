@@ -9,6 +9,7 @@ import type {
   OasRef,
   OasSchema,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
@@ -17,7 +18,7 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibObjectArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   objectSchema: OasObject
   modifiers: Modifiers
   generatorKey: GeneratorKey
@@ -103,7 +104,7 @@ type Visibility = {
 
 type MyLibObjectPropertiesArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   properties: Record<string, OasSchema | OasRef<'schema'> | CustomValue>
   required: OasObject['required']
   generatorKey: GeneratorKey
@@ -111,7 +112,7 @@ type MyLibObjectPropertiesArgs = {
 
 class MyLibObjectProperties extends TsSnippet {
   properties: Record<string, TypeSystemValue>
-  required: string[]
+  required: readonly string[]
   /** Per-property readOnly/writeOnly — see SLOT(visibility). */
   visibility: Record<string, Visibility>
 
@@ -173,7 +174,7 @@ class MyLibObjectProperties extends TsSnippet {
 
 type MyLibRecordArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   schema: true | OasSchema | OasRef<'schema'>
   generatorKey: GeneratorKey
 }

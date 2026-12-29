@@ -86,6 +86,7 @@ config fields on that call — not free-standing exports:
 // src/base.ts
 import { toEndpointName } from '@skmtc/core'
 import type { EmptyEnrichments } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
@@ -98,9 +99,11 @@ export const CurlCmdBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
 
   toIdentifierType: (): TsIdentifierType => ({ type: 'variable' }),
 
-  toExportPath({ operation }): string {
+  toExportPath({ operation, toWorkspacePath }): WorkspacePath {
     const tag = operation.tags[0] ?? 'misc'
-    return `@/${tag}/${toEndpointName(operation)}.curl.ts`
+
+    // The file has its own suffix, so it does not take `.generated`
+    return toWorkspacePath(`@/${tag}/${toEndpointName(operation)}.curl.ts`, { suffix: false })
   }
 })
 ```
@@ -121,11 +124,15 @@ the abstract `OasOperationProjectionBase` directly:
 
 ```ts
 // src/CurlCmd.ts
-import type { OasOperationProjectionConstructorArgs, OasParameter } from '@skmtc/core'
+import type {
+  EmptyEnrichments,
+  OasOperationProjectionConstructorArgs,
+  OasParameter
+} from '@skmtc/core'
 import { CurlCmdBase } from './base.ts'
 
 export class CurlCmd extends CurlCmdBase {
-  constructor(args: OasOperationProjectionConstructorArgs) {
+  constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
   }
 

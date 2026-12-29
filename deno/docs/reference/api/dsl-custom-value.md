@@ -103,25 +103,26 @@ the fully expanded string.
 
 ### Inserting via `schemaToValueFn` dispatch
 
-A generator with a pre-built fragment that should bypass the
-schema-variant dispatch:
+`insert` does not take a `CustomValue` as its `schema`. Add the fragment as
+a property of an object schema, and insert that object:
 
 ```ts
-const custom = new CustomValue({
-  context,
-  value: 'z.unknown()'
+const formArgs = operation.toParametersObject().addProperty({
+  name: 'onSuccess',
+  schema: new CustomValue({ context, value: '() => void' }),
+  required: false
 })
 
-context.insertNormalizedModel(ZodProjection, {
-  schema: custom,
-  fallbackName: 'OpaqueBlob',
-  destinationPath: settings.exportPath
+this.insert({
+  projection: TsProjection,
+  schema: formArgs,
+  name: `${settings.identifier.name}Props`
 })
 ```
 
-The `ZodProjection`'s dispatch sees `schema.type === 'custom'`,
-matches the `custom => custom` branch, and registers the
-fragment-as-Definition under `OpaqueBlob`.
+For the property, `TsProjection`'s dispatch sees `schema.type === 'custom'`,
+matches the `custom => custom` branch, and writes the fragment as the type
+of `onSuccess`.
 
 ## When to use vs alternatives
 

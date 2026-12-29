@@ -193,7 +193,7 @@ Cloned generators diverge from upstream. **Resolution:** clones are explicit for
 
 ### Idempotency vs cross-generator interaction
 
-Memoization enforces order-independence, but means generators can't reach into each other's bodies. **Resolution:** coordination is by *name*, not source text. Generators ask for what they need via `insertOperation` and use the returned identifier; they don't read the peer's `toString()`.
+Memoization enforces order-independence, but means generators can't reach into each other's bodies. **Resolution:** coordination is by *name*, not source text. Generators ask for what they need via `insert` and use the returned identifier; they don't read the peer's `toString()`.
 
 ### Customization depth vs API stability
 

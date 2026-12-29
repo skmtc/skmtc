@@ -25,7 +25,7 @@ common cases:
   reads `variant` and folds it into the returned name (typically via
   `withVariant(base, variant)`). Variants-unaware generators destructure
   the arg and ignore it.
-- Cross-generator `insertOperation` / `insertModel` defaults to
+- Cross-generator `insert` defaults to
   `'main'`. Pass an explicit non-`'main'` variant only when you know
   the peer declares it; the Driver throws otherwise.
 - Variants are the project author's axis, declared in enrichments.
@@ -111,7 +111,7 @@ start with `"must include a 'main' variant"` otherwise.
 The throw is intentional. Allowing missing `'main'` would force the
 engine to introspect every enrichment block to decide whether to
 inject one synthetically, and would force cross-gen
-`insertOperation` to fall back silently when the requested variant
+`insert` to fall back silently when the requested variant
 didn't exist on the peer. The always-present invariant turns both
 into impossible-by-construction properties.
 
@@ -148,10 +148,9 @@ Definition.
 
 ### 5. Variant mismatches throw
 
-When a caller explicitly passes `variant` to `insertOperation` or
-`insertModel` and the peer doesn't have that variant in its
-enrichments, the Driver throws (`assertPeerVariantExists`) with a
-clear message including the available variants. Same for missing-
+A caller can pass a `variant` to `insert` that the peer does not have in
+its enrichments. The Driver then throws (`assertPeerVariantExists`), and
+the message lists the available variants. Same for missing-
 `main` at engine start. Loud failures replace silent wrong-output.
 
 ### 6. Variant names are kebab-case, case-sensitive at runtime
@@ -175,7 +174,7 @@ under `gen-shadcn-form`:
 2. For each variant, the engine adds the frames `variant` and
    `<name>` to the `StackTrail`. Then it invokes the generator's `transform({
    context, operation, variant })`.
-3. `transform` typically calls `context.insertOperation({ projection:
+3. `transform` typically calls `context.insert({ projection:
    ShadcnForm, operation, variant })`. The variant flows into the
    Driver.
 4. **Driver** (`OasOperationDriver`) stores `variant` on the
@@ -190,9 +189,9 @@ under `gen-shadcn-form`:
    Then it makes a `ContentSettings` with the variant, and returns it
    to the Driver.
 6. **Projection constructor** runs with `args.settings.variant`
-   already populated. Internal sibling Projections derive their
-   `fallbackName` from `settings.identifier.name` — automatically
-   variant-bound via `withVariant`.
+   already populated. When it inserts a schema that it built, it makes
+   `name` from `settings.identifier.name`. Thus `withVariant` also puts
+   the variant in that name.
 7. **Definition registration** stamps `generatorKey` from
    `toOasOperationGeneratorKey({generatorId, operation, variant})`,
    a 4-segment string with the variant as the trailing segment.
@@ -234,7 +233,10 @@ class FormProjection extends FormBase {
     // form land on the same TanstackQuery Definition (cache hit on
     // the second call). The peer's import is registered to each
     // variant's file independently.
-    const hookName = this.insertOperation(TanstackQuery, args.operation).toName()
+    const hookName = this.insert({
+      projection: TanstackQuery,
+      operation: args.operation
+    }).toName()
     // …
   }
 }
@@ -244,10 +246,10 @@ The peer Definition is registered exactly once; the peer's import is
 registered to BOTH variant files. Test that pins this:
 `core/context/GenerateContext.cross-variant.test.ts`.
 
-To deliberately get a per-variant peer Definition — only when the
-peer is itself variants-aware AND declares the variant in its own
-enrichment block — pass `{ variant: this.settings.variant }`
-explicitly. The Driver throws if the peer doesn't honour it.
+To get a peer Definition for each variant, add
+`variant: this.settings.variant` to the `insert` call. Do this only when
+the peer is variants-aware AND declares the variant in its own
+enrichment block. If it does not, the Driver throws.
 
 ## Worked example
 
@@ -281,14 +283,15 @@ endpoint, three section-edit forms.
 @/forms/PatchQuotesQuoteIdFormCustomer.generated.tsx   ← 'customer' variant
 @/forms/PatchQuotesQuoteIdFormLocation.generated.tsx   ← 'location' variant
 @/services/usePatchQuotesQuoteId.generated.ts          ← shared TanstackQuery hook
-@/types/PatchQuotesQuoteIdFormBody.generated.ts        ← 'main' body type
-@/types/PatchQuotesQuoteIdFormCustomerBody.generated.ts ← 'customer' body type
-@/types/PatchQuotesQuoteIdFormLocationBody.generated.ts ← 'location' body type
+@/types/quoteUpdate.generated.ts                       ← shared body type
 ```
 
-Each variant gets its own form file and its own body TS type. The
-TanstackQuery hook is shared — one Definition imported by all three
-form files.
+Each variant gets its own form file. In that file, the type of the
+form's props has the name of the variant
+(`PatchQuotesQuoteIdFormCustomerProps`). The body type and the
+TanstackQuery hook have one Definition each, and all three form files
+import them. The body is a ref to a component (`QuoteUpdate` in this
+example), so each form inserts the same model.
 
 ## Worked example — model variants
 
@@ -322,8 +325,8 @@ zod schema for the same component model.
 toIdentifierName: ({ ref, variant }) =>
   withVariant(`${ref.refName}Schema`, variant),
 toIdentifierType: () => ({ type: 'variable' }),
-toExportPath: ({ ref, variant }) =>
-  `@/schemas/${withVariant(ref.refName, variant)}.generated.ts`
+toExportPath: ({ ref, variant, toWorkspacePath }) =>
+  toWorkspacePath(`@/schemas/${withVariant(ref.refName, variant)}.generated.ts`)
 ```
 
 **Generated files** (after `skmtc generate`):
@@ -339,7 +342,7 @@ Inside the Projection, branch on `this.settings.variant === 'coercive'`
 (or read `this.settings.enrichments.subject?.coerce`) to pick `z.coerce.number()`
 vs `z.number()`. An operation generator that needs the coercive flavour
 for query-param parsing calls
-`context.insertModel(ZodVariants, ref, { variant: 'coercive' })`;
+`this.insert({ projection: ZodVariants, ref, variant: 'coercive' })`;
 `assertPeerVariantExists` throws loudly if the consumer didn't declare
 that variant for the requested model.
 

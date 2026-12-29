@@ -12,8 +12,9 @@
  * (Employee → Team → Employee), an allOf that keeps a reference
  * (Version.previous).
  */
-import { OasString, StackTrail, toArtifacts } from '@skmtc/core'
+import { normalizeWorkspacePath, OasString, StackTrail, toArtifacts } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core'
+import { fillers } from '@skmtc/core/testing'
 import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import myLibEntry from './mod.ts'
 import { toMyLibValue } from './src/MyLib.ts'
@@ -141,6 +142,7 @@ Deno.test('every model renders to its own file', () => {
     'models/orderStatus.generated.ts',
     'models/team.generated.ts',
     'models/version.generated.ts',
+    'models/versionPropertiesPrevious.generated.ts',
   ])
 })
 
@@ -219,9 +221,15 @@ Deno.test('a cycle of two models renders every reference in it lazy', () => {
 Deno.test('an allOf that keeps a reference renders as an intersection', () => {
   const { artifacts } = generate()
 
+  // The parser makes an inline intersection a component, so it is a model
+  // with a file of its own.
+  assertStringIncludes(
+    artifacts['models/versionPropertiesPrevious.generated.ts'],
+    'm.intersection([m.lazy(() => version), m.object({note: m.string().optional()})])',
+  )
   assertStringIncludes(
     artifacts['models/version.generated.ts'],
-    'previous: m.intersection([m.lazy(() => version), m.object({note: m.string().optional()})]).optional()',
+    'previous: m.lazy(() => versionPropertiesPrevious).optional()',
   )
 })
 
@@ -260,13 +268,13 @@ Deno.test('a schema type with no case fails and names the type', () => {
   const [context] = contexts
 
   // As if core had added a type after this router was written.
-  const schema = Object.assign(new OasString({}), { type: 'tuple' })
+  const schema = Object.assign(new OasString(fillers.OasString), { type: 'tuple' })
 
   assertThrows(
     () =>
       toMyLibValue({
         context,
-        destinationPath: '@/models/tuple.generated.ts',
+        destinationPath: normalizeWorkspacePath('@/models/tuple.generated.ts'),
         schema,
         required: true,
       }),

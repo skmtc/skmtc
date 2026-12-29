@@ -189,7 +189,7 @@ Populated via `GenerateContext.registerJson({ destinationPath, json })`
 ```ts
 // lang-typescript/src/toImportModule.ts (internal to the lang package)
 type ToImportModuleArgs = {
-  destinationPath: string
+  destinationPath: WorkspacePath
   module: string
   packages: ModulePackage[] | undefined
 }

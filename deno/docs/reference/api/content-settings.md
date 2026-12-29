@@ -80,16 +80,17 @@ output. Computed by the Projection's static `toExportPath()` method,
 typically:
 
 ```ts
-static toExportPath({ operation }): string {
-  return `${basePath}/forms/${toEndpointName(operation)}.tsx`
+toExportPath({ operation, toWorkspacePath }): WorkspacePath {
+  return toWorkspacePath(`@/forms/${toEndpointName(operation)}.tsx`)
 }
 ```
 
-`toExportPath` can return a path in any form. When the engine makes the
-settings, it does two things to that path. It normalizes the path. It
+The engine gives `toWorkspacePath` to `toExportPath`. The function takes a
+path in any form, and does two things to it. It normalizes the path. It
 inserts the generated suffix (`.generated`, or
 `settings.generatedSuffix`). Thus for `@/forms/CreateUser.tsx`, `exportPath`
-is `@/forms/CreateUser.generated.tsx`.
+is `@/forms/CreateUser.generated.tsx`. With `{ suffix: false }` it inserts
+no suffix, for a file with a fixed name.
 
 `exportPath` is a `WorkspacePath`, so the Drivers find its file by that
 key and do not normalize it again. A plain string is not a
@@ -164,11 +165,8 @@ const settings = new ContentSettings({
     name: projection.toIdentifierName({ operation, enrichments, variant }),
     ...projection.toIdentifierType(operation, context)
   }),
-  // normalized, then suffixed
-  exportPath: applyGeneratedSuffixToWorkspacePath(
-    normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
-    generatedSuffix
-  ),
+  // `toWorkspacePath` normalizes the path and adds the suffix
+  exportPath: projection.toExportPath({ operation, enrichments, variant, toWorkspacePath }),
   enrichments,
   variant
 })
@@ -218,11 +216,8 @@ const identifier = lang.toIdentifier({
   name,
   ...projection.toIdentifierType(operation, context)
 })
-// normalized, then suffixed
-const exportPath = applyGeneratedSuffixToWorkspacePath(
-  normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
-  generatedSuffix
-)
+// `toWorkspacePath` normalizes the path and adds the suffix
+const exportPath = projection.toExportPath({ operation, enrichments, variant, toWorkspacePath })
 
 const settings = new ContentSettings({ identifier, exportPath, enrichments, variant })
 
@@ -306,7 +301,8 @@ Projection constructor to accept three args instead of one — and
 would make it harder for projection-base classes to forward them.
 
 The single `settings` object is the consistent interface across
-operation and model projection bases.
+the projection bases. An Index and a projection with params have it too,
+with no enrichments.
 
 ### Why does `ContentSettings.empty` exist if I can just pass `enrichments: undefined`?
 

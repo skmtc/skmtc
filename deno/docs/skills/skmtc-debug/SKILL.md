@@ -61,10 +61,10 @@ Same five as in the other skills. One debug-relevant note added:
 2. **Render does not run Prettier or Biome.** Output is unformatted.
 3. **Generator source code is the customization surface.**
 4. **`OasSchema` is a union type, not a class hierarchy.**
-5. **Same-named wrapper.** `insertNormalizedModel` exists on both
-   `GenerateContext` (takes explicit `destinationPath`) and the
-   projection-base wrappers (fill `destinationPath` from
-   `settings.exportPath`). Same name, different signatures.
+5. **`insert` is in three places.** `context.insert` takes an explicit
+   `destinationPath`. `this.insert` on a projection always writes for the
+   file of that projection. `insert` on an Index puts a member into the
+   Index.
 
 **Drift between docstrings and code is real.** Docstrings and
 type comments can lag behind code reorganizations or removals.
@@ -80,7 +80,7 @@ the listed investigation steps in order.
 | Symptom | First step | If clean, next step |
 |---|---|---|
 | No output for operation X | Check `manifest.results` for X's per-operation status | Check `isSupported` predicate; check `skmtc.config.json` `skip`/`include` |
-| Wrong output (compiles) | Read the generator's `toString()` template | Compare against the stock generator's pattern; check `insertOperation` returns |
+| Wrong output (compiles) | Read the generator's `toString()` template | Compare against the stock generator's pattern; check what each `insert` returns |
 | Wrong output (doesn't compile) | Run `skmtc generate --typecheck`; read TS errors | Trace TS errors back to the generator source producing the offending line |
 | `parseIssue` at `level: 'error'` | Read the issue's `location` | Walk to that path in the OpenAPI doc; check schema validity |
 | `INVALID_DEPENDENCY_REF` | Find the upstream `INVALID_SCHEMA` | Fix the upstream schema; dependent issues should heal |
@@ -302,7 +302,7 @@ operation produced no files.
      is excluding it. Check `skmtc.config.json#settings.skip` and `.include`.
    - **`'success'` but no file**: The generator's `transform`
      returned content (which is discarded) instead of calling
-     `register` or `insertOperation`. Read the generator source.
+     `register` or `insert`. Read the generator source.
    - **`'error'`**: Read the `ERROR` line for the item in
      `.skmtc/<project>/.settings/logs.ndjson`: its `trail` is the
      item's key in `results`, and it holds the message and stack.
@@ -322,13 +322,13 @@ operation produced no files.
 1. Identify the offending file and the offending fragment.
 2. Read the generator's `toString()` template. Is the right
    Projection being instantiated? Is the right schema being read?
-   (`operation.toRequestBody`, `operation.toSuccessResponse`,
+   (`operation.toRequestBodySchema`, `operation.toSuccessSchema`,
    `schema.resolve()`)
 3. Is the right peer Projection being referenced? Check
-   `insertOperation(Other, op).toName()` calls — the returned name
-   is what the template should embed.
+   `insert({ projection: Other, operation }).toName()` calls — the
+   returned name is what the template should embed.
 4. Did the constructor's side effects (`register`,
-   `insertNormalizedModel`) run? Look for them in the constructor —
+   `insert`) run? Look for them in the constructor —
    if they're in `toString()`, that's wrong (mutation in `toString`
    is an anti-pattern).
 5. If the generator is stock and the output is consistently wrong:
@@ -356,9 +356,9 @@ operation produced no files.
    - **Type mismatch between schema and validator**: The schema → DSL
      conversion produced a Zod (or other) schema with different
      shape than the TS type. Usually the form / hook generator and
-     the type / validator generator disagree on the input — check
-     that they're using `insertNormalizedModel` consistently for the
-     same schema.
+     the type / validator generator disagree on the input. Check
+     that both `insert` the same `ref`. A generator that resolves the
+     `ref` and inserts the result with `schema` makes a second definition.
    - **Missing properties on a type**: The schema is `optional` /
      `nullable` in a way the generator didn't account for. Read the
      OAS schema for the affected property.
@@ -421,9 +421,12 @@ caller.
      `context.claimInlineName` for the name.
 4. The error is raised by `OasOperationDriver.affirmDefinition` —
    the cache key uniqueness invariant is enforced strictly for
-   Driver-path insertions. (The `insertNormalizedModel`
-   fallback-name path does *not* enforce for two inline schemas that
-   ask for one name; see `#SKM-47`.)
+   Driver-path insertions. (`insert({ projection, schema, name })` does
+   *not* enforce it. Two schemas that ask for one `name` in one file
+   share the first definition.)
+5. An Index has a similar rule: `Index rule: 'X' in 'Y' — already added
+   with key 'A', not 'B'`. Two members of one Index have one name. Give
+   one of them another name in `toIdentifierName`.
 
 ### Scenario F: Engine throws "must include a 'main' variant"
 
@@ -454,18 +457,18 @@ for '<METHOD> <path>' — peer has no enrichments configured. Only
 'main' is permitted.` or `Available variants: main, customer.`
 
 1. A variants-aware generator is calling
-   `context.insertOperation({ projection: Peer, operation, variant:
+   `context.insert({ projection: Peer, operation, variant:
    'X' })` where `'X'` isn't declared in the PEER's enrichment
    block. The Driver's `assertPeerVariantExists` guard fires before
    the Projection is even constructed.
 2. Almost always the auto-inherit-variant anti-pattern (see
    `skmtc-generator` skill, `references/engine.md`, "Variants") — the
    caller's source has
-   `this.insertOperation(Peer, op, { variant: this.settings.variant })`
+   `this.insert({ projection: Peer, operation, variant: this.settings.variant })`
    against a variants-unaware peer.
 3. Fix in the caller's source:
    - If the peer is variants-unaware (most peers are):
-     `this.insertOperation(Peer, op)` — drop the `{ variant }`. The
+     `this.insert({ projection: Peer, operation })` — drop `variant`. The
      Driver defaults to `'main'`; both variants of the caller share
      the peer's single Definition.
    - If the peer is variants-aware AND the caller genuinely wants a
@@ -481,10 +484,11 @@ for '<METHOD> <path>' — peer has no enrichments configured. Only
 ### Scenario H: `TypeError: this.context.X is not a function` (two copies of core)
 
 **Symptom:** a runtime exception like `TypeError:
-this.context.insertNormalizedModel is not a function` (any context
-method) during `skmtc generate`, while `bundle.js` visibly contains a
-similar-but-differently-spelled method (`insertNormalisedModel` vs
-`insertNormalizedModel`).
+this.context.insertModel is not a function` (any context method) during
+`skmtc generate`. The generator calls a method that its version of core
+has and the core that runs does not. For example, older generators call
+`insertModel`, `insertOperation` or `insertNormalizedModel`, and newer
+cores have only `insert`.
 
 **Cause:** two `@skmtc/core` versions in one bundle. Published
 `@skmtc/*` packages declare core as a caret range (`^0.29.0`), and the
@@ -548,7 +552,8 @@ share:
 
 - No Prettier in the pipeline
 - `OasSchema` as a union, not a class hierarchy
-- Two spellings of `insertNormali[sz]edModel`
+- One `insert` for every kind of definition. `insertModel`,
+  `insertOperation` and `insertNormalizedModel` are gone
 - Worker permissions: `net: false`, `run: false`
 
 Verify each claim against the source.

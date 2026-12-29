@@ -204,8 +204,8 @@ the typical root cause:
 - Read the generator's `toString()` template. Is the right Projection
   being instantiated? The right schema being read?
 - Is the right peer Projection being referenced? Check
-  `insertOperation(Other, op).toName()` calls.
-- Did the constructor's side effects (`register`, `insertNormalizedModel`)
+  `insert({ projection: Other, operation }).toName()` calls.
+- Did the constructor's side effects (`register`, `insert`)
   run? They're in the constructor, not `toString()`.
 
 #### Scenario C: Wrong output (doesn't compile)
@@ -217,8 +217,8 @@ the typical root cause:
   - "Module not found": stock generator produced a path the consumer
     hasn't implemented; check `register({ imports: ... })`
   - Type mismatch: schema → DSL conversion produced a Zod schema with
-    different shape than the TS type; check `insertNormalizedModel`
-    consistency between the two generators
+    different shape than the TS type. Check that the two generators
+    `insert` the same `ref`
 
 #### Scenario D: The bundle build fails
 

@@ -19,14 +19,15 @@ one directory.
 ### Open `gen-x/src/base.ts`
 
 `toExportPath` lives there for stock generators. For
-model generators it takes `{ ref, enrichments, variant }`, where
-`ref` is the model's `{ refName, refPath }`;
+model generators it takes `{ ref, enrichments, variant, toWorkspacePath }`,
+where `ref` is the model's `{ refName, refPath, origin }`;
 for operation generators it takes `{ operation, enrichments,
-variant }`.
+variant, toWorkspacePath }`.
 
 ### Edit `toExportPath`
 
-Return the path spelled as `@/` plus a forward-slash path relative to
+Return `toWorkspacePath(path)`. A plain string does not have the correct
+type. Spell the path as `@/` plus a forward-slash path relative to
 the project's configured `basePath`. Write it as a template literal,
 not with a path-library `join`: the join would use the host's separator,
 and on Windows that puts backslashes inside generated import text. A
@@ -37,19 +38,28 @@ spelling of the anchor, not a filesystem root: `/api/x.ts` lands at
 
 ```ts
 // Stock gen-zod / gen-typescript default (decapitalized name under @/types)
-toExportPath: ({ ref }) => {
+toExportPath: ({ ref, toWorkspacePath }) => {
   const name = decapitalize(camelCase(ref.refName))
-  return `@/types/${decapitalize(name)}.generated.ts`
+  return toWorkspacePath(`@/types/${name}.generated.ts`)
 }
 
 // Per-tag subdirectory
-toExportPath: ({ operation }) => {
+toExportPath: ({ operation, toWorkspacePath }) => {
   const tag = operation.tags[0] ?? 'misc'
-  return `@/api/${tag}/${toEndpointName(operation)}.ts`
+  return toWorkspacePath(`@/api/${tag}/${toEndpointName(operation)}.ts`)
 }
 
 // Flat
-toExportPath: ({ ref }) => `@/${ref.refName}.ts`
+toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${ref.refName}.ts`)
+```
+
+`toWorkspacePath` adds the suffix of generated files before the extension
+(`settings.generatedSuffix`, `.generated` by default). For a file with a
+fixed name, call it with `{ suffix: false }`:
+
+```ts
+toExportPath: ({ toWorkspacePath }) =>
+  toWorkspacePath('@/demo.tsx', { suffix: false })
 ```
 
 **The function must be pure** — same input → same path. If it
@@ -75,10 +85,10 @@ export const enrichmentSchema = v.object({
 export const toEnrichmentSchema = () => enrichmentSchema
 
 // In base.ts — toExportPath receives the parsed umbrella; read `subject`.
-toExportPath: ({ operation, enrichments }) => {
-  const override = enrichments?.subject?.paths?.override
-  if (override) return override
-  return `/api/${toEndpointName(operation)}.ts`
+toExportPath: ({ operation, enrichments, toWorkspacePath }) => {
+  const override = enrichments.subject?.paths?.override
+
+  return toWorkspacePath(override ?? `@/api/${toEndpointName(operation)}.ts`)
 }
 ```
 
@@ -103,18 +113,18 @@ ls <basePath>/<your-new-path-prefix>/
 ```
 
 Files appear at the new location. Other generators that
-reference these files (e.g., a hook generator referencing a Zod
-schema) follow automatically — they discover the path via
-`insertModel`'s return value, not by hardcoding.
+reference these files follow automatically, such as a hook generator that
+uses a Zod schema. They get the path from `insert`. They do not hardcode
+it.
 
 ## Troubleshooting
 
 - **Other generators register imports to the OLD path.** They
-  hardcode the path instead of reading `insertModel`'s return value.
-  Clone them and use the returned path.
+  hardcode the path. Clone them and use `insert`, which adds the import.
+  If you need the path, call `.toExportPath()` on what it returns.
 - **Same path produced for multiple schemas.** Your
   `toExportPath` lost uniqueness. Driver-path inserts (the usual
-  case via `insertModel` / `insertOperation`) detect the mismatch
+  case via `insert`) detect the mismatch
   and throw `Registered definition mismatch`; bare `register()`
   collisions discard silently. Re-check that the path is unique
   per input. For two models or two operations, the default is a

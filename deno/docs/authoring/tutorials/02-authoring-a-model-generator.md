@@ -69,6 +69,7 @@ on that call — not free-standing exports:
 // src/base.ts
 import { camelCase, decapitalize } from '@skmtc/core'
 import type { EmptyEnrichments } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
@@ -81,11 +82,16 @@ export const SchemaMetaBase = toTsModelProjectionBase<EmptyEnrichments>({
 
   toIdentifierType: (): TsIdentifierType => ({ type: 'variable' }),
 
-  toExportPath({ ref }): string {
-    return `@/meta/${ref.refName}.meta.ts`
+  toExportPath({ ref, toWorkspacePath }): WorkspacePath {
+    return toWorkspacePath(`@/${ref.refName}.meta.ts`, { suffix: false })
   }
 })
 ```
+
+`toExportPath` returns what `toWorkspacePath` gives. That function makes
+the path the key of a file in the run. By default it puts the suffix of
+generated files (`.generated`) before the extension. This generator has
+its own suffix, `.meta`, so it gives `{ suffix: false }`.
 
 The base has no enrichment schema: the entry in `src/mod.ts` states
 it (Step 4). The base takes the type of the enrichments as its type
@@ -112,18 +118,22 @@ returned by `toTsModelProjectionBase` (not the abstract
 `ModelProjectionBase` directly):
 
 ```ts
-import type { GenerateContext, RefParts, ContentSettings, EmptyEnrichments } from '@skmtc/core'
+import { List } from '@skmtc/core/List'
+import type { GenerateContextType, RefParts, ContentSettings, EmptyEnrichments } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
+import { toStringLiteral } from '@skmtc/lang-typescript'
 import { SchemaMetaBase } from './base.ts'
 
 type ConstructorArgs = {
-  context: GenerateContext
+  context: GenerateContextType
   ref: RefParts
   settings: ContentSettings<EmptyEnrichments>
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 export class SchemaMetaProjection extends SchemaMetaBase {
-  propNames: string[]
+  modelName: string
+  propNames: List<string>
 
   constructor({ context, ref, settings }: ConstructorArgs) {
     super({ context, ref, settings })
@@ -131,26 +141,30 @@ export class SchemaMetaProjection extends SchemaMetaBase {
     // The schema is resolved here, from the model's ref.
     const schema = context.resolveSchemaRefOnce(ref)
 
-    if (schema.isRef() || schema.type !== 'object') {
-      this.propNames = []
-    } else {
-      this.propNames = Object.keys(schema.properties)
-    }
+    const names = schema.isRef() || schema.type !== 'object'
+      ? []
+      : Object.keys(schema.properties ?? {})
+
+    this.modelName = toStringLiteral(ref.refName)
+    this.propNames = new List(names.map(name => toStringLiteral(name)))
   }
 
   override toString(): string {
     return `{
-  name: '${this.settings.identifier.name.replace('Meta', '')}',
-  properties: [${this.propNames.map(n => `'${n}'`).join(', ')}]
+  name: ${this.modelName},
+  properties: [${this.propNames}]
 } as const`
   }
 }
 ```
 
-Two things to note:
+Three things to note:
 
+- A [`List`](../../concepts/stringable-composition.md#the-list-builder) holds the items and puts a
+  separator between them. The default separator is `', '`. The brackets are
+  part of the output, so they are in the template of `toString()`.
 - The constructor receives the model's `ref`, not a schema. A `ref` is
-  `{ refName, refPath }` in one value. The constructor resolves the
+  `{ refName, refPath, origin }` in one value. The constructor resolves the
   schema with `context.resolveSchemaRefOnce(ref)`. A component's
   `refPath` is `#/components/schemas`. A ref to a `$defs` entry or a
   property has a `refPath` inside the document.
@@ -183,7 +197,7 @@ const schemaMetaEntry = toModelEntry({
   id: denoJson.name,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, ref }) {
-    context.insertModel(SchemaMetaProjection, ref)
+    context.insert({ projection: SchemaMetaProjection, ref })
   }
 })
 
@@ -194,7 +208,7 @@ Two things to internalize:
 
 1. **`transform` is fire-and-forget.** It returns `void`; any return
    value is ignored, never persisted as output. The way artifacts get
-   produced is the side-effect `context.insertModel(...)` call —
+   produced is the side-effect `context.insert(...)` call —
    that's what triggers the Driver to construct your Projection (if
    not already cached), wrap the result in a `Definition`, and
    register it in the file map.
@@ -231,13 +245,12 @@ and the rarely-used `toEnrichmentRequest` — is documented in the
 
 For this generator, you don't need to. If you wanted to reference
 another generator's registered name (e.g., the TypeScript type from
-`gen-typescript`), you'd call `insertModel` from the constructor:
+`gen-typescript`), you'd call `this.insert` from the constructor:
 
 ```ts
 constructor(args: ConstructorArgs) {
   super({ context: args.context, ref: args.ref, settings: args.settings })
-  const ts = args.context.insertModel(TsProjection, args.ref)
-  this.tsName = ts.toName()
+  this.tsName = this.insert({ projection: TsProjection, ref: args.ref }).toName()
 }
 ```
 
@@ -268,7 +281,7 @@ cat src/generated/Pet.meta.ts
 You created a model generator from scratch. The structure:
 
 - **`src/mod.ts`** exports the `Entry` — `toModelEntry({ id,
-  transform({ context, ref }) { context.insertModel(SchemaMetaProjection, ref) } })`
+  transform({ context, ref }) { context.insert({ projection: SchemaMetaProjection, ref }) } })`
 - **`src/base.ts`** holds the `toTsModelProjectionBase({...})`
   factory call. The pure `toIdentifierName` / `toIdentifierType` /
   `toExportPath` are config fields on that call.

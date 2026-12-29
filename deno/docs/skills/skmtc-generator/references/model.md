@@ -14,11 +14,6 @@ renders a placeholder syntax (`m.object({...})`). It is a tree of
 producers as `producers.md` describes: one router, one class for each
 schema type, names in `base.ts`.
 
-The skeleton pins core 0.59. On that core a base also takes
-`toEnrichmentSchema`, so the skeleton's `base.ts` passes it. From core
-0.61 only the entry has it (`engine.md`, "Enrichments and options"):
-remove the key from `base.ts` when you move your generator to 0.61.
-
 1. **Copy** `skeleton/` to your package location; run
    `deno test --allow-env --allow-sys --allow-read` — 9 green tests
    prove the machinery before you touch anything.
@@ -71,7 +66,7 @@ not add a function that inspects the schema before the router does.
   target becomes a model of its own. The router passes the `OasRef` to
   `MyLibRef` as `ref`, `MyLibRef` passes it to `toModelRef`, and the
   projection resolves its schema with `resolveSchemaRefOnce(ref)`. The
-  model API takes the whole `ref` (`{ refName, refPath }`), so no call
+  model API takes the whole `ref` (`{ refName, refPath, origin }`), so no call
   can drop the path.
   The skeleton's `base.ts` names by `toModelName(ref)`: a component's
   `refName`, and a name from the whole pointer of any other target. With
@@ -80,6 +75,11 @@ not add a function that inspects the schema before the router does.
   second a counter (`Disk2`) and a `DUPLICATE_NAME` warning. With
   `settings.generate.deduplicate: none` the second fails with
   `Registered definition mismatch`.
+- **The schema of a body or a response is a model too.** The parser makes
+  a component of each one, also of an array or a scalar. Its ref then has
+  the origin `'root'`. The skeleton gives each a definition, which is
+  right for a validator. A typed language writes `[]Pet` in place: there,
+  give the entry `isSupported({ ref }) { return ref.origin !== 'root' }`.
 - **A ref can name nothing.** By default (`settings.parse.danglingRefs:
   []`; `settings.system`, its old name, still works but is deprecated,
   and `skmtc migrate config <project>` renames it) the parser removes what holds such a `$ref`, so your generator
@@ -136,15 +136,15 @@ not add a function that inspects the schema before the router does.
   emit request/response variants via `variant` threading — decide at
   SLOT(visibility). Caller options are the third route: declare the
   second type parameter of `toTsModelProjectionBase`, let the calling
-  generator pass `{ options }` on the insert, and fold them into the name.
+  generator pass `options` on the insert, and fold them into the name.
 - **Unknown never throws.** Untyped schemas route to the unknown
   fallback, since one throw fails the whole run. `custom` values
   pass through untouched.
 - **TypeSystem contracts.** Each snippet class carries the fields peers
   rely on (`TypeSystemString` needs `format` + `enums`; objects expose
   `objectProperties`/`recordProperties`). Add fields freely; remove
-  none — removal breaks `insertNormalizedModel` consumers and fails the
-  `SchemaToValueFn` check.
+  none. A generator that inserts a `schema` with your projection reads
+  them, and the `SchemaToValueFn` check needs them.
 
 ## 4. Verify
 
@@ -223,5 +223,4 @@ Two decisions have one place each:
 - Register calls, identifier kinds, imports, `List` and
   `FunctionParameter`: `typescript.md`.
 - Operation generators: `operation.md`. Accumulators: clone
-  `@skmtc/gen-msw` or `@skmtc/gen-express` (`engine.md`, "Shapes of
-  generator").
+  `@skmtc/gen-express` (`engine.md`, "Shapes of generator").

@@ -29,6 +29,7 @@ class OasRef<T extends OasRefData['refType']> {
   refName: RefName
   refPath: string
   refType: OasRefData['refType']
+  get origin(): RefOrigin   // 'document' | 'structure' | 'root'
   get document(): SkmtcParsedDocument
 }
 ```
@@ -180,45 +181,6 @@ For `A` a `$ref` to `B`, and `B` a `$ref` to `A`, `A.toLoop()` is
 
 **Throws:** what `resolveOnce()` throws at a step of the chain.
 
-### `isExtracted(): boolean`
-
-True when the reference points at a component schema that the parser
-extracted from an inline position. False when it points at a schema that
-the document's author named. The parser makes each inline object, enum,
-union and intersection a component schema, and puts a reference in its
-place (see
-[Inline schemas become components](../../concepts/the-three-phases.md#inline-schemas-become-components)).
-So a generator that writes the fields of an inline request body under the
-body's heading reads `isExtracted()` at the schema position, as it reads
-`isRef()`:
-
-```ts
-const schema = operation.toRequestBody(({ schema }) => schema)
-
-if (schema?.isRef() && schema.isExtracted()) {
-  // The author wrote this schema inline: write its fields here.
-}
-```
-
-The parser records the key of each schema it extracts. The answers:
-
-| The reference names | Answer |
-| --- | --- |
-| A schema that the parser extracted from a request body, a response, a parameter or a header | `true` |
-| A schema that the parser extracted from inside a component (`Pet_properties_owner`) | `true` |
-| An extracted enum, union or intersection, and the extracted items of an array | `true` |
-| A schema that the parser made from others, with no position in the document (a property of a merged `allOf`, a union member merged with the keywords next to the union) | `true` |
-| A component that the document has in `components.schemas` | `false` |
-| A place inside a schema (`#/components/schemas/Pet/properties/owner`) | `false` |
-| Nothing (a `$ref` that `settings.parse.danglingRefs` keeps) | `false` |
-| A component that is not a schema (`OasRef<'response'>`) | `false` |
-
-It does not resolve the reference, so it does not throw. A copy
-(`clone()`) gives the answer of the reference. The answer is about the
-parse of the document as it is given. A document that
-[`extractInlineSchemas`](extract-inline-schemas.md) wrote has the moved
-schemas as components, so the answer for them is `false`.
-
 ### `toJSON(): OpenAPIV3.ReferenceObject`
 
 Serialization for `JSON.stringify`. Returns `{ $ref }`. For a component
@@ -262,9 +224,66 @@ names nothing here. Core does not fetch. Bundle the files into one
 document first; see
 [External `$ref`s](../settings/source-resolution.md#external-refs-in-oas-specs).
 
-The two fields make an `OasRef<'schema'>` a `RefParts`, the shape the
-model API takes. Pass the ref as it is: `insertModel(Peer, ref)`,
-`resolveSchemaRefOnce(ref)`, `toModelRef({ …, ref })`.
+With `origin`, the two fields make an `OasRef<'schema'>` a `RefParts`, the
+shape the model API takes. Pass the ref as it is:
+`insert({ projection: Peer, ref })`, `resolveSchemaRefOnce(ref)`,
+`toModelRef({ …, ref })`.
+
+### `origin: 'document' | 'structure' | 'root'`
+
+Where the component schema comes from. The parser makes some inline
+schemas component schemas, and puts a reference in their place (see
+[Inline schemas become components](../../concepts/the-three-phases.md#inline-schemas-become-components)).
+`origin` says why the schema is a component:
+
+| `origin` | The reference names |
+| --- | --- |
+| `'document'` | A component that the document has in `components.schemas` |
+| `'structure'` | An inline object, union, intersection, or enum of two values or more. The parser makes it a component at each place of the document |
+| `'root'` | An array or a scalar that is the `schema` of a media type: of a body, of a response, or of the `content` of a parameter or a header. At any other place it stays inline |
+
+A schema that the parser made from others also has `'structure'`. An
+example is a property of a merged `allOf`. The value is `'document'` for
+these references too:
+
+- a place inside a schema (`#/components/schemas/Pet/properties/owner`)
+- nothing (a `$ref` that `settings.parse.danglingRefs` keeps)
+- a component that is not a schema (`OasRef<'response'>`)
+
+The `schema` of every media type is a reference. A typed SDK can write an
+array or a scalar in place, with no model of its own. It resolves such a
+root schema and keeps the other references:
+
+```ts
+const schema = operation
+  .toSuccessSchema()
+  .map(ref => (ref.origin === 'root' ? ref.resolve() : ref))
+```
+
+The model generator of that language then leaves the root schemas out:
+
+```ts
+isSupported({ ref }) {
+  return ref.origin !== 'root'
+}
+```
+
+A generator that writes the fields of an inline request body under the
+body's heading reads `origin` too:
+
+```ts
+const schema = operation.toRequestBody(({ schema }) => schema)
+
+if (schema !== undefined && schema.origin !== 'document') {
+  // The author wrote this schema inline: write its fields here.
+}
+```
+
+The getter does not resolve the reference, so it does not throw. A copy
+(`clone()`) has the origin of the reference.
+[`extractInlineSchemas`](extract-inline-schemas.md) writes the origin on
+each schema that it moves, so the schema keeps its origin in a parse of
+the changed document.
 
 ### `refType`
 

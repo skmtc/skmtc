@@ -19,7 +19,7 @@ Read `skmtc-generator` first. There are two worked examples:
 
 - `@skmtc/gen-ruby-data` is a model generator.
 - `@skmtc/gen-ruby-faraday` is an SDK. It has an Index for each service,
-  and an accumulator for the module of the services.
+  and one Index for the module of the services.
 
 Generated code targets Ruby 3.2 or later. The style of both follows
 `workos/workos-ruby` (see "The reference SDK").
@@ -40,16 +40,20 @@ export const RubyDataBase = toRubyModelProjectionBase<EnrichmentSchema>({
     return new RubyName(toModelName(ref)).toConstant()
   },
   toIdentifierType(ref, context) { … },
-  toExportPath({ ref, enrichments, variant }) {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/models/${new RubyName(name).toFileName()}.rb`
+    return toWorkspacePath(`@/models/${new RubyName(name).toFileName()}.rb`)
   },
 })
 ```
 
 The factories are `toRubyModelProjectionBase`,
-`toRubyOasOperationProjectionBase` and `toRubyOasOperationIndexBase`.
+`toRubyOasOperationProjectionBase` and `toRubyIndexBase`.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. The option `{ suffix: false }`
+keeps the name of the file.
 
 ## 2. A folder is a module
 
@@ -115,7 +119,19 @@ above it.
   (`{ path: '@/client.rb', name: 'Service' }`).
 - A file with imports and no definition is a file of `autoload` lines.
   `gen-ruby-data` registers each model into `models.generated.rb` in
-  this way, so a program loads one file and reads any model.
+  this way, so a program loads one file and reads any model. A class
+  that extends the base of the model gives the path: `RubyDataIndex`
+  overrides its static `toExportPath`. The model projection reads the
+  path with `toModelContentSettings`:
+
+  ```ts fragment
+  const index = context.toModelContentSettings({ projection: RubyDataIndex, ref })
+
+  this.registerInto(index.exportPath, {
+    imports: [{ path: settings.exportPath, name: settings.identifier.name }],
+  })
+  ```
+
 - The producer that writes a name of a library registers its import, in
   its constructor.
 - With no `custom`, a file has the line
@@ -183,35 +199,41 @@ members are the methods:
 
 ```ts fragment
 // base.ts
-export const ServiceBase = toRubyOasOperationIndexBase<EnrichmentSchema>({
+export const ServiceBase = toRubyIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
-  toIdentifierName: ({ operation }) => new OperationService(operation).className,
+  toIdentifierName: ({ params }) => params.className,
   toIdentifierType: () => ({ type: 'class', typeName: 'Service' }),
-  toExportPath: ({ operation }) => new OperationService(operation).path,
+  toExportPath: ({ params, toWorkspacePath }) =>
+    toWorkspacePath(`@/${new RubyName(params.className).toFileName()}.rb`),
 })
 
 export const ServiceMethodBase = toRubyOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName: ({ operation, variant }) => …,
   toIdentifierType: () => ({ type: 'method' }),
-  toIndex: () => Service,
 })
 
 // In the constructor of the Index:
 this.body = new RubyBody(this.definitions)
 ```
 
-Both bases are in `base.ts`. `base.ts` then imports `Service.ts` for
-`toIndex`, and `Service.ts` imports `base.ts` for its base. The class
-`Service` needs its base when its file loads, so `Service.ts` must load
-first. The entry has `import './Service.ts'` as its first import for
-this.
+The params of the Index say which service it is. Give `RubyBody` the
+`definitions` array of the Index itself: the methods arrive after the
+constructor, and the body reads the array when it renders. A member
+projection has the kind `method` and states no `toExportPath`, so the
+engine writes it only in the Index.
 
-Give `RubyBody` the `definitions` array of the Index itself: the methods
-arrive after the constructor, and the body reads the array when it
-renders. A member projection states `toIdentifierType: () => ({ type:
-'method' })` and `toIndex: () => TheIndex`, and no `toExportPath`. An
-Index holds methods only: any other member stops the run.
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const services = context.insert({ projection: Services })
+  const service = services.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
 
 The file of a member is the file of its Index. A member that inserts a
 model gets the `autoload` of the model in that file.
@@ -249,8 +271,6 @@ as `rubocop -A` after `skmtc generate`.
 
 | Producer | Renders |
 |---|---|
-| `RubyList.toArguments(items)`, `.toLines`, `.toEntries`, `.toParagraphs` | `a, b`, one item on each line, the same with a comma, a blank line between items |
-| `RubyLateList(items, { separator })` | A list that reads its array when it renders |
 | `RubyBody(statements, { separator? })` | The statements one level deeper, then `end`. It follows a head |
 | `RubyDoBlock(statements)` | `do`, the statements, `end` |
 | `RubyMethod({ name, singleton?, parameters?, statements, documentation? })` | `def as_json` … `end`, or `def self.from_hash`, with its comment above. No parentheses for no parameter |
@@ -283,8 +303,15 @@ as `rubocop -A` after `skmtc generate`.
 | `RubyYardUnion(types)` | `Cat, Dog`. It writes a type that two members give once |
 | `RubyComment(text)` | `# text` on each line, or nothing |
 
-An item that is `undefined` or `null` is absent. `RubyBody` and
-`RubyLateList` read their array when they render.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
+adds a comma between the lines, and `'\n\n'` puts a blank line between
+items.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `RubyBody` and `List` read their array when
+they render.
 
 ## 10. Names and literals
 
@@ -334,7 +361,9 @@ place of a value, and `toString()` can render one of them:
 - Ruby has no declaration for an array, a map or a number.
   `isSupported` leaves such a model out, and a reference to it renders
   the schema of the model. One class has the rule for which models have
-  a declaration (`RubyDataDeclaration`).
+  a declaration (`RubyDataDeclaration`). The parser also makes a model of
+  an array or a scalar that is the root schema of a body or a response,
+  and the same rule leaves that model out.
 - A type position never has an object, an enum or a union. From core
   0.72 the parser makes each of them a component, and the position has
   a `$ref`. Render the name of that model, as for each `$ref`.
@@ -352,15 +381,13 @@ place of a value, and `toString()` can render one of them:
 | `already initialized constant PetStore::Error` | A model is in the module of a hand-written class of the same name. Put the models in a folder of their own in `toExportPath` |
 | `_1 is reserved for numbered parameter` | A name was not made with `RubyName.toSnake()` |
 | `order.class` gives a string | A member has the name of a method of the value. Make the name with `RubyName.toMember()` |
-| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. Return `{ type: 'method' }` from its `toIdentifierType` |
+| `has no file of its own. Insert it into an Index` | The entry inserted a method with `context.insert`. Insert it with the `insert` of its Index (section 6) |
 | A class renders with no methods | `RubyBody` got a copy of `definitions`. Give it the array itself |
 | `uninitialized constant …::Service` at a `class X < Service` line | The superclass is in a hand-written file. Register `{ path, name }` for it in the constructor of the Index |
 | `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: new RubyNil()` |
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `JSON.generate` writes `"#<data Pet …>"` | A `Data` value has no `to_json` of its own. Give the class `as_json` and `to_json` |
 | `uninitialized constant …::OMIT` | The project does not have the hand-written `omit.rb`. Copy it from `base-files` of the generator |
-| `Cannot access 'ServiceBase' before initialization` | A file loaded `base.ts` before `Service.ts`. Keep `import './Service.ts'` as the first import of the entry (section 6) |
-
 ## The reference SDK
 
 The style of the generated Ruby follows one SDK that a vendor ships:

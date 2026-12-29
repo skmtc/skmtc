@@ -274,9 +274,9 @@ value (in your clone) is the customization.
 Example: in `gen-shadcn-form/src/base.ts`:
 
 ```ts
-toExportPath({ operation, enrichments, variant }): string {
+toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath {
   const name = this.toIdentifierName({ operation, enrichments, variant })
-  return `@/forms/${name}.generated.tsx`
+  return toWorkspacePath(`@/forms/${name}.generated.tsx`)
 }
 ```
 

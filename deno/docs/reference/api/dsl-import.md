@@ -137,8 +137,8 @@ this.register({
 })
 ```
 
-(For peer Definitions inserted via `insertOperation` / `insertModel`
-the Driver already registers the import with the right form via
+(For peer Definitions that you get with `insert`, the Driver already
+registers the import with the right form via
 `TsImport.fromIdentifier` — you only hand-tag imports you register
 yourself.)
 

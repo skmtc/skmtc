@@ -2,9 +2,8 @@
 
 > The Generate-phase context. Owns the file map, orchestrates
 > per-generator transforms, mediates cross-generator coordination
-> through Drivers, and provides the `register` / `insertOperation` /
-> `insertModel` / `insertNormalizedModel` surface that generators use
-> to register output.
+> through Drivers, and provides the `register` and `insert` functions
+> that generators use to register output.
 
 ## Source
 
@@ -35,17 +34,21 @@ class GenerateContext implements GenerateContextType {
   register(args: ContextRegisterArgs): void
   registerJson(args: RegisterJsonArgs): void
   registerMarkdown(args: RegisterMarkdownArgs): void
-  getFile(filePath: string): FileBase | undefined
+  getFile(filePath: WorkspacePath): FileBase | undefined
   getFileByWorkspacePath(path: WorkspacePath): FileBase | undefined
   addFile<File extends FileBase>(file: File): File
   get inspectedFiles(): ReadonlyMap<string, FileBase>
-  insertOperation<V, E, P>(args: InsertOperationArgs<V, E, P>): Inserted<V, E>
-  insertModel<V, E, P>(projection: ModelProjection<V, E, P>, ref: RefParts, ...rest: ProjectionOptionsRest<InsertModelOptions<P>, P>): Inserted<V, E>
-  insertNormalizedModel<V, S, E, P>(projection: NormalizedModelProjection<V, E, P>, args: InsertNormalizedModelArgs<S>, ...rest: ProjectionOptionsRest<InsertNormalizedModelOptions<P>, P>): InsertNormalizedModelReturn<V, S>
+  insert<V, Params>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  insert<V, E, P>(args: InsertOasOperationArgs<V, E, P>): Inserted<V, E>
+  insert<V, E, P>(args: InsertModelArgs<V, E, P>): Inserted<V, E>
+  insert<V, E, P>(args: InsertWebhookArgs<V, E, P>): Inserted<V, E>
+  insert<S, V, E, P>(args: InsertSchemaArgs<S, V, E, P>): InsertedSchema<S>
   claimInlineName(args: ClaimInlineNameArgs): string
-  findDefinition(args: PickArgs): DefinitionBase | undefined
+  findDefinition(args: FindDefinitionArgs): DefinitionBase | undefined
   toOperationContentSettings<V, E, P>(args: ToOperationSettingsArgs<V, E, P>): ContentSettings<E>
+  toWebhookContentSettings<V, E, P>(args: ToWebhookSettingsArgs<V, E, P>): ContentSettings<E>
   toModelContentSettings<V, E, P>(args: BuildModelSettingsArgs<V, E, P>): ContentSettings<E>
+  toParamsContentSettings<V, Params>(args: InsertParamsArgs<V, Params>): ContentSettings
   resolveSchemaRefOnce(ref: RefParts): OasSchema | OasRef<'schema'>
 }
 ```
@@ -109,12 +112,11 @@ path of the file it adds, and writes that path to `file.path`.
 
 ## Methods
 
-### `getFile(filePath: string): FileBase | undefined`
+### `getFile(filePath: WorkspacePath): FileBase | undefined`
 
-The file at `filePath`, or `undefined`. `filePath` can have any form
-(`./`, `/`, `\`, or no anchor). The engine looks it up as it is first,
-because a key is a normalized path. It normalizes `filePath` only when
-it is not a key.
+The file at `filePath`, or `undefined`. The engine looks `filePath` up
+as it is first, because a key is a normalized path. It normalizes
+`filePath` only when it is not a key.
 
 ### `getFileByWorkspacePath(path: WorkspacePath): FileBase | undefined`
 
@@ -143,7 +145,7 @@ type ContextRegisterArgs = {
   reExports?: ReExportBase[]
   definitions?: (DefinitionBase | undefined)[]
   custom?: Stringable
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 ```
 
@@ -184,28 +186,60 @@ value as the file's content.
 
 ```ts
 type RegisterJsonArgs = {
-  destinationPath: string
-  json: unknown
+  destinationPath: WorkspacePath
+  json: Record<string, unknown>
 }
 ```
 
 The destination file must be created as a `JsonFile` (happens
 automatically when the path ends in `.json`).
 
-### `insertOperation<V, E, P>(args: InsertOperationArgs<V, E, P>): Inserted<V, E>`
+### `insert(args): Inserted`
 
-Insert a peer operation Projection's output. The Driver computes
-the peer's identifier and exportPath, performs the cache lookup,
-and either returns the cached Definition or constructs a new one.
+Insert the definition of a projection. `insert` takes one object. The
+object has the projection class, and the key next to it says which
+definition it is:
+
+| Form | Arguments | Inserts |
+|---|---|---|
+| Operation | `{ projection, operation, variant? }` | The definition of an operation projection |
+| Model | `{ projection, ref, variant? }` | The definition of a model projection |
+| Webhook | `{ projection, webhook, variant? }` | The definition of a webhook projection |
+| Params | `{ projection, params? }` | The definition of a projection with params, such as an Index |
+| Schema | `{ projection, schema, name, destinationPath }` | The definition of a schema that the generator builds itself |
+
+`insert` is idempotent. The first call builds the definition and
+registers it in its file. Each later call for the same definition gives
+the same one. When `destinationPath` is another file, that file gets the
+import.
+
+Each form returns an [`Inserted`](dsl-inserted.md). Use `.toName()` to
+get the name of the peer for your template, and `.toValue()` to get its
+value.
+
+A projection has `this.insert(...)` with the same forms. It always uses
+the file of the projection as `destinationPath`. An Index has `insert`
+too, without the schema form: it puts the definition into the Index. See
+[projection bases](projection-bases.md).
+
+The operation, model and webhook forms throw
+`"Registered definition mismatch"` when the cache has a definition at the
+same `(name, exportPath)` from a different generator. For two models or
+two operations with one name, they throw only when
+`settings.generate.deduplicate` is `none`. By default the second one
+gets a counter in its name, and `.toName()` returns that name.
+
+#### An operation: `{ projection, operation }`
 
 ```ts
-type InsertOperationArgs<V, E, P> = {
-  projection: OperationProjection<V, E, P>   // class, not instance
+type InsertOasOperationArgs<V, E, P> = {
+  projection: OasOperationProjection<V, E, P>  // class, not instance
   operation: OasOperation
-  destinationPath?: string                    // optional override
+  index?: IndexTarget                          // an Index passes itself
+  destinationPath?: WorkspacePath              // the file that uses the definition
   noExport?: boolean
-  variant?: string
-  options: P                                  // required when the peer declares options, refused when it does not
+  variant?: string                             // 'main' when omitted
+  options: P                                   // only when the peer declares options
 }
 ```
 
@@ -213,76 +247,104 @@ type InsertOperationArgs<V, E, P> = {
 on its base factory. A peer that declares none takes no `options` key;
 a peer that declares `T | undefined` takes it optionally.
 
-Returns an `Inserted<V, E>` wrapper with the peer's identifier and
-the resulting Definition. Use `.toName()` to get the peer's name for
-your template.
+A projection with no `toExportPath` has no file of its own. Insert it
+into an Index: `index.insert({ projection, operation })`.
 
-Throws `"Registered definition mismatch"` if the cache contains a
-definition at the same `(name, exportPath)` from a different
-generator. For two models or two operations with one name,
-`insertModel` and `insertOperation` throw only when
-`settings.generate.deduplicate` is `none`. By default the second one
-gets a counter in its name, and `.toName()` returns that name.
-
-Generators typically call this through the projection-base wrapper
-(`this.insertOperation(Peer, op)`) which auto-fills `destinationPath`
-from `this.settings.exportPath`.
-
-### `insertModel<V, E, P>(projection, ref, ...rest): Inserted<V, E>`
-
-The model equivalent of `insertOperation`. Routes through
-`ModelDriver`.
+#### A model: `{ projection, ref }`
 
 ```ts
-insertModel(
-  projection: ModelProjection<V, E, P>,
-  ref: RefParts,
-  ...rest: ProjectionOptionsRest<InsertModelOptions<P>, P>
-): Inserted<V, E>
+type InsertModelArgs<V, E, P> = {
+  projection: ModelProjection<V, E, P>
+  ref: RefParts
+  index?: IndexTarget
+  destinationPath?: WorkspacePath
+  noExport?: boolean
+  variant?: string
+  options: P                                   // only when the peer declares options
+}
 ```
 
-`ref` is the model's `{ refName, refPath }`. An `OasRef<'schema'>` fits
-it as it is: `insertModel(Peer, ref)`. For a component known only by
-name, build the ref with `toSchemaComponentRef(refName)`, which gives
-`refPath` `#/components/schemas`.
+`ref` is the model's `RefParts`: `{ refName, refPath, origin }`. An
+`OasRef<'schema'>` fits it as it is: `insert({ projection: Peer, ref })`.
+For a component known only by name, build the ref with
+`toSchemaComponentRef(refName)`, which gives `refPath`
+`#/components/schemas`.
 
-The trailing argument is `{ destinationPath?, noExport?, variant?, options }`.
-It is optional unless the peer declares options, in which case
-`{ options }` is required. A cache hit whose options differ from the
-call's throws `"Registered definition mismatch"`, so a peer whose output
-depends on its options must fold them into `toIdentifierName`.
+The schema of a request body and of a response is a ref, so it uses this
+form.
 
-Used by model Projections to reference each other (e.g., a Zod
-Projection referencing a TypeScript-type Projection for the same
-ref).
+A cache hit whose options differ from the call's throws
+`"Registered definition mismatch"`, so a peer whose output depends on its
+options must fold them into `toIdentifierName`.
 
-### `insertNormalizedModel<V, S, E, P>(projection, args, ...rest): InsertNormalizedModelReturn<V, S>`
+Model Projections use this form to refer to each other. For example, a
+Zod Projection refers to a TypeScript-type Projection for the same ref.
 
-The "either ref or inline schema" entry. Dispatches based on whether
-the schema is a `$ref`:
+#### A webhook: `{ projection, webhook }`
 
 ```ts
-insertNormalizedModel<V, S extends OasSchema | OasRef<'schema'> | OasVoid, E, P>(
-  projection: NormalizedModelProjection<V, E, P>,
-  args: { schema: S, fallbackName: string, destinationPath: string },
-  ...rest: ProjectionOptionsRest<InsertNormalizedModelOptions<P>, P>
-): InsertNormalizedModelReturn<V, S>
+type InsertWebhookArgs<V, E, P> = {
+  projection: WebhookProjection<V, E, P>
+  webhook: OasWebhook
+  index?: IndexTarget
+  destinationPath?: WorkspacePath
+  noExport?: boolean
+  variant?: string
+  options: P                                   // only when the peer declares options
+}
 ```
 
-The trailing argument is `{ noExport?, variant?, options }`, required
-when the peer declares options. `variant` and `options` reach the
-`$ref` branch only; the inline branch constructs no projection, so bake
-what distinguishes it into `fallbackName`.
+See [webhook generators](webhook-generators.md).
 
-Branches:
+#### A projection with params: `{ projection, params }`
 
-- **`schema.isRef()` is true**: routes through `insertModel` with the
-  `OasRef` as its `ref`. Strict integrity check.
-- **`schema.isRef()` is false** (inline schema): asks
-  `claimInlineName` for the name, and caches by that name and
-  `destinationPath`. **Name-only check** — does not verify generator
-  identity (a known integrity gap). Read the name from the definition
-  it returns: the name can have a counter.
+```ts
+type InsertParamsArgs<V, Params> = {
+  projection: ParamsProjection<V, Params>
+  params: Params                               // omit it for a projection with no params
+  index?: IndexTarget
+  destinationPath?: WorkspacePath
+}
+```
+
+The projection has no subject. Its name and its file come from its
+params, so two inserts with the same params give the same definition.
+`insert` throws when two different params give one definition.
+
+An entry inserts an Index in this form, and then inserts a member into
+its value:
+
+```ts
+context
+  .insert({ projection: Service, params: { name: 'pets' } })
+  .toValue()
+  .insert({ projection: ServiceMethod, operation, variant })
+```
+
+#### A schema: `{ projection, schema, name, destinationPath }`
+
+```ts
+type InsertSchemaArgs<S extends OasSchema | OasVoid, V, E, P> = {
+  projection: NormalizedModelProjection<V, E, P>
+  schema: S
+  name: string                                 // the name of the definition
+  destinationPath: WorkspacePath               // the file that gets the definition
+  noExport?: boolean
+}
+```
+
+Use this form for a schema that the generator builds itself, such as
+`operation.toParametersObject()`. The schema has no component, so it has
+no name of its own. A ref does not fit this form: insert it with `ref`.
+
+The router of `projection` (`schemaToValueFn`) renders the schema, and
+the form constructs no projection. Thus it takes no `variant` and no
+`options`: put what makes the definition different into `name`.
+
+`insert` asks `claimInlineName` for the name, and caches by that name and
+`destinationPath`. **Name-only check**: it does not verify which
+generator made the definition (a known integrity gap). Read the name
+with `.toName()`, because the name can have a counter.
 
 ### `claimInlineName({ name, destinationPath, lang, projection? }): string`
 
@@ -293,7 +355,7 @@ name it returns.
 ```ts
 claimInlineName(args: {
   name: string
-  destinationPath: string
+  destinationPath: WorkspacePath
   lang: Lang
   projection?: unknown
 }): string
@@ -323,7 +385,11 @@ returns `name`.
 Cache lookup. Returns the existing Definition or `undefined`.
 
 ```ts
-findDefinition({ name: string, exportPath: string }): DefinitionBase | undefined
+findDefinition(args: {
+  name: string
+  exportPath: WorkspacePath
+  into?: IndexPath   // the path to an Index in the file to look in
+}): DefinitionBase | undefined
 ```
 
 (There is no `defineAndRegister` on `GenerateContext` — the
@@ -353,6 +419,13 @@ and the projection have different types.
 each time. With no options, it calls `toIdentifierName` and
 `toExportPath` once in a run for each projection, ref and variant. With
 options, it calls them each time.
+
+### `toParamsContentSettings<V, Params>({ projection, params }): ContentSettings`
+
+The identifier and the export path of a projection with params, such as
+an Index. It takes the arguments of the `params` form of `insert`. It
+builds nothing and registers nothing. The result has no enrichments,
+because the projection has no subject.
 
 ### `parseEnrichments<E>({ generatorId, subjectPath, schema }): E`
 
@@ -395,20 +468,28 @@ schemas usually use `OasRef.resolve()` instead.
 // MyBase = toTsOasOperationProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath }) in base.ts
 
 class MyProjection extends MyBase {
-  bodyTypeName: string
+  argsTypeName: string
+  bodyTypeName: Maybe<string>
   hookName: string
 
-  constructor(args) {
+  constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
     super(args)
 
-    // Cross-generator coordination
-    const bodyType = this.insertNormalizedModel(TsProjection, {
-      schema: args.operation.toRequestBody(({ schema }) => schema),
-      fallbackName: `${args.settings.identifier.name}Body`
-    })
-    this.bodyTypeName = bodyType.identifier.name
+    const { operation, settings } = args
 
-    this.hookName = this.insertOperation(TanstackQuery, args.operation).toName()
+    // A schema that the generator builds: it gets a name
+    this.argsTypeName = this.insert({
+      projection: TsProjection,
+      schema: operation.toParametersObject(),
+      name: `${settings.identifier.name}Args`
+    }).toName()
+
+    // The body is a ref to a model
+    this.bodyTypeName = operation
+      .toRequestBodySchema()
+      .map(ref => this.insert({ projection: TsProjection, ref }).toName())
+
+    this.hookName = this.insert({ projection: TanstackQuery, operation }).toName()
 
     // Register imports
     this.register({
@@ -423,38 +504,38 @@ class MyProjection extends MyBase {
 
 ### Inside a Snippet
 
-A Snippet has access to `context` directly (no projection-base
-wrapper), so it calls `context.insertOperation` with an explicit
-`destinationPath`:
+A Snippet has no `insert` of its own, so it calls `context.insert` with
+an explicit `destinationPath`:
 
 ```ts
-class MyFieldSnippet extends TsSnippet {
-  refTargetName?: string
+type MyFieldSnippetArgs = {
+  context: GenerateContextType
+  ref: OasRef<'schema'>
+  destinationPath: WorkspacePath
+}
 
-  constructor({ context, schema, destinationPath }) {
+class MyFieldSnippet extends TsSnippet {
+  modelName: string
+
+  constructor({ context, ref, destinationPath }: MyFieldSnippetArgs) {
     super({ context })
 
-    if (schema.isRef()) {
-      const inserted = context.insertNormalizedModel(SomeProjection, {
-        schema,
-        fallbackName: 'unused-when-ref',
-        destinationPath
-      })
-      this.refTargetName = inserted.identifier.name
-    }
+    this.modelName = context
+      .insert({ projection: SomeProjection, ref, destinationPath })
+      .toName()
   }
 }
 ```
 
 ## Common questions
 
-### What's the difference between `context.insertNormalizedModel` and `this.insertNormalizedModel` on a projection base?
+### What's the difference between `context.insert` and `this.insert` on a projection base?
 
 Same name, two methods. The one on `GenerateContext` takes an
-explicit `destinationPath`. The wrapper on the projection bases
-(the classes built by the `to*ProjectionBase` factories) auto-fills
-`destinationPath` from `this.settings.exportPath` and forwards to
-the context method.
+explicit `destinationPath`. The one on a model, operation or webhook
+projection always uses `this.settings.exportPath` as
+`destinationPath`, and forwards to the context method. The one on an
+Index puts the definition into that Index.
 
 ### Can I read `#files` directly?
 
@@ -474,7 +555,7 @@ Then it continues with the other subjects. When every generator has
 run, `toArtifacts` throws `GenerationFailure`, which lists every
 subject that failed. The run writes no files.
 
-### Can I `insertOperation` against a generator that isn't installed?
+### Can I `insert` a projection of a generator that isn't installed?
 
 You'll get a TypeScript error at the import level — the peer
 Projection class isn't importable. Cross-generator coordination
@@ -495,9 +576,8 @@ counterparts.
 
 Drivers call `register` (specifically `register({ definitions })`)
 as part of their flow. Generators *can* call `register` directly,
-but typically reach for `insertOperation` / `insertNormalizedModel`
-because those handle the Driver lifecycle (cache check, peer
-construction, integrity verification).
+but typically call `insert`, because it handles the Driver lifecycle
+(cache check, peer construction, integrity verification).
 
 Direct `register({ definitions })` bypasses cross-generator
 coordination — the Definition exists in the file but isn't
@@ -508,11 +588,14 @@ in cross-generator dispatch.
 ## Related types
 
 ```ts
-// Return wrapper from insertOperation / insertModel
-type Inserted<V, E> = {
+// What insert returns
+class Inserted<V, E> {
   settings: ContentSettings<E>
   definition: GeneratedDefinition<V>
-  toName(): string                        // shortcut to settings.identifier.name
+  toName(): string                        // settings.identifier.name
+  toIdentifier(): IdentifierBase          // settings.identifier
+  toExportPath(): WorkspacePath           // settings.exportPath
+  toValue(): V                            // definition.value
 }
 
 // Per-item result tracking
@@ -531,6 +614,6 @@ type GenerateResult = {
 - [The three phases concept](../../concepts/the-three-phases.md) — pipeline context
 - [API: ParseContext](parse-context.md) — what runs before GenerateContext
 - [API: RenderContext](render-context.md) — what runs after
-- [API: Projection bases](projection-bases.md) — what wraps `insertOperation` etc.
+- [API: Projection bases](projection-bases.md) — the classes that `insert` takes, and their own `insert`
 - [API: Definition](dsl-definition.md) — what `register({ definitions })` accepts
 - [How generators produce output](../../concepts/how-generators-produce-output.md) — the operational model over this API

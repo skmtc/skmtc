@@ -17,15 +17,15 @@ const getUserRoute = http.get('/users/:id', () => HttpResponse.json({ ... }))
 Plus a shared aggregator `MockRoutesList` in the same file:
 
 ```ts
-export const toRoutesList = (deps: { ... }) => [
+export const toRoutesList = () => [
   getUserRoute,
   createUserRoute,
   // ... all per-operation routes
 ]
 ```
 
-The `toRoutesList` factory accepts dependencies (typically your
-mock data store) and returns the array MSW expects.
+The `toRoutesList` factory takes no arguments and returns the array
+MSW expects.
 
 ## Source
 
@@ -40,9 +40,9 @@ mock data store) and returns the array MSW expects.
   with `defineAndRegister` and append. This is the canonical
   pattern for "one Projection collects contributions from many."
 - **Factory-of-routes, not a const array.** The aggregator produces a
-  function so consumers can inject deps. This sidesteps the
-  "module-level array of handlers needs a data store but data
-  stores are created later" timing problem.
+  function, so a clone can add a parameter for a data store. This
+  sidesteps the "module-level array of handlers needs a data store but
+  data stores are created later" timing problem.
 - **No filtering via `isSupported`.** All operations get a mock —
   GETs, POSTs, DELETEs, etc.
 
@@ -50,8 +50,8 @@ mock data store) and returns the array MSW expects.
 
 - **The shared-aggregate pattern.** When you want one "index" file
   that lists all per-operation outputs, this is the template.
-  Variants: `gen-express` and `gen-supabase-hono` use the same
-  pattern with `tiny-invariant`-based assertions.
+  Variants: `gen-express` and `gen-supabase-hono` do the same with a
+  projection that has params, so `insert` finds or creates it.
 - **`findDefinition` for idempotent aggregator creation.** Looking
   up by `(name, exportPath)` lets multiple `transform()` calls
   converge on the same accumulator without races.

@@ -4,7 +4,7 @@
 > through template-literal interpolation. It is not a templating
 > system (no Mustache, Handlebars, EJS) and not raw string
 > concatenation. Every DSL primitive — `TsDefinition`, `Identifier`,
-> `Snippet`, `CustomValue`, `List`, `Inserted` — implements
+> `Snippet`, `CustomValue`, `List` — implements
 > `toString(): string`, and writing `${value}` inside a template
 > literal triggers the chain recursively.
 
@@ -69,8 +69,8 @@ override toString(): string {
 
 `${this.componentName}` interpolates a string. `${this.fieldName}`
 interpolates a string. `${this.children}` interpolates whatever
-`children` is — another Snippet, a `List`, an array of Snippets
-joined by `\n`. Each value's `toString()` runs at the moment of
+`children` is — another Snippet, or a `List` of Snippets with the
+separator `\n`. Each value's `toString()` runs at the moment of
 interpolation. The result is one composed string.
 
 The chain is recursive. A `Definition.toString()` interpolates
@@ -93,9 +93,7 @@ TsFile.toString()
    ├─ toTsKeyword(this.identifier.type)  → "type"
    ├─ ${this.identifier.name}            → "User"
    └─ ${this.value}                      → Snippet.toString()
-                                           └─ uses a ListObject of properties
-                                              List.toString()    // lang-typescript/src/List.ts
-                                              └─ for each value: value.toString()
+                                           └─ for each property: value.toString()
                                               (each is "id: string", "name: string", ...)
 ```
 
@@ -152,57 +150,51 @@ rendered declaration (`toTsKeyword`). It also controls whether
 
 ### The `List` builder
 
-| Class | Role |
+There is one `List`, for every output language: `@skmtc/core/List`. It
+holds items and the separator that goes between them:
+
+```ts
+import { List } from '@skmtc/core/List'
+
+const names = new List(['a', 'b', 'c'])          // a, b, c
+const lines = new List(['a', 'b', 'c'], '\n')    // a\nb\nc
+const pair = new List(['id', 'string'], ': ')    // id: string
+```
+
+| Part | Role |
 |---|---|
-| `List<V, Sep, Bookends>` | A typed list with separator + bookend style. `toString()` joins values with the separator and wraps with bookends. |
-| `KeyList`, `EntryList` | Helpers for transforming string-keyed records into Lists. |
+| `new List(items, separator = ', ')` | Joins the present items with the separator. |
+| An item | A value, or a `Maybe` of it. Never `undefined` or `null`. |
+| `List.from(values, toItem, separator = ', ')` | A `List` made from a `Maybe` of an array. Each value becomes an item through `toItem`. `nothing` gives an empty list. |
+| `isNothing()` | True when no item is present. |
 
-`List` (from `@skmtc/lang-typescript`) is the most-used utility in
-the codebase. Stock generators reach for it for any object
-literal, parameter list, array, or line-separated block. Five
-typed shortcuts cover the common cases:
+**A list writes no brackets.** The producer that owns the list writes
+them in its template. The reader then sees the shape of the output in
+one place:
 
-```ts
-List.toObject([...])   // { a, b, c }
-List.toArray([...])    // [a, b, c]
-List.toParams([...])   // (a, b, c)
-List.toLines([...])    // a\nb\nc
-List.toKeyValue(k, v)  // k: v
+```ts fragment
+export class QueryKey extends TsSnippet {
+  tags: List
+
+  constructor({ context, tags }: QueryKeyArgs) {
+    super({ context })
+    this.tags = new List(tags.map(tag => toStringLiteral(tag)))
+  }
+
+  override toString(): string {
+    return `[${this.tags}]`
+  }
+}
 ```
 
-Two features that matter beyond syntax:
+The same list can go in `{${this.fields}}`, `(${this.parameters})` or
+`<${this.types}>`.
 
-- **`undefined`-filtering at construction.** `new List([a, undefined, b])`
-  silently drops the `undefined`. So conditional inclusion is
-  just `List.toObject([alwaysIncluded, maybeIncluded && conditional])`
-  without `.filter(Boolean)` boilerplate.
-- **`skipEmpty: true`.** A List configured with `skipEmpty`
-  renders to the empty string when it has no values, rather than
-  rendering empty bookends (`{}` or `()`). This is what lets a
-  Snippet conditionally include an options object without an
-  outer `if`.
+### `Nothing`, `Maybe` and `Group`
 
-Two record-shaped helpers wrap the common cases:
-
-```ts
-List.toRecord({ id: 'string', name: 'string' })
-// → "{id: string, name: string}"
-
-List.toFilteredRecord({ id: 'string', name: undefined })
-// → "{id: string}"   // name is dropped
-```
-
-`List.hasValue(v)` is the canonical "is this worth including"
-predicate. It returns `false` for `undefined`, `nothing`, empty arrays,
-and empty Lists. Use it instead of falsy checks (`!v`) which treat
-`0` and `''` as absent.
-
-### `Nothing` and the core `List`
-
-`@skmtc/core` 0.71 adds a smaller `List` and a value for absence. They are the
-start of a replacement for the `List` above. That `List` stays until a later
-release removes it. Import them from `@skmtc/core`, or from the subpaths
-`@skmtc/core/Nothing`, `@skmtc/core/List` and `@skmtc/core/Group`.
+A `List` drops each item that is absent, with its separator. `Nothing` is
+the value for absence. Import these names from their subpaths,
+`@skmtc/core/Nothing` and `@skmtc/core/Group`, or from `@skmtc/core`.
 
 | Export | Role |
 |---|---|
@@ -212,11 +204,9 @@ release removes it. Import them from `@skmtc/core`, or from the subpaths
 | `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. A value that is a `Maybe` already is the result as it is. |
 | `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. The parser applies it to each title, summary and description, so you need it only for a keyword next to a `$ref`. |
 | `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
-| `List` | `new List(items, separator = ', ')`. Joins the present items. Drops each absent item with its separator. Has no bookends. |
-| `List.from(values, toItem, separator = ', ')` | A `List` made from a `Maybe` of an array. Each value becomes an item through `toItem`. `nothing` gives an empty list. |
-| `Group` | `Group.from(list, open, close)`. Writes the list between two bookends, such as `(` and `)`. Gives `nothing` for a list with no present item, so it never writes empty bookends. |
+| `Group` | `Group.from(list, open, close)`. Writes the list between two brackets, such as `(` and `)`. Gives `nothing` for a list with no present item. Use it when an empty list must write no brackets. |
 
-A `Present` and a `Nothing` have the same three methods. Thus you call them on
+A `Present` and a `Nothing` have the same four methods. Thus you call them on
 a `Maybe` and do not test which of the two you have:
 
 | Method | On a `Present` | On a `Nothing` |
@@ -224,6 +214,11 @@ a `Maybe` and do not test which of the two you have:
 | `map(build)` | Calls `build` with the value and gives the result as a `Maybe`. | Gives `nothing`. Does not call `build`. |
 | `or(fallback)` | Gives itself. | Gives `fallback`, which is a `Maybe`. |
 | `valueOr(fallback)` | Gives the value. | Gives `fallback`, which is a plain value. |
+| `valueOrElse(make)` | Gives the value. Does not call `make`. | Calls `make` and gives its result. |
+
+Use `valueOrElse` when the fallback does work, such as a producer that
+registers an import. `valueOr` makes its fallback each time, also when
+nothing uses it.
 
 ```ts
 import { Maybe, nothing } from '@skmtc/core'
@@ -273,8 +268,8 @@ const nested = `${new List(['a', new List([nothing]), 'b'])}`   // 'a, b'
 const kept = `${new List(['a', '', 'b'])}`                      // 'a, , b': '' is a value
 ```
 
-`List.from` and `Group` remove the two conditions that a list in bookends
-needs. An enum shown in docs as ``(`a`, `b`)``, and as nothing when the
+`List.from` and `Group` remove the two conditions that a list in optional
+brackets needs. An enum shown in docs as ``(`a`, `b`)``, and as nothing when the
 schema lists no values, is one expression:
 
 ```ts
@@ -371,11 +366,15 @@ mean different things:
   the file the `export const X = ...` is written into. Determined
   by the Projection's static `toExportPath`. Only Projections
   have an `exportPath`; it's a pure function of
-  `(operation, enrichments)`.
+  `(operation, enrichments, variant, options)`.
 - **`destinationPath`** is the file *currently being registered
   into*. Determined by the caller. Whatever Snippet, Projection,
   or `register` call is happening "right now" passes
   `destinationPath` to say "the side effect lands here."
+
+Both have the type `WorkspacePath`, a branded string. A generator gets one
+only from `toWorkspacePath`, which the engine passes to `toExportPath`.
+TypeScript refuses a plain string in its place.
 
 Same file: when a Projection is registering its own
 `Definition`, `destinationPath` equals `this.settings.exportPath`.
@@ -429,23 +428,24 @@ A simplified `ShadcnForm` snippet that composes Inputs into a
 
 ```ts
 class ShadcnForm extends TsSnippet {
-  #fields: SnippetBase[]
-  #submitFn: Identifier
+  #fields: List<SnippetBase>
+  #submitFn: string
 
-  constructor({ context, destinationPath, operation, ... }: Args) {
+  constructor({ context, destinationPath, operation, properties }: Args) {
     super({ context })
 
     // Field snippets register their own imports
-    this.#fields = operation.bodyProperties.map(prop =>
-      buildFieldSnippet({ context, destinationPath, prop })
+    this.#fields = new List(
+      properties.map(prop => toFieldSnippet({ context, destinationPath, prop })),
+      '\n'
     )
 
     // Cross-generator coordination: pull the mutation hook's name
-    const inserted = context.insertOperation({
+    this.#submitFn = context.insert({
       projection: TanstackQuery,
-      operation
-    })
-    this.#submitFn = inserted.settings.identifier
+      operation,
+      destinationPath
+    }).toName()
 
     // Register the form library imports
     this.register({
@@ -459,13 +459,12 @@ class ShadcnForm extends TsSnippet {
   }
 
   override toString(): string {
-    const fields = List.toLines(this.#fields)
     return `
       const form = useForm()
       const { mutate } = ${this.#submitFn}()
       return (
         <Form onSubmit={form.handleSubmit(mutate)}>
-          ${fields}
+          ${this.#fields}
           <Button type="submit">Submit</Button>
         </Form>
       )
@@ -476,70 +475,80 @@ class ShadcnForm extends TsSnippet {
 
 Notice what is doing what:
 
-- **Composition** builds the JSX body. `${fields}` interpolates a
-  `ListLines<SnippetBase>` whose `toString()` joins each field's
-  rendered JSX with newlines. `${this.#submitFn}` interpolates an
-  `Identifier` whose `toString()` returns the mutation hook's
-  name.
+- **Composition** builds the JSX body. `${this.#fields}` interpolates a
+  `List<SnippetBase>` whose `toString()` joins each field's
+  rendered JSX with newlines. `${this.#submitFn}` interpolates the
+  name of the mutation hook.
 - **Registration** wires up the imports. The form library imports
   are registered during construction. Each field snippet
   registers its own component imports during *its* construction.
   None of those `import { ... }` lines appear in this template.
-- **Coordination** runs through `insertOperation`. The peer's
-  `Identifier` is captured via `.settings.identifier` and used
-  inside the template. The peer's `Definition` is constructed
-  and registered as a side effect of the `insertOperation` call.
+- **Coordination** runs through `insert`. `.toName()` gives the name of
+  the peer, and the template uses it. The `insert` call also
+  constructs and registers the peer's `Definition`.
 
 ## Common patterns
 
 ### Conditional inclusion
 
-```ts
-List.toObject([
+An item that can be absent is a `Maybe`. The list drops it when it is
+`nothing`:
+
+```ts fragment
+this.options = new List([
   alwaysIncluded,
-  someCondition && conditionalValue,  // false → undefined → filtered
-  optional ?? undefined
+  someCondition ? conditionalValue : nothing,
+  Maybe.fromUndefined(optional)
 ])
 ```
 
-The constructor filters `undefined`. Combined with `skipEmpty:
-true`, this gives you "render `{a, b, c}` if any present,
-otherwise nothing":
+The template writes the brackets, and an empty list gives `{}`. When an
+empty list must write nothing at all, use `Group`:
 
-```ts
-List.toObject([a, b, c], { skipEmpty: true })
+```ts fragment
+this.options = Group.from(new List([a, b, c]), '{ ', ' }')
 ```
 
-### Stitching record properties
+### Object literals and other pairs
 
-`List.toRecord` builds an object literal from a record:
+A pair is a `List` of two items with the separator `': '`. An object
+literal is a list of pairs, in the braces of the template:
 
-```ts
-const config = List.toRecord({
-  url: `'/users/${userId}'`,
-  method: `'POST'`,
-  body: bodyExpression
-})
-// → "{url: '/users/${userId}', method: 'POST', body: <bodyExpression>}"
+```ts fragment
+export class RequestConfig extends TsSnippet {
+  entries: List<List>
+
+  constructor({ context, method, body }: RequestConfigArgs) {
+    super({ context })
+
+    this.entries = new List([
+      new List(['method', toStringLiteral(method)], ': '),
+      body.map(value => new List(['body', value], ': '))
+    ])
+  }
+
+  override toString(): string {
+    return `{${this.entries}}`   // {method: 'POST', body: <body>}
+  }
+}
 ```
 
-`List.toFilteredRecord` does the same but drops `undefined` and
-`nothing` values up front. Useful for generators where every property is
-conditional.
+`body` is a `Maybe`. When it is `nothing`, the object has no `body` key.
 
-### Key-driven generation
+### One item for each property
 
-`List.fromKeys(record).toLines(key => ...)` is the canonical
-"map a record's keys into rendered lines" pattern:
+Map the entries of the record to items:
 
-```ts
-const validators = List.fromKeys(schema.properties).toLines((key) =>
-  `${key}: z.string()`
+```ts fragment
+this.validators = new List(
+  Object.entries(schema.properties ?? {}).map(
+    ([key, property]) => new PropertyValidator({ context, destinationPath, key, property })
+  ),
+  ',\n'
 )
 ```
 
-Returns a `ListLines<string>` that interpolates as newline-
-separated content.
+Each item is a Snippet, so it registers the imports that it needs.
 
 ### Composing into a definition
 
@@ -547,19 +556,14 @@ separated content.
 import { defineAndRegister, createVariable } from '@skmtc/lang-typescript'
 
 defineAndRegister(context, {
-  identifier: createVariable('userSchema'),
-  value: new CustomValue({
-    context,
-    value: `z.object(${List.toRecord(propertyValidators)})`
-  }),
+  identifier: createVariable('requestConfig'),
+  value: new RequestConfig({ context, method, body }),
   destinationPath
 })
 ```
 
-The `CustomValue` wraps a string that interpolates the
-`ListObject` of property validators. `TsDefinition.toString()`
-interpolates `value`, which calls `CustomValue.toString()`, which
-splices the rendered List.
+`TsDefinition.toString()` interpolates `value`, which calls
+`RequestConfig.toString()`, which splices the rendered `List`.
 
 ### Composing a Snippet into another Snippet
 
@@ -567,7 +571,7 @@ A parent Snippet just interpolates the child:
 
 ```ts
 return `<Form>
-  ${this.#fields}     // ListLines<SnippetBase>
+  ${this.#fields}     // List<SnippetBase>
   ${this.#footer}     // FooterSnippet
 </Form>`
 ```
@@ -617,12 +621,10 @@ codebase has `formatNumber` in `core/helpers/formatNumber.ts`.
 
 ### Can I use array `.join()` instead of `List`?
 
-Yes for one-off cases. `[a, b, c].join(', ')` produces
-`"a, b, c"`. For anything more complex — bookends, optional
-filtering, conditional inclusion, key-driven mapping — `List`
-is shorter and harder to get wrong (no missing comma after the
-last item if you accidentally use the wrong separator
-mid-build).
+Use `List`. `[a, b, c].join(', ')` makes a string at once, so its items
+are no longer producers. A `List` keeps the items until the render, and
+it drops an absent item together with its separator. A `join` writes an
+extra comma for an item that renders `''`.
 
 ### What happens if I pass a non-`Stringable` to `${...}`?
 
@@ -645,9 +647,8 @@ participate without ceremony.
 ## Further reading
 
 - [How generators produce output](how-generators-produce-output.md)
-  — `GenerateContext.toArtifacts`, `register`, `insertOperation`,
-  `insertModel`; *who runs and when* (this page covers *how output
-  composes*)
+  — `GenerateContext.toArtifacts`, `register`, `insert`; *who runs and
+  when* (this page covers *how output composes*)
 - [Files, deduplication, and integrity](files-and-dedup.md) —
   what `register({ imports })` and `register({ definitions })`
   actually mutate, and the dedup rules that govern repeated

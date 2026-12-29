@@ -63,7 +63,7 @@ heavily.
 | `RenderContext` | Render | [RenderContext](render-context.md) |
 
 `GenerateContext` is the one generator code touches most — via
-`insertOperation(...)`, `insertModel(...)`, `findDefinition(...)`, etc.
+`insert(...)`, `findDefinition(...)`, etc.
 
 ## DSL classes
 
@@ -79,7 +79,8 @@ The building blocks generators use to produce code.
 | `FileBase` | Neutral output-file base (`CodeFileBase` for code files; the concrete `TsFile` lives in the lang package) | [File](dsl-file.md) |
 | `JsonFile` | Variant of File for JSON output | [JsonFile](dsl-file.md) |
 | `CustomValue` | Wraps raw strings as DSL values | [CustomValue](dsl-custom-value.md) |
-| `Inserted` | Marker class returned by `insertNormalizedModel` etc. | [Inserted](dsl-inserted.md) |
+| `List` | Items joined by a separator. It drops absent items (`Maybe`) and writes no brackets: `` `{${new List(fields)}}` `` | `core/dsl/List.ts` |
+| `Inserted` | What `insert` returns: the name, the file and the value of the definition | [Inserted](dsl-inserted.md) |
 
 The DSL classes form a small set of well-defined primitives. The
 operational principle: **use them, don't bypass them** — raw strings
@@ -89,20 +90,23 @@ for the factory surface.
 
 ## Projection bases (factories)
 
-The three factory functions that produce Projection base classes.
+The factory functions that produce Projection base classes.
 Generators extend the result.
 
 | Factory | Produces base for | Reference |
 |---------|-------------------|-----------|
 | `toOasOperationProjectionBase` | OAS operation generators (REST endpoints) | [Projection bases](projection-bases.md) |
 | `toModelProjectionBase` | Model generators (OAS schemas) | [Projection bases](projection-bases.md) |
+| `toWebhookProjectionBase` | Webhook generators | [Webhook generators](webhook-generators.md) |
+| `toParamsProjectionBase` | A definition that its params name, for no single operation or model | [Projection bases](projection-bases.md) |
+| `toIndexBase` | An Index: a definition that holds other definitions | [Projection bases](projection-bases.md) |
 
-The base classes provide `insertOperation`, `insertModel`, and
-`insertNormalizedModel` — thin wrappers around the same-named methods
-on [GenerateContext](generate-context.md) that auto-fill
-`destinationPath` from `settings.exportPath`. They also enforce the
-constructor's `args: { context, operation/ref, settings, options }`
+The model, operation and webhook base classes provide `insert` — a thin
+wrapper around `insert` of [GenerateContext](generate-context.md) that
+auto-fills `destinationPath` from `settings.exportPath`. They also enforce
+the constructor's `args: { context, operation/ref/webhook, settings, options }`
 contract (`options` only when the projection declares caller options).
+The `insert` of an Index puts a definition into the Index.
 
 ## OAS object model
 
@@ -117,7 +121,7 @@ for the full set.
 | `OasMediaType`, `OasExample`, `OasComponents` | [OAS document model](oas-document-model.md) |
 | `OasSchema` (the union) and its 8 variants | [OAS schema variants](oas-schema-variants.md) |
 | `OasRef<T>` | [OasRef](oas-ref.md) |
-| `OasVoid` | [OasRef](oas-ref.md) (used in same contexts) |
+| `OasVoid` | The schema of a response with no content, for the schema form of [`insert`](generate-context.md#insertargs-inserted) |
 
 The union-with-discriminator pattern (`OasSchema` is a union of 8
 sibling classes, **not** a class hierarchy) is load-bearing. See the
@@ -136,7 +140,10 @@ The TypeScript-level utility types and interfaces.
 | `OasParameterLocation` | `'path' \| 'query' \| 'querystring' \| 'header' \| 'cookie'` |
 | `OasComponentType` | Union of all top-level OAS component classes |
 | `Stringable` | Anything with a `toString(): string` — every DSL primitive implements it |
-| `InsertOptions` | `{ destinationPath?, noExport?, variant?, options }` — the trailing argument of `insertModel` / `insertOperation`; `PeerInsertOptions` is the same without `destinationPath` (the projection-base wrappers fill it) |
+| `InsertOptions` | `{ destinationPath?, noExport?, variant?, options }` — the settings that the operation, model and webhook forms of `insert` take next to the subject; `PeerInsertOptions` is the same without `destinationPath` |
+| `Maybe<T>` | A value that can be absent: `Present<T>` or `Nothing`. Read it with `map`, `valueOr(fallback)` or `valueOrElse(make)`, whose function runs only for a `Nothing` |
+| `RefParts` | `{ refName, refPath, origin }` — what the model API takes as a `ref`; an `OasRef<'schema'>` fits it |
+| `WorkspacePath` | The path of a file of the run. `toExportPath` makes it with `toWorkspacePath` |
 | `ProjectionOptionsArg` | The `{ options }` slot on an insert call or identity static — required when the projection declares options, refused when it does not |
 
 ### Naming and identifier helpers

@@ -184,7 +184,9 @@ class OasOperation {
 
   // Body & response helpers
   toRequestBody<V>(map: (args: ToRequestBodyMapArgs) => V, mediaType?: string): V | undefined
+  toRequestBodySchema(mediaType?: string): Maybe<OasRef<'schema'>>
   toSuccessResponse(): OasResponse | OasRef<'response'> | undefined
+  toSuccessSchema(mediaType?: string): Maybe<OasRef<'schema'>>
   toSuccessResponseCode(): string | undefined
 
   // Security and server helpers
@@ -270,22 +272,23 @@ receives a `ToRequestBodyMapArgs` and returns whatever the caller needs:
 
 ```ts
 type ToRequestBodyMapArgs = {
-  schema: OasFlatSchema | OasRef<'schema'>
+  schema: OasRef<'schema'>
   requestBody: OasRequestBody
   mediaType: string    // the `content` key the schema was read from
   contentType: string  // the media type to send the body as
 }
 ```
 
-`schema` is a flat schema or a reference, so a mapper can pass it to a
-position that takes one, such as `OasObject.addProperty`. The parser
-puts an object, union or intersection body into `components`, so that
-body arrives as a `$ref`. To test its type, resolve it first:
-`schema.resolve().type === 'object'`.
+`schema` is always a reference. The parser puts the schema of each body
+into `components`, whatever its kind. A mapper can pass the reference to a
+position that takes one, such as `OasObject.addProperty`. To test the type
+of the schema, resolve it first: `schema.resolve().type === 'object'`.
+[`schema.origin`](oas-ref.md#origin-document--structure--root) says where
+the schema comes from.
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
-// → OasFlatSchema | OasRef<'schema'> | undefined
+// → OasRef<'schema'> | undefined
 
 const withBody = operation.toRequestBody(({ schema }) =>
   operation.toParametersObject().addProperty({ name: 'body', schema, required: true })
@@ -303,6 +306,18 @@ caller would walk that chain manually
 (`requestBody?.resolve()?.content?.['application/json']?.schema`).
 The mapper consolidates the unwrap into a single call.
 
+#### `toRequestBodySchema(mediaType?): Maybe<OasRef<'schema'>>`
+
+The schema of the request body, as a `Maybe`. It is `nothing` when the
+operation has no body, or when the body has no schema. Use it when a
+producer stores the absence:
+
+```ts
+this.body = operation
+  .toRequestBodySchema()
+  .map(ref => this.insert({ projection: TsProjection, ref }).toName())
+```
+
 #### `toSuccessResponse(): OasResponse | OasRef<'response'> | undefined`
 
 Returns the first 2xx response from `responses`, or `'default'` if no
@@ -311,8 +326,15 @@ Returns the first 2xx response from `responses`, or `'default'` if no
 
 ```ts
 const response = operation.toSuccessResponse()
-const schema = response?.resolve()?.toSchema()
+const headers = response?.resolve().headers
 ```
+
+For the schema of the response, call `toSuccessSchema()`.
+
+#### `toSuccessSchema(mediaType?): Maybe<OasRef<'schema'>>`
+
+The schema of the success response, as a `Maybe`. It is `nothing` when the
+operation has no success response, or when the response has no schema.
 
 #### `toSuccessResponseCode(): string | undefined`
 
@@ -418,7 +440,7 @@ class OasRequestBody {
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined
+  toSchema(mediaType?: string): OasRef<'schema'> | undefined
 }
 ```
 
@@ -444,7 +466,7 @@ class OasResponse {
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined
+  toSchema(mediaType?: string): OasRef<'schema'> | undefined
 }
 ```
 
@@ -514,7 +536,7 @@ The wrapper around a single content-type's schema and examples:
 class OasMediaType {
   oasType: 'mediaType'
   mediaType: string                           // e.g., 'application/json'
-  schema: OasFlatSchema | OasRef<'schema'> | undefined
+  schema: OasRef<'schema'> | undefined        // always a ref: the parser makes the schema a component
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>  // {} when left out
   encoding: Readonly<Record<string, unknown>>                         // {} when left out
   prefixEncoding: readonly Record<string, unknown>[]                  // [] when left out (OpenAPI 3.2)
@@ -604,15 +626,14 @@ parse.
 
 ```ts
 const schema = operation.toRequestBody(({ schema }) => schema)
-// schema is OasFlatSchema | OasRef<'schema'> | undefined
+// schema is OasRef<'schema'> | undefined
 ```
 
 ### Reading the success response schema
 
 ```ts
-const responseRef = operation.toSuccessResponse()
-const response = responseRef?.resolve()
-const schema = response?.toSchema()
+const schema = operation.toSuccessSchema()
+// schema is Maybe<OasRef<'schema'>>
 ```
 
 ### Iterating path parameters

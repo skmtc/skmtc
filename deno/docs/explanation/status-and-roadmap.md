@@ -116,23 +116,23 @@ Git history keeps the removed GraphQL code if it is necessary again.
 
 These are observed gaps and edges that users should be aware of.
 
-### Known gap — `insertNormalizedModel` fallback-name integrity
+### Known gap — integrity of `insert` with a `schema`
 
-When `insertNormalizedModel` is called with an **inline schema**
-(no ref), the cache key uses the caller's `fallbackName`. Two
-generators passing different fallback names for the same inline
-schema produce two separate definitions.
+A generator can build a schema itself, such as an object of the
+parameters of an operation. It inserts the schema with
+`insert({ projection, schema, name })`. The cache key then uses the
+`name` that the caller gives.
 
-The integrity gap: the system can't tell that two inline schemas
-are "the same" without a canonical name. Refs converge cleanly;
-inline schemas don't.
+The integrity gap: the engine compares only that name. Two calls with
+different names for one schema produce two definitions. Two calls with
+one name for two schemas in one file get one definition. Refs converge
+cleanly, and the schema of each body and response is a ref.
 
-**Mitigation:** generator authors should prefer refs when
-possible. Spec authors should hoist commonly-shared inline
-schemas to `components.schemas`. This is a pure-spec hygiene
-issue; the engine can't fully repair it.
+**Mitigation:** generator authors insert with `ref` when a ref exists.
+For a schema that they build, they make `name` from the name of
+their own projection.
 
-See [how idempotency works](how-idempotency-works.md#inline-schema-fallback-names)
+See [how idempotency works](how-idempotency-works.md#schemas-that-a-generator-builds)
 for the deeper discussion.
 
 ### Cascade pruning removes whole operations
@@ -161,13 +161,13 @@ Go and Python. The default is no formatting.
 **Mitigation:** for another language, or for a style of your own, run
 your formatter after `skmtc generate`.
 
-### Same-name collisions in inline schemas
+### Same-name collisions
 
 If two generators independently produce a definition with the
 same `(name, exportPath)` key, behavior depends on the insertion path:
 
-- **Driver path** (the usual flow via `insertModel`, `insertOperation`,
-  or `insertNormalizedModel`): the second writer throws
+- **Driver path** (the usual flow, `insert` with `ref`, `operation` or
+  `webhook`): the second writer throws
   `Registered definition mismatch: '<name>' in file '<exportPath>'.
   Cached key '<key>' does not match new key '<key>'`. The collision
   is loud, not silent — see `affirmDefinition` in the three Drivers.
@@ -181,7 +181,8 @@ same `(name, exportPath)` key, behavior depends on the insertion path:
 In practice the Driver path catches most collisions. The bare-register
 sharp edge is what to watch for if you call `context.register` directly.
 
-**Mitigation:** prefer the Driver methods so collisions throw.
+**Mitigation:** prefer `insert` with a `ref` or an `operation`, so
+collisions throw.
 During development, watch for the "Registered definition mismatch"
 error (Driver path) or missing artifacts "that should be there"
 (bare-register path).
@@ -253,7 +254,7 @@ users on stock get the upgrade when they explicitly bump.
 - [Design philosophy](design-philosophy.md) — the principles that
   shape what's prioritized
 - [How idempotency works](how-idempotency-works.md) — context for
-  the fallback-name gap and the same-name collision limitation
+  the gap of the schema form and the same-name collision limitation
 - [Comparison to other tools](comparison-to-other-tools.md) —
   how Skmtc's maturity compares to other codegen tools
 - [API: toArtifacts](../reference/api/to-artifacts.md) — the

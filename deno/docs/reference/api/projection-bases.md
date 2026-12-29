@@ -20,22 +20,28 @@ snippet base):
 
 - `skmtc/deno/core/dsl/model/toModelProjectionBase.ts`
 - `skmtc/deno/core/dsl/operation/oas/toOasOperationProjectionBase.ts`
+- `skmtc/deno/core/dsl/toParamsProjectionBase.ts`
+- `skmtc/deno/core/dsl/toIndexBase.ts`
 
 Lang veneers (authoring-facing; pre-bind `TsSnippet` and add the
 register ergonomics):
 
 - `skmtc/deno/lang-typescript/src/toTsModelProjectionBase.ts`
 - `skmtc/deno/lang-typescript/src/toTsOasOperationProjectionBase.ts`
+- `skmtc/deno/lang-typescript/src/toTsParamsProjectionBase.ts`
+- `skmtc/deno/lang-typescript/src/toTsIndexBase.ts`
 
-A third flavor exists for OpenAPI 3.1 and 3.2 webhooks — see
+OpenAPI 3.1 and 3.2 webhooks have a base of their own — see
 [webhook generators](webhook-generators.md).
 
-## The two bases
+## The bases
 
 | Factory (veneer) | Source unit | Use for |
 |---|---|---|
 | `toTsModelProjectionBase` | A schema component (`refName`) | Generators that produce one file per type / schema (gen-typescript, gen-zod) |
 | `toTsOasOperationProjectionBase` | An OAS operation (path + method) | Generators that produce one file per endpoint (gen-shadcn-form, gen-tanstack-query) |
+| `toTsParamsProjectionBase` | None: its params name it | A definition for no single operation or model, such as the app of gen-express |
+| `toTsIndexBase` | None: its params name it | An Index: a definition that holds other definitions, such as a class with a method for each operation |
 
 Every class the factories return extends the language snippet base
 (`TsSnippet`, which extends core's `SnippetBase`), so Projections are
@@ -73,8 +79,9 @@ returns.
 |---|---|---|
 | `toModelProjectionBase` | `ModelProjectionBaseClass` | `ModelProjectionInstance` |
 | `toOasOperationProjectionBase` | `OasOperationProjectionBaseClass` | `OasOperationProjectionInstance` |
-| `toOasOperationIndexBase` | `OasOperationIndexBaseClass` | `OasOperationIndexInstance` |
 | `toWebhookProjectionBase` | `WebhookProjectionBaseClass` | `WebhookProjectionInstance` |
+| `toParamsProjectionBase` | `ParamsProjectionBaseClass` | `ParamsProjectionInstance` |
+| `toIndexBase` | `IndexBaseClass` | `IndexInstance` |
 
 The TypeScript veneers use the same names with a `Ts` prefix, such as
 `TsModelProjectionInstance`. A veneer's instance also has the methods of
@@ -82,10 +89,11 @@ The TypeScript veneers use the same names with a `Ts` prefix, such as
 
 Three interfaces in core hold the members that these types share:
 
-- `ProjectionModelInserts`: `insertModel` and `insertNormalizedModel`.
-- `ProjectionOperationInserts`: `insertOperation`.
-- `OasOperationBaseStatics`: the statics of the operation class and the
-  Index class.
+- `ProjectionInserts`: `insert`, on a model, operation or webhook
+  projection.
+- `OasOperationBaseStatics`: the statics of the operation class.
+- `ParamsProjectionStatics`: the statics of the class of a projection
+  with params, and of the Index class.
 
 ## Common shape
 
@@ -103,8 +111,9 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   toIdentifierType: (subject, context) => IdentifierType
                                               // required — the non-name identifier parts,
                                               //   e.g. () => ({ type: 'variable' })
-  toExportPath?: (args) => string             // pure function: file path from input; required unless toIndex is given
-  toIndex?: (args) => IndexProjection         // optional — the Index the definition goes in; its file is then the definition's file
+  toExportPath?: (args) => WorkspacePath      // pure function: the file, made with `toWorkspacePath`.
+                                              //   Omit it for a definition that goes only in an Index;
+                                              //   a model or webhook base requires it
   toEnrichmentDefaults?: (args) => E | undefined  // optional — seed values
 }
 ```
@@ -113,8 +122,19 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   pure functions*. They produce the cache key for cross-generator
   coordination. Same inputs → same key. Both receive
   `{ ref | operation, enrichments, variant }`. A model's `ref` is
-  `{ refName, refPath }` (`RefParts`). Read `ref.refName` for the name.
-  Read `ref.refPath` only to tell deep targets apart.
+  `{ refName, refPath, origin }` (`RefParts`). Read `ref.refName` for the
+  name. Read `ref.refPath` only to tell deep targets apart.
+
+  `toExportPath` also gets `toWorkspacePath`, and returns what that
+  function gives: a `WorkspacePath`. `toWorkspacePath` normalizes the
+  path and adds the suffix of generated files
+  (`settings.generatedSuffix`). For a file with a fixed name, such as
+  Rust's `mod.rs`, call it with `{ suffix: false }`:
+
+  ```ts
+  toExportPath: ({ toWorkspacePath }) =>
+    toWorkspacePath('@/services.go', { suffix: false })
+  ```
 
   For a model or an operation, the engine adds a counter to the name
   when another one has it in the same scope
@@ -132,7 +152,8 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   The `toExportPath` of a model or operation config also gets `name`:
   the name of the definition in the run, with its counter. A config
   that builds its path from `name` thus gets the file of that name
-  (`({ name }) => `` `@/models/${name}.java` ``). The static
+  (`({ name, toWorkspacePath }) => toWorkspacePath('@/models/' + name + '.java')`).
+  The static
   `toExportPath` takes `name` as an optional argument. Without it, the
   static asks `toIdentifierName` of its class when the config reads
   `name`.
@@ -186,11 +207,11 @@ The factory returns a class with the following statics
 | Static | Source |
 |---|---|
 | `id` | `config.id` |
-| `type` | factory-hardcoded discriminator (`'oasOperation'` or `'model'`) |
+| `type` | factory-hardcoded discriminator (`'oasOperation'`, `'model'`, `'webhook'`, or `'params'` for a projection with params and an Index) |
 | `toIdentifierName` | `config.toIdentifierName` |
 | `toIdentifierType` | `config.toIdentifierType` |
-| `toExportPath` | the Index's file when `config.toIndex` is given, else `config.toExportPath` |
-| `toIndex` | `config.toIndex` |
+| `toExportPath` | `config.toExportPath`; it throws when the config has none |
+| `hasFile` | whether the config has `toExportPath` (not on a model or webhook class: they always have a file) |
 | `toEnrichmentDefaults` | delegates to `config.toEnrichmentDefaults`; returns `undefined` when omitted |
 | `lang` | inherited from the language snippet base (`TsSnippet.lang`) — the Drivers read it off the class, pre-construction |
 
@@ -212,7 +233,9 @@ to route each entry to its loop: operations or models.
 - `operation: OasOperation` (operation base only) —
   the source operation.
 - `ref: RefParts` (model base only) — the source schema's ref,
-  `{ refName, refPath }`.
+  `{ refName, refPath, origin }`.
+- `params: Params` (params base and Index only) — the params from the
+  insert. These two bases have no `options`.
 - `options: ProjectionOptions` — the caller's options as passed on the
   insert; `undefined` when the projection declares none.
 
@@ -222,40 +245,30 @@ generator id, the operation or ref, and the variant.
 
 ### Instance methods
 
-The projection-base convenience layer auto-fills `destinationPath`
-from `this.settings.exportPath`:
+A model, operation or webhook projection has `insert`, with the forms of
+[`context.insert`](generate-context.md#insertargs-inserted):
 
 ```ts
-// Operation base
-insertOperation<V, E, P>(
-  projection: OperationProjection<V, E, P>,
-  operation: OasOperation,
-  ...rest: [args?: { noExport?: boolean; variant?: string; options?: P }]
-): Inserted<V, E>
-
-// All bases
-insertModel<V, E, P>(
-  projection: ModelProjection<V, E, P>,
-  ref: RefParts,  // an OasRef fits; toSchemaComponentRef(name) for a component name
-  ...rest: [args?: { noExport?: boolean; variant?: string; options?: P }]
-): Inserted<V, E>
-
-insertNormalizedModel<V, S, E, P>(
-  projection: NormalizedModelProjection<V, E, P>,
-  args: { schema: S, fallbackName: string },  // ← no destinationPath needed
-  ...rest: [args?: { noExport?: boolean; variant?: string; options?: P }]
-): InsertNormalizedModelReturn<V, S>
+this.insert({ projection: Peer, operation, variant, noExport, options })
+this.insert({ projection: Peer, ref })      // an OasRef fits; toSchemaComponentRef(name) for a component name
+this.insert({ projection: Peer, webhook })
+this.insert({ projection: Peer, params })
+this.insert({ projection: Peer, schema, name })  // ← no destinationPath needed
 ```
 
-These delegate to the corresponding methods on `GenerateContext`,
-filling in `destinationPath: this.settings.exportPath`. Generator
-code typically uses these wrappers rather than the underlying
-context methods directly.
+It delegates to `context.insert` with
+`destinationPath: this.settings.exportPath`. The file of the projection
+thus imports what the call inserts, and gets the definition of a schema.
+Generator code typically uses this wrapper rather than the context method.
 
-`P` is the peer's declared options type. The trailing argument is
-optional when the peer declares no options (an `options` key is then a
-type error) and required when it does — the `ProjectionOptionsRest`
-type in `@skmtc/core` encodes that rule.
+`options` has the peer's declared options type. When the peer declares no
+options, an `options` key is a type error. When it does, you must give
+the key.
+
+A projection from the params base has no `insert`: call `context.insert`
+with its `destinationPath`. The `insert` of an Index is different: it
+puts the definition into the Index (see
+[`toTsIndexBase`](#totsindexbasemember-paramsconfig)).
 
 `defineAndRegister` is not a method of a projection. To build a
 `TsDefinition` and register it, call the function
@@ -276,7 +289,7 @@ which adds two methods:
 register(args: TsRegisterArgs): void
 
 // Explicit cross-file path
-registerInto(destinationPath: string, args: TsRegisterArgs): void
+registerInto(destinationPath: WorkspacePath, args: TsRegisterArgs): void
 ```
 
 `TsRegisterArgs` (`lang-typescript/src/register.ts`) has
@@ -288,10 +301,10 @@ and hands pure data to the neutral `context.register` — whose
 argument type is `ContextRegisterArgs`
 (`core/context/generateTypes.ts`): standardized `ImportBase[]` /
 `ReExportBase[]` / `DefinitionBase[]` plus a required
-`destinationPath: string`.
+`destinationPath: WorkspacePath`.
 
 Snippets sit one level down: `TsSnippet.register` takes
-`TsRegisterArgs & { destinationPath: string }` — a snippet has no
+`TsRegisterArgs & { destinationPath: WorkspacePath }` — a snippet has no
 `settings.exportPath`, so the parent must supply the target file
 explicitly.
 
@@ -334,6 +347,7 @@ class, then extend it.
 ```ts
 // gen-shadcn-form/src/base.ts (abridged; real source)
 import { camelCase, capitalize, toMethodVerb, withVariant } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
@@ -350,10 +364,10 @@ export const ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ operation, enrichments, variant }): string {
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ operation, enrichments, variant })
 
-    return `@/forms/${name}.generated.tsx`
+    return toWorkspacePath(`@/forms/${name}.generated.tsx`)
   }
 })
 ```
@@ -379,15 +393,18 @@ Same shape but the parameter is `{ ref, enrichments, variant }`
 instead of `{ operation, enrichments, variant }`. Used for
 generators that produce one file per schema component.
 
-`ref` is the model's `RefParts`: `{ refName, refPath }`. A component's
+`ref` is the model's `RefParts`: `{ refName, refPath, origin }`. `origin`
+says where the schema comes from (see
+[`origin`](oas-ref.md#origin-document--structure--root)). A component's
 `refPath` is `#/components/schemas`. A ref into a `$defs` entry or a
 property has a deeper `refPath`, and its own model. Code that holds only
 a component's name builds its ref with `toSchemaComponentRef(refName)`
 from `@skmtc/core`.
 
 ```ts
-// gen-zod/src/base.ts (real source)
+// gen-zod/src/base.ts (abridged)
 import { camelCase, decapitalize } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
@@ -401,13 +418,119 @@ export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ ref, enrichments, variant }): string {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/types/${decapitalize(name)}.generated.ts`
+    return toWorkspacePath(`@/types/${decapitalize(name)}.generated.ts`)
   }
 })
 ```
+
+### `toTsParamsProjectionBase<Params>(config)`
+
+The base of a definition that is for no single operation and no single
+model. Its params say which definition it is. The config has `id`,
+`toIdentifierName`, `toIdentifierType` and `toExportPath`, and no key for
+enrichments. The naming functions get `{ params }`, and `toExportPath`
+gets `{ params, toWorkspacePath }`.
+
+```ts
+// gen-express/src/base.ts (abridged)
+import { toTsParamsProjectionBase } from '@skmtc/lang-typescript'
+import denoJson from '../deno.json' with { type: 'json' }
+
+export type SegmentParams = {
+  segment: string
+}
+
+export const ExpressAppBase = toTsParamsProjectionBase<SegmentParams>({
+  id: denoJson.name,
+  toIdentifierName: () => 'app',
+  toIdentifierType: () => ({ type: 'variable' }),
+  toExportPath: ({ params, toWorkspacePath }) =>
+    toWorkspacePath(`@/${params.segment}/routes.generated.ts`)
+})
+```
+
+The constructor gets `{ context, params, settings }`
+(`ParamsProjectionConstructorArgs<Params>`). Insert the projection with
+its params:
+
+```ts
+context.insert({ projection: ExpressApp, params: { segment: 'pets' } })
+```
+
+Two inserts with the same params give the same definition. `insert`
+throws when two different params give one name in one file.
+
+### `toTsIndexBase<Member, Params>(config)`
+
+The base of an Index: a definition that holds other definitions. The
+config and the constructor arguments are those of
+`toTsParamsProjectionBase` (`IndexConstructorArgs<Params>`). `Member` is
+the kind of value that the Index holds.
+
+An Index is only a container. It is not for one kind of subject: `insert`
+takes each kind of projection whose value fits `Member`. Each language
+package has its own veneer, such as `toGoIndexBase` in `@skmtc/lang-go`:
+
+```ts fragment
+// gen-go-http/src/Service.ts (abridged)
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
+import { GoMethodSet, toGoIndexBase } from '@skmtc/lang-go'
+
+const ServiceBase = toGoIndexBase<ServiceMethod, ServiceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => toServiceName(params.name),
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath: ({ params, toWorkspacePath }) =>
+    toWorkspacePath(toServicePath(params.name))
+})
+
+export class Service extends ServiceBase {
+  value: GoMethodSet
+
+  constructor(args: IndexConstructorArgs<ServiceParams>) {
+    super(args)
+
+    // Reads `definitions` when it renders: the methods arrive later
+    this.value = new GoMethodSet({
+      underlying: SERVICE_BASE,
+      methods: this.definitions
+    })
+  }
+
+  override toString(): string {
+    return `${this.value}`
+  }
+}
+```
+
+An instance of an Index has these members of its own:
+
+- `definitions` — the members, in the order they came.
+- `insert(args)` — inserts a projection into the Index. It has the
+  operation, model, webhook and params forms of `context.insert`. It
+  does not have the schema form.
+- `addDefinition(definition)` — adds a definition. `insert` calls it. It
+  throws when another definition has the same declaration.
+- `findDefinitions(query?)` — the members that match.
+
+The entry inserts the Index first, and then inserts the member into its
+value:
+
+```ts
+const service = context.insert({ projection: Service, params: { name: 'pets' } })
+
+service.toValue().insert({ projection: ServiceMethod, operation, variant })
+```
+
+The base of the member decides where the member goes:
+
+- **With no `toExportPath`**, the member has no file of its own. The
+  engine writes it only in the Index. An insert outside an Index throws.
+- **With `toExportPath`**, the member has its own file. The Index holds
+  it, and the file of the Index imports it.
 
 ## Pure function requirement
 
@@ -465,8 +588,7 @@ The Driver constructs the Projection with these args; generators
 write the constructor body that:
 
 1. Calls `super(args)`
-2. Composes with peer generators via `insertOperation` /
-   `insertNormalizedModel`
+2. Composes with peer generators via `this.insert`
 3. Registers imports via `this.register({ imports })` (own-file;
    `registerInto` for any other file)
 
@@ -494,26 +616,39 @@ payload.
 
 ### What if I want to extend an existing projection base?
 
-You can extend the class produced by the factory, but the static
-methods are bound at factory time — overriding them in a subclass
-is brittle (the cached factory-produced methods take precedence in
-most paths).
+Extend the class that the factory gives, and override a static:
+`toIdentifierName`, `toIdentifierType` or `toExportPath`. The engine
+reads the statics from the class that you insert. For example, a second
+projection of a generator can have a file of its own:
 
-The cleanest pattern is to use the factory directly with your own
-configuration. If you're extending a stock generator, clone-then-
-edit `src/base.ts` rather than subclassing.
+```ts
+type ExportPathArgs = { toWorkspacePath: ToWorkspacePath }
 
-### What's the relationship between the projection base's `insertOperation` and `GenerateContext.insertOperation`?
+export class ShadcnFormDemo extends ShadcnFormBase {
+  static override toExportPath = ({ toWorkspacePath }: ExportPathArgs): WorkspacePath =>
+    toWorkspacePath('@/demo.tsx', { suffix: false })
+}
+```
+
+A new name does not change the path when the config builds the path from
+`this.toIdentifierName(...)`. There, `this` is the config of the base. A
+class that overrides `toIdentifierName` keeps the file of the base,
+unless it overrides `toExportPath` too.
+
+To change a stock generator, clone it and edit `src/base.ts` rather than
+subclassing.
+
+### What's the relationship between the projection base's `insert` and `GenerateContext.insert`?
 
 The projection-base method wraps the context method, auto-filling
 `destinationPath` from `this.settings.exportPath`. So:
 
 ```ts
-this.insertOperation(Peer, op)
+this.insert({ projection: Peer, operation })
 // ≡
-this.context.insertOperation({
+this.context.insert({
   projection: Peer,
-  operation: op,
+  operation,
   destinationPath: this.settings.exportPath
 })
 ```
@@ -539,9 +674,10 @@ object. They must render as `export const X = ...`, but they do not
 need a Projection of their own. Always give a `destinationPath`.
 
 Direct `defineAndRegister` bypasses cross-generator coordination
-(the resulting Definition isn't discoverable via `insertOperation`
-from other generators). Use only for definitions that don't need
-cross-generator discoverability.
+(other generators can't reach the resulting Definition via `insert`).
+Use it only for definitions that don't need cross-generator
+discoverability. For the others, use a projection with params
+(`toTsParamsProjectionBase`).
 
 ## Related types
 
@@ -568,8 +704,20 @@ type ToOasOperationIdentifierNameArgs<E = undefined> = {
 
 type ToOasOperationExportPathArgs<E = undefined> = {
   operation: OasOperation
+  toWorkspacePath: ToWorkspacePath
   enrichments: E
   variant: string
+  name?: string
+}
+
+// Makes the path that toExportPath returns
+type ToWorkspacePath = (path: string, options?: { suffix?: boolean }) => WorkspacePath
+
+// Constructor arguments of a projection with params, and of an Index
+type ParamsProjectionConstructorArgs<Params = undefined> = {
+  context: GenerateContextType
+  params: Params
+  settings: ContentSettings
 }
 ```
 

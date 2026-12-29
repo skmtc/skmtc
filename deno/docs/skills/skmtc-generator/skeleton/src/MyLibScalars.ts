@@ -8,6 +8,7 @@ import type {
   OasNumber,
   OasRef,
   OasSchema,
+  WorkspacePath,
 } from '@skmtc/core'
 import { applyModifiers } from './modifiers.ts'
 import { LIB, LIB_MODULE } from './lib.ts'
@@ -16,7 +17,7 @@ type ScalarArgs<Schema> = {
   context: GenerateContextType
   schema: Schema
   modifiers: Modifiers
-  destinationPath: string
+  destinationPath: WorkspacePath
   generatorKey: GeneratorKey
 }
 
@@ -95,7 +96,7 @@ export class MyLibBoolean extends TsSnippet {
 
 type MyLibUnknownArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   generatorKey: GeneratorKey
   /**
    * The originating schema node — for fine-grained attribution.
@@ -129,7 +130,7 @@ export class MyLibUnknown extends TsSnippet {
 type MyLibVoidArgs = {
   context: GenerateContextType
   generatorKey: GeneratorKey
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 export class MyLibVoid extends TsSnippet {

@@ -18,11 +18,11 @@ metadata:
 
 Read `skmtc-generator` first. The two worked examples are
 `@skmtc/gen-php-dto` (a model generator) and `@skmtc/gen-php-guzzle` (an
-SDK: an Index for each service, and an accumulator for the client).
+SDK: an Index for each service, and an Index for the client).
 Generated code needs PHP 8.2 or later. The style of both follows
 `openai-php/client` (section 13).
 
-Import each module by its own path (`@skmtc/lang-php/PhpList`), and not
+Import each module by its own path (`@skmtc/lang-php/PhpBlock`), and not
 from the root of the package. Do the same for core
 (`@skmtc/core/OasOperation`).
 
@@ -41,16 +41,16 @@ export const PhpDtoBase = toPhpModelProjectionBase<EnrichmentSchema>({
     return new PhpName(toModelName(ref)).toClassName()
   },
   toIdentifierType,
-  toExportPath({ ref, enrichments, variant }) {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/Model/${name}.php`
+    return toWorkspacePath(`@/Model/${name}.php`)
   },
 })
 ```
 
 The factories are `toPhpModelProjectionBase`,
-`toPhpOasOperationProjectionBase` and `toPhpOasOperationIndexBase`.
+`toPhpOasOperationProjectionBase` and `toPhpIndexBase`.
 
 ## 2. A folder is a namespace
 
@@ -71,9 +71,9 @@ one more part of the namespace.
   `Order.php`. The engine adds `.generated` to each file name by default
   (`settings.generatedSuffix`). A project that loads classes by PSR-4
   sets it to `""`. A class map of Composer loads any file name.
-- **A file that you register yourself gets the suffix from
-  `toGeneratedPath(context, path)`.** The engine adds the suffix to the
-  export path of a projection only.
+- **Only a projection makes a path.** `toExportPath` returns a
+  `WorkspacePath`, and `toWorkspacePath` makes it with the suffix. The
+  option `{ suffix: false }` keeps the name of the file.
 - **Each name is one class in the namespace.** `toNameScope` is the
   folder, so the engine gives the second model that claims a name a
   counter (`Order2`).
@@ -126,11 +126,13 @@ one more part of the namespace.
   `toIdentifierType`, return `finalReadonlyClass`, which is
   `{ type: 'class', typeName: 'final readonly' }`. The modifiers of a
   `method` are there too: `{ type: 'method', typeName: 'public' }`.
-- A `method` is a member of a class. Only an Index holds one (section
-  6), and a file has none at its top level.
+- A `method` is a member of a class. Insert it into an Index only
+  (section 6): a file has none at its top level.
 - **PHP has no second name for a type.** A schema that is a scalar, an
   array, a map or a union has no declaration. A generator leaves it out
-  with `isSupported` on its entry. It writes the type of the schema at
+  with `isSupported` on its entry. The parser also makes a model of an
+  array or a scalar that is the root schema of a body or a response, and
+  the same rule leaves that model out. It writes the type of the schema at
   each place that refers to it (section 11).
 - No class is private to its file, so `exported` and `noExport` render
   nothing.
@@ -149,7 +151,7 @@ holds a string of the document, or a producer that renders the text:
 ```ts fragment
 export class ServiceMethod extends ServiceMethodBase {
   description: MethodDescription
-  tags: PhpListItem<PhpDocTag>[]
+  tags: (PhpDocTag | Maybe<PhpDocTag>)[]
   value: PhpFunctionValue
   …
 }
@@ -175,13 +177,39 @@ this.value = new PhpClassValue({
 `PhpMethodSet` renders the members that the class always has, and then
 each method. Give it the `definitions` array of the Index itself: the
 methods arrive after the constructor, and the method set reads the array
-when it renders. A member projection states `toIndex: () => TheIndex`
-and no `toExportPath`. Its value is a `PhpFunctionValue`.
+when it renders.
 
-`gen-php-guzzle` keeps the config of both bases in `src/base.ts`. The
-base of a member takes the Index as an argument
-(`toServiceMethodBase(Service)`), so `base.ts` does not import the class
-of the Index.
+`gen-php-guzzle` keeps both bases in `src/base.ts`. The params of the
+Index say which service it is. A member projection states no
+`toExportPath`, so the engine writes it only in the Index. Its value is a
+`PhpFunctionValue`:
+
+```ts fragment
+export const ServiceBase = toPhpIndexBase<ServiceMethod, ServiceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => params.className,
+  toIdentifierType: () => finalReadonlyClass,
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/Api/${params.className}.php`),
+})
+
+export const ServiceMethodBase = toPhpOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) => …,
+  toIdentifierType: () => ({ type: 'method', typeName: 'public' }),
+})
+```
+
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const client = context.insert({ projection: Client })
+  const service = client.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
 
 ## 7. `null` is the absent value
 
@@ -225,7 +253,7 @@ generator.
 
 | Producer | Renders |
 |---|---|
-| `PhpList.toArguments(items)`, `.toLines`, `.toCommaLines`, `.toParagraphs`, `.toUnion` | `a, b`. One item on each line. The same with a comma after each. A blank line between items. `Cat\|Dog` |
+| `PhpCommaLines(items)` | One item on each line, with a comma after each, the last one too |
 | `PhpBlock(items, { separator? })` | `{`, the items one level deeper, `}` |
 | `PhpClassValue({ interfaces?, members })` | ` implements \JsonSerializable`, then the members in braces |
 | `PhpConstructor({ parameters, statements? })` | `public function __construct(`, one parameter on each line, `) {` and `}` |
@@ -256,8 +284,15 @@ generator.
 A call writes its arguments on one line. With `lines: true` it writes one
 argument on each line, with a comma after each.
 
-An item that is `undefined` or `null` is absent. `PhpBlock`,
-`PhpClassValue` and `PhpMethodSet` read their array when they render.
+Any other list is the `List` of `@skmtc/core/List`. `new List(items)`
+renders `a, b`, and `new List(items, '\n')` puts one item on each line.
+`'\n\n'` puts a blank line between items. `new List(types, '|')` is a
+union of types: `Cat|Dog`.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `PhpBlock`, `PhpClassValue` and
+`PhpMethodSet` read their array when they render.
 
 A producer of a generator can extend one of these and give it its parts
 in `super(…)`. It then needs no `toString()` of its own:
@@ -353,9 +388,9 @@ the schema reads them:
 | `Cannot redeclare class` | Two files declare one name, or two names that differ in case only. Give one of them another name in `base.ts` |
 | `Optional parameter $a declared before required parameter $b` | Give `PhpConstructor` and `PhpFunctionValue` the parameters with no default first |
 | A class renders with no methods | `PhpMethodSet` got a copy of `definitions`. Give it the array itself |
-| `this Index does not hold that kind of declaration` | A member of an Index is not a `method`. Return `{ type: 'method', typeName: 'public' }` from its `toIdentifierType` |
+| `has no file of its own. Insert it into an Index` | The entry inserted a method with `context.insert`. Insert it with the `insert` of its Index (section 6) |
 | `Type mixed cannot be marked as nullable` | `PhpNullable` got `mixed`. `null` is one of its values |
-| `Duplicate type string is redundant` | A union type names one type two times. Give `PhpList.toUnion` each type one time |
+| `Duplicate type string is redundant` | A union type names one type two times. Give the `List` of the union each type one time |
 | `Cannot use 'String' as class name as it is reserved`, or a parse error at a class name | `PhpName.toClassName()` did not make the name |
 | `Undefined array key` | The code reads a key that can be absent with no `PhpOrNull` and no `PhpWhenSet` |
 | `cannot be a PHP file: PSR-4 reads each folder as a part of the namespace` | A folder of the export path is not a PHP name. Change it in `toExportPath` |

@@ -17,7 +17,7 @@ metadata:
 
 Read `skmtc-generator` first. The two worked examples are
 `@skmtc/gen-go-json` (a model generator) and `@skmtc/gen-go-http` (an
-SDK: an Index for each service, and an accumulator for the client).
+SDK: an Index for each service, and one Index that holds the services).
 Generated code targets Go 1.24 or later. The style of both follows
 `google/go-github`.
 
@@ -35,16 +35,20 @@ export const GoJsonBase = toGoModelProjectionBase<EnrichmentSchema>({
     return new GoName(toModelName(ref)).toExported()
   },
   toIdentifierType,
-  toExportPath({ ref, enrichments, variant }) {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/${new GoName(name).toFileName()}.go`
+    return toWorkspacePath(`@/${new GoName(name).toFileName()}.go`)
   },
 })
 ```
 
 The factories are `toGoModelProjectionBase`,
-`toGoOasOperationProjectionBase` and `toGoOasOperationIndexBase`.
+`toGoOasOperationProjectionBase` and `toGoIndexBase`.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. For a file with a fixed name, use
+`toWorkspacePath('@/services.go', { suffix: false })`.
 
 ## 2. A folder is a package
 
@@ -149,8 +153,32 @@ this.value = new GoMethodSet({ underlying: 'service', methods: this.definitions 
 `GoMethodSet` renders the type and then each method as a declaration of
 its own. Give it the `definitions` array of the Index itself: the
 methods arrive after the constructor, and the method set reads the array
-when it renders. A member projection states `toIndex: () => TheIndex`
-and no `toExportPath`.
+when it renders.
+
+`toGoIndexBase<Member, Params>` makes the base of the Index. The params
+say which Index it is:
+
+```ts fragment
+const ServiceBase = toGoIndexBase<ServiceMethod, ServiceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => toServiceName(params.name),
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(toServicePath(params.name)),
+})
+```
+
+A member projection states no `toExportPath`, so the engine writes it
+only in the Index. The entry inserts the Index, and then the member into
+it. An Index can hold another Index:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const services = context.insert({ projection: Services })
+  const service = services.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
 
 ## 7. Pointers
 
@@ -182,7 +210,6 @@ A producer does not align the columns of a struct. A project runs
 
 | Producer | Renders |
 |---|---|
-| `GoList.toArguments(items)`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line, a blank line between items |
 | `GoBlock(statements, { separator? })` | `{`, the statements one level deeper, `}`. `{}` for none |
 | `GoIf({ condition, statements })` | `if err != nil { … }` |
 | `GoStruct(fields)` | `struct { … }` |
@@ -198,8 +225,14 @@ A producer does not align the columns of a struct. A project runs
 | `GoPathFormat(path)` | `"pets/%v"`, and `.placeholders` |
 | `GoComment(text)` | `// text` on each line, or nothing |
 
-An item that is `undefined` or `null` is absent. `GoBlock`, `GoStruct`
-and `GoMethodSet` read their array when they render.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. `'\n\n'`
+puts a blank line between items.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `GoBlock`, `GoStruct` and `GoMethodSet`
+read their array when they render.
 
 ## 10. Names and literals
 
@@ -232,6 +265,12 @@ the position. `gen-go-json` solves this as follows:
 - A type position never has an object, an enum or a union. From core 0.72
   the parser makes each of them a component, and the position has a
   `$ref`. Render the name of that model, as for each `$ref`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
+  the schema under such a ref, and gives it to `toGoJsonType`:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 - `toIdentifierType` gives the kind of the definition: `type` or
   `alias`. The lint rule `skmtc/single-dispatch` allows a test of
   `schema.type` there.

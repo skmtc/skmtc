@@ -4,8 +4,8 @@
 
 An operation generator. Useful when you want to scaffold a typed
 server stub that matches your spec. Demonstrates the
-**shared-singleton pattern** with `tiny-invariant` for instance
-narrowing.
+**shared-singleton pattern** with a projection that has params instead of
+a subject.
 
 ## What it generates
 
@@ -49,20 +49,22 @@ generator wires the HTTP layer around them.
 
 ## Key decisions
 
-- **Single shared `app` Projection.** The entry calls
-  `findDefinition({ name: 'app', exportPath })` for each operation.
-  If the `app` exists, append the new route. If not, create it
-  via `insertOperation` and append. Same pattern as `gen-msw`'s
+- **Single shared `app` Projection.** For each operation, the entry
+  inserts the `app` of the first segment of the path, then appends the
+  new route:
+  ```ts
+  context
+    .insert({ projection: ExpressApp, params: { segment: toFirstSegment(operation) } })
+    .toValue()
+    .append(operation)
+  ```
+  The first insert creates the `app`. Each later insert with the same
+  params returns the same one. Same result as `gen-msw`'s
   `MockRoutesList`, but the accumulator carries the framework's
   router instance, not a list.
-- **`tiny-invariant` for instance narrowing.**
-  ```ts
-  invariant(app?.value instanceof ExpressApp, 'app must be an instance of ExpressApp')
-  ```
-  TypeScript can't narrow `findDefinition`'s return to the specific
-  Projection class — the invariant asserts at runtime and narrows
-  for the compiler. This pattern is reusable for any shared-aggregate
-  generator.
+- **Params, not a subject.** No one operation owns the `app`, so its base
+  is `toTsParamsProjectionBase<SegmentParams>({...})`. `toExportPath`
+  gets the `params` and builds the path from the segment.
 - **TODO comments survive into output.** Each generated handler
   has a `// TODO` placeholder. Stub-and-edit by design — the
   generator produces a scaffold, not a working server.
@@ -74,10 +76,9 @@ generator wires the HTTP layer around them.
   `transform` calls `app.append(operation)` to add its route to the
   shared instance. The Projection's `toString()` then renders all
   accumulated routes.
-- **`invariant` for type narrowing.** When `findDefinition` returns
-  a generic Projection but you need the specific class,
-  `tiny-invariant` is the canonical narrowing tool. Don't use
-  `as` casts.
+- **`toValue()` has the type of the class.** `insert` returns an
+  `Inserted`, and its `toValue()` is the `ExpressApp` instance. The entry
+  needs no `invariant` and no `as` cast to call `append`.
 - **Stub-and-edit output.** Some generators produce
   ready-to-deploy code; others (like this one) produce scaffolds
   the user customizes. Both are valid styles — pick based on what
@@ -99,5 +100,5 @@ generator wires the HTTP layer around them.
 - [gen-supabase-hono](gen-supabase-hono.md) — same pattern, Hono
   framework
 - [gen-msw](gen-msw.md) — shared-aggregate variant
-- [API: GenerateContext — findDefinition](../api/generate-context.md)
+- [API: Projection bases — `toTsParamsProjectionBase`](../api/projection-bases.md#totsparamsprojectionbaseparamsconfig)
 - [Cross-generator coordination concept](../../concepts/cross-generator-coordination.md)

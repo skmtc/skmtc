@@ -37,19 +37,23 @@ export const SwiftCodableBase = toSwiftModelProjectionBase<EnrichmentSchema>({
     return new SwiftName(toModelName(ref)).toType()
   },
   toIdentifierType: () => ({ type: 'typealias' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/${this.toIdentifierName({ ref, enrichments, variant })}.swift`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(`@/${this.toIdentifierName({ ref, enrichments, variant })}.swift`)
   },
 })
 ```
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. The option `{ suffix: false }`
+keeps the name of the file.
 
 The package has three factories:
 
 | Factory | For |
 |---|---|
 | `toSwiftModelProjectionBase` | One definition for each model |
-| `toSwiftOasOperationProjectionBase` | One definition for each operation: a function in a file, or a member of an Index (`toIndex`) |
-| `toSwiftOasOperationIndexBase` | A struct or a class that gets one member for each operation (section 9) |
+| `toSwiftOasOperationProjectionBase` | One definition for each operation: a function in a file, or a member of an Index (no `toExportPath`) |
+| `toSwiftIndexBase` | A struct or a class that holds other definitions, such as a method for each operation (section 9) |
 
 ## 2. The project is one module
 
@@ -155,7 +159,7 @@ compiler shows the message in its warning:
 this.attributes = new SwiftAttributes([
   operation.deprecated === true
     ? new SwiftDeprecated('Deprecated in the API document.')
-    : undefined,
+    : nothing,
 ])
 ```
 
@@ -190,7 +194,6 @@ No formatter runs. A project runs its formatter, such as
 
 | Producer | Renders |
 |---|---|
-| `SwiftList.toArguments(items)`, `.toParameters`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line with a comma, one item on each line, a blank line between items |
 | `SwiftBlock(statements, { separator? })` | `{`, the statements one level deeper, `}`. `{}` for none |
 | `SwiftIndented(content)` | The content one level deeper |
 | `SwiftTypeBody({ inherits?, members })` | `: Codable, Sendable { … }`, with a blank line between members |
@@ -218,10 +221,18 @@ No formatter runs. A project runs its formatter, such as
 | `SwiftAttributes(attributes)` | Each attribute on a line of its own above a declaration, or nothing |
 | `SwiftDeprecated(message?)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
 
-An item that is `undefined` or `null` is absent. A producer builds its
-parts in its constructor. `SwiftMemberSet` is the one producer that
-reads its array when it renders: the members of an Index arrive after
-the constructor. A `SwiftComment` reads its text when it renders.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
+adds a comma between the lines, and `'\n\n'` puts a blank line between
+items.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`.
+
+A producer builds its parts in its constructor. `SwiftMemberSet` is the
+one producer that reads its array when it renders: the members of an
+Index arrive after the constructor. A `SwiftComment` reads its text when it renders.
 
 Only a `toString()` method writes Swift code. A constructor stores
 producers and facts: a name, a path, a flag. For a piece of syntax that
@@ -232,21 +243,22 @@ is not in this table, write a class with the syntax in its
 
 Swift declares a method inside the braces of its type. A service with a
 method for each operation is an Index.
-`toSwiftOasOperationIndexBase` makes the struct. Each method is an
-operation projection with `toIndex` and no `toExportPath`.
+`toSwiftIndexBase` makes the base of the struct. Its params say which
+service it is. Each method is an operation projection with no
+`toExportPath`, so the engine writes it only in the Index.
 
 ```ts fragment
-const ServiceBase = toSwiftOasOperationIndexBase<EnrichmentSchema>({
+const ServiceBase = toSwiftIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
-  toIdentifierName: ({ operation }) => toServiceName(operation),
+  toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'struct' }),
-  toExportPath: ({ operation }) => toServicePath(operation),
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.swift`),
 })
 
 export class Service extends ServiceBase {
   body: SwiftTypeBody
 
-  constructor(args: OasOperationIndexConstructorArgs<EnrichmentSchema>) {
+  constructor(args: IndexConstructorArgs<ServiceParams>) {
     super(args)
 
     this.body = new SwiftTypeBody({
@@ -260,13 +272,23 @@ export class Service extends ServiceBase {
 }
 ```
 
+The entry inserts the Index, and then the member into it. The first
+insert builds the Index, and each later insert with the same params gives
+the same one:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const service = context.insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
+
 - The methods arrive after the constructor of the Index. Give the
   `definitions` array itself to a `SwiftMemberSet`. Do not copy it.
 - The kind of a method is `func`. Its value is a `SwiftFunctionValue`.
-- An Index holds each kind of Swift declaration except a protocol, which
-  Swift 5.9 refuses inside a type.
-- The entry inserts the method only. The engine makes the Index for the
-  first method.
+- Do not insert a protocol into an Index: Swift 5.9 refuses one inside a
+  type.
 - A declaration can belong to the service and be outside its braces.
   An example is an `extension` of the client with a property for the
   service. Make it a part of the value of the Index, after the body: a
@@ -346,6 +368,12 @@ this.declareAs(own.kind)
 - A type position never has an object, an enum or a union. From core
   0.72 the parser makes each of them a component, and the position has
   a `$ref`. Render the name of that model, as for each `$ref`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
+  `SwiftCodableType` the schema under such a ref:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 - A member of an intersection can still be an object with no `$ref`.
   `SwiftNestedTypes` and `SwiftFileTypes` stay for such a schema.
 

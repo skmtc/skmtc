@@ -37,7 +37,7 @@ visibility keyword — is the concrete language subclass's concern.
 
 Engine code types against the base: `findDefinition` returns
 `DefinitionBase | undefined`; `context.register({ definitions })`
-accepts `DefinitionBase[]`; `insertNormalizedModel` returns
+accepts `DefinitionBase[]`; the `definition` of an `Inserted` is a
 `DefinitionBase<V>`; `GeneratedDefinition<V> = DefinitionBase<V>`.
 
 ## TsDefinition (`@skmtc/lang-typescript`) — the TypeScript renderer
@@ -128,10 +128,12 @@ defineAndRegister(context, {
 ```
 
 **Trade-off**: bypasses cross-generator coordination — other
-generators can't reach this definition via `insertOperation` /
-`insertModel` (there is no Projection class to hand them). Use only
+generators can't reach this definition via `insert` (there is no
+Projection class to hand it). Use only
 for definitions that don't need cross-generator discoverability; if a
-peer might reference it by name, make it a Projection.
+peer might reference it by name, make it a Projection. For a definition
+that is for no single operation or model, that is a
+[projection with params](projection-bases.md#totsparamsprojectionbaseparamsconfig).
 
 ## Common questions
 

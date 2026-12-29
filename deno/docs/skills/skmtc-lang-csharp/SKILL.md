@@ -18,7 +18,7 @@ metadata:
 Read `skmtc-generator` first. There are two worked examples.
 `@skmtc/gen-csharp-stj` is a model generator for `System.Text.Json`.
 `@skmtc/gen-csharp-http` is an SDK on `HttpClient`, with an Index for
-each service and an accumulator for the client. Generated code targets
+each service and an Index for the client. Generated code targets
 C# 12 or later, on .NET 9 or later. The style of both follows the
 Square .NET SDK: see "The reference SDK" at the end.
 
@@ -38,18 +38,23 @@ export const CsStjBase = toCsModelProjectionBase<EnrichmentSchema>({
     return new CsName(toModelName(ref)).toPascal()
   },
   toIdentifierType(ref, context) {
-    const { kind = 'record' } = new CsStjDeclarationKind(context.resolveSchemaRefOnce(ref))
+    // The function of `base.ts` that says which declaration a schema has.
+    const kind = toIdentifierType(context.resolveSchemaRefOnce(ref))
 
-    return { type: kind }
+    return { type: kind ?? 'record' }
   },
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/${this.toIdentifierName({ ref, enrichments, variant })}.cs`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(`@/${this.toIdentifierName({ ref, enrichments, variant })}.cs`)
   },
 })
 ```
 
 The factories are `toCsModelProjectionBase`,
-`toCsOasOperationProjectionBase` and `toCsOasOperationIndexBase`.
+`toCsOasOperationProjectionBase` and `toCsIndexBase`.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. The option `{ suffix: false }`
+keeps the name of the file.
 
 ## 2. A folder is a namespace
 
@@ -151,9 +156,9 @@ it:
 | `returnType` | `Stringable` | The type before the name of a method |
 
 ```ts fragment
-export class ServiceMethod extends toServiceMethodBase(() => Service) implements CsDeclared {
+export class ServiceMethod extends ServiceMethodBase implements CsDeclared {
   description: MethodSummary
-  remarks: string | undefined
+  remarks: Maybe<string>
   returnType: Stringable
   value: CsMethodValue
   …
@@ -182,21 +187,38 @@ this.value = new CsClassValue({
 `CsClassValue` renders the parameters of the primary constructor and the
 members in a block. Give it the `definitions` array of the Index itself:
 the methods arrive after the constructor, and the class reads the array
-when it renders. A member projection states `toIndex: () => TheIndex`,
-the kind `method`, and no `toExportPath`. An Index holds methods only.
+when it renders.
 
-Put the name and the kind of both bases in `base.ts`. The class of the
-Index extends a base of `base.ts`, so `base.ts` cannot import that
-class. Make the base of the member a function of `base.ts` that takes
-`toIndex`. The file that declares the member gives it the class:
+Put both bases in `base.ts`. The params of the Index say which service it
+is. The member states the kind `method` and no `toExportPath`, so the
+engine writes it only in the Index:
 
 ```ts fragment
 // base.ts
-export const toServiceMethodBase = (toIndex: ToIndex) =>
-  toCsOasOperationProjectionBase<EnrichmentSchema>({ id, toIdentifierName, toIdentifierType, toIndex })
+export const ServiceBase = toCsIndexBase<ServiceMethod, ServiceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => params.serviceName,
+  toIdentifierType: () => ({ type: 'class' }),
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.cs`),
+})
 
-// ServiceMethod.ts
-export class ServiceMethod extends toServiceMethodBase(() => Service) implements CsDeclared { … }
+export const ServiceMethodBase = toCsOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) => …,
+  toIdentifierType: () => ({ type: 'method' }),
+})
+```
+
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const client = context.insert({ projection: ClientServices })
+  const service = client.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
 ```
 
 ## 7. Nullable types
@@ -234,7 +256,6 @@ No formatter runs in the engine. A project can run a command such as
 
 | Producer | Renders |
 |---|---|
-| `CsList.toArguments(items)`, `.toLines`, `.toParagraphs`, `.toMembers` | `a, b`, one item on each line, a blank line between items, a comma and a blank line between items |
 | `CsBlock(members, { separator? })` | `{`, the members one level deeper, `}` |
 | `CsRecord(members)` | The body of a record or a class, below the head |
 | `CsProperty({ name, type, required, attributes?, description? })` | `public required string Name { get; init; }`, with its comment and its attributes above |
@@ -249,8 +270,14 @@ No formatter runs in the engine. A project can run a command such as
 | `CsDocComment(summary, remarks?)` | `/// <summary>` and the text, then `/// <remarks>` and its text. A text that is absent or empty renders nothing |
 | `CsStringLiteral(value)` | `"pet_id"`, a string of the document as a C# string |
 
-An item that is `undefined` or `null` is absent. `CsBlock`, `CsRecord`
-and `CsClassValue` read their array when they render.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. `'\n\n'`
+puts a blank line between items, and `',\n\n'` a comma and a blank line.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `CsBlock`, `CsRecord` and `CsClassValue`
+read their array when they render.
 
 The package names no attribute and no type of a library. The generator
 that knows the library gives the name and registers its namespace.
@@ -287,17 +314,18 @@ argument for the position. `gen-csharp-stj` solves this as follows:
 - `toCsStjValue({ declares: typeName })` returns the router for the
   declaration of a type. `toCsStjType` is the router for a type
   position.
-- **One class says which schemas have a declaration**:
-  `CsStjDeclarationKind` in `base.ts`. An object with properties is a
+- **One function says which schemas have a declaration**:
+  `toIdentifierType` in `base.ts`. An object with properties is a
   record, and a string with an `enum` is an enum. Any other schema has
-  none. `isSupported` of the entry, `toIdentifierType`, the router and
-  the class of an object in a type position all read it. The lint rule
-  `skmtc/single-dispatch` allows a test of `schema.type` only inside
-  `isSupported` and `toIdentifierType`. Thus the class has a
-  `deno-lint-ignore` line with the reason.
-- For a `$ref`, the router reads the class to know if the component is
-  a model. It writes the name of a model. For any other component it
+  none. `isSupported` of the entry, the base and the router all read it.
+  The lint rule `skmtc/single-dispatch` allows a test of `schema.type`
+  in a function with this name.
+- For a `$ref`, the router reads the function to know if the component
+  is a model. It writes the name of a model. For any other component it
   renders the schema of the component in place.
+- The parser also makes a component of an array or a scalar that is the
+  root schema of a body or a response. C# has no declaration for it, so
+  `isSupported` leaves it out, and the router renders it in place.
 - The router does not import the entry, and no module of `src/` imports
   `mod.ts`. A generator can import the router by its own path
   (`@skmtc/gen-csharp-stj/CsStj`), and then it loads the router first.

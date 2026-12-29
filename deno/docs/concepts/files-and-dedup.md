@@ -66,8 +66,12 @@ class TsFile extends CodeFileBase {
 
 The definitions are the file's Index (`FileIndex` in core). Every
 language file uses the same Index. The language gives only the reader of
-its declaration type. A definition whose value is an Index, such as a
-class body, holds its own members. See the
+its declaration type.
+
+A definition whose value is an Index, such as a
+class body, holds its own members. A member with no file of its own is
+only in that Index. A member with a file is in both, and the file of
+the Index imports it. See the
 [Index entry in the glossary](../reference/glossary.md#index).
 
 The three maps render in fixed order at file serialization time:
@@ -259,6 +263,11 @@ generator, same input, same output — passes; accidental collision
 | `IndexGeneratorKey` | `<generatorId>\|index\|<exportPath>\|<path>` | `toIndexGeneratorKey` |
 | `GeneratorOnlyKey` | `<generatorId>` | `toGeneratorOnlyKey` |
 
+An Index and each other projection with params have an
+`IndexGeneratorKey`. They have no subject, so the key has the
+file and the names that lead to the definition. The engine also compares
+their params on a cache hit, and throws when they are different.
+
 The trailing `<variant>` segment carries the variant axis: `'main'`
 for variants-unaware generators, the per-call variant name
 otherwise (see [variants.md](variants.md)). The literal `webhook`
@@ -300,10 +309,8 @@ The fix is one of:
    different files.
 2. Change one generator's `toIdentifierName` so they pick different
    names.
-3. Confirm one of the generators is *meant* to defer to the other
-   (in which case the second shouldn't be inserting the
-   Projection at all — it should be calling `insertOperation` on
-   the first generator's Projection).
+3. If one generator must use the output of the other, `insert` the
+   Projection of the first generator. Remove the second Projection.
 
 The error is **loud on purpose**. Silent merging would mean one
 generator's output is ignored without anyone noticing. The throw
@@ -313,8 +320,9 @@ Two models or two operations with one name are a different case,
 because a real document often has them: `AuditLog` and `audit_log`,
 `/orders` and `/orders.`. By default the engine keeps both. The second
 one gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning, and
-each reference has the name of its definition. An inline definition
-that asks for the name of a model or an operation gets a counter too.
+each reference has the name of its definition. A schema that a generator
+inserts with `schema` and `name` gets a counter too, when a model or an
+operation has that name.
 Set `settings.generate.deduplicate` to `none` to get the throw for
 these too. See
 [`settings.generate`](../reference/settings/client-json-schema.md#settingsgenerate-optional).
@@ -378,7 +386,7 @@ sibling for non-code output (`core/dsl/JsonFile.ts`):
 ```ts
 class JsonFile extends FileBase {
   fileType: 'json'
-  path: string
+  path: WorkspacePath
   content: Record<string, unknown>
 
   toString(): string {
@@ -450,8 +458,8 @@ check is on the cache-lookup side (in the Driver, before the
 construction-and-register decision).
 
 Most generators don't call `register({ definitions })` directly;
-they go through `insertOperation` / `insertModel` /
-`insertNormalizedModel`, which delegate to a Driver. Direct
+they go through `insert`, which delegates to a Driver for an
+operation, a model or a webhook. Direct
 `register` calls bypass the integrity layer entirely. That's
 fine for one-off definitions that aren't expected to participate
 in cross-generator reuse (a Snippet registering a helper function,
@@ -510,9 +518,8 @@ isn't a use case the design optimizes for.
 ## Further reading
 
 - [How generators produce output](how-generators-produce-output.md)
-  — `GenerateContext.toArtifacts` and the `register` /
-  `insertOperation` / `insertModel` call sites that mutate the maps
-  documented here
+  — `GenerateContext.toArtifacts` and the `register` / `insert` call
+  sites that mutate the maps documented here
 - [Cross-generator coordination](cross-generator-coordination.md)
   — the cache-key story (the *coordination* layer; this page is
   the *integrity* layer)

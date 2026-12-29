@@ -74,19 +74,23 @@ Open `src/base.ts`. Find `toExportPath` — it'll look something
 like:
 
 ```ts
-toExportPath({ ref, enrichments, variant }): string {
-  const name = this.toIdentifierName({ ref, enrichments, variant })
-  return `@/types/${decapitalize(name)}.generated.ts`
+toExportPath({ ref, enrichments, variant, options, toWorkspacePath }): WorkspacePath {
+  const name = this.toIdentifierName({ ref, enrichments, variant, options })
+
+  return toWorkspacePath(`@/types/${decapitalize(name)}.generated.ts`)
 }
 ```
 
 Change the path:
 
 ```ts
-toExportPath({ ref }): string {
-  return `/schemas/${ref.refName}.ts`
+toExportPath({ ref, toWorkspacePath }): WorkspacePath {
+  return toWorkspacePath(`@/schemas/${ref.refName}.ts`)
 }
 ```
+
+`toWorkspacePath` puts the suffix of generated files (`.generated`) before
+the extension, unless the path already has it.
 
 This is the **canonical first edit** because the file moves on
 disk. You'll see the change at `ls` time, before opening
@@ -102,12 +106,12 @@ Cloned generators are bundled into a single `bundle.js` that the
 Worker loads. `generate` rebuilds it from your edited source before
 every run, so there is no separate build step.
 
-Output now lands in `src/schemas/` instead of `src/models/`.
+Output now lands in `src/schemas/` instead of `src/types/`.
 Confirm:
 
 ```bash
 ls src/schemas/
-# Pet.ts  User.ts  Order.ts  ...
+# Pet.generated.ts  User.generated.ts  Order.generated.ts  ...
 ```
 
 The contents are unchanged — only the path changed. If you'd

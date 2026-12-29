@@ -90,18 +90,22 @@ it calls `ParseContext.extractSchema`. An inline schema of one of those kinds
 becomes a schema in `components.schemas`, and the position gets a `$ref` to
 it. The request body of `POST /users` becomes `CreateApiUsersBody`.
 
+The `schema` of a media type is always a ref. When it is an inline array or
+scalar, the parser makes a component of it too. An array or a scalar at any
+other position stays in place.
+
 So a schema that the author named and a schema that the parser named reach a
-generator in the same form. A generator that must tell them apart, such as
-one that writes the fields of an inline request body under the body's
-heading, asks
-[`OasRef.isExtracted()`](../reference/api/oas-ref.md#isextracted-boolean)
-at a schema position. The parser records the key of each schema it
-extracts.
+generator in the same form. A generator that must tell them apart reads the
+`origin` of the ref: `'document'`, `'structure'` or `'root'`. An example is a
+generator that writes the fields of an inline request body under the heading of
+the body. See
+[Where a model comes from](refs-and-resolution.md#where-a-model-comes-from-origin).
 
 The parser does not change the input document.
 [`extractInlineSchemas`](../reference/api/extract-inline-schemas.md) runs
 the parser and writes the same change into a copy of the document, and as an
-Overlay. That page lists the keys.
+Overlay. Each schema that it moves has the extension `x-skmtc-extracted`, with
+the origin as its value. That page lists the keys.
 
 ### Mechanism
 
@@ -259,8 +263,8 @@ item-level filters, then calls `entry.transform`. Both get the
 subject (`operation`, `webhook` or `ref`). The transform is
 where the generator produces its output — but not by returning strings (it
 returns `void`). Instead, the transform calls
-`context.insertOperation({ projection: MyProjection, operation })` or
-`context.insertNormalizedModel(MyProjection, args)`, which delegate to Drivers.
+`context.insert({ projection: MyProjection, operation })` or
+`context.insert({ projection: MyProjection, ref })`, which delegate to Drivers.
 
 ### The other order: subject by subject
 
@@ -290,7 +294,7 @@ before the run makes the next one.
 
 ### The Driver lifecycle
 
-When `transform` calls `context.insertOperation({ projection: TanstackQuery, operation })`:
+When `transform` calls `context.insert({ projection: TanstackQuery, operation })`:
 
 1. `new OasOperationDriver(...)` runs
    (`core/dsl/operation/oas/OasOperationDriver.ts`).
@@ -308,10 +312,9 @@ When `transform` calls `context.insertOperation({ projection: TanstackQuery, ope
    operations with one name do not get here by default. The second one
    has a counter in its name (`settings.generate.deduplicate`).
 6. **Cache miss:** Driver instantiates
-   `new projection({ context, operation, settings })`. The Projection's
-   _constructor_ runs — which may call `register({ imports, ... })`,
-   `insertNormalizedModel(...)`, or even `insertOperation(...)` recursively for
-   further dependencies. After the constructor returns, Driver wraps the value
+   `new projection({ context, operation, settings, options })`. The Projection's
+   _constructor_ runs. It can call `register({ imports, ... })`, and
+   `insert(...)` for its own dependencies, recursively. After the constructor returns, Driver wraps the value
    in a `Definition` and registers it via
    `context.register({ definitions: [definition], destinationPath: settings.exportPath })`.
 7. If the calling file differs from `settings.exportPath` (e.g., a form file is
@@ -480,7 +483,7 @@ completes. The two phases are strictly sequential.
 **Can generators see each other's output during Generate?**
 
 Yes — through the cache. When Generator A calls
-`insertOperation(BProjection, op)`, the Driver instantiates `B` (if not cached)
+`insert({ projection: BProjection, operation })`, the Driver instantiates `B` (if not cached)
 and returns an `Inserted<...>` carrying the identifier name. A can use that name
 in its own template. A cannot read B's _body_ (`toString()` output), but it
 doesn't need to — coordination is by name, not by content.
@@ -503,7 +506,7 @@ your own code and configuration, so an error in them is a bug to fix.
 
 **What happens if I throw in a Projection's _constructor_?**
 
-The throw propagates up through the Driver, then up through `insertOperation` in
+The throw propagates up through the Driver, then up through `insert` in
 the calling generator's `transform`. The catch in `#runSubjects`
 handles it. So a constructor failure becomes an operation-level error in the
 same way a transform-level failure does.

@@ -34,11 +34,10 @@ app.post('/users', async (c) => {
 
 ## Key decisions
 
-- **Identical entry shape to `gen-express`.** Same `findDefinition`
-  + `insertOperation`-or-append flow, same `tiny-invariant`
-  narrowing of `app?.value instanceof SupabaseHono`. The variation
-  is in `SupabaseHono.append()` — produces Hono-style routes instead
-  of Express-style.
+- **Identical entry shape to `gen-express`.** The entry inserts the
+  `SupabaseHono` projection with its params, then appends the
+  operation. The variation is in `SupabaseHono.append()` — produces
+  Hono-style routes instead of Express-style.
 - **Hono context, not request/response.** Hono routes receive a
   `Context` object (`c`) with `c.req`, `c.json`, etc. — different
   shape from Express's `(req, res)`. The Projection's `toString()`

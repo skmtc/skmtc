@@ -14,7 +14,7 @@ Skmtc-native definition below; the analogues lose detail.
 | Projection | An exportable React component | In memory until Render; coordinate by name, not source text |
 | Snippet | A JSX expression embedded in a parent | No file-scope name; registers imports against the parent's `destinationPath` |
 | `SnippetBase` | The shared base of component and expression | The literal DSL spine — Projections and Snippets both descend from it |
-| `toTs*ProjectionBase` factories | Factories returning specialized component base classes | Two flavors — pick by what drives the Definition: refName or OAS operation |
+| `toTs*ProjectionBase` factories | Factories returning specialized component base classes | Pick by what drives the Definition: a model, an operation, a webhook or params |
 | `Definition` | The `export const Component = …` wrapper | The Driver adds the `export const`; don't write it in `toString()` |
 | `ContentSettings` | A props bag computed before construction | Built from the Projection's static methods, then handed to the constructor |
 | `Identifier` | A name + per-language kind | The kind drives declaration keywords and imports under `verbatimModuleSyntax` |
@@ -23,11 +23,11 @@ Skmtc-native definition below; the analogues lose detail.
 | Import | `import { X } from 'y'` | Register via `register({ imports })`; raw `import` lines in templates land in the file body |
 | `Driver` | A render function that constructs and mounts | Cache lookup → construct on miss → register Definition and imports |
 | `GenerateContext` | A Redux store + React's reconciler | Owns the dispatch loop, file map, manifest results, StackTrail |
-| `transform` | A `useEffect` body per `(operation, variant)` | Returns `void`; output happens via `register` / `insert*` calls |
+| `transform` | A `useEffect` body per `(operation, variant)` | Returns `void`; output happens via `register` / `insert` calls |
 | `isSupported` | A feature-flag check | Capability gate, not user intent — user intent is `include` / `skip` |
 | `toIdentifierName` / `toExportPath` | Pure `(name, file)` functions | Must be pure — the cross-generator cache depends on it |
 | `entry.toEnrichments` | A `useSelector` keyed to this subject + variant | The factory makes it. It gives the place of the values to `context.parseEnrichments`, which parses them with the schema of the entry |
-| `Inserted` | A `useQuery` result handle | `.toName()` for the identifier; `.settings` and `.definition` for the rest |
+| `Inserted` | A `useQuery` result handle | `.toName()` for the name; `.toValue()` for the value, such as an Index to insert into |
 | `GeneratorKey` | A composite primary key | Pipe-delimited; compared in `affirmDefinition` to detect collisions |
 | `findDefinition` | A cache `.get(key)` | Looks up by `(name, exportPath)`; `undefined` on miss |
 | `affirmDefinition` | A cache integrity check | Key mismatch throws "Registered definition mismatch" |
@@ -61,11 +61,11 @@ code.
 | Category | Terms |
 |---|---|
 | **Pipeline phases** | Parse, Generate, Render — the three phases `CoreContext` runs in order |
-| **Primitive methods on `GenerateContext`** | `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `findDefinition` |
+| **Primitive methods on `GenerateContext`** | `register`, `insert`, `findDefinition` |
 | **Functions of a language package** | `register`, `defineAndRegister` (for example, from `@skmtc/lang-typescript`) |
-| **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Inserted`, `ContentSettings`, `Stringable` |
+| **DSL nouns** | `File`, `Definition`, `Identifier`, `Snippet`, `Projection`, `Index`, `Inserted`, `ContentSettings`, `Stringable`, `List`, `Maybe` |
 | **Static-method contracts on projection classes** | `toIdentifierName`, `toIdentifierType`, `toExportPath` |
-| **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver` |
+| **Driver orchestration classes** | `OasOperationDriver`, `ModelDriver`, `WebhookDriver` |
 
 ---
 
@@ -214,16 +214,11 @@ has one Entry, and can have many
 
 The file path where a Projection's `Definition` lives, returned by the
 static `toExportPath`; contrast
-[`destinationPath`](#destinationpath). See
+[`destinationPath`](#destinationpath). Both have the type
+[`WorkspacePath`](#workspacepath). See
 [stringable-composition](../concepts/stringable-composition.md#exportpath-vs-destinationpath).
 
 ## F
-
-### `fallbackName`
-
-The name a Projection uses when the schema being normalized isn't a
-named `$ref`; passed to `insertNormalizedModel` for inline schemas. See
-[cross-generator-coordination](../concepts/cross-generator-coordination.md).
 
 ### File (DSL class)
 
@@ -289,20 +284,29 @@ allow-lists and deny-lists; filter order is `isSupported` → `include`
 
 ### Index
 
-A Projection that holds Definitions and gives one way to write and read
-them. Each entry is a Projection too. It names its Index, and the engine
-creates the Index for the first entry. Each Definition has its [`Identifier`](#identifier), and the Index
-finds a Definition through it. The value of a Definition is a Stringable
-or another Index, so a class is an Index inside the file's Index. Replaces
-the earlier Container.
+A container for Definitions, with one way to write and read them. Each
+Definition has its [`Identifier`](#identifier), and the Index finds the
+Definition through it.
 
-Each language defines its Indexes and their rules: which entity types
-each one accepts, and which names may repeat.
+A generator makes an Index with `toIndexBase<Member, Params>`, through
+the factory of its language (`toTsIndexBase`, `toGoIndexBase`). Such an
+Index is a Projection with params: its name and its file come from its
+params. It has no rule for what it accepts, and it is not only for
+operations.
+
+The generator's [Entry](#entry) inserts the Index, and then inserts each
+member into it: `context.insert({ projection: Service, params }).toValue().insert({ projection: ServiceMethod, operation })`.
+The member's [projection base](#projection-base) says where the member goes:
+
+- With no `toExportPath`, the member is only in the Index.
+- With `toExportPath`, the member has a file of its own. The Index holds
+  it, and the file of the Index imports it.
 
 A code File holds one Index as its content. A File without Definitions,
-such as a JSON file, has no Index. Every generator can reach a File's
-Index. An Index below it belongs to the generator that created it, so
-other generators import only the File's own Definitions.
+such as a JSON file, has no Index. The value of a Definition can be
+another Index, so a class is an Index inside the File's Index. Other
+Files can import only the Definitions at the File level. See
+[projections-and-snippets](../concepts/projections-and-snippets.md#an-index-and-its-members).
 
 ### Index path
 
@@ -310,32 +314,29 @@ The list of keys that leads from a File's Index to one Definition, such
 as `[PetsController, getPet]`. A name matches the first Definition with
 that name; an [`Identifier`](#identifier) matches exactly one.
 
-### `insertModel`
+### `insert`
 
-The `GenerateContext` method that inserts a model Projection via
-`ModelDriver` and returns an [`Inserted`](#inserted). See
-[how-generators-produce-output](../concepts/how-generators-produce-output.md#contextinsertoperation-projection-operation--and-contextinsertmodelmyprojection-refname).
+The one function that gives a generator the Definition of a Projection.
+It constructs and registers the Definition the first time, and reuses it
+after that. It also adds the import when the Definition is in another
+file. It takes one object. The key beside `projection` says what to
+insert:
 
-### `insertNormalizedModel`
+- `operation`, `ref` or `webhook`;
+- `params`, or nothing, for a Projection with params and for an
+  [Index](#index);
+- `schema` and `name`, for a schema that the generator builds itself.
 
-The `GenerateContext` method for inserting a Projection from an
-*inline* schema (no `$ref`); calls the projection's
-[`schemaToValueFn`](#schematovaluefn) and registers the result under
-`fallbackName`. See
-[the-type-system](../concepts/the-type-system.md#where-schematovaluefn-is-called-from).
-
-### `insertOperation`
-
-The `GenerateContext` method for inserting an operation Projection
-via the operation Driver; returns an
-[`Inserted`](#inserted). See
-[how-generators-produce-output](../concepts/how-generators-produce-output.md#contextinsertoperation-projection-operation--and-contextinsertmodelmyprojection-refname).
+`context.insert`, `this.insert` of a Projection and `insert` of an Index
+return an [`Inserted`](#inserted). An Index does not take the last form.
+See
+[how-generators-produce-output](../concepts/how-generators-produce-output.md#where-output-actually-comes-from).
 
 ### `Inserted`
 
-The return type of `insertOperation` and `insertModel`: carries the
-peer Projection's `ContentSettings`, its `Definition`, and helpers like
-`.toName()`. See
+The return type of every form of [`insert`](#insert): `settings`,
+`definition`, `toName()`, `toIdentifier()`, `toExportPath()` and
+`toValue()`. See
 [cross-generator-coordination](../concepts/cross-generator-coordination.md).
 
 ### Integrity key
@@ -368,12 +369,20 @@ kill the run), but every dropped item and type inference is logged as a
 
 ### `List`
 
-The typed list-builder utility in `@skmtc/lang-typescript`
-(`ListObject`, `ListArray`, `ListParams`, `ListLines`, plus record and
-key-value helpers). See
+Items and the separator between them: `new List(items, separator)`, from
+`@skmtc/core/List`. It is the only list, for every output language. It
+drops an item that is `nothing`, with its separator. It writes no
+brackets: the producer that owns the list writes them in its template.
+See
 [stringable-composition §The List builder](../concepts/stringable-composition.md#the-list-builder).
 
 ## M
+
+### `Maybe`
+
+A value that can be absent: a `Present` with the value, or `nothing`.
+Use `map`, `or`, `valueOr` and `valueOrElse` on it. See
+[stringable-composition](../concepts/stringable-composition.md#nothing-maybe-and-group).
 
 ### Manifest
 
@@ -424,6 +433,19 @@ The runtime tag on parsed OAS items (`'schema'`, `'parameter'`,
 `'response'`, etc.), used by `OasRef.resolveOnce` for the
 type-integrity check.
 
+### `origin`
+
+Where the model of a [ref](#ref) comes from:
+
+- `'document'`: the document has it in `components.schemas`.
+- `'structure'`: the parser made it from an inline object, union,
+  intersection or enum.
+- `'root'`: the parser made it from an inline array or scalar that is
+  the `schema` of a media type.
+
+See
+[refs-and-resolution](../concepts/refs-and-resolution.md#where-a-model-comes-from-origin).
+
 ### Overlay
 
 An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.2.0.html)
@@ -436,8 +458,8 @@ generates. `skmtc overlay` applies them and prints the result. See
 
 ### Options (caller options)
 
-Typed data the calling generator passes on an insert — `{ options }`
-on `insertModel`, `insertOperation` or `insertNormalizedModel`. The
+Typed data the calling generator passes on an [`insert`](#insert):
+`{ projection, ref, options }`. The
 peer declares the type on its base factory, receives it in
 `toIdentifierName` / `toExportPath` and the constructor, and stores it
 as `this.options`. Part of the [cache key](#cache-key) in effect: fold
@@ -512,7 +534,7 @@ tooling. See
 
 A named, file-level generated artifact, wrapped in `Definition` and
 cached by `(identifier.name, exportPath)`; pull-based — instantiated
-only when an `insert*` call asks for it. See
+only when an `insert` call asks for it. See
 [projections-and-snippets](../concepts/projections-and-snippets.md).
 
 ### Projection base
@@ -531,6 +553,15 @@ Projections can extend one base. See
 A structured error from strict-mode CLI commands when a required
 argument is missing: Usage, Example, and a Discover line pointing at
 the follow-up command. Exit code 2.
+
+### ref
+
+The value that names a model: `{ refName, refPath, origin }`, the type
+`RefParts`. A model entry gets it, and `insert({ projection, ref })`
+takes it. An [`OasRef`](#oasref) has these fields, so it fits as it is.
+The schema of each body and response is a ref. See
+[refs-and-resolution](../concepts/refs-and-resolution.md#where-a-ref-points-refname-and-refpath)
+and [`origin`](#origin).
 
 ### refConsumers
 
@@ -680,7 +711,7 @@ the DSL's composition mechanism via template-literal interpolation. See
 
 The per-item hook in a generator's `mod.ts` entry, called once per
 matched `(operation | model, variant)`; returns `void` — output happens
-via side effects (`register`, `insert*`). See
+via side effects (`register`, `insert`). See
 [how-generators-produce-output](../concepts/how-generators-produce-output.md#why-transform-returns-nothing).
 
 ### `tryParseAt`
@@ -732,6 +763,13 @@ generate run. See
 A derived file in `.skmtc/<project>/worker.ts`, templated from
 `deno.json#imports` by every `skmtc generate` (and `skmtc bundle`);
 regenerated, not hand-edited.
+
+### `WorkspacePath`
+
+The branded string type of a file path in a run, such as
+`@/models/user.ts`. A generator makes one with `toWorkspacePath`, which
+the engine passes to `toExportPath`. See
+[projects-and-workspaces](../concepts/projects-and-workspaces.md#how-a-file-is-routed).
 
 ## Cross-references
 

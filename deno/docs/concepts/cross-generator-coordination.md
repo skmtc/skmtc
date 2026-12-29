@@ -18,8 +18,8 @@ value. Generator execution order does not affect output.
 
 When a generator needs output from a peer generator (e.g., a form
 generator needs the Zod validator for its request body), it calls
-`insertOperation(PeerProjection, op)` or
-`insertNormalizedModel(PeerProjection, args)`. The Driver computes
+`insert({ projection: PeerProjection, ref })` or
+`insert({ projection: PeerProjection, operation })`. The Driver computes
 the peer's identifier and exportPath, looks up the cache. Cache hit:
 returns the existing Definition. Cache miss: constructs the peer
 Projection, registers it, returns it. Either way, the consumer gets
@@ -59,7 +59,7 @@ Both halves of the key are computed by **static methods on the
 Projection class**:
 
 - `toIdentifierName({ operation, enrichments, variant, options })` → the name string
-- `toExportPath({ operation, enrichments, variant, options })` → string path
+- `toExportPath({ operation, enrichments, variant, options, toWorkspacePath })` → the `WorkspacePath` of the file
 
 `options` is present only when the Projection declares an options type
 on its base factory: typed data the caller passes on the insert
@@ -89,17 +89,20 @@ export const ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({
   toIdentifierName({ operation, variant }): string {
     const verb = capitalize(toMethodVerb(operation.method))
     const base = `${verb}${camelCase(operation.path, { upperFirst: true })}Form`
-    return withVariant(base, variant)
+    return sanitizeIdentifier(withVariant(base, variant))
   },
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ operation, enrichments, variant }): string {
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ operation, enrichments, variant })
-    return `@/forms/${name}.generated.tsx`
+    return toWorkspacePath(`@/forms/${name}.generated.tsx`)
   }
 })
 ```
+
+The engine passes `toWorkspacePath` to `toExportPath`. It is the one way
+to make a `WorkspacePath`, the branded type of a file path in the run.
 
 Notice the constraints:
 
@@ -118,9 +121,23 @@ The purity invariant is convention-enforced, not type-enforced.
 
 ## The Driver flow
 
-When code calls `context.insertOperation({ projection: MyProjection, operation })`
-(or the positional projection-base wrapper `this.insertOperation(MyProjection, operation)`
-that auto-fills `destinationPath`):
+There is one insert function. What says which definition you want goes
+beside the projection:
+
+| Call | Inserts |
+|---|---|
+| `insert({ projection, operation, variant?, options? })` | The definition of an operation |
+| `insert({ projection, ref, variant?, options? })` | The definition of a model |
+| `insert({ projection, webhook, variant?, options? })` | The definition of a webhook |
+| `insert({ projection, params? })` | The definition of a projection with params, or an Index |
+| `insert({ projection, schema, name })` | The definition of a schema that the generator builds itself |
+
+`context.insert` also takes `destinationPath`: the file that uses the
+definition. The schema form requires it, because that file gets the
+definition. In a projection, call `this.insert`. It has the same forms,
+and always uses the file of the projection.
+
+When code calls `context.insert({ projection: MyProjection, operation })`:
 
 1. **Compute settings.** Driver calls `MyProjection.toIdentifierName(...)`
    and `MyProjection.toExportPath(...)` with the call's `variant` and
@@ -139,9 +156,9 @@ that auto-fills `destinationPath`):
    forgot to fold them into its name).
 
 4. **Cache miss?** Driver instantiates `new MyProjection({...})`. The
-   constructor runs — it may register imports, call `insertOperation`
-   / `insertNormalizedModel` for *its* dependencies recursively. The
-   result is wrapped in `Definition`.
+   constructor runs — it may register imports, and call `insert` for
+   *its* dependencies recursively. The Driver wraps the result in a
+   `Definition`.
 
 5. **Register the new Definition** in the target file via
    `context.register({ definitions, destinationPath: exportPath })`.
@@ -151,10 +168,10 @@ that auto-fills `destinationPath`):
    pointing at the new Definition.
 
 The recursion is depth-first. A form generator that calls
-`insertOperation(TanstackQuery, op)` will trigger TanstackQuery's
-full construction (with its own `insertNormalizedModel` calls for
-the Zod schema and TS type) before returning. By the time
-`insertOperation` returns, the dependency chain is fully populated.
+`insert({ projection: TanstackQuery, operation })` starts the full
+construction of `TanstackQuery`. That construction has its own `insert`
+calls for the Zod schema and the TS type. When the first `insert`
+returns, the file map has the whole dependency chain.
 
 `ModelDriver` also keeps a `PendingDefinition` entry for the model
 while the Projection's constructor runs. This is the
@@ -169,15 +186,15 @@ The structural argument:
 
 - Two generators A and B exist. A depends on B's output.
 
-- **Scenario 1**: A's `transform` runs first. A's constructor calls
-  `insertOperation(B, op)` → B's Projection is constructed and
-  cached. Then B's own outer-loop `transform` runs → calls
-  `insertOperation(B, op)` → cache hit, no work.
+- **Scenario 1**: A's `transform` runs first. A's constructor inserts
+  B's Projection for the operation → the engine constructs it and
+  caches it. Then B's own outer-loop `transform` runs → makes the same
+  `insert` call → cache hit, no work.
 
-- **Scenario 2**: B's `transform` runs first. B's Projection is
-  constructed and cached. Then A's `transform` runs → calls
-  `insertOperation(B, op)` → cache hit. A's Projection is
-  constructed with B's name in scope.
+- **Scenario 2**: B's `transform` runs first. The engine constructs B's
+  Projection and caches it. Then A's `transform` runs → makes the same
+  `insert` call → cache hit. The constructor of A's Projection gets
+  B's name.
 
 In both scenarios, the final `#files` map is identical. The only
 difference is *which* `transform` triggered B's construction. The
@@ -200,18 +217,18 @@ The integrity-check rigor differs by code path:
 
 | Path | Check | Same-name collision from different generator |
 |---|---|---|
-| `insertOperation` / `insertModel` via Driver | `affirmDefinition`: `generatorKey` match + `instanceof` check | **Throws loudly** |
-| `insertNormalizedModel` ref branch (delegates to insertModel) | Same as Driver | Throws loudly |
-| `insertNormalizedModel` fallback-name branch (for inline schemas) | Name-only check | **Silent merge** |
+| `insert` with `operation`, `ref` or `webhook`, through a Driver | `affirmDefinition`: `generatorKey` match + `instanceof` check | **Throws loudly** |
+| `insert` with `params`, or with neither (an Index) | The definition must be of the same projection class and have equal params | **Throws loudly** |
+| `insert` with `schema` and `name` | Name-only check | **Silent merge** |
 | Direct `register({ definitions })` | Key-only check in the file's Index | First-write-wins silently |
 
-The asymmetry is a known gap — the fallback-name path
-lacks the strict integrity check that the Driver path has. In
-practice this only matters when two generators happen to produce the
-same `fallbackName` for *different* inline schemas in the same file
-— which is rare but possible. The pragmatic mitigation is to use
-ref-based schemas where possible, since they route through the
-strict Driver path.
+The asymmetry is a known gap — the schema form
+lacks the strict integrity check that the Driver path has. It matters
+only when two calls give the same `name` to *different* schemas in one
+file. The name of a model or an operation is safe: the schema gets a
+counter. Use the schema form only for a schema that your generator
+builds, such as `operation.toParametersObject()`. The schema of a body
+or of a response is always a ref, so insert it with `ref`.
 
 ## Coordination is by name, not by content
 
@@ -221,7 +238,7 @@ identifier name.
 
 ```ts
 // In ShadcnForm's constructor
-this.clientName = this.insertOperation(TanstackQuery, operation).toName()
+this.clientName = this.insert({ projection: TanstackQuery, operation }).toName()
 // → e.g., "useCreateUsers"
 
 // In ShadcnForm's toString
@@ -231,8 +248,16 @@ return `
 `
 ```
 
-`insertOperation` returns an `Inserted<V, EnrichmentType>` wrapper
-with a `.toName()` method that surfaces the peer's identifier name.
+Each form of `insert` returns an `Inserted`. It has these members:
+
+| Member | Gives |
+|---|---|
+| `toName()` | The name of the peer's identifier |
+| `toIdentifier()` | The identifier |
+| `toExportPath()` | The file of the definition |
+| `toValue()` | The value: the peer's projection, such as an Index to insert into |
+| `settings`, `definition` | The `ContentSettings` and the `Definition` |
+
 The form embeds the name in its template. It never reads what
 TanstackQuery's `toString()` actually produces.
 
@@ -241,27 +266,28 @@ text would couple the consumer to formatting choices and force
 re-parsing. Coordination by name keeps the interfaces clean and the
 peer free to change its template internally.
 
-## Why call `insertOperation` instead of `Producer.toIdentifierName(op)`?
+## Why call `insert` instead of `Producer.toIdentifierName(op)`?
 
 Static `Producer.toIdentifierName(op)` returns the same string as
-`insertOperation(Producer, op).toName()`. It's tempting to prefer the
+`insert({ projection: Producer, operation }).toName()`, unless the engine
+added a counter to the name. It's tempting to prefer the
 static call — it looks lighter, doesn't allocate, and the name is what
 the consumer's `toString()` actually needs. Don't. The static call
-computes the name; `insertOperation` *also* runs the four side effects
+computes the name; `insert` *also* runs the four side effects
 the framework needs to make that name resolve at render time.
 
-| What `insertOperation(Producer, op)` does | What static `Producer.toIdentifierName(op)` skips |
+| What `insert({ projection: Producer, operation })` does | What static `Producer.toIdentifierName(op)` skips |
 |---|---|
 | **Registers the producer's `Definition`** at `Producer.toExportPath(op)`. On a cache miss, the Driver instantiates `new Producer(...)`, wraps the value, and writes it into the target `File`'s Index. | If no Driver path ever runs the producer for `op`, the producer's value is never wrapped in a `Definition` and never lands in any `File`. The consumer's rendered code references an identifier no `File` exports. |
 | **Registers the cross-File import.** When `consumer.settings.exportPath !== Producer.toExportPath(op)`, the Driver calls `register({ imports, destinationPath })` so the consumer's File has an `import { ProducerName } from 'producer/path'` entry. | The consumer's File contains the name string but no import line for it. The consumer app fails to resolve the symbol at TypeScript-compile time as `Cannot find name 'ProducerName'`. |
 | **Establishes Definition registration order within a File.** The Driver writes the producer's Definition into the file's Index before returning control to the consumer's constructor — so when the File is later serialized, the producer's `export const` appears before the consumer's. | When the consumer's `toString()` produces an eager top-level expression that reads the producer's value at module load — e.g., `export const X = { ...PRODUCER_CONST }` — the producer can land *after* the consumer in the same File's serialization order. Result: `Cannot access 'PRODUCER_CONST' before initialization` (TDZ) at consumer-app runtime. The error is silent at TypeScript-compile time; it surfaces only when the generated code executes. |
-| **Re-resolves the producer on every cache miss.** The Driver re-evaluates `Producer.toIdentifierName`, `Producer.toExportPath`, and (on miss) runs the constructor — including any nested `insertOperation` / `insertModel` calls. Refactors to the producer (rename, move, new transitive imports, new variant) follow through every consumer automatically. | The static call returns whatever the producer's `toIdentifierName` currently produces, but contributes nothing to import wiring, dependency Definition registration, or transitive composition. If the producer's `exportPath` moves, every static call site keeps returning the right name string while *no* call site updates the consumer File's import to point at the new location. |
+| **Re-resolves the producer on every cache miss.** The Driver re-evaluates `Producer.toIdentifierName`, `Producer.toExportPath`, and (on miss) runs the constructor — including any nested `insert` calls. Refactors to the producer (rename, move, new transitive imports, new variant) follow through every consumer automatically. | The static call returns whatever the producer's `toIdentifierName` currently produces, but contributes nothing to import wiring, dependency Definition registration, or transitive composition. If the producer's `exportPath` moves, every static call site keeps returning the right name string while *no* call site updates the consumer File's import to point at the new location. |
 
-Default: call `insertOperation(Producer, op)` and use `.toName()`. The
+Default: call `insert({ projection: Producer, operation })` and use `.toName()`. The
 static form is justified only inside a static method on the
 *consumer's* own Projection class, where `this` doesn't exist and the
 call site has no constructor through which to side-effect anything.
-Even there, a separate `insertOperation` call must run elsewhere in
+Even there, a separate `insert` call must run elsewhere in
 the dispatch chain so the producer's Definition and import are wired.
 
 ## Type-level coupling between generators
@@ -303,7 +329,8 @@ These solve different problems. The choice between them is about
 *what's emitted in the consumer's output*, not about how the framework
 wires things. Both still require the producer's value to be reachable
 at the consumer app's compile time, which is what
-`insertOperation(Producer, op)` in the consumer's constructor wires.
+`insert({ projection: Producer, operation })` in the consumer's
+constructor wires.
 
 ## Common patterns
 
@@ -321,7 +348,10 @@ class MyProjection extends MyBase {
 
   constructor(args) {
     super(args)
-    this.peerName = this.insertOperation(PeerProjection, args.operation).toName()
+    this.peerName = this.insert({
+      projection: PeerProjection,
+      operation: args.operation
+    }).toName()
   }
 
   override toString() {
@@ -330,30 +360,65 @@ class MyProjection extends MyBase {
 }
 ```
 
-`insertOperation` is the right call when you need a sibling operation
-Projection (e.g., a form generator needs its mutation hook).
+The form with `operation` is the right call when you need a sibling
+operation Projection (e.g., a form generator needs its mutation hook).
 
-### Pattern: inserting a normalized model
+### Pattern: inserting the model of a body or a response
 
 ```ts
-const bodyType = this.insertNormalizedModel(TsProjection, {
-  schema: operation.toRequestBody(({ schema }) => schema),
-  fallbackName: `${this.settings.identifier.name}Body`
-})
-this.bodyTypeName = bodyType.identifier.name
+// Maybe<string>: `nothing` when the operation has no request body
+this.bodyTypeName = operation
+  .toRequestBodySchema()
+  .map(ref => this.insert({ projection: TsProjection, ref }).toName())
 ```
 
-`insertNormalizedModel` handles both `$ref` schemas (which route
-through the model cache, with strict integrity check) and inline
-schemas (which use the fallback name, looser check). The Driver
-picks the right path automatically based on whether the schema is a
-ref.
+The `schema` of each media type is a ref, so a body and a response are
+always models. When the document has the schema inline, the parser makes
+a component of it and gives the component a name.
+`operation.toSuccessSchema()` gives the ref of the success response in
+the same way.
+
+### Pattern: inserting a schema that the generator builds
+
+```ts
+const argsType = this.insert({
+  projection: TsProjection,
+  schema: operation.toParametersObject(),
+  name: `${this.settings.identifier.name}Args`
+})
+this.argsTypeName = argsType.toName()
+```
+
+The document has no such schema, so it has no ref and no name of its
+own. The generator gives the name. The definition goes into the file of
+the projection.
+
+### Pattern: inserting into an Index
+
+An Index is a definition that holds other definitions, such as a class
+with one method for each operation. The entry inserts the Index first,
+and then inserts the member into it:
+
+```ts
+transform({ context, operation, variant }) {
+  const service = context.insert({
+    projection: Service,
+    params: toServiceParams(operation)
+  })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
+
+The first operation of a service constructs the Index. Each later
+operation with the same params gets the same Index. See
+[Index in the glossary](../reference/glossary.md#index).
 
 ### Pattern: composing in a Snippet
 
-A Snippet inside a Projection can also reach for peer Projections,
-using `this.context.insertOperation(...)` directly (Snippets don't
-have the projection-base wrapper that auto-fills `destinationPath`).
+A Snippet inside a Projection can also insert peer Projections. A
+Snippet has no file, so it has no `insert` of its own. Call
+`context.insert` and pass `destinationPath`.
 
 ```ts
 class FieldDispatch extends SnippetBase {
@@ -363,12 +428,11 @@ class FieldDispatch extends SnippetBase {
     super({ context })
 
     if (schema.isRef()) {
-      const inserted = context.insertNormalizedModel(SomePeerProjection, {
-        schema,
-        fallbackName: 'unused-when-it-is-a-ref',
+      this.refTargetName = context.insert({
+        projection: SomePeerProjection,
+        ref: schema,
         destinationPath
-      })
-      this.refTargetName = inserted.identifier.name
+      }).toName()
     }
   }
 
@@ -380,7 +444,7 @@ class FieldDispatch extends SnippetBase {
 
 ### Pattern: operation-reference (consumer-chosen peer)
 
-The three patterns above cover *statically-known* peers — your
+The patterns above cover *statically-known* peers — your
 generator imports the peer's Projection class and hands it a specific
 schema or operation. The **operation-reference protocol** covers the
 harder case: your generator's output for one operation depends on
@@ -408,17 +472,18 @@ const operation = context.document.value.operations.find(op =>
 )
 
 if (operation) {
-  // 3. Insert — same insertOperation as the static-peer pattern.
+  // 3. Insert — same insert as the static-peer pattern.
   //    The Driver dedupes Definition registration across calls and
   //    registers the import on the calling file.
-  const def = context.insertOperation({
+  const select = context.insert({
     projection: ShadcnSelectInput,
     operation,
     destinationPath: settings.exportPath
   })
 
-  // 4. Reference by name in the rendered markup.
-  return `<${def.identifier.name} lens={lens.focus('${path}').defined()} />`
+  // 4. Keep the name. The snippet's toString() writes it in the markup:
+  //    `<${this.selectName} lens={lens.focus('${this.path}').defined()} />`
+  this.selectName = select.toName()
 }
 // fall back to a plain field if no reference is set
 ```
@@ -430,7 +495,7 @@ The four meeting points between consumer and producer:
 | The reference string (tag / fieldName / path) | Consumer's enrichment payload, declared in the consumer's `enrichments.ts` |
 | The predicate for an operation | A function that the producer's package exports, and that the `isSupported` of its entry uses |
 | `toIdentifierName(op)` / `toExportPath(op)` | Producer's `base.ts` (the content-addressed identity) |
-| `insertOperation` call | Consumer's Projection / Snippet constructor |
+| `insert` call | Consumer's Projection / Snippet constructor |
 
 The consumer imports the producer's Projection as a *type-level
 package dependency* — exactly like `gen-shadcn-form` imports
@@ -478,12 +543,13 @@ level, not the generator level. A generator's `transform` runs once
 per operation; the Projection's *constructor* may be skipped if the
 cache is hit.
 
-### Why is the fallback-name path looser than the Driver path?
+### Why is the schema form looser than the Driver path?
 
-Historical: the fallback-name path was added to support inline
-schemas without requiring `$ref` everywhere. The integrity check there is
-a known gap. The pragmatic answer is to use ref-based
-schemas where possible — they route through the strict Driver path.
+A schema that a generator builds has no place in the document. Thus the
+engine has no key that says which schema a definition came from. It
+compares only the name and the file. To keep two such schemas apart,
+make `name` from `this.settings.identifier.name`, which is unique in its
+scope.
 
 ### Can I read peer generators' source text in an emergency?
 
@@ -497,12 +563,12 @@ schema or contribute a public API to the peer.
 
 A cache miss runs the full Projection constructor — which can
 recursively trigger more constructions if the Projection has its own
-`insertOperation` calls. A cache hit is a Map lookup plus the
+`insert` calls. A cache hit is a Map lookup plus the
 integrity check, basically free. In practice, the first generator
 that asks for a given Projection pays the construction cost; all
 later askers get hits.
 
-### What happens if I `insertOperation` on a generator that isn't installed?
+### What happens if I `insert` from a generator that isn't installed?
 
 You get a TypeScript error at the import level (the Projection class
 isn't importable). Cross-generator coordination requires the peer

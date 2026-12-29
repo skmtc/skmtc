@@ -33,12 +33,18 @@ export const BloodJsonBase = toBloodModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName: ({ ref }) => new BloodName(toModelName(ref)).toType(),
   toIdentifierType,
-  toExportPath: ({ ref }) => `@/${new BloodName(toModelName(ref)).toFileName()}.blood`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/${new BloodName(toModelName(ref)).toFileName()}.blood`),
 })
 ```
 
 The factories are `toBloodModelProjectionBase`,
-`toBloodOasOperationProjectionBase` and `toBloodOasOperationIndexBase`.
+`toBloodOasOperationProjectionBase`, `toBloodParamsProjectionBase` and
+`toBloodIndexBase`. Use `toBloodParamsProjectionBase` for a definition that
+is for no model and no operation: its params say which definition it is.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it. It
+adds the suffix of generated files.
 
 ## 2. A folder is a namespace
 
@@ -107,15 +113,32 @@ this.operations = new BloodBlock(this.definitions, { separator: '\n\n' })
 ```
 
 Give `BloodBlock` the `definitions` array itself. The functions arrive after
-the constructor, and the block reads the array when it renders. A member
-states `toIndex: () => TheIndex` and no `toExportPath`.
+the constructor, and the block reads the array when it renders.
 
-## 7. Values that are absent, and cycles
+`toBloodIndexBase<Member, Params>` makes the base of the Index. A member
+states no `toExportPath`, so the engine writes it only in the Index. The
+entry inserts the Index, and then the member into it:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const service = context.insert({ projection: ApiService, params: toServiceParams(operation, variant) })
+
+  service.toValue().insert({ projection: ApiOperation, operation, variant })
+}
+```
+
+## 7. Values that are absent, cycles, and root schemas
 
 - A value that can be absent or `null` is an `Option`: `BloodOption`. Decide
   it in one class (`BloodJsonOption` in `gen-blood-json`).
 - A type can hold itself (`Option<Category>` in `Category`). Do not use
   `Box`: it has no `std.Json`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and the
+  entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads the
+  schema under such a ref, and gives it to `toBloodJsonType`:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 
 ## 8. Producers
 

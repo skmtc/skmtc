@@ -4,6 +4,7 @@ import type {
   GenerateContextType,
   RefParts,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { createVariable } from '@skmtc/lang-typescript'
 import { toMyLibValue } from './MyLib.ts'
@@ -12,7 +13,7 @@ import type { EnrichmentSchema } from './enrichments.ts'
 
 type ConstructorArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   ref: RefParts
   settings: ContentSettings<EnrichmentSchema>
 }
@@ -51,8 +52,8 @@ export class MyLibProjection extends MyLibBase {
     }
   }
 
-  // These two statics make the projection consumable by PEER generators
-  // via insertNormalizedModel — keep them.
+  // With these two statics a PEER generator can insert a schema that it
+  // builds: `insert({ projection: MyLibProjection, schema, name })`. Keep them.
   static schemaToValueFn = (...args: Parameters<typeof toMyLibValue>) => {
     return toMyLibValue(...args)
   }

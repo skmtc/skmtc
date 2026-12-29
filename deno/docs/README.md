@@ -125,40 +125,33 @@ Same philosophy as shadcn/ui: not a configurable dependency, but vendored source
 
 You don't need this section to use Skmtc — stock generators cover the common stacks, and configuration goes a long way. But generators are designed to be written, not just used, and two ideas make that practical.
 
-**Generators are string templates, not ASTs.** A generator builds its output with ordinary template literals inside a TypeScript class — no AST node factories, no printer configuration. This is the real code that renders each query hook in `gen-tanstack-query-fetch-zod` (abridged from [`QueryFn.ts`](https://github.com/skmtc/skmtc-generators/blob/main/gen-tanstack-query-fetch-zod/src/QueryFn.ts)):
+**Generators are string templates, not ASTs.** A generator builds its output with ordinary template literals inside a TypeScript class — no AST node factories, no printer configuration. This is the real code that renders each request in `gen-tanstack-query-fetch-zod` (abridged from [`FetchRequest.ts`](https://github.com/skmtc/skmtc-generators/blob/main/gen-tanstack-query-fetch-zod/src/FetchRequest.ts)):
 
 ```typescript
 override toString(): string {
-  const { path, method } = this.operation
-
-  return `async () => {
-    const res = await fetch(\`${toPathTemplate(path)}\`, {
-      method: '${method.toUpperCase()}'
-    })
-
+  return `return fetch(\`${this.path}${this.query}\`, {
+    method: '${this.method}',
+    ${this.headers}
+    ${this.body}
+  }).then(async (res) => {
     if (!res.ok) {
-      const error = await res.text()
-      throw new Error(error)
+      throw new Error(await res.text())
     }
 
-    const data = await res.json()
-
-    return ${this.zodResponseName}.parse(data)
-  }`
+    ${this.response}
+  })`
 }
 ```
 
 The generated file reads like handwritten code because the template *is* handwritten code, with holes. Editing a generator means editing recognizable TypeScript, and the type checker sees every interpolated value.
 
-**Generators compose.** That `${this.zodResponseName}` above isn't produced by `gen-tanstack-query-fetch-zod` — it's a Zod schema produced by `gen-zod`. The same class asks for it in its constructor, and the engine takes care of where the schema lives, what it's named, and the import between the two files:
+**Generators compose.** The `${this.response}` above parses the response with a Zod schema. `gen-tanstack-query-fetch-zod` does not write that schema: `gen-zod` does. The hook asks for it in its constructor. The engine decides where the schema lives and what its name is, and it writes the import between the two files:
 
 ```typescript
-const zodResponse = this.insertNormalizedModel(ZodProjection, {
-  schema: operation.toSuccessResponse()?.resolve().toSchema() ?? OasVoid.empty(),
-  fallbackName: `${decapitalize(settings.identifier.name)}Response`
-})
-
-this.zodResponseName = zodResponse.identifier.name
+const read = operation
+  .toSuccessSchema()
+  .map(ref => this.insert({ projection: ZodProjection, ref }))
+  .map(model => new ResponseParse({ context, schemaName: model.toName() }))
 ```
 
 Composition is why one schema can fan out into types, validators, hooks, forms, and mocks that all agree with each other: the form generator inserts hooks from the query generator, which inserts validators from the Zod generator, which inserts types from the TypeScript generator.

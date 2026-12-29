@@ -54,11 +54,12 @@ Add a new Snippet under `fields/`:
 ```ts
 // .skmtc/my-project/gen-shadcn-form/src/fields/DatePickerInput.ts
 import type { GenerateContextType } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { TsSnippet } from '@skmtc/lang-typescript'
 
 type Args = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   fieldName: string
 }
 

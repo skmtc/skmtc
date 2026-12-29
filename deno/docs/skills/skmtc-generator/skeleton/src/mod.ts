@@ -7,6 +7,6 @@ export const myLibEntry = toModelEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
   transform({ context, ref }) {
-    context.insertModel(MyLibProjection, ref)
+    context.insert({ projection: MyLibProjection, ref })
   },
 })

@@ -1,6 +1,6 @@
 # Inserted
 
-> The return value of `insertOperation` and `insertModel`. Carries
+> The return value of each form of `insert`. Carries
 > the peer Projection's `ContentSettings` and resulting
 > `Definition`, plus four accessor helpers — most importantly
 > `toName()`, which is how the consuming generator splices the
@@ -35,9 +35,8 @@ class Inserted<V extends GeneratedValue, EnrichmentType = undefined> {
 }
 ```
 
-`Inserted` is constructed by `GenerateContext.insertOperation` and
-`GenerateContext.insertModel` after the Driver has produced (or
-retrieved from cache) the peer Projection's `Definition`. The
+`GenerateContext.insert` constructs the `Inserted` after it has built
+the `Definition` of the peer, or has found it in the cache. The
 consuming generator receives this instance and uses the helpers
 to wire the peer's name into its own output.
 
@@ -45,7 +44,7 @@ to wire the peer's name into its own output.
 
 | Parameter | Role |
 |---|---|
-| `V extends GeneratedValue` | The Projection's value type. Determined by the Projection class passed to `insertOperation` / `insertModel`. |
+| `V extends GeneratedValue` | The Projection's value type. The `projection` of the insert gives it. For the schema form, the `type` of the schema gives it. |
 | `EnrichmentType = undefined` | The Projection's enrichment shape. Defaults to `undefined` for Projections without enrichments. |
 
 The parameters come from the type argument of the Projection's base.
@@ -76,10 +75,8 @@ name as a plain string. This is the most-used accessor — it's
 what a consuming generator interpolates into its own template:
 
 ```ts
-const inserted = context.insertOperation({
-  projection: TanstackQuery,
-  operation
-})
+const inserted = this.insert({ projection: TanstackQuery, operation })
+
 return `<Form onSubmit={form.handleSubmit(${inserted.toName()})} />`
 ```
 
@@ -123,8 +120,15 @@ handled automatically (rare — see note on `toIdentifier`).
 Returns `this.definition.value`. The Projection's raw value
 (typed as `V`, the Projection's value type). Most consumers don't
 read the peer's value directly — coordination is by name, not by
-content. The exception is rare cases where a generator needs to
-inspect the peer's structure.
+content. The exception is an Index: `toValue()` gives the Index, and the
+generator inserts a member into it.
+
+```ts
+context
+  .insert({ projection: Service, params: { name: 'pets' } })
+  .toValue()
+  .insert({ projection: ServiceMethod, operation, variant })
+```
 
 ## Examples
 
@@ -136,9 +140,10 @@ class CreateUserForm extends SnippetBase {
 
   constructor({ context, destinationPath, operation }: Args) {
     super({ context })
-    const inserted = context.insertOperation({
+    const inserted = context.insert({
       projection: TanstackQuery,
-      operation
+      operation,
+      destinationPath
     })
     this.#submitFn = inserted.toName()    // 'useCreateUser'
   }
@@ -159,7 +164,7 @@ differs from the hook's `exportPath`.
 ### Wiring a model's type into a TanStack Query argument
 
 ```ts
-const userType = context.insertModel(TsProjection, ref, { destinationPath })
+const userType = context.insert({ projection: TsProjection, ref, destinationPath })
 
 const body = `
   export const useUpdateUser = (input: ${userType.toName()}) => {
@@ -170,7 +175,7 @@ const body = `
 
 ## Common questions
 
-### Why not just return the `Definition` from `insertOperation`?
+### Why not just return the `Definition` from `insert`?
 
 Two reasons. First, the *name* is what the consumer almost always
 wants (for template interpolation); the `Definition` is the
@@ -186,17 +191,17 @@ Consumers that need the peer's enrichments read
 
 ### Can `Inserted` be `undefined`?
 
-No. `insertOperation` and `insertModel` always return an
+No. `insert` always returns an
 `Inserted` instance. If the peer Projection's constructor throws,
 the throw propagates up through the Driver and out of the
-`insert*` call — the dispatcher's per-item try/catch catches it
+`insert` call — the dispatcher's per-item try/catch catches it
 and marks the item `'error'`. There is no "the peer wasn't
 generated, so we got `undefined` back" path.
 
 ### Does `Inserted` participate in caching?
 
-No. `Inserted` is a transient wrapper constructed on each `insert*`
-call. The cache lives in each file's `index`;
+No. `Inserted` is a transient wrapper: each `insert` call constructs a
+new one. The cache lives in each file's `index`;
 the `Inserted` instances are built fresh from cached `Definition`s
 on each lookup.
 
@@ -205,7 +210,6 @@ on each lookup.
 - [Concept: cross-generator coordination](../../concepts/cross-generator-coordination.md)
 - [Concept: how generators produce output](../../concepts/how-generators-produce-output.md)
 - [Concept: composing output with Stringable](../../concepts/stringable-composition.md)
-- [API: GenerateContext.insertOperation](generate-context.md#insertoperationv-e-pargs-insertoperationargsv-e-p-insertedv-e)
-- [API: GenerateContext.insertModel](generate-context.md#insertmodelv-e-pprojection-refname-rest-insertedv-e)
+- [API: GenerateContext.insert](generate-context.md#insertargs-inserted)
 - [API: ContentSettings](content-settings.md)
 - [Glossary: Inserted](../glossary.md#inserted)

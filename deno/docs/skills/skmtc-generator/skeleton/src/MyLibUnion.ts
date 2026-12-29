@@ -7,6 +7,7 @@ import type {
   OasRef,
   OasSchema,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
@@ -14,7 +15,7 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibUnionArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   members: (OasSchema | OasRef<'schema'>)[]
   /** The originating union schema node — for fine-grained attribution. */
   schema?: OasSchema | OasRef<'schema'>

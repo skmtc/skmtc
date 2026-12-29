@@ -42,9 +42,12 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
   },
   toIdentifierType: () => ({ type: 'module' }),
   // `name` is the name that the run gave the model, with its counter.
-  toExportPath: ({ name }) => `@/${name}.erl`,
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.erl`),
 })
 ```
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files.
 
 The factories are `toErlangModelProjectionBase` and
 `toErlangOasOperationProjectionBase`.
@@ -54,8 +57,9 @@ The factories are `toErlangModelProjectionBase` and
 One `.erl` file is one module, and the name of the file is the name of
 the module.
 
-- **Make the path from the name.** `toExportPath` returns
-  `@/<module name>.erl`, built from its `name` argument: `name` has the
+- **Make the path from the name.** `toExportPath` gives
+  `toWorkspacePath` the path `@/<module name>.erl`, built from its
+  `name` argument: `name` has the
   counter that the run gave the model (`segment_model2`). The Erlang
   `Lang` does not set `oneDeclarationPerFile`, because the functions of
   an operation module share one file. `toModuleName(path)` reads the module name back
@@ -153,8 +157,10 @@ attribute. Erlang needs no Index for a module of functions:
   type `t` and its functions in its own file, and its `toString()`
   renders the `-moduledoc` (`ErlangJsonProjection`).
 - **An operation** is a `function` projection whose `toExportPath` is the
-  file of its service. Each function registers a `module` definition for
-  the `-moduledoc` of the service (`ServiceFunction`, `ServiceModule`).
+  file of its service. The entry inserts it:
+  `context.insert({ projection: ServiceFunction, operation, variant })`.
+  Each function registers a `module` definition for the `-moduledoc` of
+  the service (`ServiceFunction`, `ServiceModule`).
 
 A `module` definition whose name is not the name of its file stops the
 run.
@@ -192,7 +198,6 @@ output.
 
 | Producer | Renders |
 |---|---|
-| `ErlangList.toArguments(items)`, `.toUnion`, `.toSequence`, `.toClauses`, `.toLines`, `.toParagraphs` | `a, b`, `a \| b`, a comma or a semicolon and a line break, one item on each line, a blank line between items |
 | `ErlangIndented(content)` | The content one level deeper |
 | `ErlangLocalType(name)`, `ErlangRemoteType({ module, name, parameters? })` | `t()`, `binary()`, `pet_model:t()`, `api_client:error(problem_model:t())` |
 | `ErlangCall({ function, arguments })`, `ErlangRemoteCall({ module, function, arguments })` | `from_json(Json)`, `pet_model:from_json(Value)` |
@@ -209,8 +214,21 @@ output.
 | `ErlangComment(text)` | `%% text` on each line, or nothing |
 | `ErlangVariable({ name, depth })` | `Value`, and `Value1` one level deeper |
 
-An item that is `undefined` or `null` is absent. `ErlangFunction` needs
-one parameter or more.
+A list is the `List` of `@skmtc/core/List`. The second argument is what
+stands between two items:
+
+| List | Renders |
+|---|---|
+| `new List(items)` | `a, b` |
+| `new List(types, ' \| ')` | `a \| b`, a union |
+| `new List(expressions, ',\n')` | A comma and a line break: the expressions of a clause |
+| `new List(clauses, ';\n')` | A semicolon and a line break: the clauses of a `case` |
+| `new List(items, '\n')`, `new List(items, '\n\n')` | One item on each line, and a blank line between items |
+
+An item is a value or a `Maybe` of one, here and in the producers above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `ErlangFunction` needs one parameter or
+more, and each one is an `ErlangParameter`.
 
 **A variable at each depth.** A `fun` and a comprehension bind variables
 of their own. Erlang warns about an inner variable that has the name of
@@ -273,6 +291,12 @@ JSON. `gen-erlang-json` solves this as follows:
   `fun pet_model:from_json/1`, or `fun get_pets_response_from_json/1` for
   a schema with no name. The function is beside the type, and the module
   does not export it.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
+  the two classes above the schema under such a ref:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 
 ## 12. Pitfalls
 

@@ -45,7 +45,7 @@ invalidation wired to `onSuccess`, typed mutation variables, and the
 same response-side `parse`.
 
 The `user`/`userBody` Zod schemas come from `gen-zod` via
-`insertNormalizedModel` — both generators share a single registered
+`insert` — both generators share a single registered
 schema.
 
 ## Source
@@ -101,6 +101,6 @@ schema.
 - [gen-zod](gen-zod.md) — the schema generator this composes with
 - [gen-tanstack-query-supabase-zod](gen-tanstack-query-supabase-zod.md) —
   same shape, Supabase transport
-- [API: GenerateContext — insertNormalizedModel](../api/generate-context.md) —
+- [API: GenerateContext — insert](../api/generate-context.md#insertargs-inserted) —
   how composition works
 - [Cross-generator coordination concept](../../concepts/cross-generator-coordination.md)

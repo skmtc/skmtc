@@ -21,7 +21,7 @@ Read `skmtc-generator` first. There are two worked examples:
 
 - `@skmtc/gen-java-jackson` is a model generator.
 - `@skmtc/gen-java-http` is an SDK. It has an Index for each service, and
-  an accumulator for the class that gives the services.
+  one Index for the class that gives the services.
 
 Generated code needs Java 17 or later.
 
@@ -40,12 +40,16 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
   toIdentifierName: ({ ref }) => new JavaName(toModelName(ref)).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
   // `name` is the name that the run gave the model, with its counter.
-  toExportPath: ({ name }) => `@/${name}.java`,
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.java`),
 })
 ```
 
 The factories are `toJavaModelProjectionBase`,
-`toJavaOasOperationProjectionBase` and `toJavaOasOperationIndexBase`.
+`toJavaOasOperationProjectionBase` and `toJavaIndexBase`.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. For a file with a fixed name, use
+`toWorkspacePath('@/Api.java', { suffix: false })`.
 
 ## 2. A folder is a package
 
@@ -71,10 +75,10 @@ The factories are `toJavaModelProjectionBase`,
   `toIdentifierName` keeps the counted model in the file of the first,
   and `javac` refuses the file.
 - **The rule is for each definition outside an Index, not only for a
-  model.** An operation projection with no `toIndex` whose
-  `toExportPath` gives one file for many operations gets a counter on
-  each definition after the first. Give such operations an Index
-  (section 6): the methods of an Index share its file.
+  model.** An operation projection whose `toExportPath` gives one file
+  for many operations gets a counter on each definition after the
+  first. Insert such operations into an Index (section 6), and state no
+  `toExportPath`: the methods of an Index share its file.
 
 ## 3. Register
 
@@ -119,7 +123,7 @@ The factories are `toJavaModelProjectionBase`,
   Java has one namespace for the four. So `toIdentifierType` is
   `() => ({ type: 'type' })`, and reads no schema.
 - A `method` is a member of a class, and never a declaration of a file.
-  Its projection states `toIndex` (section 6).
+  Its projection states no `toExportPath` (section 6).
 - Java has no alias. A model that is an array, a map or a scalar is a
   type of its own. `gen-java-jackson` declares it as a record with the
   one component `value`.
@@ -148,7 +152,7 @@ it:
 export class Service extends ServiceBase {
   declaration: JavaClass
 
-  constructor(args: OasOperationIndexConstructorArgs<EnrichmentSchema>) {
+  constructor(args: IndexConstructorArgs<ServiceParams>) {
     super(args)
 
     this.declaration = new JavaClass({ name: this.settings.identifier.name, members: […] })
@@ -192,15 +196,39 @@ this.declaration = new JavaClass({
 ```
 
 The methods arrive after the constructor, and the class reads the array
-when it renders. Give it the array itself, and not a copy. A member
-projection states `toIndex: () => TheIndex` and no `toExportPath`. An
-Index of this package holds methods only.
+when it renders. Give it the array itself, and not a copy.
 
 The worked example is `@skmtc/gen-java-http`. `Service.ts` is the Index,
 and `ServiceMethod.ts` is the member. Both bases are in `base.ts`. The
-file of the Index reads `base.ts`, so `base.ts` cannot import the Index.
-The base of the member is thus a function that takes the Index:
-`toServiceMethodBase(Service)`.
+params of the Index say which service it is. The member states no
+`toExportPath`, so the engine writes it only in the Index:
+
+```ts fragment
+export const ServiceBase = toJavaIndexBase<ServiceMethod, ServiceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => params.serviceName,
+  toIdentifierType: () => ({ type: 'type' }),
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.java`),
+})
+
+export const ServiceMethodBase = toJavaOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) => toMethodName(operation, variant),
+  toIdentifierType: () => ({ type: 'method' }),
+})
+```
+
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const api = context.insert({ projection: Api })
+  const service = api.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
 
 ## 7. Absent values
 
@@ -252,13 +280,18 @@ Section 5 has the five declarations. These are the parts:
 | `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
 | `JavaDoc({ text?, paragraphs?, params?, returns? })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
 | `JavaDocText(text)` | Text that a doc comment can hold |
-| `JavaList.toArguments(items)`, `.toCommaLines`, `.toLines`, `.toParagraphs` | `a, b`; one item on each line with a comma between; one item on each line; a blank line between items |
 | `JavaBlock(items)`, `JavaBlock.toLines(items)` | `{`, the items one level deeper, `}`. `{}` for none |
 
-- An item that is `undefined` or `null` is absent.
+- A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+  `a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
+  adds a comma between the lines, and `'\n\n'` puts a blank line between
+  items.
+- An item is a value or a `Maybe` of one, here and in each producer
+  above. An item that is `nothing` is absent. Do not pass `undefined`:
+  write `Maybe.fromUndefined(value)`.
 - An item of a `JavaBlock`, and of the `members` of a record or a class,
-  can be a list. The block reads each list when it renders, so a list
-  that grows later is complete in the output.
+  can be an array. The block reads each array when it renders, so an
+  array that grows later is complete in the output.
 - **A constructor stores producers and facts. Only `toString()` holds
   Java code.** Do not write `` `this.${name} = ${name};` `` in a
   constructor: that is a `JavaAssignment`. Do not store the result of a
@@ -280,8 +313,8 @@ Section 5 has the five declarations. These are the parts:
 - The `text` of a `JavaDoc` is the first paragraph. Each item of
   `paragraphs` is a later paragraph, and starts with `<p>`. `returns` is
   the text of the `@return` line. A part with no text renders nothing.
-- An annotation with more than one argument takes a
-  `JavaList.toArguments([…])` of `JavaElementValue` items.
+- An annotation with more than one argument takes a `new List([…])` of
+  `JavaElementValue` items.
 - Java has no string with values in it. `JavaPathTemplate` keeps each
   `{name}` of an OpenAPI path in the literal. The hand-written code that
   sends the request puts a value in its place.
@@ -320,8 +353,14 @@ name.
 - **A type position never has an object, an enum or a union.** From
   core 0.72 the parser makes each of them a component, and the position
   has a `$ref`. Render the name of that model, as for each `$ref`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
+  the schema under such a ref, and gives it to the router:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 - **One router, with the position as an argument.** The router takes an
-  optional `model`: the name of the model. With `model`, the producer of
+  optional `model`: the names of the model. With `model`, the producer of
   an object, a string or a union renders the declaration. With none, it
   renders a type.
 - **The producer chooses its form in its constructor.** No second
@@ -360,7 +399,7 @@ it.
 | `record component x is already defined` | Two keys give one name. Claim each name in a `JavaNameScope` |
 | A declaration has no `public record Order` before its components | The projection renders a part, and not a `JavaRecord`. The value renders all of the declaration (section 5) |
 | A class renders with no methods | The `JavaClass` got a copy of `definitions`. Give it the array itself |
-| `this Index does not hold that kind of declaration` | A member of a class Index is not a `method`. A record or an enum that a method needs is a model: insert it |
+| `has no file of its own. Insert it into an Index` | The entry inserted a method with `context.insert`. Insert it with the `insert` of its Index (section 6) |
 | `skmtc/single-dispatch` reports a router | Name it `to<X>Value`, and keep one router in a generator |
 
 ## The reference SDK

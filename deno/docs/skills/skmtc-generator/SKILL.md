@@ -89,7 +89,7 @@ EffectEndpoint                       the function            projection
 ```ts
 // EffectEndpoint
 override toString(): string {
-  return `${this.parameters} =>
+  return `(${this.parameters}) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     ${this.request}
@@ -102,7 +102,7 @@ Each part that a reader of the output can name is a class. Each field
 is a thing in the output: `parameters`, `request`, `response`. A new
 kind of step is a new class and one line in `EffectRequest`. No function
 in the package returns code, and the mean complexity of its functions is
-1.5 (`scripts/complexity.ts` in this skill measures it).
+1.4 (`scripts/complexity.ts` in this skill measures it).
 
 ## Why producers
 
@@ -135,13 +135,15 @@ this table.** If the job is here, use what does it.
 |---|---|---|
 | Merge an `allOf`, read `oneOf` and `anyOf` as a union, resolve each `$ref`, remove what a broken `$ref` holds | The parser. A `settings.parse` key (`allOf`, `anyOf`, `intersections`, `danglingRefs`) changes how it reads | A schema you render as it is, with no code that inspects, repairs, merges or compares schemas |
 | Choose the code for a schema type | Your **router**: one `switch (schema.type)` with a `never` default, which returns a producer | Each class reads typed fields from a narrowed schema. A new type is a compile error until it has a case and a class |
-| Build a model once, wherever it is used | `insertModel`, `toModelRef` | One definition and one import for each model. You hold its name |
-| Give an inline schema (a body, a parameters object, a response) a definition | `insertNormalizedModel` with a `fallbackName`. The parser makes an inline object, enum, union or intersection a component, so that schema arrives as a `$ref` with its own name | The model generator renders it. You hold its name |
+| Build a model once, wherever it is used | `insert({ projection, ref })`, `toModelRef` | One definition and one import for each model. You hold its name |
+| Give a body or a response a definition | `insert({ projection, ref })`. The parser makes the schema of each media type a component, so it always arrives as a ref with its own name | The model generator renders it. You hold its name |
+| Give a schema that you build (a parameters object) a definition | `insert({ projection, schema, name })` | The model generator renders it in your file, with the name that you ask for |
+| Write a definition that is for no model and no operation | A projection with params (`toTsParamsProjectionBase`), and `insert({ projection, params })` | One definition for each set of params, with a name and a file from the base |
 | Find a cycle, and the reference that must be lazy | `toModelRef` (`suspended`, `inCycle`) and `isReferencedBack` | No walk of the document and no set of visited schemas |
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |
-| Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBody`, `toSuccessResponse` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
-| Join a list and leave out absent items | `List`, built in the constructor | Separators and brackets in one place |
+| Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBodySchema`, `toSuccessSchema` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
+| Join a list and leave out absent items | `List` from `@skmtc/core/List`, built in the constructor | The separators, and no code for an absent item. The producer that owns the list writes the brackets in its template |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
 | Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A wrong value fails the run and names its place in `skmtc.config.json` |
@@ -170,8 +172,8 @@ Four jobs are yours, and each has one place:
    | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the nine classes beside it |
    | An operation generator for a hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
    | A form or other UI for each operation | `@skmtc/gen-shadcn-form` |
-   | A member for each operation in one class or interface (an Index) | `@skmtc/gen-md-docs`: `TopContents.ts`, `TagGroup.ts`, `TagContents.ts` and `ContentsEntry.ts` (`references/engine.md`, "Shapes of generator") |
-   | Many operations in one file (an accumulator) | `@skmtc/gen-msw`, `@skmtc/gen-express` |
+   | A member for each operation in one class or interface (an Index) | Any SDK generator, such as `@skmtc/gen-go-http`: `Services.ts`, `Service.ts`, `ServiceMethod.ts` and `mod.ts` (`references/engine.md`, "Shapes of generator"). For an Index in an Index, `@skmtc/gen-md-docs`: `TopContents.ts` and `TagGroup.ts` |
+   | Many operations in one definition (an accumulator) | `@skmtc/gen-express`: `ExpressApp.ts` |
    | A class for one schema type | The class for that type in `skeleton/src/` or `@skmtc/gen-effect-schema` |
 
    Get the source with `skmtc clone <project> -g @skmtc/<name>`, or read

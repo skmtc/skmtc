@@ -83,23 +83,36 @@ The per-item callback. The dispatcher calls it once for every
 operation or every schema component (model) — and, for
 variants-aware generators, once per declared variant — that the
 engine visits. Output is produced **only** through side effects on
-`context` (`insertOperation`, `insertModel`,
-`insertNormalizedModel`, the lang `register` function) — the return
+`context` (`insert`, the lang `register` function) — the return
 type is `void` in both factories.
 
 ```ts
 transform({ context, operation, variant }) {
-  context.insertOperation({ projection: MyProjection, operation, variant })
+  context.insert({ projection: MyProjection, operation, variant })
 }
 ```
 
 Thread `variant` into the insert call when the generator is
 variants-aware; omitting it constructs everything as `'main'`.
 
-A model entry's subject is `ref: RefParts`, the model's `refName` and
-`refPath` in one value. The engine sweeps the schema components, so the
-`ref` it passes has `refPath` `#/components/schemas`. Pass the `ref` to
-the insert as it is: `context.insertModel(MyProjection, ref)`.
+When one definition holds the output of many operations, such as a class
+with a method for each operation, `transform` inserts an
+[Index](projection-bases.md#totsindexbasemember-paramsconfig) first. Then
+it inserts the member into it:
+
+```ts
+transform({ context, operation, variant }) {
+  const service = context.insert({ projection: Service, params: { name: 'pets' } })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
+
+A model entry's subject is `ref: RefParts`, the model's `refName`,
+`refPath` and `origin` in one value. The engine sweeps the schema
+components, so the `ref` it passes has `refPath` `#/components/schemas`.
+Pass the `ref` to the insert as it is:
+`context.insert({ projection: MyProjection, ref })`.
 
 ### `toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>` (required)
 
@@ -126,10 +139,11 @@ Whether this generator entry supports variants. Defaults to
 
 ### `projections?: readonly DeclaredProjection[]` (optional)
 
-Every projection class the generator can insert. List its own
-projections. Also list each projection of another generator that it
-inserts, such as the model projection an operation generator takes
-its schemas from.
+Every projection class the generator can insert for a subject. List its
+own projections. An Index, or another projection with params, has no
+subject, so do not list it. Also list each projection of another
+generator that it inserts, such as the model projection an operation
+generator takes its schemas from.
 
 ```ts
 toOasOperationEntry<EnrichmentSchema>({
@@ -137,7 +151,7 @@ toOasOperationEntry<EnrichmentSchema>({
   toEnrichmentSchema,
   projections: [HookProjection, ZodProjection],
   transform: ({ context, operation, variant }) => {
-    context.insertOperation({ projection: HookProjection, operation, variant })
+    context.insert({ projection: HookProjection, operation, variant })
   }
 })
 ```
@@ -172,19 +186,19 @@ preview-worthy artifact (forms, tables, types).
 
 ```ts
 toPreviewModule: ({ context, operation, variant }) => {
-  const enrichments = myEntry.toEnrichments({ context, operation, variant })
+  const settings = context.toOperationContentSettings({
+    projection: MyProjection,
+    operation,
+    variant
+  })
 
-  return {
-    name: MyProjection.toIdentifierName({ operation, enrichments, variant }),
-    exportPath: MyProjection.toExportPath({ operation, enrichments, variant })
-  }
+  return { name: settings.identifier.name, exportPath: settings.exportPath }
 }
 ```
 
-`toIdentifierName` returns the name string directly; `PreviewModule`
-is `{ name: string; exportPath: string }`. The config uses the entry
-that it makes, so
-[give the entry its type](#toenrichments-made-by-the-factory).
+`toOperationContentSettings` gives the name and the path that the
+definition has in the run. A model entry calls `toModelContentSettings`
+with `ref`. `PreviewModule` is `{ name: string; exportPath: string }`.
 
 ### `toEnrichmentRequest?: <R extends EnrichmentType>(operation|ref) => EnrichmentRequest<R> | undefined` (optional)
 
@@ -248,9 +262,22 @@ isSupported({ context, ref }) {
 }
 ```
 
-The predicate gets the whole `ref` (`{ refName, refPath }`). Pass it
-whole to `resolveSchemaRefOnce`, so the lookup finds a deep target, not
+The predicate gets the whole `ref` (`{ refName, refPath, origin }`). Pass
+it whole to `resolveSchemaRefOnce`, so the lookup finds a deep target, not
 a component of the same name. An insert calls no predicate.
+
+The engine also visits the schemas that the parser made components. One of
+them can be the root schema of a body or a response, such as an array. A
+model generator of a typed language, whose SDK writes such a schema in
+place, leaves them out:
+
+```ts
+isSupported({ ref }) {
+  return ref.origin !== 'root'
+}
+```
+
+See [`origin`](oas-ref.md#origin-document--structure--root).
 
 ## What the factory returns
 
@@ -337,13 +364,12 @@ type ModelEntry<E = undefined> = {
 
 ```ts
 // gen-curl/src/mod.ts
-import { toOasOperationEntry, type OasOperationEntry } from '@skmtc/core'
+import { toOasOperationEntry } from '@skmtc/core'
 import { CurlCmd } from './CurlCmd.ts'
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
-// `toPreviewModule` uses the entry, so the entry has its type.
-const curlEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<EnrichmentSchema>({
+const curlEntry = toOasOperationEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
 
@@ -352,16 +378,17 @@ const curlEntry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry<Enric
   },
 
   transform({ context, operation }) {
-    context.insertOperation({ projection: CurlCmd, operation })
+    context.insert({ projection: CurlCmd, operation })
   },
 
   toPreviewModule: ({ context, operation, variant }) => {
-    const enrichments = curlEntry.toEnrichments({ context, operation, variant })
+    const settings = context.toOperationContentSettings({
+      projection: CurlCmd,
+      operation,
+      variant
+    })
 
-    return {
-      name: CurlCmd.toIdentifierName({ operation, enrichments, variant }),
-      exportPath: CurlCmd.toExportPath({ operation, enrichments, variant })
-    }
+    return { name: settings.identifier.name, exportPath: settings.exportPath }
   }
 })
 
@@ -393,7 +420,7 @@ const metaEntry = toModelEntry<EnrichmentSchema>({
     const schema = context.resolveSchemaRefOnce(ref)
     if (schema.isRef() || schema.type !== 'object') return
 
-    context.insertModel(MetaProjection, ref)
+    context.insert({ projection: MetaProjection, ref })
   }
 })
 
@@ -417,7 +444,7 @@ export const toTypescriptEntry = (options: TypescriptEntryOptions = {}) => {
     id: denoJson.name,
     toEnrichmentSchema,
     transform({ context, ref }) {
-      context.insertModel(TsProjection, ref)
+      context.insert({ projection: TsProjection, ref })
     }
   })
 }
@@ -465,7 +492,9 @@ The projection gets the result. This gives three rules:
 
 - **Give the projections of a generator the `type` of its entry.** An
   entry knows where to find the values of its own kind of subject only.
-  Core refuses a projection that has a different type.
+  Core refuses a projection that has a different type. An Index and a
+  projection with params have no subject and no enrichments, so this rule
+  is not for them.
 
 - **Put each generator that another generator inserts in the stack.**
   An insert of a generator that is not in the stack fails. Before the
@@ -491,23 +520,22 @@ See [projection-bases](projection-bases.md).
 
 ### Can the same generator produce both model and operation output?
 
-No. A generator has one Entry, and all its Projections have the `type`
-of that Entry. Core refuses a Projection that has a different type.
+No. A generator has one Entry, and all its Projections for a subject have
+the `type` of that Entry. Core refuses a Projection that has a different type.
 Write two generators. The operation generator can insert the
 Projections of the model generator, as `gen-tanstack-query-fetch-zod`
 does with `gen-zod`.
 
 ### Can I have multiple Projections for one Entry?
 
-Yes. The Entry's `transform` can call `context.insertOperation` /
-`context.insertModel` with as many different Projections as you
-like — for the same operation/ref or across multiple. The
-typical case is one primary Projection plus auxiliary Snippets
+Yes. The Entry's `transform` can call `context.insert` with as many
+different Projections as you like — for the same operation/ref or across
+multiple. The typical case is one primary Projection plus auxiliary Snippets
 embedded inside it (Snippets don't need their own Entry).
 
 For more complex setups where one Projection should drive several
 sibling Projections, the primary's constructor calls
-`this.insertOperation(OtherProjection, ...)` itself — the Entry's
+`this.insert({ projection: OtherProjection, operation })` itself — the Entry's
 `transform` only needs to kick off the primary.
 
 ### What's the difference between `id` on the Entry and `id` on the projection base?

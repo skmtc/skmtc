@@ -26,7 +26,7 @@ The entry is identical to `gen-zod`:
 export const valibotEntry = toModelEntry({
   id: denoJson.name,
   transform({ context, ref }) {
-    context.insertModel(ValibotProjection, ref)
+    context.insert({ projection: ValibotProjection, ref })
   }
 })
 ```

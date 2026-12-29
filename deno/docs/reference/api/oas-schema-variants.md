@@ -576,16 +576,17 @@ function process(s: OasSchema | OasRef<'schema'>) {
 
 ### Mixing variants in cross-generator coordination
 
-When a generator calls `insertNormalizedModel(SomeProjection, {
-schema, fallbackName })`, the schema parameter accepts either
-`OasSchema | OasRef<'schema'> | OasVoid`. The Driver branches:
+`insert` has one form for a ref and one for a schema:
 
-- `schema.isRef()` → routes through model cache (strict integrity)
-- Otherwise → uses `fallbackName` (loose integrity)
+- `insert({ projection, ref })` → routes through the model cache (strict
+  integrity)
+- `insert({ projection, schema, name })` → registers the definition as
+  `name` (loose integrity). `schema` is `OasSchema | OasVoid`, and never a
+  ref
 
-So a generator doesn't need to handle ref-vs-inline explicitly when
-delegating cross-generator work — `insertNormalizedModel` handles
-both.
+The schema of a request body or a response is always a ref, so a generator
+doesn't need to handle ref-vs-inline there. The schema form is for a schema
+that the generator builds itself, such as `operation.toParametersObject()`.
 
 ## Common questions
 
@@ -640,9 +641,8 @@ condition to handle (render `unknown`, `any`, or `z.unknown()`).
 ### Where does `OasRef<'schema'>` fit?
 
 It's not in the `OasSchema` union. The common parameter type for
-"schema-or-ref-to-schema" is `OasSchema | OasRef<'schema'>` (also
-sometimes typed as `OasVoid` for empty bodies, giving
-`OasSchema | OasRef<'schema'> | OasVoid`).
+"schema-or-ref-to-schema" is `OasSchema | OasRef<'schema'>`. The schema of a
+media type is only a ref: `OasRef<'schema'> | undefined`.
 
 The split lets generators handle refs explicitly without forcing
 them to handle the resolve step on every access. See
@@ -660,8 +660,8 @@ type OasSchema =
 // Used in generator-facing signatures
 type OasSchemaOrRef = OasSchema | OasRef<'schema'>
 
-// Used for request bodies (may be absent)
-type OasSchemaOrRefOrVoid = OasSchema | OasRef<'schema'> | OasVoid
+// The schema of a request body or a response (may be absent)
+type MediaTypeSchema = OasRef<'schema'> | undefined
 
 // The broader union including non-schema components
 type OasComponentType =
