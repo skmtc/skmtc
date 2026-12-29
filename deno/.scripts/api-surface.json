@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.82",
+    "minor": "0.83",
     "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -70,7 +70,7 @@
       "FormatterConfig": "fbd08b8b4ef45b52",
       "FormatterFiles": "e5679fb1207ab073",
       "GENERATOR_ENRICHMENT_KEY": "0e3c47b2d008bb38",
-      "GenerateContext": "9a7593e5cbb21e91",
+      "GenerateContext": "2ae2fae4cd49882f",
       "GenerateContextType": "c0d00e43e64d8817",
       "GeneratePhase": "9c6db0829ae64934",
       "GenerateResult": "634b987a8b21d1c2",
@@ -279,7 +279,7 @@
       "ParseContextType": "5cb968c87d696959",
       "ParseEnrichmentsArgs": "939d7b1849804d83",
       "ParseErrorInput": "5eda50158bf0054f",
-      "ParseIssue": "24a2c142e710767f",
+      "ParseIssue": "cb5eb756674fc68d",
       "ParseIssueInput": "bb89d68af636b806",
       "ParsePhase": "974eac8268093580",
       "ParseSettings": "4eaef6b83950c3dc",
