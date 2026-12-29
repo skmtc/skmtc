@@ -793,7 +793,8 @@ correct kind, for example `#/components/requestBodies/Pet`.
 
 **When:** In the `generate` phase, two definitions have one name in the
 scope where the language takes a name as one definition. The scope is a
-file for TypeScript and Python, and a folder for Go, Java, Kotlin and C#.
+file for TypeScript and Python, and a folder for Go, Java, Kotlin, C# and
+Blood.
 With
 `settings.generate.deduplicate` set to `increment` (the default), the
 second definition gets a counter, and the run goes on. The two can be

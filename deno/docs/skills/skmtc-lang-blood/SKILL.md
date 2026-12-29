@@ -1,0 +1,173 @@
+---
+name: skmtc-lang-blood
+version: 0.1.0
+description: >
+  The Blood target-language layer for Skmtc generators
+  (@skmtc/lang-blood). It covers the projection base factories,
+  BloodSnippet, the register shape with no imports, the five identifier
+  kinds, one folder as one namespace, attributes and traits read from the
+  value, functions as members of a service, and the producers for fields,
+  variants, blocks and names. Use ALONGSIDE skmtc-generator whenever a
+  generator writes Blood.
+metadata:
+  internal: true
+---
+
+# The Blood layer (@skmtc/lang-blood)
+
+Read `skmtc-generator` first. The two worked examples are
+`@skmtc/gen-blood-json` (a model generator) and `@skmtc/gen-blood-http` (an
+SDK: an Index for each service). Generated code targets Blood 0.0.26 or
+later.
+
+## 1. Declare the language
+
+The import graph declares the language. `src/base.ts` imports a factory,
+and each snippet extends `BloodSnippet`.
+
+```ts fragment
+import { BloodName } from '@skmtc/lang-blood/BloodName'
+import { toBloodModelProjectionBase } from '@skmtc/lang-blood/toBloodModelProjectionBase'
+
+export const BloodJsonBase = toBloodModelProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ ref }) => new BloodName(toModelName(ref)).toType(),
+  toIdentifierType,
+  toExportPath: ({ ref }) => `@/${new BloodName(toModelName(ref)).toFileName()}.blood`,
+})
+```
+
+The factories are `toBloodModelProjectionBase`,
+`toBloodOasOperationProjectionBase` and `toBloodOasOperationIndexBase`.
+
+## 2. A folder is a namespace
+
+Every file of one folder is one namespace, and Blood has no imports.
+
+- **Put every generated file in one folder.** The engine registers an
+  import for a definition in another file, and `BloodFile` renders nothing
+  for it. It stops the run when that file is in another folder.
+- **The `namespace` line comes from the folder.** `'@/'` is the project's
+  `basePath`: `./cake-shop` gives `namespace cake_shop`. With no folder name
+  that Blood can use, the namespace is `api`.
+- **A file name can be a rule.** `package.blood` and `workspace.blood`
+  describe a package. Blood reads a name that ends in `_tests` or `_spec` as
+  a test. `BloodName.toFileName()` gives a name with
+  no such rule.
+
+## 3. Register
+
+| Caller | Call | File |
+|---|---|---|
+| Projection | `this.register(args)` | Its own export file |
+| Projection | `this.registerInto(path, args)` | The file you name |
+| Snippet | `this.register({ ...args, destinationPath })` | The file you name |
+
+`args` is `{ definitions?, custom? }`. There is no `imports` and no
+`reExports`. Write a name of a package by its path: `std.json.Value`,
+`http.Response`. The project lists the package in its `package.blood`.
+
+## 4. Identifier kinds
+
+| Kind | Factory | Renders |
+|---|---|---|
+| `struct` | `createStruct(name)` | `pub struct Cake ` + value |
+| `enum` | `createEnum(name)` | `pub enum Flavor ` + value |
+| `service` | `createService(name)` | `pub service CakesApi ` + value |
+| `fn` | `createFunction(name)` | `fn get_cakes` + value |
+| `impl` | `createImpl(trait, typeName)` | `impl http.ParamValue for Flavor ` + value |
+
+Use `impl` for a type that another file declares. Its key has the trait and
+the type, so look for it with `identifier.declarationKey()`. For a type of
+the same definition, use `implementations` (section 5).
+
+Blood has no alias of a type. Declare a struct with one field.
+
+## 5. What a value gives to its definition
+
+The identifier renders the head, and the value renders the braces. A
+definition reads three fields of its value:
+
+| Field | Type | Where it renders |
+|---|---|---|
+| `description` | `string` or `undefined` | `/// …` above the declaration |
+| `attributes` | `BloodAttribute[]` | Above the declaration, below the comment |
+| `implementations` | `BloodTraitImpl[]` | `impl <trait> for <name> { … }` after the declaration |
+
+The value of a definition is the projection, so a projection copies the
+fields of the producer that it holds.
+
+## 6. A function is a member of a service
+
+An Index is the service, and its members are its functions:
+
+```ts fragment
+this.operations = new BloodBlock(this.definitions, { separator: '\n\n' })
+```
+
+Give `BloodBlock` the `definitions` array itself. The functions arrive after
+the constructor, and the block reads the array when it renders. A member
+states `toIndex: () => TheIndex` and no `toExportPath`.
+
+## 7. Values that are absent, and cycles
+
+- A value that can be absent or `null` is an `Option`: `BloodOption`. Decide
+  it in one class (`BloodJsonOption` in `gen-blood-json`).
+- A type can hold itself (`Option<Category>` in `Category`). Do not use
+  `Box`: it has no `std.Json`.
+
+## 8. Producers
+
+| Producer | Renders |
+|---|---|
+| `BloodBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
+| `BloodIndented(content)` | The content one level deeper. It is the only code that writes an indent |
+| `BloodList.toArguments(items)`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line, a blank line between items |
+| `BloodField({ name, type, attribute?, description?, defaultValue? })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
+| `BloodVariant({ name, attribute?, type? })` | `Lemon,` or `Topper(Topper),` |
+| `BloodAttribute({ name, arguments })` | `@std.Json(omit_empty)`, and nothing for no arguments |
+| `BloodNamedArgument({ name, value })` | `status: 201` |
+| `BloodTraitImpl({ trait, body })` | A trait of the declared type, in `implementations` |
+| `BloodVec`, `BloodMap`, `BloodOption` | `Vec<T>`, `Map<str, T>`, `Option<T>` |
+| `BloodDocComment(text)` | `/// text` on each line, or nothing |
+
+An item that is `undefined` or `null` is absent.
+
+## 9. Names and literals
+
+- `new BloodName(text)` gives `.toType()` (`CakePage`), `.toVariant()`
+  (`RedVelvet`), `.toField()` (`recipe_notes`), `.toParameter()` (`cake_id`)
+  and `.toFileName()`. Each form is a valid name for any text.
+- A keyword is `r#match` as a field, which is the name `match` in JSON. As a
+  parameter it is `match_`, because a route has no `r#` form.
+- `new BloodNameScope(reserved).claim(name)` makes the names of one list
+  unique.
+- `new BloodStringLiteral(value)` writes a string of the document. A `$`
+  starts an interpolation in Blood, so the producer writes `$$`.
+
+## 10. Pitfalls
+
+| Symptom | Fix |
+|---|---|
+| `X is not bound` | The file names a definition that nothing registered. Insert the model, or write the path of the package |
+| `which is in another folder` | Put the two files in one folder in `toExportPath` |
+| `rename must not be empty` | `std.Json` has no empty name. Leave the field out, or write a `str` |
+| `expected an unescaped identifier (1 to 128 bytes)` | A name did not come from `BloodName` |
+| A service renders `{}` | `BloodBlock` got a copy of `definitions`. Give it the array itself |
+
+## 11. The reference SDK
+
+The reference is `@derive(http.Api)` of the package `http` in the Blood
+repository: the README of `pkg/http`, and `examples/llm-gateway`.
+
+| Convention | In the generators |
+|---|---|
+| An API is a `service`, and the compiler derives its client | One service for each tag. No generated code sends a request |
+| Authorization, retries and redirects are layers | The README of `gen-blood-http` names them. The generator writes none |
+| JSON is `@derive(std.Json)` | Each struct and each enum of strings derives it |
+
+| Difference | Reason |
+|---|---|
+| A function has the name `get_api_cakes_cake_id`, not `get` | The name comes from the method and the path, which do not change without notice |
+| A union has a hand-written `std.Json` | The derive refuses a tag that a member declares, as OpenAPI has it |
+| A function has no `fails` | The client gives each status outside 200 to 299 as `http.ClientError` |
