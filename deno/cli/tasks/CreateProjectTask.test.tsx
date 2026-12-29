@@ -10,6 +10,10 @@ import { stubRegistryGenerators } from '../tests/mocks/registry.mock.ts'
 import { MessageBox } from '@/components/MessageBox.tsx'
 import { assertStringIncludes } from '@std/assert/string-includes'
 import { waitFor } from '@/test/wait-for.ts'
+import { assertEquals } from '@std/assert/equals'
+import { join } from '@std/path/join'
+import { toProjectPath } from '@/lib/to-project-path.ts'
+import { withRootFolders } from '@/tests/mocks/root-folders.mock.ts'
 
 // Mock generators data
 const mockGenerators: Generator[] = [
@@ -401,5 +405,78 @@ Deno.test({
     })
 
     unmount()
+  }
+})
+
+/** The frame after the task created `test-project`, with no whitespace: Ink wraps a long path. */
+const toCreatedFrame = async (): Promise<string> => {
+  using _projectCreateStub = stub(Project, 'create', () =>
+    Promise.resolve({
+      project: {
+        ...createMockProject(),
+        toPath: () => toProjectPath('test-project')
+      } as unknown as Project,
+      added: [],
+      stillSkipped: []
+    })
+  )
+  using _fetchStub = stubRegistryGenerators(mockGenerators)
+
+  const skmtcState: SkmtcState = {
+    view: { page: 'create-project' },
+    skmtcRoot: createMockSkmtcRoot(),
+    interactive: false,
+    message: null,
+    shortcuts: [],
+    generators: []
+  }
+
+  const { lastFrame, unmount } = render(
+    <SkmtcProvider initialState={skmtcState} exit={() => {}}>
+      <TaskProvider leave={spy()} tasks={createMockTasks()}>
+        <CreateProjectTask />
+      </TaskProvider>
+      <MessageBox />
+    </SkmtcProvider>
+  )
+  const toFrame = () => (lastFrame() ?? '').replace(/\s+/g, '')
+
+  try {
+    await waitFor(() => assertStringIncludes(toFrame(), 'Project"test-project"created'))
+
+    return toFrame()
+  } finally {
+    unmount()
+  }
+}
+
+Deno.test({
+  name: 'CreateProjectTask - names the root, and warns when it is a folder above',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    await withRootFolders('ancestor', async rootPath => {
+      const frame = await toCreatedFrame()
+
+      assertStringIncludes(frame, `createdat${join(rootPath, '.skmtc', 'test-project')}`)
+      assertStringIncludes(
+        frame,
+        `Warning:theSkmtcrootis"${rootPath}",afolderabovethecurrentfolder`
+      )
+    })
+  }
+})
+
+Deno.test({
+  name: 'CreateProjectTask - has no warning when the root is the current folder',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    await withRootFolders('currentFolder', async rootPath => {
+      const frame = await toCreatedFrame()
+
+      assertStringIncludes(frame, `createdat${join(rootPath, '.skmtc', 'test-project')}`)
+      assertEquals(frame.includes('Warning:'), false)
+    })
   }
 })

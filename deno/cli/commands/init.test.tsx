@@ -17,6 +17,13 @@ import {
 } from '@/tests/strict-mode-helpers.test.ts'
 import { validateBasePath, InvalidBasePathError } from '@/lib/init-headless.ts'
 import { assertThrows } from '@std/assert/throws'
+import { existsSync } from '@std/fs/exists'
+import { join } from '@std/path/join'
+import { type RootLocation, toRootLocation } from '@/lib/to-root-path.ts'
+import { withRootFolders } from '@/tests/mocks/root-folders.mock.ts'
+
+const rootLocation: RootLocation = { rootPath: '/work/app', rootFrom: 'currentFolder' }
+const projectPath = join('/work/app', '.skmtc', 'my-api')
 
 const mockGenerators: Generator[] = [
   {
@@ -105,13 +112,13 @@ Deno.test('printInitResult - text format for created project', () => {
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'created', projectName: 'my-api', basePath: './src' },
+      { type: 'created', projectName: 'my-api', basePath: './src', ...rootLocation },
       { format: 'text' }
     )
   } finally {
     console.log = original
   }
-  assertEquals(logs[0], 'Initialized project "my-api" at .skmtc/my-api/')
+  assertEquals(logs[0], `Initialized project "my-api" at ${projectPath}`)
   assertStringIncludes(logs[1], 'basePath: ./src')
   assertStringIncludes(logs[2], 'skmtc install <generators...> my-api')
 })
@@ -121,12 +128,15 @@ Deno.test('printInitResult - text format for existing project (no-op)', () => {
   const original = console.log
   console.log = (msg: string) => logs.push(msg)
   try {
-    printInitResult({ type: 'existed', projectName: 'my-api' }, { format: 'text' })
+    printInitResult(
+      { type: 'existed', projectName: 'my-api', rootPath: '/work/app' },
+      { format: 'text' }
+    )
   } finally {
     console.log = original
   }
   assertEquals(logs.length, 1)
-  assertStringIncludes(logs[0], 'already exists')
+  assertStringIncludes(logs[0], `already exists at ${projectPath}`)
   assertStringIncludes(logs[0], 'nothing to do')
 })
 
@@ -136,7 +146,7 @@ Deno.test('printInitResult - json format includes nextStep hint for created proj
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'created', projectName: 'my-api', basePath: './src' },
+      { type: 'created', projectName: 'my-api', basePath: './src', ...rootLocation },
       { format: 'json' }
     )
   } finally {
@@ -154,7 +164,10 @@ Deno.test('printInitResult - json format nextStep is null when project already e
   const original = console.log
   console.log = (msg: string) => logs.push(msg)
   try {
-    printInitResult({ type: 'existed', projectName: 'my-api' }, { format: 'json' })
+    printInitResult(
+      { type: 'existed', projectName: 'my-api', rootPath: '/work/app' },
+      { format: 'json' }
+    )
   } finally {
     console.log = original
   }
@@ -221,6 +234,7 @@ Deno.test('renderInit - with no basePath, the folder of the "@/" alias is the ba
     type: 'created',
     projectName: 'my-api',
     basePath: 'app/src',
+    ...toRootLocation(),
     basePathFrom: 'alias',
     alias: { path: 'app/src', from: 'tsconfig.json', matches: true },
     nextStep: 'skmtc install <generators...> my-api'
@@ -235,7 +249,7 @@ Deno.test('printInitResult - a basePath that is not the alias folder gets a warn
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'created', projectName: 'my-api', basePath: 'src/generated' },
+      { type: 'created', projectName: 'my-api', basePath: 'src/generated', ...rootLocation },
       {
         format: 'text',
         basePathFrom: 'argument',
@@ -260,7 +274,7 @@ Deno.test('printInitResult - a basePath that is the alias folder gets no warning
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'created', projectName: 'my-api', basePath: './src' },
+      { type: 'created', projectName: 'my-api', basePath: './src', ...rootLocation },
       {
         format: 'text',
         basePathFrom: 'argument',
@@ -272,6 +286,81 @@ Deno.test('printInitResult - a basePath that is the alias folder gets no warning
   }
 
   assertEquals(logs.length, 3)
+})
+
+/** What `skmtc init my-api ./src` prints in the current folder, with no mocks. */
+const runInit = async (jsonFlag: boolean): Promise<string[]> =>
+  await captureStdout(async () => {
+    const { exitCode } = await withCapturedExit(async () => {
+      await renderInit({ projectName: 'my-api', basePath: './src', jsonFlag, noInputFlag: true })
+    })
+    assertEquals(exitCode, 0)
+  })
+
+// The trap: `init` in a folder below another Skmtc root writes the project
+// into that root, and its result did not say so (#777).
+Deno.test('renderInit - below a folder with .skmtc/, the JSON result names that root', async () => {
+  await withRootFolders('ancestor', async rootPath => {
+    const created = await runInit(true)
+
+    assertEquals(created.length, 1)
+    assertEquals(JSON.parse(created[0]), {
+      type: 'created',
+      projectName: 'my-api',
+      basePath: './src',
+      rootPath,
+      rootFrom: 'ancestor',
+      basePathFrom: 'argument',
+      nextStep: 'skmtc install <generators...> my-api'
+    })
+    assertEquals(existsSync(join(rootPath, '.skmtc', 'my-api', 'deno.json')), true)
+
+    const existed = await runInit(true)
+
+    assertEquals(JSON.parse(existed[0]), {
+      type: 'existed',
+      projectName: 'my-api',
+      rootPath,
+      nextStep: null
+    })
+  })
+})
+
+Deno.test('renderInit - below a folder with .skmtc/, the text result has one warning', async () => {
+  await withRootFolders('ancestor', async rootPath => {
+    const logs = await runInit(false)
+
+    assertEquals(
+      logs[0],
+      `Initialized project "my-api" at ${join(rootPath, '.skmtc', 'my-api')}`
+    )
+    assertEquals(logs.filter(line => line.includes('Warning:')), [
+      `  Warning: the Skmtc root is "${rootPath}", a folder above the current folder, and ` +
+        'basePath is relative to that root. For a root in the current folder, run ' +
+        '`mkdir .skmtc`, then `skmtc init` again.'
+    ])
+  })
+})
+
+Deno.test('renderInit - with no .skmtc/ above, the root is the current folder', async () => {
+  await withRootFolders('currentFolder', async rootPath => {
+    const result = JSON.parse((await runInit(true))[0])
+
+    assertEquals(result.rootPath, rootPath)
+    assertEquals(result.rootFrom, 'currentFolder')
+  })
+})
+
+Deno.test('renderInit - with no .skmtc/ above, the text result has no warning', async () => {
+  await withRootFolders('currentFolder', async rootPath => {
+    const logs = await runInit(false)
+
+    assertEquals(logs, [
+      `Initialized project "my-api" at ${join(rootPath, '.skmtc', 'my-api')}`,
+      '  basePath: ./src',
+      '\nNext: skmtc install <generators...> my-api'
+    ])
+  })
 })
 
 Deno.test('validateBasePath - rejects absolute paths (friction #13)', () => {

@@ -53,6 +53,24 @@ Write JSON output to stdout. Implies `--no-input`.
 
 ## Behavior
 
+### The Skmtc root
+
+`init` creates the project in the
+[Skmtc root](../../concepts/projects-and-workspaces.md#the-skmtc-root).
+The root is the nearest folder that has a `.skmtc/`, from the current
+folder up. `init` looks only at folders below your home folder. When no
+folder has a `.skmtc/`, the root is the current folder.
+
+The result names the root. When the root is a folder above, the text
+output has a `Warning:` line. `basePath` is then relative to that root,
+not to the current folder. For a root in the current folder, make
+`.skmtc/` first:
+
+```bash
+mkdir .skmtc
+skmtc init my-api ./src
+```
+
 ### Files created
 
 ```
@@ -104,7 +122,7 @@ works. To rename it, run `skmtc migrate config <project>`.
 Re-running `init` with an existing project name is a no-op:
 
 ```jsonc
-{ "type": "existed", "projectName": "my-api", "nextStep": null }
+{ "type": "existed", "projectName": "my-api", "rootPath": "/home/ana/my-app", "nextStep": null }
 ```
 
 No files are overwritten; the existing config is preserved.
@@ -137,6 +155,10 @@ machines or CI environments.
   "type": "created",
   "projectName": "my-api",
   "basePath": "./src",
+  // The absolute path of the folder that holds `.skmtc/`.
+  "rootPath": "/home/ana/my-app",
+  // "currentFolder", or "ancestor" when the root is a folder above.
+  "rootFrom": "currentFolder",
   // "argument", or "alias" when you gave no basePath.
   "basePathFrom": "argument",
   // Only when a file of the app states the `@/` alias.
@@ -149,12 +171,17 @@ machines or CI environments.
 points to. The text output then has a `Warning:` line with the two
 folders and how to make them one.
 
+With `rootFrom: "ancestor"`, the text output has a `Warning:` line that
+names the root. In JSON, `rootPath` and `rootFrom` carry it. See
+[The Skmtc root](#the-skmtc-root).
+
 ### On existing
 
 ```jsonc
 {
   "type": "existed",
   "projectName": "my-api",
+  "rootPath": "/home/ana/my-app",
   "nextStep": null
 }
 ```
@@ -164,7 +191,7 @@ folders and how to make them one.
 ### Basic interactive
 
 ```bash
-cd ~/projects/my-app/        # the Skmtc root
+cd ~/projects/my-app/        # the Skmtc root, when no folder above has a .skmtc/
 skmtc init my-api ./src      # creates .skmtc/my-api/
 ```
 

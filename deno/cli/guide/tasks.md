@@ -2,7 +2,7 @@
 ## Setting up Skmtc in a project
 
 ```bash
-cd path/to/your-app                           # this becomes the Skmtc root
+cd path/to/your-app                           # rootPath, the Skmtc root: the nearest folder from here up that has a .skmtc/, or this one if none has
 skmtc init my-api ./src --json                # creates .skmtc/my-api/
 skmtc install @skmtc/gen-zod @skmtc/gen-typescript my-api --json
 skmtc generate my-api ./openapi.json --save --json   # the schema: a path or a URL
@@ -11,6 +11,10 @@ skmtc generate my-api ./openapi.json --save --json   # the schema: a path or a U
 The final `--json` run returns `{ files, stats, errors, parseIssues, ... }`.
 Inspect `errors` and `parseIssues` for any non-success outcomes.
 
+- **The Skmtc root** is `rootPath` in the result of `init`. With
+  `rootFrom: "ancestor"`, it is a folder above, and the generated files
+  go below that folder. For a root in the current folder, run
+  `mkdir .skmtc` before `init`.
 - **The folder for `init`** is the one that the app's `@/` import alias
   points to, because generated files import each other through `@/`.
   When a tsconfig or a `deno.json` of the app states the alias, you can

@@ -16,7 +16,8 @@ import {
   toAliasUnusableText,
   toFoundAliasRoot
 } from '@/lib/alias-root.ts'
-import { toAbsoluteRootPath } from '@/lib/to-root-path.ts'
+import { toAbsoluteRootPath, toAncestorRootText } from '@/lib/to-root-path.ts'
+import { join } from '@std/path/join'
 import { renderApp } from '@/commands/render-app.tsx'
 
 type RenderInitArgs = {
@@ -127,7 +128,10 @@ export const renderInit = async ({
   // A named folder that exists, loaded or not, is never created over: the
   // name argument skips the prompt that checks it (#374).
   if (projectName !== undefined && skmtcRoot.toProjectNames().includes(projectName)) {
-    printInitResult({ type: 'existed', projectName }, { format: 'text' })
+    printInitResult(
+      { type: 'existed', projectName, rootPath: toAbsoluteRootPath() },
+      { format: 'text' }
+    )
     Deno.exit(0)
   }
 
@@ -202,21 +206,23 @@ export const printInitResult = (
       return
     }
     case 'text': {
+      const projectPath = join(result.rootPath, '.skmtc', result.projectName)
+
       switch (result.type) {
         case 'created': {
           const aliasLine = toAliasLine(result, options)
+          const ancestorRootText = toAncestorRootText(result)
 
-          console.log(
-            `Initialized project "${result.projectName}" at .skmtc/${result.projectName}/`
-          )
+          console.log(`Initialized project "${result.projectName}" at ${projectPath}`)
           console.log(`  basePath: ${result.basePath}`)
           if (aliasLine !== undefined) console.log(aliasLine)
+          if (ancestorRootText !== undefined) console.log(`  ${ancestorRootText}`)
           console.log(`\nNext: skmtc install <generators...> ${result.projectName}`)
           return
         }
         case 'existed': {
           console.log(
-            `Project "${result.projectName}" already exists at .skmtc/${result.projectName}/ — nothing to do.`
+            `Project "${result.projectName}" already exists at ${projectPath} — nothing to do.`
           )
           return
         }
