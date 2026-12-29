@@ -61,8 +61,8 @@ The root is the nearest folder that has a `.skmtc/`, from the current
 folder up. `init` looks only at folders below your home folder. When no
 folder has a `.skmtc/`, the root is the current folder.
 
-The result names the root. When the root is a folder above, the text
-output has a `Warning:` line. `basePath` is then relative to that root,
+The result names the root. When `init` creates a project and the root is
+a folder above, the text output has a `Warning:` line. `basePath` is then relative to that root,
 not to the current folder. For a root in the current folder, make
 `.skmtc/` first:
 
