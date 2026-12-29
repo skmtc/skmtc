@@ -122,19 +122,22 @@ for (const version of VERSIONS) {
     assertEquals(tagged.map(({ id }) => id).sort(), patterns.map(({ id }) => id).sort())
   })
 
-  Deno.test(`Names ${version}: a model pattern is a component schema, and an operation pattern is an operation`, async () => {
-    const tagged = toTaggedPatterns(await read(`names.${version}.json`))
-    const places = Object.fromEntries(tagged.map(({ id, path }) => [id, path]))
+  Deno.test(
+    `Names ${version}: a model pattern is a component schema, and an operation pattern is an operation`,
+    async () => {
+      const tagged = toTaggedPatterns(await read(`names.${version}.json`))
+      const places = Object.fromEntries(tagged.map(({ id, path }) => [id, path]))
 
-    const expected = Object.fromEntries(
-      patterns.map(pattern => [
-        pattern.id,
-        pattern.kind === 'model'
-          ? ['components', 'schemas', pattern.subject]
-          : ['paths', pattern.path, pattern.method]
-      ])
-    )
+      const expected = Object.fromEntries(
+        patterns.map(pattern => [
+          pattern.id,
+          pattern.kind === 'model'
+            ? ['components', 'schemas', pattern.subject]
+            : ['paths', pattern.path, pattern.method]
+        ])
+      )
 
-    assertEquals(places, expected)
-  })
+      assertEquals(places, expected)
+    }
+  )
 }

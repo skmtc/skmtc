@@ -2459,9 +2459,9 @@ export type PatternNotValid = {
 
 /**
  * The patterns that are not in Names, because a document with one of them is
- * not valid. Names has only valid patterns. The path patterns are from the
- * review of the Blood generators, and the others are from the gathered
- * fixtures. Core reports no issue for the first three and for the path patterns.
+ * not valid. Names has only valid patterns. The last three are from the review
+ * of the Blood generators, and the others are from the gathered fixtures. Core
+ * reports no issue for the first three and the last three.
  */
 export const patternsNotValid: PatternNotValid[] = [
   { id: 'duplicate-enum-value', reason: 'The rule `duplicated-entry-in-enum`.' },
