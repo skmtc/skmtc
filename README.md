@@ -34,8 +34,8 @@ together they write one body of code.
   source, and `skmtc clone` copies it into your project. Change a name or a
   file path there, and each generator that uses that code imports the new
   name.
-- **Many languages.** Released generators write TypeScript, Python, Go, Java
-  and Rust. See [Languages and generators](deno/docs/reference/languages.md).
+- **Many languages.** Released generators write TypeScript, Python, Go, Java,
+  Rust and Blood. See [Languages and generators](deno/docs/reference/languages.md).
 - **Made for coding agents.** The CLI carries its own guide (`skmtc guide`),
   and two agent skills teach an agent to run the CLI and to write generators.
 
@@ -332,6 +332,7 @@ ones whose output you want.
 | Go | [`gen-go-json`](https://jsr.io/@skmtc/gen-go-json), [`gen-go-http`](https://jsr.io/@skmtc/gen-go-http) |
 | Java | [`gen-java-jackson`](https://jsr.io/@skmtc/gen-java-jackson) |
 | Rust | [`gen-rust-serde`](https://jsr.io/@skmtc/gen-rust-serde), [`gen-rust-reqwest`](https://jsr.io/@skmtc/gen-rust-reqwest) |
+| Blood | [`gen-blood-json`](https://jsr.io/@skmtc/gen-blood-json), [`gen-blood-http`](https://jsr.io/@skmtc/gen-blood-http) |
 
 Each name is in the `@skmtc` scope: install `gen-zod` as `@skmtc/gen-zod`.
 [Languages and generators](deno/docs/reference/languages.md) gives the library
