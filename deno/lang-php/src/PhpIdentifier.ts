@@ -50,7 +50,7 @@ class PhpHeadModifiers {
  * `method` (`public`), as the head writes them. No other kind reads it.
  *
  * A `method` is a member of a class: only an Index holds one
- * ({@link import('@/src/toPhpOasOperationIndexBase.ts').toPhpOasOperationIndexBase}).
+ * ({@link import('@/src/toPhpIndexBase.ts').toPhpIndexBase}).
  *
  * PHP has no class that is private to its file, so `exported` renders
  * nothing.

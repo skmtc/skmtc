@@ -64,21 +64,21 @@ const Model = toModelProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: MODELS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/models/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/models/${toName(enrichments)}.ts`)
 })
 
 const Operation = toOasOperationProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: OPERATIONS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/operations/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/operations/${toName(enrichments)}.ts`)
 })
 
 const Webhook = toWebhookProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: WEBHOOKS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/webhooks/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/webhooks/${toName(enrichments)}.ts`)
 })
 
 const modelEntry = toModelEntry({ id: MODELS, toEnrichmentSchema: () => schema, transform: () => {} })

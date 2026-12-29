@@ -1,5 +1,6 @@
 import type { GenerateContextType, Stringable } from '@skmtc/core'
 import { register } from './register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Kotlin's annotation use-site targets — the `field:` in
@@ -45,7 +46,7 @@ export type KtAnnotationArgs = {
    * Always explicit, like every snippet: the parent knows its target
    * file, so every combination of these args is valid.
    */
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import { ImportBase } from '@skmtc/core/ImportBase'
-import { ScalaList } from '@/src/ScalaList.ts'
 
 /** The name that imports every member of a package: `import io.circe.syntax.*`. */
 export const WILDCARD = '*'
@@ -85,10 +85,10 @@ export class ScalaImport extends ImportBase {
 
 /** More than one name of a package, in braces: `{Decoder, Encoder}`. */
 class ScalaSelectors {
-  names: ScalaList
+  names: List
 
   constructor(names: string[]) {
-    this.names = ScalaList.toArguments(names)
+    this.names = new List(names)
   }
 
   toString(): string {

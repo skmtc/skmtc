@@ -15,7 +15,7 @@
  *   {@link PhpPathFormat}, {@link PhpParameter}, {@link PhpEnumValue},
  *   {@link PhpEnumCase}, {@link PhpArray}, {@link PhpArrayEntry},
  *   {@link PhpSpread}, {@link PhpCall}, {@link PhpNamedArgument},
- *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpList},
+ *   {@link PhpBlock}, {@link PhpIndented}, {@link PhpCommaLines},
  *   {@link PhpNullable}, {@link PhpReturn}, {@link PhpVariable},
  *   {@link PhpDocBlock}, {@link PhpDocTag}, {@link PhpDocParam},
  *   {@link PhpDocList} and {@link PhpDocMap}; the calls {@link PhpNew},
@@ -27,9 +27,9 @@
  *   renders them in `toString()`.
  * - Names and literals: {@link PhpName}, {@link PhpClassName},
  *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames},
- *   {@link toGeneratedPath}, {@link toNamespace}.
+ *, {@link toNamespace}.
  *
- * Each module has an export path of its own (`@skmtc/lang-php/PhpList`).
+ * Each module has an export path of its own (`@skmtc/lang-php/PhpCommaLines`).
  * Import a module by that path, and not from this file.
  *
  * Generated code targets PHP 8.2 or later.
@@ -89,10 +89,10 @@ export { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
 export type { PhpModelProjectionInstance, PhpModelProjectionBaseClass } from '@/src/toPhpModelProjectionBase.ts'
 export { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
 export type { PhpOasOperationProjectionInstance, PhpOasOperationProjectionBaseClass } from '@/src/toPhpOasOperationProjectionBase.ts'
-export { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
-export type { PhpOasOperationIndexInstance, PhpOasOperationIndexBaseClass } from '@/src/toPhpOasOperationIndexBase.ts'
+export { toPhpIndexBase } from '@/src/toPhpIndexBase.ts'
+export type { PhpIndexBaseClass, PhpIndexInstance } from '@/src/toPhpIndexBase.ts'
 
-export { PhpList, type PhpListItem, type PhpListOptions } from '@/src/PhpList.ts'
+export { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 export { PhpIndented } from '@/src/PhpIndented.ts'
 export { PhpBlock, type PhpBlockOptions } from '@/src/PhpBlock.ts'
 export {
@@ -166,6 +166,5 @@ export {
 
 export { PhpName } from '@/src/PhpName.ts'
 export { PhpCaseNames, PhpNameScope, PhpVariableNames } from '@/src/PhpNameScope.ts'
-export { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 export { toNamespace } from '@/src/toNamespace.ts'
 export { phpKeywords, phpReservedTypeNames } from '@/src/keywords.ts'

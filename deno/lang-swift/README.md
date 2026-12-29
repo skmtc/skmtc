@@ -14,9 +14,9 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftOasOperationIndexBase` |
+| Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftStringLiteral`, `SwiftComment`, `SwiftAttributes`, `SwiftDeprecated` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftStringLiteral`, `SwiftComment`, `SwiftAttributes`, `SwiftDeprecated` |
 | Type scopes | `SwiftOwnType`, `SwiftNestedTypes`, `SwiftFileTypes` |
 | Names | `SwiftName`, `SwiftNameScope`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 

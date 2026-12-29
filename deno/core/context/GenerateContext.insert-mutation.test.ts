@@ -67,7 +67,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/union-mutation',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/models.txt')
 })
 
 /**
@@ -83,7 +83,7 @@ class UnionAwareModel extends ModelBase {
     super(args)
 
     if (args.ref.refName === 'Parent') {
-      const member = args.context.insertModel(UnionAwareModel, toSchemaComponentRef('Child' as RefName))
+      const member = args.context.insert({ projection: UnionAwareModel, ref: toSchemaComponentRef('Child' as RefName) })
       member.definition.value.supertypes.push('Parent')
     }
   }
@@ -108,7 +108,7 @@ const buildContext = (schemaNames: string[]) => {
     id: '@test/union-mutation',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(UnionAwareModel, ref)
+      context.insert({ projection: UnionAwareModel, ref })
     }
   })
 

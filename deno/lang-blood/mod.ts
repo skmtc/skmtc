@@ -76,10 +76,15 @@ export {
   type BloodOasOperationProjectionInstance
 } from '@/src/toBloodOasOperationProjectionBase.ts'
 export {
-  toBloodOasOperationIndexBase,
-  type BloodOasOperationIndexBaseClass,
-  type BloodOasOperationIndexInstance
-} from '@/src/toBloodOasOperationIndexBase.ts'
+  toBloodIndexBase,
+  type BloodIndexBaseClass,
+  type BloodIndexInstance
+} from '@/src/toBloodIndexBase.ts'
+export {
+  toBloodParamsProjectionBase,
+  type BloodParamsProjectionBaseClass,
+  type BloodParamsProjectionInstance
+} from '@/src/toBloodParamsProjectionBase.ts'
 export {
   BloodAttribute,
   BloodNamedArgument,

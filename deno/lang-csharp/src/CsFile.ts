@@ -1,3 +1,4 @@
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
@@ -6,13 +7,13 @@ import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { CsIdentifier } from '@/src/CsIdentifier.ts'
 import { CsImport } from '@/src/CsImport.ts'
-import { CsList } from '@/src/CsList.ts'
 import { CsUsings } from '@/src/CsUsing.ts'
 import { toNamespaceName } from '@/src/toNamespaceName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link CsFile}: the `Lang.createFile` shape. */
 export type CsFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -123,6 +124,6 @@ class CsDeclarations {
   toString(): string {
     // The list is made here, and not in the constructor: the definitions
     // arrive after the constructor.
-    return `${CsList.toParagraphs(Array.from(this.index.definitions.values()))}`
+    return `${new List(Array.from(this.index.definitions.values()), '\n\n')}`
   }
 }

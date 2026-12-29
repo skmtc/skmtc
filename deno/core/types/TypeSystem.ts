@@ -7,6 +7,7 @@ import type { GenerateContextType } from '../context/generateTypes.ts'
 import type { CustomValue } from '../dsl/CustomValue.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Union type representing all possible type system values in the SKMTC code generation system.
@@ -593,7 +594,7 @@ export type TypeSystemArgs<Schema extends SchemaType> = {
   /** The generation context containing utilities and state */
   context: GenerateContextType
   /** The destination path for the generated artifact */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The schema to transform */
   schema: Schema
   /** Whether the schema field is required */

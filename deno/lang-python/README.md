@@ -15,9 +15,9 @@ Renders: `'.py'`. Generated code targets Python 3.12 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `python`, `PySnippet`, `PyFile`, `PyImport`, `PyIdentifier`, `PyDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toPyModelProjectionBase`, `toPyOasOperationProjectionBase`, `toPyOasOperationIndexBase` |
+| Projection bases | `toPyModelProjectionBase`, `toPyOasOperationProjectionBase`, `toPyIndexBase` |
 | Identifier kinds | `createClass`, `createTypeAlias`, `createVariable`, `createFunction` |
-| Producers | `PyClassValue`, `PyFunctionValue`, `PyParameters`, `PyParameter`, `PyBody`, `PyIndented`, `PyDocstring`, `PyDecorators`, `PyList`, `PyCall`, `PyKeywordArgument`, `PyDict`, `PyDictEntry`, `PySubscript` |
+| Producers | `PyClassValue`, `PyFunctionValue`, `PyParameters`, `PyParameter`, `PyBody`, `PyIndented`, `PyDocstring`, `PyDecorators`, `PyCall`, `PyKeywordArgument`, `PyDict`, `PyDictEntry`, `PySubscript` |
 | Names and literals | `PyNameScope`, `snakeCase`, `sanitizeIdentifier`, `toStringLiteral`, `toModuleName`, `pyKeywords`, `isPyIdentifierName` |
 
 ## What Python changes

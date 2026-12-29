@@ -22,7 +22,7 @@ const ModelBase = toJavaModelProjectionBase<EmptyEnrichments>({
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
   // The path is built from `name`, the name that the run gave the model.
-  toExportPath: ({ name }) => `@/models/${name}.java`
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/models/${name}.java`)
 })
 
 class Model extends ModelBase {
@@ -44,7 +44,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Model],
   transform({ context, ref }) {
-    context.insertModel(Model, ref)
+    context.insert({ projection: Model, ref })
   }
 })
 

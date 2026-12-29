@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 
 /**
  * What a type inherits from, as it follows the name of the type:
@@ -7,13 +8,13 @@ import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
  * and the protocols after it. No type renders nothing.
  */
 export class SwiftInheritance {
-  types: SwiftList
+  types: List
 
-  constructor(types: SwiftListItem<Stringable>[]) {
-    this.types = SwiftList.toArguments(types)
+  constructor(types: (Stringable | Maybe<Stringable>)[]) {
+    this.types = new List(types)
   }
 
   toString(): string {
-    return this.types.values.length === 0 ? '' : `: ${this.types}`
+    return this.types.isNothing() ? '' : `: ${this.types}`
   }
 }

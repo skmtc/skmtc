@@ -1,12 +1,12 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaMembers } from '@/src/ScalaMembers.ts'
-import type { ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaTrait}. */
 export type ScalaTraitArgs = {
   /** The type that a class must have to extend the trait: `Client`. */
   selfType?: string
-  members: ScalaListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

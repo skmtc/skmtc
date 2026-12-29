@@ -1,11 +1,12 @@
 import { FileBase } from '@/dsl/FileBase.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Constructor arguments for {@link JsonFile}.
  */
 type JsonFileArgs = {
   /** The file path for the generated JSON file */
-  path: string
+  path: WorkspacePath
   /** The JSON content to write to the file */
   content: Record<string, unknown>
 }

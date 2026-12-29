@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { IdentifierBase } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core/generate'
@@ -19,7 +20,7 @@ import {
 
 // Construction only stores `context`; `toString()` never reads it (test-only cast).
 const context = {} as unknown as GenerateContextType
-const destinationPath = '@/test/Test.generated.kt'
+const destinationPath = normalizeWorkspacePath('@/test/Test.generated.kt')
 
 Deno.test('data-class renders the User DTO (KtParameterList owns its parens)', () => {
   const definition = new KtDefinition({

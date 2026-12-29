@@ -1,9 +1,10 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
 import { JavaClause } from '@/src/JavaClause.ts'
 import { JavaIndented } from '@/src/JavaIndented.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaRecord}. */
 export type JavaRecordArgs = {
@@ -11,10 +12,10 @@ export type JavaRecordArgs = {
   name: string
   /** The doc comment above the record: a `JavaDoc`. */
   javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
-  components: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
+  components: (Stringable | Maybe<Stringable>)[]
   /** The interfaces that the record implements: the sealed interface of a union. */
-  interfaces?: JavaListItem<Stringable>[]
+  interfaces?: (Stringable | Maybe<Stringable>)[]
   /** What the body of the record declares: a constructor, a type. */
   members?: JavaBlockItem[]
 }
@@ -69,16 +70,16 @@ export class JavaRecord {
  * With no component it renders `()`.
  */
 export class JavaComponents {
-  items: JavaListItem<Stringable>[]
+  items: (Stringable | Maybe<Stringable>)[]
 
-  constructor(items: JavaListItem<Stringable>[]) {
+  constructor(items: (Stringable | Maybe<Stringable>)[]) {
     this.items = items
   }
 
   toString(): string {
-    const items = JavaList.toCommaLines(this.items)
+    const items = new List(this.items, ',\n')
 
-    return items.values.length === 0
+    return items.isNothing()
       ? '()'
       : `(
 ${new JavaIndented(items)}
@@ -91,7 +92,7 @@ export type JavaComponentArgs = {
   /** The Java name: from `JavaName.toMemberName()`, and unique in its record. */
   name: string
   type: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

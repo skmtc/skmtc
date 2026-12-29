@@ -5,6 +5,7 @@ import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /**
  * External constructor signature for a webhook projection class.
@@ -81,6 +82,8 @@ export type ToWebhookIdentifierNameArgs<
 
 export type ToWebhookExportPathArgs<EnrichmentType = undefined, ProjectionOptions = undefined> = {
   webhook: OasWebhook
+  /** Makes the path of the file. Only `toExportPath` gets it. */
+  toWorkspacePath: ToWorkspacePath
   enrichments: EnrichmentType
   /** Webhook variant the export path should disambiguate (see {@link Variant}) */
   variant: string
@@ -92,7 +95,7 @@ export type ToWebhookExportPathArgs<EnrichmentType = undefined, ProjectionOption
  * Captures both the instance side (`new(...) => V`) and the static side
  * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`).
  * Passed as a type parameter to
- * `context.insertWebhook(...)`. `ProjectionOptions` is the caller options
+ * `context.insert(...)`. `ProjectionOptions` is the caller options
  * the class declares; the Drivers infer it from the constructor and statics.
  */
 export type WebhookProjection<
@@ -126,6 +129,6 @@ export type WebhookProjection<
    * ...toIdentifierType(webhook, context) })`.
    */
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdentifierType
-  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   // deno-lint-ignore ban-types
 } & Function

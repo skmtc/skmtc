@@ -88,8 +88,13 @@ import { ${mainModule}Projection } from './${mainModule}Projection.ts'
 export default toModelEntry({
   id: denoJson.name,
   toEnrichmentSchema,
+  // An array or a scalar that the parser made a model, as the root schema of
+  // a body or a response, is written only when another definition refers to it.
+  isSupported({ ref }) {
+    return ref.origin !== 'root'
+  },
   transform({ context, ref }) {
-    context.insertModel(${mainModule}Projection, ref)
+    context.insert({ projection: ${mainModule}Projection, ref })
   }
 })
 `
@@ -125,12 +130,12 @@ export const KtModelBase = toKtModelProjectionBase<EmptyEnrichments>({
   },
 
   // The export path doubles as the package: \`@/models/X.kt\` →
-  // \`package models\`. The engine injects the generated-file suffix
+  // \`package models\`. toWorkspacePath adds the generated-file suffix
   // (skmtc.config.json#settings.generatedSuffix, default '.generated') —
   // keep it: Kotlin resolves by package, not filename, so a suffixed
   // file replaces a hand-written one as-is. Set it to "" only when
   // something outside Kotlin keys on the exact filename.
-  toExportPath: ({ ref }) => \`@/models/\${toModelName(ref)}.kt\`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(\`@/models/\${toModelName(ref)}.kt\`)
 })
 `
   }
@@ -288,7 +293,7 @@ export type KtValueFields = {
   }
 
   toStringValue() {
-    return `import type { GenerateContextType, Maybe, Modifiers, OasString } from '@skmtc/core'
+    return `import type { GenerateContextType, Maybe, Modifiers, OasString, WorkspacePath } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -299,7 +304,7 @@ type StringValueArgs = {
   // file of its own, so the parent passes it down. Carried by the
   // snippets that register (or grow toward registering) imports;
   // thread it into any other snippet the moment you add imports there.
-  destinationPath: string
+  destinationPath: WorkspacePath
   modifiers: Modifiers
 }
 
@@ -443,7 +448,7 @@ export class BooleanValue extends KtSnippet {
   }
 
   toArrayValue() {
-    return `import type { GenerateContextType, Modifiers, OasArray, TypeSystemValue } from '@skmtc/core'
+    return `import type { GenerateContextType, Modifiers, OasArray, TypeSystemValue, WorkspacePath } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 import { toKtValue } from './Kt.ts'
@@ -451,7 +456,7 @@ import { toKtValue } from './Kt.ts'
 type ArrayValueArgs = {
   context: GenerateContextType
   arraySchema: OasArray
-  destinationPath: string
+  destinationPath: WorkspacePath
   modifiers: Modifiers
 }
 
@@ -516,7 +521,7 @@ export class RefValue extends KtSnippet {
     super({ context })
 
     // Declare the dependency and use its name — that is the whole job.
-    // insertModel BUILDS the peer if it does not exist and returns the
+    // insert BUILDS the peer if it does not exist and returns the
     // memoized handle if it does, so there is nothing to check first,
     // no ordering to arrange, and no import to wire by hand: existence,
     // uniqueness, and placement are the engine's guarantees. (This
@@ -527,7 +532,7 @@ export class RefValue extends KtSnippet {
     // imports Kt.ts, which imports this. That cycle is expected and
     // safe for the same reason as ArrayValue's — constructor-body
     // references, never module top level.
-    this.name = context.insertModel(${mainModule}Projection, ref).toName()
+    this.name = context.insert({ projection: ${mainModule}Projection, ref }).toName()
     this.modifiers = modifiers
   }
 
@@ -544,7 +549,8 @@ export class RefValue extends KtSnippet {
   Modifiers,
   OasObject,
   TypeSystemObjectProperties,
-  TypeSystemValue
+  TypeSystemValue,
+  WorkspacePath
 } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtParameterList, KtSnippet, sanitizePropertyName } from '@skmtc/lang-kotlin'
@@ -554,7 +560,7 @@ import type { KtDataClassParameter } from './protocol.ts'
 type DataClassValueArgs = {
   context: GenerateContextType
   objectSchema: OasObject
-  destinationPath: string
+  destinationPath: WorkspacePath
   modifiers: Modifiers
 }
 

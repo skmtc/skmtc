@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaEnum}. */
 export type ScalaEnumArgs = {
   /** The parameters that each case gives a value for: `val value: String`. */
-  parameters: ScalaListItem<Stringable>[]
-  cases: ScalaListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
+  cases: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -19,12 +20,12 @@ export type ScalaEnumArgs = {
  * ```
  */
 export class ScalaEnum {
-  parameters: ScalaList
+  parameters: List
   cases: ScalaIndented
 
   constructor({ parameters, cases }: ScalaEnumArgs) {
-    this.parameters = ScalaList.toArguments(parameters)
-    this.cases = new ScalaIndented(ScalaList.toLines(cases))
+    this.parameters = new List(parameters)
+    this.cases = new ScalaIndented(new List(cases, '\n'))
   }
 
   toString(): string {
@@ -39,19 +40,19 @@ export type ScalaEnumCaseArgs = {
   /** The name of the enum that the case belongs to. */
   parent: string
   /** The value of each parameter of the enum. */
-  arguments: ScalaListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** One case of a {@link ScalaEnum}: `case Sold extends PetStatus("sold")`. */
 export class ScalaEnumCase {
   name: string
   parent: string
-  arguments: ScalaList
+  arguments: List
 
   constructor({ name, parent, arguments: values }: ScalaEnumCaseArgs) {
     this.name = name
     this.parent = parent
-    this.arguments = ScalaList.toArguments(values)
+    this.arguments = new List(values)
   }
 
   toString(): string {

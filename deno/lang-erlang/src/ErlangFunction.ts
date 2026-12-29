@@ -1,9 +1,10 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { createFunction } from '@/src/createIdentifier.ts'
 import { ErlangDoc } from '@/src/ErlangDoc.ts'
 import type { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
 
 /** One parameter of an {@link ErlangFunction}. */
 export type ErlangParameterArgs = {
@@ -34,12 +35,12 @@ export type ErlangFunctionArgs = {
   name: string
   /** The documentation of the function: text, or a producer of it. */
   description?: Stringable
-  /** The parameters, in order: one or more. An absent one (`undefined`, `null`) is left out. */
-  parameters: ErlangListItem<ErlangParameter>[]
+  /** The parameters, in order: one or more. */
+  parameters: ErlangParameter[]
   /** The type that the function gives, as the spec writes it. */
   result: Stringable
   /** The expressions of the body, in order. The last one is the value of the function. */
-  expressions: ErlangListItem<Stringable>[]
+  expressions: (Stringable | Maybe<Stringable>)[]
   /** Whether the module exports the function. Defaults to `true`. */
   exported?: boolean
 }
@@ -71,7 +72,7 @@ export class ErlangFunction {
   identifier: ErlangIdentifier
   doc: ErlangDoc
   name: string
-  variables: ErlangList
+  variables: List
   result: ErlangIndented
   types: ErlangIndented
   body: ErlangIndented
@@ -84,15 +85,14 @@ export class ErlangFunction {
     expressions,
     exported,
   }: ErlangFunctionArgs) {
-    const types = ErlangList.toSequence(parameters)
-
-    this.identifier = createFunction(name, { arity: types.values.length, exported })
+    const types = new List(parameters, ',\n')
+    this.identifier = createFunction(name, { arity: parameters.length, exported })
     this.doc = new ErlangDoc({ text: description })
     this.name = name
-    this.variables = ErlangList.toArguments(types.values.map((parameter) => parameter.name))
+    this.variables = new List(parameters.map((parameter) => parameter.name))
     this.result = new ErlangIndented(result)
     this.types = new ErlangIndented(types)
-    this.body = new ErlangIndented(ErlangList.toSequence(expressions))
+    this.body = new ErlangIndented(new List(expressions, ',\n'))
   }
 
   toString(): string {

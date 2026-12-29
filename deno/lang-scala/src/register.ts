@@ -8,6 +8,7 @@ import { ScalaFile } from '@/src/ScalaFile.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
 import { ScalaDefinition } from '@/src/ScalaDefinition.ts'
 import type { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Scala generator can register in a file.
@@ -42,12 +43,12 @@ export type ScalaRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: ScalaRegisterArgs & { destinationPath: string },
+  args: ScalaRegisterArgs & { destinationPath: WorkspacePath },
 ): void => {
   const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new ScalaFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings,
       }),
     )
@@ -76,7 +77,7 @@ export const register = (
 export type ScalaDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: ScalaIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

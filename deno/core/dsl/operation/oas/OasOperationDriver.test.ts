@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
 import { createVariable, typescript } from '@skmtc/lang-typescript'
@@ -64,7 +65,7 @@ const createMockContext = (options?: {
     getFile: spy(() => undefined),
     // Every file the Driver asks for by its normalized path exists, so
     // findDefinition is asked: what it answers is the test's.
-    getFileByWorkspacePath: spy((path: string) => new MockFile({ path })),
+    getFileByWorkspacePath: spy((path: WorkspacePath) => new MockFile({ path })),
     addFile: spy(<File>(file: File) => file),
     // The Driver builds the projection inside it.
     whileBuilding: <Result>(_settings: unknown, construct: () => Result) => construct(),
@@ -195,12 +196,12 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './custom/path.ts',
+        destinationPath: normalizeWorkspacePath('./custom/path.ts'),
         noExport: true,
         variant: 'main'
       })
 
-      assertEquals(driver.destinationPath, './custom/path.ts')
+      assertEquals(driver.destinationPath, '@/custom/path.ts')
       assertEquals(driver.noExport, true)
     })
 
@@ -335,7 +336,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/users.ts',
+        destinationPath: normalizeWorkspacePath('./api/users.ts'),
         variant: 'main'
       })
 
@@ -364,7 +365,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './operations/getUsers.ts',
+        destinationPath: normalizeWorkspacePath('./operations/getUsers.ts'),
         variant: 'main'
       })
 
@@ -392,25 +393,6 @@ Deno.test('OasOperationDriver', async t => {
       assertEquals(registerSpy.calls[0].args[0].imports, undefined)
     })
 
-    await t.step('should normalize paths before comparison', () => {
-      const { context, registerSpy } = createMockContext()
-      const projection = createMockProjection({ exportPath: './operations//getUsers.ts' })
-      const operation = createMockOperation()
-
-      new OasOperationDriver({
-        context,
-        entry: mockEntry,
-        projection,
-        operation,
-        destinationPath: './operations/getUsers.ts',
-        variant: 'main'
-      })
-
-      // Paths are the same after normalization, so no import
-      assertSpyCalls(registerSpy, 1)
-      assertEquals(registerSpy.calls[0].args[0].imports, undefined)
-    })
-
     await t.step('rejects a Windows drive export path', () => {
       const { context } = createMockContext()
       const projection = createMockProjection({ exportPath: 'C:\\absolute\\operation.ts' })
@@ -423,7 +405,7 @@ Deno.test('OasOperationDriver', async t => {
             entry: mockEntry,
             projection,
             operation,
-            destinationPath: './relative/path/file.ts',
+            destinationPath: normalizeWorkspacePath('./relative/path/file.ts'),
             variant: 'main'
           }),
         Error,
@@ -441,7 +423,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/handlers.ts',
+        destinationPath: normalizeWorkspacePath('./api/handlers.ts'),
         variant: 'main'
       })
 
@@ -459,25 +441,6 @@ Deno.test('OasOperationDriver', async t => {
       assertEquals(importCall.args[0].destinationPath, '@/api/handlers.ts')
     })
 
-    await t.step('should normalize paths with redundant separators', () => {
-      const { context, registerSpy } = createMockContext()
-      const projection = createMockProjection({ exportPath: './operations/getUsers.ts' })
-      const operation = createMockOperation()
-
-      new OasOperationDriver({
-        context,
-        entry: mockEntry,
-        projection,
-        operation,
-        destinationPath: './operations//getUsers.ts', // Double slash, should normalize to single
-        variant: 'main'
-      })
-
-      // After normalization, should be same path (no import registration)
-      assertSpyCalls(registerSpy, 1)
-      assertEquals(registerSpy.calls[0].args[0].imports, undefined)
-    })
-
     await t.step('should register multiple imports correctly', () => {
       const { context, registerSpy } = createMockContext()
       const projection1 = createMockProjection({ exportPath: './ops/op1.ts' })
@@ -490,7 +453,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection: projection1,
         operation: operation1,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -499,7 +462,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection: projection2,
         operation: operation2,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -526,7 +489,8 @@ Deno.test('OasOperationDriver', async t => {
       assertSpyCall(findDefinitionSpy, 0, {
         args: [
           {
-            name: 'testOp',
+            // The declaration key: TypeScript puts the kind before the name.
+            key: 'const testOp',
             exportPath: '@/ops/test.ts'
           }
         ]
@@ -1290,7 +1254,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -1315,7 +1279,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './operations/users.ts',
+        destinationPath: normalizeWorkspacePath('./operations/users.ts'),
         variant: 'main'
       })
 
@@ -1423,7 +1387,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './index.ts',
+        destinationPath: normalizeWorkspacePath('./index.ts'),
         variant: 'main'
       })
 
@@ -1686,11 +1650,11 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './consumer/file.ts',
+        destinationPath: normalizeWorkspacePath('./consumer/file.ts'),
         variant: 'customer'
       })
 
-      assertEquals(driver.destinationPath, './consumer/file.ts')
+      assertEquals(driver.destinationPath, '@/consumer/file.ts')
       assertEquals(driver.variant, 'customer')
 
       // Driver registered an import into destinationPath because the

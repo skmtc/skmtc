@@ -1,5 +1,5 @@
 import type { Stringable } from '@skmtc/core'
-import { List, type ListParams } from '@/src/List.ts'
+import { List } from '@skmtc/core/List'
 
 /** Constructor arguments for {@link TsMethodValue}. */
 export type TsMethodValueArgs = {
@@ -15,12 +15,12 @@ export type TsMethodValueArgs = {
  * identifier's ({@link import('./createIdentifier.ts').createMethod}).
  */
 export class TsMethodValue {
-  parameters: ListParams<Stringable>
+  parameters: List
   returnType: Stringable | undefined
   body: Stringable | undefined
 
   constructor({ parameters = [], returnType, body }: TsMethodValueArgs) {
-    this.parameters = List.toParams(parameters)
+    this.parameters = new List(parameters)
     this.returnType = returnType
     this.body = body
   }
@@ -28,6 +28,6 @@ export class TsMethodValue {
   toString(): string {
     const returns = this.returnType === undefined ? '' : `: ${this.returnType}`
 
-    return `${this.parameters}${returns} {${this.body ?? ''}}`
+    return `(${this.parameters})${returns} {${this.body ?? ''}}`
   }
 }

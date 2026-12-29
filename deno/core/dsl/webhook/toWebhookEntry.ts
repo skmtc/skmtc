@@ -5,7 +5,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   IsSupportedWebhookArgs,
   ToWebhookPreviewModuleArgs,
-  ToWebhookMappingArgs,
   ToWebhookEnrichmentsArgs,
   TransformWebhookArgs
 } from '@/dsl/webhook/types.ts'
@@ -100,7 +99,7 @@ export type WebhookEntry<EnrichmentType = undefined> = {
  * const webhookEntry = toWebhookEntry({
  *   id: 'webhook-handlers',
  *   transform: ({ context, webhook }) => {
- *     context.insertWebhook({ projection: MyHandler, webhook });
+ *     context.insert({ projection: MyHandler, webhook });
  *   }
  * });
  * ```

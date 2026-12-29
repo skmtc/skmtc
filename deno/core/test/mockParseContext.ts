@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import type { ParseContextType, LogSkippedValuesArgs } from '../context/parseTypes.ts'
 import type { SkmtcParsedDocument } from '../types/SkmtcDocument.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -65,6 +66,12 @@ export const mockParseContext = {
   },
 
   extractSchema: leaveAtPosition,
+
+  // A mock context has no components. The schema of a media type gets a ref
+  // into a document of its own, which has only that schema.
+  extractMediaTypeSchema({ value }: { value: OasSchema | OasRef<'schema'> }): OasRef<'schema'> {
+    return value.isRef() ? value : toSchemaRef(value)
+  },
 
   logIssueNoKey(): void {
     //do nothing

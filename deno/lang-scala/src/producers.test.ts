@@ -1,9 +1,9 @@
+import { type Nothing, nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
 import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList } from '@/src/ScalaList.ts'
 import { ScalaObject } from '@/src/ScalaObject.ts'
 import { ScalaOption } from '@/src/ScalaOption.ts'
 import { ScalaGeneric } from '@/src/ScalaGeneric.ts'
@@ -16,13 +16,6 @@ import { ScalaQualified } from '@/src/ScalaQualified.ts'
 import { ScalaTrait } from '@/src/ScalaTrait.ts'
 import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 import { createClass, createDef, createTrait } from '@/src/createIdentifier.ts'
-
-Deno.test('ScalaList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${ScalaList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${ScalaList.toParameters(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${ScalaList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${ScalaList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
 
 Deno.test('ScalaIndented puts two spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new ScalaIndented('a\n\nb')}`, '  a\n\n  b')
@@ -93,7 +86,7 @@ Deno.test('ScalaOption wraps a type whose value can be absent', () => {
 Deno.test('ScalaGeneric renders a type with its type arguments', () => {
   assertEquals(`${new ScalaGeneric({ name: 'List', arguments: ['Pet'] })}`, 'List[Pet]')
   assertEquals(
-    `${new ScalaGeneric({ name: 'Map', arguments: ['String', undefined, 'Json'] })}`,
+    `${new ScalaGeneric({ name: 'Map', arguments: ['String', nothing, 'Json'] })}`,
     'Map[String, Json]',
   )
 })
@@ -101,7 +94,7 @@ Deno.test('ScalaGeneric renders a type with its type arguments', () => {
 Deno.test('ScalaCaseClass renders a field on each line, and None for one that can be absent', () => {
   const fields = new ScalaCaseClass([
     new ScalaParameter({ name: 'id', type: 'Long' }),
-    undefined,
+    nothing,
     new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false }),
   ])
 
@@ -167,7 +160,7 @@ Deno.test('ScalaEnum renders its parameters and a case on each line', () => {
 Deno.test('ScalaObject renders its members one level deeper, with a blank line between', () => {
   const companion = new ScalaObject({
     name: 'Pet',
-    members: ['given Encoder[Pet] = ???', undefined, 'given Decoder[Pet] =\n  ???'],
+    members: ['given Encoder[Pet] = ???', nothing, 'given Decoder[Pet] =\n  ???'],
   })
 
   assertEquals(
@@ -181,17 +174,17 @@ Deno.test('ScalaObject renders its members one level deeper, with a blank line b
 })
 
 Deno.test('ScalaMembers reads a list that grew after its constructor', () => {
-  const list: (string | undefined)[] = ['def a = 1']
+  const list: (string | Nothing)[] = ['def a = 1']
   const members = new ScalaMembers(list)
 
-  list.push(undefined, 'def b =\n  2')
+  list.push(nothing, 'def b =\n  2')
 
   assertEquals(`${members}`, '  def a = 1\n\n  def b =\n    2')
 })
 
 Deno.test('ScalaClass renders its parameters, and then each member one level deeper', () => {
   const members = ['def a = 1']
-  const value = new ScalaClass({ parameters: ['client: Client', undefined], members })
+  const value = new ScalaClass({ parameters: ['client: Client', nothing], members })
 
   members.push('def b = 2')
 
@@ -243,7 +236,7 @@ Deno.test('ScalaMethod renders a parameter on each line, the result and the body
   const value = new ScalaMethod({
     parameters: [
       new ScalaParameter({ name: 'petId', type: 'Long' }),
-      undefined,
+      nothing,
       new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false }),
     ],
     result: 'Pet',
@@ -271,7 +264,7 @@ Deno.test('ScalaMethod renders empty parentheses for no parameters', () => {
 Deno.test('ScalaChain renders each call on a line of its own, one level deeper', () => {
   const chain = new ScalaChain({
     receiver: 'client',
-    calls: ['.get("/pets")', undefined, '.as[Pet]'],
+    calls: ['.get("/pets")', nothing, '.as[Pet]'],
   })
 
   assertEquals(`${chain}`, 'client\n  .get("/pets")\n  .as[Pet]')

@@ -13,6 +13,12 @@ import { fillers } from '@/testing/mod.ts'
 
 const object = (properties: Record<string, unknown>) => ({ type: 'object', properties })
 
+/** A schema as the step writes it into the components: with the marker, which has the origin of the schema. */
+const moved = (schema: Record<string, unknown>, origin: 'structure' | 'root' = 'structure') => ({
+  ...schema,
+  'x-skmtc-extracted': origin
+})
+
 const json = (schema: unknown) => ({ content: { 'application/json': { schema } } })
 
 type Operations = Record<string, Record<string, unknown>>
@@ -50,8 +56,8 @@ Deno.test('the body and the response of an operation become components named aft
   ])
   assertEquals<unknown>(result.document.components, {
     schemas: {
-      UpdateApiUsersIdBody: object({ name: { type: 'string' } }),
-      UpdateApiUsersIdResponse: object({ id: { type: 'string' } })
+      UpdateApiUsersIdBody: moved(object({ name: { type: 'string' } })),
+      UpdateApiUsersIdResponse: moved(object({ id: { type: 'string' } }))
     }
   })
   assertEquals<unknown>(result.document.paths, {
@@ -155,16 +161,17 @@ Deno.test('a schema below another has the key of that one and its steps, and mov
     [
       'GetApiUsersResponse_items_properties_address',
       'GetApiUsersResponse_items',
+      'GetApiUsersResponse',
       'User_properties_pet_oneOf_0',
       'User_properties_pet'
     ]
   )
-  // The array stays in the response. Its items are the component.
+  // The array of the response is a component, and so are its items.
   assertEquals<unknown>(result.document.paths, {
     '/users': {
       get: {
         responses: {
-          '200': json({ type: 'array', items: { $ref: '#/components/schemas/GetApiUsersResponse_items' } })
+          '200': json({ $ref: '#/components/schemas/GetApiUsersResponse' })
         }
       }
     }
@@ -173,14 +180,19 @@ Deno.test('a schema below another has the key of that one and its steps, and mov
     schemas: {
       User: object({ pet: { $ref: '#/components/schemas/User_properties_pet' } }),
       Cat: { type: 'string' },
-      GetApiUsersResponse_items_properties_address: object({ city: { type: 'string' } }),
-      GetApiUsersResponse_items: object({
-        address: { $ref: '#/components/schemas/GetApiUsersResponse_items_properties_address' }
-      }),
-      User_properties_pet_oneOf_0: object({ bark: { type: 'boolean' } }),
-      User_properties_pet: {
+      GetApiUsersResponse_items_properties_address: moved(object({ city: { type: 'string' } })),
+      GetApiUsersResponse_items: moved(
+        object({ address: { $ref: '#/components/schemas/GetApiUsersResponse_items_properties_address' } })
+      ),
+      // An array is a component only as the root schema of the response.
+      GetApiUsersResponse: moved(
+        { type: 'array', items: { $ref: '#/components/schemas/GetApiUsersResponse_items' } },
+        'root'
+      ),
+      User_properties_pet_oneOf_0: moved(object({ bark: { type: 'boolean' } })),
+      User_properties_pet: moved({
         oneOf: [{ $ref: '#/components/schemas/User_properties_pet_oneOf_0' }, { $ref: '#/components/schemas/Cat' }]
-      }
+      })
     }
   })
 })
@@ -323,7 +335,7 @@ Deno.test('a key that a component has gets a counter, and the component stays as
     schemas: {
       CreateApiUsersBody: taken,
       CreateApiUsersBody2: taken,
-      CreateApiUsersBody3: object({ name: { type: 'string' } })
+      CreateApiUsersBody3: moved(object({ name: { type: 'string' } }))
     }
   })
 })
@@ -345,7 +357,8 @@ Deno.test('a body or a response that is a $ref stays, and the document given doe
   )
   const before = structuredClone(document)
 
-  assertEquals(toKeys(document), ['CreateApiUsers404Response'])
+  // The body and the response of `components` are schemas of a body and of a response too.
+  assertEquals(toKeys(document), ['CreateApiUsers404Response', 'UserResponse', 'UserBody'])
   assertEquals(document, before)
 })
 
@@ -358,12 +371,12 @@ Deno.test('a document that the step has read gives itself back', () => {
   const once = extractInlineSchemas({ document })
   const twice = extractInlineSchemas({ document: once.document })
 
-  assertEquals(once.extracted.length, 2)
+  assertEquals(once.extracted.length, 3)
   assertEquals(twice.extracted, [])
   assertEquals(twice.document, once.document)
 })
 
-Deno.test('the Overlay has four actions for each schema: a place, a copy, a removal and the $ref', () => {
+Deno.test('the Overlay has five actions for each schema: a place, a copy, the marker, a removal and the $ref', () => {
   const document = toDocument({}, { Thing: object({ "owner's": object({ name: { type: 'string' } }) }) })
 
   const { overlay, extracted } = extractInlineSchemas({ document })
@@ -376,6 +389,7 @@ Deno.test('the Overlay has four actions for each schema: a place, a copy, a remo
     actions: [
       { target: '$', update: { components: { schemas: { [key]: {} } } } },
       { target: `$['components']['schemas']['${key}']`, copy: source },
+      { target: `$['components']['schemas']['${key}']`, update: { 'x-skmtc-extracted': 'structure' } },
       { target: `${source}.*`, remove: true },
       { target: source, update: { $ref: `#/components/schemas/${key}` } }
     ]
@@ -396,12 +410,15 @@ Deno.test('a $ref into a moved schema gets the place that its target moves to, a
 
   // `addr` is the target of a `$ref`, so it is no component of its own: it moves with the response.
   assertEquals<unknown>(toSchema('/addr'), json({ $ref: '#/components/schemas/GetApiUsersResponse/properties/addr' }))
-  assertEquals<unknown>(result.components?.schemas?.GetApiUsersResponse, {
-    type: 'object',
-    properties: {
-      addr: object({ city: { $ref: '#/components/schemas/GetApiUsersResponse_properties_addr_properties_city' } })
-    }
-  })
+  assertEquals<unknown>(
+    result.components?.schemas?.GetApiUsersResponse,
+    moved({
+      type: 'object',
+      properties: {
+        addr: object({ city: { $ref: '#/components/schemas/GetApiUsersResponse_properties_addr_properties_city' } })
+      }
+    })
+  )
   assertEquals<unknown>(
     toSchema('/name'),
     json({ $ref: '#/components/schemas/GetApiUsersResponse_properties_addr_properties_city/properties/name' })
@@ -434,7 +451,7 @@ Deno.test('one object at two places moves from each place, as it does in a file'
   )
   assertEquals<unknown>(
     result.document.components?.schemas?.GetApiBResponse,
-    object({ addr: { $ref: '#/components/schemas/GetApiBResponse_properties_addr' } })
+    moved(object({ addr: { $ref: '#/components/schemas/GetApiBResponse_properties_addr' } }))
   )
 })
 
@@ -472,7 +489,7 @@ Deno.test('a schema below a body has the key that the body gets, when a componen
 })
 
 Deno.test('a schema below a response has the key that the response gets, when another response has the key first', () => {
-  // Both responses want `GetApiUsersIdResponse`. The array of the first stays in place, and its items have the key.
+  // Both responses want `GetApiUsersIdResponse`. The array of the first has it, and its items have it too.
   const document = toDocument({
     '/users/{id}': { get: { responses: { '200': json({ type: 'array', items: object({ a: { type: 'string' } }) }) } } },
     '/users/id': { get: { responses: { '200': json(object({ b: object({ c: { type: 'string' } }) })) } } }
@@ -480,6 +497,7 @@ Deno.test('a schema below a response has the key that the response gets, when an
 
   assertEquals(toKeys(document), [
     'GetApiUsersIdResponse_items',
+    'GetApiUsersIdResponse',
     'GetApiUsersIdResponse2_properties_b',
     'GetApiUsersIdResponse2'
   ])

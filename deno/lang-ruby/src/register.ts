@@ -8,6 +8,7 @@ import { RubyFile } from '@/src/RubyFile.ts'
 import { RubyImport, type RubyImportArg } from '@/src/RubyImport.ts'
 import { RubyDefinition } from '@/src/RubyDefinition.ts'
 import type { RubyIdentifier } from '@/src/RubyIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Ruby generator can register in a file.
@@ -42,13 +43,13 @@ export type RubyRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: RubyRegisterArgs & { destinationPath: string }
+  args: RubyRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
       new RubyFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -78,7 +79,7 @@ export const register = (
 export type RubyDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: RubyIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

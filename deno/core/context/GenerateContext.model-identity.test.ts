@@ -51,8 +51,8 @@ const toProjection = (prefix: string) =>
     toIdentifierName: ({ ref, variant, options }) =>
       `${prefix}:${ref.refPath}:${ref.refName}:${variant}:${options?.suffix ?? ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref, variant, options }) =>
-      `@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`
+    toExportPath: ({ ref, variant, options, toWorkspacePath }) =>
+      toWorkspacePath(`@/${prefix}/${encodeURIComponent(ref.refPath)}/${ref.refName}-${variant}${options?.suffix ?? ''}.ts`)
   })
 
 const toContext = (settings?: ClientSettings) =>

@@ -15,6 +15,8 @@
  * 3. A snippet with NO `generatorKey` can register — the F7 bug does not
  *    exist in this model.
  */
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import {
   TsFile,
   TsSnippet,
@@ -36,7 +38,7 @@ import { assertInstanceOf } from '@std/assert/instance-of'
 type SpikeFieldArgs = {
   context: GenerateContextType
   name: string
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
@@ -67,7 +69,7 @@ const SpikeModelBase = toTsModelProjectionBase<Enrichments>({
   id: '@spike/gen-option2',
   toIdentifierName: ({ ref }) => `${ref.refName}Spike`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/spike/models.generated.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/spike/models.generated.ts')
 })
 
 class SpikeModel extends SpikeModelBase {
@@ -99,10 +101,10 @@ Deno.test('option2 spike - static lang is inherited through the factory chain', 
   assertEquals(SpikeModel.lang, typescript)
 })
 
-Deno.test('option2 spike - insertModel end-to-end with an entry that states no language; keyless snippet registers', () => {
+Deno.test('option2 spike - insert end-to-end with an entry that states no language; keyless snippet registers', () => {
   const context = toGenerateContext(['@spike/gen-option2'])
 
-  const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('User' as RefName))
+  const inserted = context.insert({ projection: SpikeModel, ref: toSchemaComponentRef('User' as RefName) })
 
   assertEquals(inserted.toName(), 'UserSpike')
 
@@ -113,7 +115,7 @@ Deno.test('option2 spike - insertModel end-to-end with an entry that states no l
 
   // The destination file was created caller-side through the language —
   // it is the language's own File class, not a core fallback.
-  const file = context.getFile('@/spike/models.generated.ts')
+  const file = context.getFile(normalizeWorkspacePath('@/spike/models.generated.ts'))
   assertInstanceOf(file, TsFile)
 
   // Both registrations landed: the KEYLESS snippet's import and the
@@ -131,13 +133,11 @@ Deno.test('option2 spike - cross-file insertion registers the peer import via th
   // Insert the same model from a DIFFERENT destination file: the Driver
   // must build the cross-file import through projection.lang (static) and
   // create the destination file caller-side — all with an empty config map.
-  const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('Order' as RefName), {
-    destinationPath: '@/consumers/page.generated.ts'
-  })
+  const inserted = context.insert({ projection: SpikeModel, ref: toSchemaComponentRef('Order' as RefName), destinationPath: normalizeWorkspacePath('@/consumers/page.generated.ts') })
 
   assertEquals(inserted.toName(), 'OrderSpike')
 
-  const consumerFile = context.getFile('@/consumers/page.generated.ts')
+  const consumerFile = context.getFile(normalizeWorkspacePath('@/consumers/page.generated.ts'))
   assertInstanceOf(consumerFile, TsFile)
 
   assertStringIncludes(

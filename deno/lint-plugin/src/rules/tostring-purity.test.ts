@@ -33,14 +33,24 @@ Deno.test('tostring-purity: flags every register-family call inside toString', (
       override toString(): string {
         this.register({ imports: {} })
         this.registerInto('a.ts', { imports: {} })
-        this.context.insertModel(Peer, 'Thing')
-        this.context.insertOperation(Peer, op)
-        this.context.insertNormalizedModel(Peer, 'Thing')
+        this.insert({ projection: Peer, ref })
+        this.context.insert({ projection: Peer, operation })
+        this.context.insert({ projection: PeerIndex })
         defineAndRegister({ context: this.context })
         return ''
       }
     }`
   assertEquals(lint(RULE, source).length, 6)
+})
+
+Deno.test('tostring-purity: flags both inserts of an Index and of a member into it', () => {
+  const source = `class Value extends TsSnippet {
+      override toString(): string {
+        this.insert({ projection: PeerIndex }).toValue().insert({ projection: Peer, operation })
+        return ''
+      }
+    }`
+  assertEquals(lint(RULE, source).length, 2)
 })
 
 Deno.test('tostring-purity: flags this-rooted mutation and assignment inside toString', () => {
@@ -82,7 +92,7 @@ Deno.test('tostring-purity: flags a register reached through a module-level help
   const messages = messagesFrom(
     RULE,
     `const wire = (context: GenerateContextType) => {
-       context.insertModel(Peer, 'Thing')
+       context.insert({ projection: Peer, ref })
      }
      class Value extends TsSnippet {
        override toString(): string {
@@ -122,7 +132,7 @@ Deno.test('tostring-purity: silent on a pure toString reading settled state', ()
           type: toKtValue({ context, schema: property, destinationPath, required: true })
         }))
         this.parameterList = new KtParameterList(this.parameters)
-        this.context.insertModel(Peer, 'Thing')
+        this.context.insert({ projection: Peer, ref })
         if (objectSchema.additionalProperties) {
           throw new Error('DataClassValue: additionalProperties is not mapped yet')
         }

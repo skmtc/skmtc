@@ -59,7 +59,7 @@ const ParametersBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet,
   id: 'parameters',
   toIdentifierName: () => 'firms',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/firms.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/firms.txt')
 })
 
 /** Lists each parameter with the type of the schema `toSchema()` returns. */
@@ -80,7 +80,7 @@ const generators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     id: 'parameters',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, operation }) => {
-      context.insertOperation({ projection: ParametersProjection, operation })
+      context.insert({ projection: ParametersProjection, operation })
     }
   })
 })

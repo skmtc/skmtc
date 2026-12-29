@@ -8,6 +8,7 @@ import { JavaFile } from '@/src/JavaFile.ts'
 import { JavaImport, type JavaImportArg } from '@/src/JavaImport.ts'
 import { JavaDefinition } from '@/src/JavaDefinition.ts'
 import type { JavaIdentifier } from '@/src/JavaIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Java generator can register in a file.
@@ -35,12 +36,12 @@ export type JavaRegisterArgs = {
  * The {@link JavaFile} at `destinationPath`: found, or made on the first
  * call. It throws when the file exists and another language made it.
  */
-const toJavaFile = (context: GenerateContextType, destinationPath: string): JavaFile => {
+const toJavaFile = (context: GenerateContextType, destinationPath: WorkspacePath): JavaFile => {
   const file =
     context.getFile(destinationPath) ??
     context.addFile(
       new JavaFile({
-        path: normalizeWorkspacePath(destinationPath),
+        path: destinationPath,
         settings: context.settings
       })
     )
@@ -63,7 +64,7 @@ const toJavaFile = (context: GenerateContextType, destinationPath: string): Java
  */
 export const register = (
   context: GenerateContextType,
-  args: JavaRegisterArgs & { destinationPath: string }
+  args: JavaRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   context.register({
     imports: (args.imports ?? []).map(name => new JavaImport({ name })),
@@ -77,7 +78,7 @@ export const register = (
 export type JavaDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: JavaIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

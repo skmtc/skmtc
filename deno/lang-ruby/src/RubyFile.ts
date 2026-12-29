@@ -1,3 +1,5 @@
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -11,12 +13,12 @@ import { relative } from '@std/path/posix/relative'
 import { RubyBody } from '@/src/RubyBody.ts'
 import { RubyIdentifier } from '@/src/RubyIdentifier.ts'
 import { RubyAutoload, RubyImport, RubyRequire } from '@/src/RubyImport.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { RubyNamespace, RubyRootNamespace } from '@/src/RubyNamespace.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link RubyFile}: the `Lang.createFile` shape. */
 export type RubyFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -164,7 +166,7 @@ type RubyFolderStatementsArgs = {
  * in the root module.
  */
 class RubyFolderStatements {
-  statements: RubyListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 
   constructor({ namespace, imports, definitions, path }: RubyFolderStatementsArgs) {
     const folder = dirname(toWorkspacePath(path))
@@ -176,8 +178,8 @@ class RubyFolderStatements {
           new RubyAutoload({ name, path: relative(folder, toWorkspacePath(importPath)) })
       )
 
-    const statements = [
-      autoloads.length === 0 ? undefined : RubyList.toLines(autoloads),
+    const statements: (Stringable | Maybe<Stringable>)[] = [
+      autoloads.length === 0 ? nothing : new List(autoloads, '\n'),
       ...definitions
     ]
 
@@ -202,12 +204,12 @@ class RubyFileHeader {
   /** The leading content of the file, or the line that says the file is generated. */
   notice: Stringable
   /** `undefined` for a file that loads no library. */
-  requires: RubyList<RubyRequire> | undefined
+  requires: List<RubyRequire> | undefined
 
   constructor({ custom, requires }: RubyFileHeaderArgs) {
     this.frozen = new RubyFrozenStringLiteral()
     this.notice = custom ?? new RubyGeneratedNotice()
-    this.requires = requires.length === 0 ? undefined : RubyList.toLines(requires)
+    this.requires = requires.length === 0 ? undefined : new List(requires, '\n')
   }
 
   toString(): string {
@@ -245,7 +247,7 @@ type RubyModulesArgs = {
   name: string
   /** The modules inside it, from the outside in. */
   rest: string[]
-  statements: RubyListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

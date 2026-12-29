@@ -2,6 +2,7 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { setOwn } from '@/helpers/ownKeys.ts'
+import { EXTRACTED_MARKER } from '@/extract/extractedMarker.ts'
 
 export type ToSpecificationExtensionsV3Args = {
   skipped: Record<string, unknown>
@@ -34,6 +35,11 @@ export const extractExtensions = (item: Record<string, unknown>) => {
   const extensionFields: Record<string, unknown> = {}
 
   for (const [key, value] of entries) {
+    // The parser reads this one itself: it is not an extension of the document's author.
+    if (key === EXTRACTED_MARKER) {
+      continue
+    }
+
     if (!key.startsWith('x-')) {
       setOwn(skipped, key, value)
     } else {

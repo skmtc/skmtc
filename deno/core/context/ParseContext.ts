@@ -8,6 +8,9 @@
  * `location` string. All of them funnel into {@link ParseContext.logIssueAt}.
  */
 
+import { toMarkedSchemaOrigins } from '@/extract/extractedMarker.ts'
+import type { ExtractedOrigin } from '@/helpers/refFns.ts'
+import { recordExtractedSchemas } from '@/oas/document/extractedSchemas.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDocumentFieldsV3 } from '@/parse/v3-0/document/toDocumentFieldsV3.ts'
 import { toDocumentFieldsV3 as toDocumentFieldsV31 } from '@/parse/v3-1/document/toDocumentFieldsV3.ts'
@@ -175,9 +178,9 @@ type ExtractSchemaArgs = {
   stackTrail: StackTrail
 }
 
-type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema }
+type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema; origin: ExtractedOrigin }
 
-type ToExtractedKeyAtArgs = Pick<Extracted, 'value' | 'schema' | 'pointer'> & {
+type ToExtractedKeyAtArgs = Pick<Extracted, 'value' | 'schema' | 'pointer' | 'origin'> & {
   /** The frames of the position, without those of the run. */
   segments: readonly string[]
 }
@@ -187,7 +190,12 @@ const isEnum = (enums: Maybe<readonly unknown[]>): boolean =>
   enums.valueOr(emptyArray).filter(value => value !== null).length > 1
 
 /** A schema that {@link ParseContext.extractSchema} made a component. */
+/** An extracted schema that `extractInlineSchemas` moves, with the origin that the step writes on it. */
+export type MovableSchema = ExtractedSchema & { origin: ExtractedOrigin }
+
 type Extracted = ExtractedSchema & {
+  /** Why the parser made it a component. */
+  origin: ExtractedOrigin
   /** The schema as the document has it, to build it again in a run that gives files early. */
   schema: RawSchema
   value: OasSchema
@@ -489,8 +497,11 @@ export class ParseContext {
       }
     }
     oasState.oasDocument.addSchemas(
-      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value]))
+      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value])),
+      Object.fromEntries([...this.#extractedByKey].map(([key, { origin }]) => [key, origin]))
     )
+    // A document that `extractInlineSchemas` wrote has the schemas as components, with the marker.
+    recordExtractedSchemas(oasState.oasDocument, toMarkedSchemaOrigins(oasState.documentObject))
     this.#checkRefs()
     this.removeErroredItems()
 
@@ -603,11 +614,11 @@ export class ParseContext {
       case 'object':
       case 'union':
       case 'intersection':
-        return this.#toExtractedRef({ value, schema, stackTrail })
+        return this.#toExtractedRef({ value, schema, stackTrail, origin: 'structure' })
       case 'string':
       case 'integer':
       case 'number':
-        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail }) : value
+        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail, origin: 'structure' }) : value
       case 'array':
       case 'boolean':
       case 'unknown':
@@ -621,17 +632,28 @@ export class ParseContext {
   }
 
   /**
+   * What the `schema` of a media type gets: a ref, whatever the kind of the
+   * schema. `value` is what {@link extractSchema} gave for the position. A
+   * scalar and an array, which stay at any other position, become a
+   * component schema here. So a generator gets each body, each response and
+   * each `content` of a parameter or of a header as a model with a ref.
+   */
+  extractMediaTypeSchema({ value, schema, stackTrail }: ExtractSchemaArgs): OasRef<'schema'> {
+    return value.isRef() ? value : this.#toExtractedRef({ value, schema, stackTrail, origin: 'root' })
+  }
+
+  /**
    * Makes `value` a component schema, and gives a ref to it. A schema that a
    * `$ref` of the document points at gets that `$ref`: `#parseRefTargets`
    * parses its target.
    */
-  #toExtractedRef({ value, schema, stackTrail }: ToExtractedRefArgs): OasRef<'schema'> {
+  #toExtractedRef({ value, schema, stackTrail, origin }: ToExtractedRefArgs): OasRef<'schema'> {
     const segments = this.#toDocumentTrail(stackTrail).stackTrail
     const pointer = toJsonPointer(segments)
     const $ref = this.#isRefTarget({ pointer, schema })
       ? // A `$ref` is a URI fragment, so a reader decodes a `%` in it.
         pointer.replaceAll('%', '%25')
-      : toWrittenSchemaRef(this.#toExtractedKeyAt({ value, schema, segments, pointer }))
+      : toWrittenSchemaRef(this.#toExtractedKeyAt({ value, schema, segments, pointer, origin }))
     const ref = this.withStackTrail(stackTrail, () => new OasRef({ refType: 'schema', $ref }, this))
 
     if (isScalar(value)) {
@@ -662,7 +684,7 @@ export class ParseContext {
    * under it. The key is that of `toInlineSchemaKey`. A position that the
    * parser reads a second time has the key it got.
    */
-  #toExtractedKeyAt({ value, schema, segments, pointer }: ToExtractedKeyAtArgs): string {
+  #toExtractedKeyAt({ value, schema, segments, pointer, origin }: ToExtractedKeyAtArgs): string {
     const known = this.#extracted.get(pointer)
 
     // A part that is built again records nothing: pass 1 gave each of its positions a key.
@@ -684,7 +706,7 @@ export class ParseContext {
       })
 
     if (known === undefined) {
-      const extracted = { key, pointer, schema, value }
+      const extracted = { key, pointer, schema, value, origin }
       const holder = toHolderPointer(segments)
       const within = this.#extractedByHolder.get(holder)
 
@@ -727,7 +749,7 @@ export class ParseContext {
    * - A string or a number with an `enum` that a `*\/*` body has. A `$ref`
    *   there says that the body is JSON.
    */
-  toMovable(): ExtractedSchema[] {
+  toMovable(): MovableSchema[] {
     const failed = new Set(
       this.issues.flatMap(issue => {
         const pointer = issue.level === 'error' ? this.#toDocumentLocation(issue) : undefined
@@ -743,7 +765,7 @@ export class ParseContext {
           !failed.has(extracted.pointer) &&
           !(isScalar(extracted.value) && isAnyMediaTypeSchema(extracted.pointer))
       )
-      .map(({ key, pointer }) => ({ key, pointer }))
+      .map(({ key, pointer, origin }) => ({ key, pointer, origin }))
   }
 
   /** The extracted schemas that the parse did not remove. */

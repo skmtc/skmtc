@@ -1,3 +1,4 @@
+import type { RubyIdentifierType } from '@/src/RubyIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
  * projection that is a constant with a comment, one that is a module,
@@ -20,8 +21,8 @@ const ID = '@test/gen-ruby'
 const ModelBase = toRubyModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new RubyName(ref.refName).toConstant(),
-  toIdentifierType: ({ refName }) => ({ type: refName === 'PetStatus' ? 'module' : 'constant' }),
-  toExportPath: ({ ref }) => `@/${new RubyName(ref.refName).toFileName()}.rb`
+  toIdentifierType: (): RubyIdentifierType => ({ type: 'constant' }),
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${new RubyName(ref.refName).toFileName()}.rb`)
 })
 
 class PetModel extends ModelBase {
@@ -39,6 +40,9 @@ class PetModel extends ModelBase {
 }
 
 class PetStatusModel extends ModelBase {
+  // The base states the usual kind. This class overrides it.
+  static override toIdentifierType = (): RubyIdentifierType => ({ type: 'module' })
+
   body: RubyBody
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -57,9 +61,9 @@ const entry = toModelEntry<EmptyEnrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, ref }) {
     if (ref.refName === 'PetStatus') {
-      context.insertModel(PetStatusModel, ref)
+      context.insert({ projection: PetStatusModel, ref })
     } else {
-      context.insertModel(PetModel, ref)
+      context.insert({ projection: PetModel, ref })
     }
   }
 })

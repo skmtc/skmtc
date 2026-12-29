@@ -1,4 +1,5 @@
-import { RsList } from '@/src/RsList.ts'
+import { List } from '@skmtc/core/List'
+
 
 /**
  * The `derive` attribute of a declaration, on a line of its own:
@@ -9,10 +10,10 @@ import { RsList } from '@/src/RsList.ts'
  * (`Serialize`) registers the import.
  */
 export class RsDerive {
-  traits: RsList<string>
+  traits: List<string>
 
   constructor(traits: string[]) {
-    this.traits = RsList.toArguments(traits)
+    this.traits = new List(traits)
   }
 
   toString(): string {

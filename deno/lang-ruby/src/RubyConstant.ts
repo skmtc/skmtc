@@ -1,4 +1,4 @@
-import { RubyList } from '@/src/RubyList.ts'
+import { List } from '@skmtc/core/List'
 import { RubyNamespace } from '@/src/RubyNamespace.ts'
 
 /**
@@ -43,7 +43,7 @@ export type RubyConstantRefArgs = {
  * folder below the root are enough to find the constant.
  */
 export class RubyConstantRef {
-  modules: RubyList<RubyModulePrefix>
+  modules: List<RubyModulePrefix>
   name: string
 
   constructor({ name, path, from }: RubyConstantRefArgs) {
@@ -51,12 +51,10 @@ export class RubyConstantRef {
 
     this.name = name
 
-    this.modules = new RubyList(
+    this.modules = new List(
       namespace.folder === new RubyNamespace(from).folder
         ? []
-        : namespace.names.map(module => new RubyModulePrefix(module)),
-      { separator: '' }
-    )
+        : namespace.names.map(module => new RubyModulePrefix(module)), '')
   }
 
   toString(): string {

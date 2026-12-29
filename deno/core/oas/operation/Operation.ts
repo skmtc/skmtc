@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, nothing } from '@/dsl/Nothing.ts'
+import { Maybe, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -72,7 +72,8 @@ export type OperationFields = {
  * Arguments passed to request body mapping functions.
  */
 export type ToRequestBodyMapArgs = {
-  schema: OasFlatSchema | OasRef<'schema'>
+  /** The ref of the schema of the body: the parser makes that schema a component. */
+  schema: OasRef<'schema'>
   requestBody: OasRequestBody
   /** The `content` key the schema was read from. */
   mediaType: string
@@ -216,6 +217,30 @@ export class OasOperation extends OasBase {
     const successCode = this.toSuccessResponseCode()
 
     return successCode ? this.responses[successCode] : undefined
+  }
+
+  /**
+   * The ref of the schema of the success response, for a generator to
+   * build from with `map`. `nothing` when the operation has no success
+   * response, or that response has no schema for the media type.
+   *
+   * @param mediaType - As for `OasResponse.toSchema`.
+   */
+  toSuccessSchema(mediaType?: string): Maybe<OasRef<'schema'>> {
+    return Maybe.fromUndefined(this.toSuccessResponse()).map(response =>
+      Maybe.fromUndefined(response.resolve().toSchema(mediaType))
+    )
+  }
+
+  /**
+   * The ref of the schema of the request body, for a generator to build
+   * from with `map`. `nothing` when the operation has no body, or the body
+   * has no schema for the media type.
+   *
+   * @param mediaType - As for {@link toRequestBody}.
+   */
+  toRequestBodySchema(mediaType?: string): Maybe<OasRef<'schema'>> {
+    return Maybe.fromUndefined(this.toRequestBody(({ schema }) => schema, mediaType))
   }
 
   /**

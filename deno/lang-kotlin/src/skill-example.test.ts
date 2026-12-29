@@ -17,6 +17,8 @@
  *   projection wrapper (the Driver wraps the PROJECTION as the value)
  * - head+value: `data-class` identifier head + parameter-list value
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core'
 import type {
@@ -69,7 +71,7 @@ const WIRE_PROPERTIES: ReadonlyArray<{ key: string; type: string; required: bool
 
 type ExampleValueArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /** The value object, built with the skill §8 per-property loop verbatim. */
@@ -126,8 +128,8 @@ const ExampleBase = toKtModelProjectionBase<Enrichments>({
   id: '@skill/lang-kotlin-example',
   toIdentifierName: ({ ref }) => capitalize(camelCase(ref.refName)),
   toIdentifierType: () => ({ type: 'data-class' }),
-  toExportPath: ({ ref }) =>
-    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`)
 })
 
 class ExampleProjection extends ExampleBase {
@@ -163,9 +165,9 @@ class ExampleProjection extends ExampleBase {
 Deno.test('skill-v3 worked example renders byte-for-byte as the skill promises', () => {
   const context = toGenerateContext()
 
-  context.insertModel(ExampleProjection, toSchemaComponentRef('User' as RefName))
+  context.insert({ projection: ExampleProjection, ref: toSchemaComponentRef('User' as RefName) })
 
-  const file = context.getFile('@/com/example/api/User.generated.kt')
+  const file = context.getFile(normalizeWorkspacePath('@/com/example/api/User.generated.kt'))
 
   assertEquals(
     file?.toString(),

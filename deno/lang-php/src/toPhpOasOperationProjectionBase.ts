@@ -6,6 +6,7 @@ import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { PhpProjectionRegister } from '@/src/PhpProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its PHP base class, on `this`. */
 export interface PhpOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toPhpOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: PhpRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: PhpRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

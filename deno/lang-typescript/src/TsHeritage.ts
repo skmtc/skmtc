@@ -1,6 +1,7 @@
 import type { GenerateContextType, GeneratorKey, StackTrail } from '@skmtc/core'
 import { TsSnippet } from './TsSnippet.ts'
-import { List } from './List.ts'
+import { List } from '@skmtc/core/List'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** A heritage symbol — its name and the path it is exported from. */
 export type TsHeritageSymbol = {
@@ -21,7 +22,7 @@ export type TsHeritageArgs = {
   /** The file the class is rendered into — where the heritage imports register
    *  (`toImportModule`'s `destinationPath`). Required: it is always known
    *  (the class's own path), and the imports can't land without it. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The superclass — rendered as `extends <name>`. */
   extends?: TsHeritageSymbol
   /** The interfaces — rendered as `implements <A>, <B>`. */

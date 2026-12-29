@@ -1,5 +1,5 @@
 /**
- * `OasRef.isExtracted` tells a schema that the parser extracted from an
+ * `OasRef.extracted` tells a schema that the parser extracted from an
  * inline position from one that the document's author named. Each test is
  * one row of the table in skmtc/skmtc#748.
  */
@@ -109,7 +109,7 @@ const isExtractedKey = (document: OasDocument, key: string): boolean =>
   new OasRef(
     { refType: 'schema', $ref: `#/components/schemas/${key}` },
     toRefParseContextStub({ type: 'oas', value: document })
-  ).isExtracted()
+  ).origin !== 'document'
 
 const openapis = ['3.0.3', '3.1.0', '3.2.0']
 
@@ -129,7 +129,7 @@ for (const openapi of openapis) {
     ].map(toRef)
 
     assertEquals(
-      refs.map(ref => [ref.refName, ref.isExtracted(), isExtractedKey(document, ref.refName)]),
+      refs.map(ref => [ref.refName, ref.origin !== 'document', isExtractedKey(document, ref.refName)]),
       [
         ['CreateApiUsersBody2', true, true],
         ['CreateApiUsersResponse', true, true],
@@ -142,13 +142,14 @@ for (const openapi of openapis) {
   Deno.test(`${openapi} a schema extracted from inside a component is extracted`, () => {
     const owner = toRef(toProperty(document, 'Pet', 'owner'))
 
-    assertEquals([owner.refName, owner.isExtracted()], ['Pet_properties_owner', true])
+    assertEquals([owner.refName, owner.origin !== 'document'], ['Pet_properties_owner', true])
   })
 
   Deno.test(`${openapi} an extracted enum, union and intersection, and the extracted items of an array, are extracted`, () => {
-    const items = toOperation(document, 'get', '/users').responses['200']?.resolve().toSchema()
+    // The response is a component: an array, with its items a component too.
+    const items = toOperation(document, 'get', '/users').responses['200']?.resolve().toSchema()?.resolve()
 
-    assert(items !== undefined && !items.isRef() && items.type === 'array', 'not an array')
+    assert(items !== undefined && items.type === 'array', 'not an array')
 
     // An `allOf` of two refs stays an intersection under `parse.intersections: 'all'`.
     const intersections = toParsed(toSource(openapi), { intersections: 'all' })
@@ -159,7 +160,7 @@ for (const openapi of openapis) {
     ]
 
     assertEquals(
-      refs.map(ref => [ref.refName, ref.resolve().type, ref.isExtracted()]),
+      refs.map(ref => [ref.refName, ref.resolve().type, ref.origin !== 'document']),
       [
         ['Pet_properties_role', 'string', true],
         ['Pet_properties_size', 'union', true],
@@ -172,7 +173,7 @@ for (const openapi of openapis) {
   Deno.test(`${openapi} a schema that the parser made from others, with no position in the document, is extracted`, () => {
     const owner = toRef(toProperty(document, 'Merged', 'owner'))
 
-    assertEquals([owner.refName, owner.isExtracted()], ['Merged_allOf_properties_owner', true])
+    assertEquals([owner.refName, owner.origin !== 'document'], ['Merged_allOf_properties_owner', true])
   })
 
   Deno.test(`${openapi} a member of a union that the parser merged with the keywords next to it is extracted`, () => {
@@ -185,7 +186,7 @@ for (const openapi of openapis) {
     assert(union.type === 'union', 'not a union')
 
     assertEquals(
-      union.members.map(member => [toRef(member).refName, toRef(member).isExtracted()]),
+      union.members.map(member => [toRef(member).refName, toRef(member).origin !== 'document']),
       [
         ['Holder_properties_owner_anyOf_merged_0', true],
         ['Holder_properties_owner_anyOf_merged_1', true]
@@ -201,7 +202,7 @@ for (const openapi of openapis) {
     const parsed = toParsed(pets)
     const pet = toRef(toOperation(parsed, 'get', '/pets').responses['200']?.resolve().toSchema())
 
-    assertEquals(pet.isExtracted(), false)
+    assertEquals(pet.origin !== 'document', false)
     assertEquals(
       ['CreateApiUsersBody', 'A', 'B', 'Shared', 'Pet', 'Merged'].map(key => isExtractedKey(parsed, key)),
       [false, false, false, false, false, false]
@@ -211,7 +212,7 @@ for (const openapi of openapis) {
   Deno.test(`${openapi} a place inside a schema that a $ref points at is not extracted`, () => {
     const shared = toRef(toProperty(document, 'Pet', 'shared'))
 
-    assertEquals([shared.$ref, shared.isExtracted()], ['#/components/schemas/Shared/properties/inner', false])
+    assertEquals([shared.$ref, shared.origin !== 'document'], ['#/components/schemas/Shared/properties/inner', false])
     assertEquals(isExtractedKey(document, 'Shared_properties_inner'), false)
   })
 
@@ -223,7 +224,7 @@ for (const openapi of openapis) {
     )
     const dangling = toRef(toProperty(parsed, 'Loose', 'dangling'))
 
-    assertEquals([dangling.refName, dangling.isExtracted()], ['Nowhere', false])
+    assertEquals([dangling.refName, dangling.origin !== 'document'], ['Nowhere', false])
   })
 
   Deno.test(`${openapi} a reference to a component that is not a schema is not extracted`, () => {
@@ -235,22 +236,22 @@ for (const openapi of openapis) {
     const ok = toOperation(parsed, 'get', '/pets').responses['200']
 
     assert(ok?.isRef(), 'not a ref')
-    assertEquals([ok.refName, ok.isExtracted()], ['Ok', false])
+    assertEquals([ok.refName, ok.origin !== 'document'], ['Ok', false])
   })
 
   Deno.test(`${openapi} the document's CreateApiUsersBody is not extracted, and the body of POST /users, CreateApiUsersBody2, is`, () => {
     const body = toRef(toOperation(document, 'post', '/users').requestBody?.resolve().toSchema())
 
     assertEquals(body.refName, 'CreateApiUsersBody2')
-    assertEquals([isExtractedKey(document, 'CreateApiUsersBody'), body.isExtracted()], [false, true])
+    assertEquals([isExtractedKey(document, 'CreateApiUsersBody'), body.origin !== 'document'], [false, true])
   })
 
   Deno.test(`${openapi} a copy of a reference gives the answer of the reference`, () => {
     const owner = toRef(toProperty(document, 'Pet', 'owner'))
     const shared = toRef(toProperty(document, 'Pet', 'shared'))
 
-    assertEquals([owner.clone().isExtracted(), owner.clone(shared).isExtracted()], [true, true])
-    assertEquals(shared.clone().isExtracted(), false)
+    assertEquals([owner.clone().origin !== 'document', owner.clone(shared).origin !== 'document'], [true, true])
+    assertEquals(shared.clone().origin !== 'document', false)
   })
 
   Deno.test(`${openapi} a schema that the parser removed with what it was in has no record`, () => {
@@ -279,19 +280,21 @@ for (const openapi of openapis) {
     ])
   })
 
-  Deno.test(`${openapi} a document that extractInlineSchemas wrote has the moved schemas as components, and they are not extracted`, () => {
+  Deno.test(`${openapi} a document that extractInlineSchemas wrote has the moved schemas as components with the marker, and they are extracted`, () => {
     const step = extractInlineSchemas({ document: toDocumentObject(toSource(openapi), 'the document') })
     const parsed = toParsed(step.document)
     const owner = toRef(toProperty(parsed, 'Pet', 'owner'))
 
     assert(step.extracted.some(({ key }) => key === 'Pet_properties_owner'), 'the step did not move Pet.owner')
-    assertEquals([owner.refName, owner.isExtracted()], ['Pet_properties_owner', false])
+    assertEquals([owner.refName, owner.origin !== 'document'], ['Pet_properties_owner', true])
     assertEquals(
       step.extracted.map(({ key }) => isExtractedKey(parsed, key)),
-      step.extracted.map(() => false)
+      step.extracted.map(() => true)
     )
+    // The parser reads the marker itself: a generator does not get it as an extension of the schema.
+    assertEquals(JSON.stringify(owner.resolve()).includes('x-skmtc-extracted'), false)
     // The step leaves a schema that the parser made from others, so the parser extracts it again.
-    assertEquals(toRef(toProperty(parsed, 'Merged', 'owner')).isExtracted(), true)
+    assertEquals(toRef(toProperty(parsed, 'Merged', 'owner')).origin !== 'document', true)
   })
 
   Deno.test(`${openapi} a run that gives files early gives the answers of a run that does not`, () => {
@@ -316,7 +319,7 @@ for (const openapi of openapis) {
           answers.push([
             ref.refName,
             isExtractedKey(context.document.value, ref.refName),
-            owner?.isRef() === true && owner.isExtracted()
+            owner?.isRef() === true && owner.origin !== 'document'
           ])
         }
       })
@@ -333,6 +336,7 @@ for (const openapi of openapis) {
       [
         'CreateApiUsersBody2',
         'CreateApiUsersResponse',
+        'GetApiUsersResponse',
         'GetApiUsersResponseXRateHeader',
         'GetApiUsersResponse_items',
         'GetApiUsersStatusParam',
@@ -362,6 +366,6 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     const webhook = parsed.webhooks.find(({ name, method }) => name === 'ping' && method === 'post')
     const body = toRef(webhook?.requestBody?.resolve().toSchema())
 
-    assertEquals(body.isExtracted(), true)
+    assertEquals(body.origin !== 'document', true)
   })
 }

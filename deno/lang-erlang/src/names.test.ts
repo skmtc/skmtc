@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { ErlangAtom } from '@/src/ErlangAtom.ts'
 import { ErlangBinary } from '@/src/ErlangBinary.ts'
@@ -152,7 +153,7 @@ Deno.test('every model name is in one scope, whatever its folder', () => {
 })
 
 Deno.test('a file is the module that its name says', () => {
-  const file = new ErlangFile({ path: '@/order_model.erl', settings: undefined })
+  const file = new ErlangFile({ path: normalizeWorkspacePath('@/order_model.erl'), settings: undefined })
 
   assertEquals(file.moduleName, 'order_model')
   assertEquals(

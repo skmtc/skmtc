@@ -8,6 +8,7 @@ import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { ErlangProjectionRegister } from '@/src/ErlangProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Erlang base class, on `this`. */
 export interface ErlangOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -45,7 +46,7 @@ export const toErlangOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: ErlangRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: ErlangRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

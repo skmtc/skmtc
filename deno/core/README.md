@@ -97,7 +97,7 @@ export default toOasOperationEntry<EmptyEnrichments>({
   // This generator takes no settings from its consumer.
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, operation, variant }) {
-    context.insertOperation({ projection: FetchEndpoint, operation, variant })
+    context.insert({ projection: FetchEndpoint, operation, variant })
   }
 })
 ```

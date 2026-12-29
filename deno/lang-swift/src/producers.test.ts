@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { createEnum, createStruct } from '@/src/createIdentifier.ts'
 import { SwiftAccess } from '@/src/SwiftAccess.ts'
@@ -16,27 +17,19 @@ import { SwiftInheritance } from '@/src/SwiftInheritance.ts'
 import { SwiftAssignment } from '@/src/SwiftAssignment.ts'
 import { SwiftInitializer } from '@/src/SwiftInitializer.ts'
 import { SwiftParameter } from '@/src/SwiftParameter.ts'
-import { SwiftList } from '@/src/SwiftList.ts'
 import { SwiftOptional } from '@/src/SwiftOptional.ts'
 import { SwiftProperty } from '@/src/SwiftProperty.ts'
 import { SwiftStringCase } from '@/src/SwiftStringCase.ts'
 import { SwiftTypeBody } from '@/src/SwiftTypeBody.ts'
-
-Deno.test('SwiftList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${SwiftList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${SwiftList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-  assertEquals(`${SwiftList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${SwiftList.toParameters(['a: A', 'b: B'])}`, 'a: A,\nb: B')
-})
 
 Deno.test('SwiftIndented puts four spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new SwiftIndented('a\n\nb')}`, '    a\n\n    b')
 })
 
 Deno.test('SwiftBlock renders braces, and {} for no statements', () => {
-  assertEquals(`${new SwiftBlock(['let a = 1', undefined, 'return a'])}`, '{\n    let a = 1\n    return a\n}')
+  assertEquals(`${new SwiftBlock(['let a = 1', nothing, 'return a'])}`, '{\n    let a = 1\n    return a\n}')
   assertEquals(`${new SwiftBlock(['a', 'b'], { separator: '\n\n' })}`, '{\n    a\n\n    b\n}')
-  assertEquals(`${new SwiftBlock([undefined])}`, '{}')
+  assertEquals(`${new SwiftBlock([nothing])}`, '{}')
 })
 
 Deno.test('SwiftComment renders each line as documentation, and nothing for no text', () => {
@@ -60,7 +53,7 @@ Deno.test('SwiftOptional adds the question mark', () => {
 })
 
 Deno.test('SwiftInheritance renders the types after a colon, and nothing for none', () => {
-  assertEquals(`${new SwiftInheritance(['String', undefined, 'Codable'])}`, ': String, Codable')
+  assertEquals(`${new SwiftInheritance(['String', nothing, 'Codable'])}`, ': String, Codable')
   assertEquals(`${new SwiftInheritance([])}`, '')
 })
 
@@ -145,7 +138,7 @@ Deno.test('SwiftStringCase writes the string only where the name is not the stri
 Deno.test('SwiftTypeBody renders what the type inherits from, and its members', () => {
   const body = new SwiftTypeBody({
     inherits: ['Codable', 'Sendable'],
-    members: [new SwiftProperty({ name: 'id', type: 'String' }), undefined, 'public init() {}']
+    members: [new SwiftProperty({ name: 'id', type: 'String' }), nothing, 'public init() {}']
   })
 
   assertEquals(

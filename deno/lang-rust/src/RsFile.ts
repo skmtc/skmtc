@@ -13,10 +13,11 @@ import {
 import { RsImport } from '@/src/RsImport.ts'
 import { RsIdentifier } from '@/src/RsIdentifier.ts'
 import { RsModule } from '@/src/RsModule.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link RsFile}: the `Lang.createFile` shape. */
 export type RsFileArgs = {
-  path: string
+  path: WorkspacePath
 }
 
 /**

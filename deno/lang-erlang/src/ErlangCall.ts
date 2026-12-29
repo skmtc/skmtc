@@ -1,22 +1,23 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
 
 /** Constructor arguments for {@link ErlangCall}. */
 export type ErlangCallArgs = {
   /** The name of the function: `from_json`. */
   function: string
-  /** The arguments, in order. An absent one (`undefined`, `null`) is left out. */
-  arguments: ErlangListItem<Stringable>[]
+  /** The arguments, in order. An absent one (a `Nothing`) is left out. */
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A call of a function of the module itself: `from_json(Value)`. */
 export class ErlangCall {
   function: string
-  arguments: ErlangList
+  arguments: List
 
   constructor({ function: name, arguments: items }: ErlangCallArgs) {
     this.function = name
-    this.arguments = ErlangList.toArguments(items)
+    this.arguments = new List(items)
   }
 
   toString(): string {
@@ -37,12 +38,12 @@ export type ErlangRemoteCallArgs = ErlangCallArgs & {
 export class ErlangRemoteCall {
   module: string
   function: string
-  arguments: ErlangList
+  arguments: List
 
   constructor({ module, function: name, arguments: items }: ErlangRemoteCallArgs) {
     this.module = module
     this.function = name
-    this.arguments = ErlangList.toArguments(items)
+    this.arguments = new List(items)
   }
 
   toString(): string {

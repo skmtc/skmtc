@@ -9,6 +9,7 @@
  * now against the step-5 shape: concise form converts in the lang
  * package, `context.register` speaks `ReExportBase[]` pure data.
  */
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { createType, createVariable, register } from '@skmtc/lang-typescript'
 import { toGenerateContext } from '../test/toGenerateContext.ts'
 import { assertEquals } from '@std/assert/equals'
@@ -16,7 +17,7 @@ import { assertExists } from '@std/assert/exists'
 
 Deno.test('barrel pattern - re-exports register and merge through the lang register function', () => {
   const context = toGenerateContext()
-  const barrelPath = '@/models/index.generated.ts'
+  const barrelPath = normalizeWorkspacePath('@/models/index.generated.ts')
 
   // First registering generator contributes a value re-export.
   register(context, {
@@ -50,7 +51,7 @@ Deno.test('barrel pattern - re-exports register and merge through the lang regis
 
 Deno.test('barrel pattern - duplicate re-exported names dedup within an entry', () => {
   const context = toGenerateContext()
-  const barrelPath = '@/models/index.generated.ts'
+  const barrelPath = normalizeWorkspacePath('@/models/index.generated.ts')
 
   register(context, {
     reExports: { '@/models/User.generated.ts': [createVariable('User')] },
@@ -68,7 +69,7 @@ Deno.test('barrel pattern - duplicate re-exported names dedup within an entry', 
 
 Deno.test('barrel pattern - empty re-export lists register nothing', () => {
   const context = toGenerateContext()
-  const barrelPath = '@/models/index.generated.ts'
+  const barrelPath = normalizeWorkspacePath('@/models/index.generated.ts')
 
   register(context, {
     reExports: { '@/models/User.generated.ts': [] },

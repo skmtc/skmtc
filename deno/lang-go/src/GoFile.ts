@@ -1,3 +1,5 @@
+import { Maybe } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { basename } from '@std/path/posix/basename'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -8,13 +10,13 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import { GoImport, type GoImportGroup } from '@/src/GoImport.ts'
 import { GoIdentifier } from '@/src/GoIdentifier.ts'
 import { GoIndented } from '@/src/GoIndented.ts'
-import { GoList } from '@/src/GoList.ts'
 import { goBuildTargets } from '@/src/keywords.ts'
 import { toPackageFolder, toPackageName } from '@/src/toPackageName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link GoFile}: the `Lang.createFile` shape. */
 export type GoFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -159,35 +161,35 @@ export class GoFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const groups = GoList.toParagraphs([
-      this.#toImportGroup('standard'),
-      this.#toImportGroup('external')
-    ])
+    const groups = new List([
+      Maybe.fromUndefined(this.#toImportGroup('standard')),
+      Maybe.fromUndefined(this.#toImportGroup('external'))
+    ], '\n\n')
 
-    const importBlock = groups.values.length === 0
+    const importBlock = groups.isNothing()
       ? undefined
       : `import (
 ${new GoIndented(groups)}
 )`
 
-    const sections = GoList.toParagraphs([
+    const sections = new List([
       this.custom ?? GENERATED_NOTICE,
       `package ${this.packageName}`,
-      importBlock,
+      Maybe.fromUndefined(importBlock),
       ...this.index.definitions.values()
-    ])
+    ], '\n\n')
 
     return `${sections}\n`
   }
 
   /** The sorted lines of one group, or `undefined` for a group with no import. */
-  #toImportGroup(group: GoImportGroup): GoList | undefined {
+  #toImportGroup(group: GoImportGroup): List | undefined {
     const lines = Array.from(this.imports.values())
       .filter(importEntry => importEntry.group === group)
       // By path and then by alias, as `gofmt` sorts.
       .toSorted((first, second) => Number(first.sortKey > second.sortKey) - Number(first.sortKey < second.sortKey))
       .map(importEntry => importEntry.toString())
 
-    return lines.length === 0 ? undefined : GoList.toLines(lines)
+    return lines.length === 0 ? undefined : new List(lines, '\n')
   }
 }

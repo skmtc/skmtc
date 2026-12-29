@@ -1,5 +1,5 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import type { JavaListItem } from '@/src/JavaList.ts'
 
 /**
  * Text of the document, as a doc comment can hold it.
@@ -18,9 +18,9 @@ import type { JavaListItem } from '@/src/JavaList.ts'
  * A NUL and a byte order mark (U+FEFF) are left out.
  */
 export class JavaDocText {
-  text: JavaListItem<Stringable>
+  text: Stringable | Maybe<Stringable> | undefined
 
-  constructor(text: JavaListItem<Stringable>) {
+  constructor(text: Stringable | Maybe<Stringable> | undefined) {
     this.text = text
   }
 
@@ -78,7 +78,7 @@ export class JavaDocParam {
 export class JavaDocParagraph {
   text: JavaDocText
 
-  constructor(text: JavaListItem<Stringable>) {
+  constructor(text: Stringable | Maybe<Stringable>) {
     this.text = new JavaDocText(text)
   }
 
@@ -113,10 +113,10 @@ export class JavaDocReturn {
  * line. It reads its parts when it renders.
  */
 export class JavaDocParts {
-  items: JavaListItem<Stringable>[]
+  items: (Stringable | Maybe<Stringable>)[]
   separator: string
 
-  constructor(items: JavaListItem<Stringable>[], { separator }: { separator: string }) {
+  constructor(items: (Stringable | Maybe<Stringable>)[], { separator }: { separator: string }) {
     this.items = items
     this.separator = separator
   }
@@ -153,8 +153,8 @@ export type JavaDocArgs = {
   /** The first paragraph: a string of the document, or a producer of text. */
   text?: Stringable | undefined
   /** The text of each later paragraph. Each one starts with `<p>`. */
-  paragraphs?: JavaListItem<Stringable>[]
-  params?: JavaListItem<JavaDocParam>[]
+  paragraphs?: (Stringable | Maybe<Stringable>)[]
+  params?: (JavaDocParam | Maybe<JavaDocParam>)[]
   /** What the method returns: the text of the `@return` line. */
   returns?: Stringable | undefined
 }

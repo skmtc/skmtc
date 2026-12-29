@@ -1,6 +1,8 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpNamedArgument}. */
 export type PhpNamedArgumentArgs = {
@@ -50,16 +52,16 @@ export type PhpArgumentsOptions = {
  * )
  * ```
  *
- * A call with no arguments renders `()`. `undefined` and `null` are absent
- * arguments.
+ * A call with no arguments renders `()`. A `Nothing` is an absent
+ * argument.
  */
 export class PhpArguments {
-  items: PhpList
+  items: List | PhpCommaLines
   lines: boolean
 
-  constructor(items: PhpListItem<Stringable>[], { lines = false }: PhpArgumentsOptions = {}) {
-    this.items = lines ? PhpList.toCommaLines(items) : PhpList.toArguments(items)
-    this.lines = lines && this.items.values.length > 0
+  constructor(items: (Stringable | Maybe<Stringable>)[], { lines = false }: PhpArgumentsOptions = {}) {
+    this.items = lines ? new PhpCommaLines(items) : new List(items)
+    this.lines = lines && !this.items.isNothing()
   }
 
   toString(): string {
@@ -75,7 +77,7 @@ ${new PhpIndented(this.items)}
 export type PhpCallArgs = PhpArgumentsOptions & {
   /** The function that is called: `array_filter`. */
   callee: Stringable
-  arguments: PhpListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A call of a function: `array_map($function, $items)`. */
@@ -97,7 +99,7 @@ export class PhpCall {
 export type PhpNewArgs = PhpArgumentsOptions & {
   /** The class, as the file names it: `self`, `PetsService`. */
   className: Stringable
-  arguments: PhpListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A new object: `new PetsService($this->transport)`. */
@@ -121,7 +123,7 @@ export type PhpStaticCallArgs = PhpArgumentsOptions & {
   className: Stringable
   /** The name of the static method: `from`. */
   method: string
-  arguments: PhpListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A call of a static method: `Pet::from($attributes['pet'])`. */
@@ -147,7 +149,7 @@ export type PhpMethodCallArgs = PhpArgumentsOptions & {
   object: Stringable
   /** The name of the method: `request`. */
   method: string
-  arguments: PhpListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A call of a method of an object: `$this->transport->request(…)`. */

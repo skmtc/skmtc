@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 /**
@@ -14,14 +15,14 @@ import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
  * With no attribute it renders nothing.
  */
 export class SwiftAttributes {
-  attributes: SwiftList
+  attributes: List
 
-  constructor(attributes: SwiftListItem<Stringable>[]) {
-    this.attributes = SwiftList.toLines(attributes)
+  constructor(attributes: (Stringable | Maybe<Stringable>)[]) {
+    this.attributes = new List(attributes, '\n')
   }
 
   toString(): string {
-    return this.attributes.values.length === 0
+    return this.attributes.isNothing()
       ? ''
       : `${this.attributes}
 `

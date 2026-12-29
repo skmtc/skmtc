@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList } from '@/src/SwiftList.ts'
 
 /**
  * A documentation comment above a declaration or a member, with a line
@@ -30,7 +30,7 @@ export class SwiftComment {
     // The text is read here, so its lines are made here.
     return text === ''
       ? ''
-      : `${SwiftList.toLines(text.split(/\r?\n/).map(line => new SwiftCommentLine(line)))}
+      : `${new List(text.split(/\r?\n/).map(line => new SwiftCommentLine(line)), '\n')}
 `
   }
 }

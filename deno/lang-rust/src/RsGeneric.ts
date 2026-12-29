@@ -1,11 +1,12 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 
 /** Constructor arguments for {@link RsGeneric}. */
 export type RsGenericArgs = {
   /** The type that takes the arguments: `Option`, `Vec`, `HashMap`. */
   name: string
-  arguments: RsListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -14,11 +15,11 @@ export type RsGenericArgs = {
  */
 export class RsGeneric {
   name: string
-  arguments: RsList
+  arguments: List
 
   constructor({ name, arguments: items }: RsGenericArgs) {
     this.name = name
-    this.arguments = RsList.toArguments(items)
+    this.arguments = new List(items)
   }
 
   toString(): string {

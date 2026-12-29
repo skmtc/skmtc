@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaIndented } from '@/src/JavaIndented.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaChain}. */
 export type JavaChainArgs = {
   /** The value that the first call is made on: `new ApiRequest("GET", "/pets")`. */
   receiver: Stringable
   /** Each call, from its dot: `.query("limit", limit)`. */
-  calls: JavaListItem<Stringable>[]
+  calls: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -25,7 +26,7 @@ export type JavaChainArgs = {
  */
 export class JavaChain {
   receiver: Stringable
-  calls: JavaListItem<Stringable>[]
+  calls: (Stringable | Maybe<Stringable>)[]
 
   constructor({ receiver, calls }: JavaChainArgs) {
     this.receiver = receiver
@@ -33,9 +34,9 @@ export class JavaChain {
   }
 
   toString(): string {
-    const calls = JavaList.toLines(this.calls)
+    const calls = new List(this.calls, '\n')
 
-    return calls.values.length === 0
+    return calls.isNothing()
       ? `${this.receiver}`
       : `${this.receiver}
 ${new JavaIndented(new JavaIndented(calls))}`

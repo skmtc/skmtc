@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { GoList } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoMethodSet}. */
 export type GoMethodSetArgs = {
@@ -35,6 +35,6 @@ export class GoMethodSet {
   }
 
   toString(): string {
-    return `${GoList.toParagraphs([this.underlying, ...this.methods])}`
+    return `${new List([this.underlying, ...this.methods], '\n\n')}`
   }
 }

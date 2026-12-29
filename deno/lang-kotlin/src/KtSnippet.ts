@@ -7,6 +7,7 @@ import {
   type KtDefineAndRegisterArgs
 } from './register.ts'
 import type { KtDefinition } from './KtDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The Kotlin snippet base — where the Kotlin language enters the SKMTC
@@ -42,7 +43,7 @@ export class KtSnippet extends SnippetBase {
    * typed by Kotlin's concise vocabulary — keyless: no `generatorId`
    * resolution, no `generatorKey` requirement.
    */
-  register(args: KtRegisterArgs & { destinationPath: string }): void {
+  register(args: KtRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

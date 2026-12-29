@@ -1,3 +1,5 @@
+import { nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
@@ -5,11 +7,11 @@ import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { SwiftImport } from '@/src/SwiftImport.ts'
 import { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
-import { SwiftList } from '@/src/SwiftList.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link SwiftFile}: the `Lang.createFile` shape. */
 export type SwiftFileArgs = {
-  path: string
+  path: WorkspacePath
 }
 
 /** The first line of a generated file. */
@@ -83,11 +85,11 @@ export class SwiftFile extends CodeFileBase {
       .map(importEntry => importEntry.toString())
       .toSorted()
 
-    const sections = SwiftList.toParagraphs([
+    const sections = new List([
       this.custom ?? GENERATED_NOTICE,
-      modules.length === 0 ? undefined : SwiftList.toLines(modules),
+      modules.length === 0 ? nothing : new List(modules, '\n'),
       ...this.index.definitions.values()
-    ])
+    ], '\n\n')
 
     return `${sections}\n`
   }

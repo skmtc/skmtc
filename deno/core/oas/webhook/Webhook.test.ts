@@ -7,6 +7,9 @@
  * generators consume) rather than hand-constructing the sub-component tree.
  */
 
+import * as log from '@std/log'
+import { ParseContext } from '@/context/ParseContext.ts'
+import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { assert, assertEquals, assertExists } from '@std/assert'
@@ -23,22 +26,37 @@ const webhook = (pathItem: OpenAPIV3.PathItemObject) =>
   })[0]
 
 Deno.test('OasWebhook - toPayload / toPayloadSchema return the received body', () => {
-  const hook = webhook({
-    post: {
-      requestBody: {
-        content: {
-          'application/json': {
-            schema: { type: 'string' }
+  // A parse of a whole document: the parser makes the schema of the body a component.
+  const context = new ParseContext({
+    input: {
+      type: 'oas',
+      value: toDocumentObject(
+        {
+          openapi: '3.1.0',
+          info: { title: 'Hooks', version: '1.0.0' },
+          paths: {},
+          webhooks: {
+            hook: {
+              post: {
+                requestBody: { content: { 'application/json': { schema: { type: 'string' } } } },
+                responses: { '200': { description: 'ok' } }
+              }
+            }
           }
-        }
-      },
-      responses: { '200': { description: 'ok' } }
-    }
+        },
+        'the document'
+      )
+    },
+    logger: log.getLogger(),
+    silent: true
   })
+
+  const [hook] = context.parse(new StackTrail(['parse'])).value.webhooks
 
   assertExists(hook.toPayload())
   const schema = hook.toPayloadSchema()
-  assert(schema instanceof OasString, 'payload schema is the schema of the body')
+  assert(schema?.isRef(), 'the schema of the body is a ref')
+  assert(schema.resolve() instanceof OasString, 'the ref holds the schema of the body')
   // A media type the body does not carry → undefined.
   assertEquals(hook.toPayloadSchema('application/xml'), undefined)
 })

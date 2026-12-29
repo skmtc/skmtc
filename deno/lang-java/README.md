@@ -14,12 +14,12 @@ Renders: `'.java'`. Generated code targets Java 17 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `java`, `JavaSnippet`, `JavaFile`, `JavaImport`, `JavaIdentifier`, `JavaDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toJavaModelProjectionBase`, `toJavaOasOperationProjectionBase`, `toJavaOasOperationIndexBase` |
+| Projection bases | `toJavaModelProjectionBase`, `toJavaOasOperationProjectionBase`, `toJavaIndexBase` |
 | Identifier kinds | `createType`, `createMethod` |
 | Declarations | `JavaRecord`, `JavaEnum`, `JavaClass`, `JavaSealedInterface`, `JavaMethod`, `JavaConstructor`, `JavaCompactConstructor`, `JavaField` |
 | Parts of a declaration | `JavaComponent`, `JavaComponents`, `JavaEnumConstant`, `JavaParameter`, `JavaClause`, `JavaAnnotation`, `JavaAnnotations`, `JavaElementValue`, `JavaElementArray`, `JavaDoc`, `JavaDocParam`, `JavaDocParagraph`, `JavaDocReturn`, `JavaDocParts`, `JavaDocLines`, `JavaDocText`, `JavaAssignment`, `JavaReturn`, `JavaNew`, `JavaChain` |
 | Types and values | `JavaTypeName`, `JavaMember`, `JavaStringLiteral`, `JavaPathTemplate` |
-| Layout | `JavaBlock`, `JavaIndented`, `JavaList` |
+| Layout | `JavaBlock`, `JavaIndented` |
 | Names | `JavaName`, `JavaNameScope`, `JavaPackage` |
 
 Each module has an export path of its own. Import a module by that
@@ -71,7 +71,7 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
 - **A union is a sealed interface.** `JavaSealedInterface` names each
   type that implements it. A `JavaRecord` names its interface in
   `interfaces`.
-- **A method is inside its class.** `toJavaOasOperationIndexBase` makes
+- **A method is inside its class.** `toJavaIndexBase` makes
   an Index that is a class. Its `JavaClass` takes the `definitions` of
   the Index, which are the methods, as one of its `members`.
 - **Text of the document can break a file.** A description can end its

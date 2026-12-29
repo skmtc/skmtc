@@ -1,8 +1,8 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RsAttributes } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
-import type { RsListItem } from '@/src/RsList.ts'
 
 /**
  * The body of an enum: what follows the name in `pub enum Status { … }`.
@@ -19,7 +19,7 @@ import type { RsListItem } from '@/src/RsList.ts'
 export class RsEnum {
   body: RsBlock
 
-  constructor(variants: RsListItem<Stringable>[]) {
+  constructor(variants: (Stringable | Maybe<Stringable>)[]) {
     this.body = new RsBlock(variants)
   }
 
@@ -33,7 +33,7 @@ export type RsUnitVariantArgs = {
   /** The Rust name, in upper camel case. */
   name: string
   /** The attributes of the variant, each a producer that ends with its own line break. */
-  attributes?: RsListItem<Stringable>[]
+  attributes?: (Stringable | Maybe<Stringable>)[]
   description?: string
 }
 

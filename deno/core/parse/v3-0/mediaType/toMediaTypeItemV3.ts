@@ -143,9 +143,14 @@ export const toMediaTypeItemV3 = ({
   const fields: MediaTypeFields = {
     mediaType,
     encoding,
-    schema: stackTrail.trace('schema', st =>
-      toOptionalSchemaV3({ schema, stackTrail: st, context })
-    ),
+    // The schema of a media type is a ref: the parser makes it a component, whatever its kind.
+    schema: stackTrail.trace('schema', st => {
+      const value = toOptionalSchemaV3({ schema, stackTrail: st, context })
+
+      return schema === undefined || value === undefined
+        ? undefined
+        : context.extractMediaTypeSchema({ value, schema, stackTrail: st })
+    }),
     // toExamplesV3 traces `examples` (or `example`) itself.
     examples: toExamplesV3({
       example,

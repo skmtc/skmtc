@@ -5,6 +5,7 @@ import { register, type KtRegisterArgs } from './register.ts'
 import type { KtIdentifierType } from './KtIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import type { KtProjectionRegister } from './KtProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Kotlin base class, on `this`. */
 export interface KtOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -69,7 +70,7 @@ export const toKtOasOperationProjectionBase = <
      * distinct from {@link register}, which always targets this
      * projection's own export file.
      */
-    registerInto(destinationPath: string, args: KtRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: KtRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

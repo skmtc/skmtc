@@ -6,6 +6,7 @@ import type { SwiftEntityType } from '@/src/createIdentifier.ts'
 import { isSwiftIdentifier, type SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { SwiftProjectionRegister } from '@/src/SwiftProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Swift base class, on `this`. */
 export interface SwiftModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -65,7 +66,7 @@ export const toSwiftModelProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: SwiftRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: SwiftRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

@@ -4,7 +4,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   TransformModelArgs,
   ToModelPreviewModuleArgs,
-  ToModelMappingArgs,
   ToModelEnrichmentsArgs,
   IsSupportedModelArgs
 } from './types.ts'
@@ -112,7 +111,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
  *   projections: [MyProjection],
  *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform({ context, ref, variant }) {
- *     context.insertModel(MyProjection, ref, { variant })
+ *     context.insert({ projection: MyProjection, ref, variant })
  *   }
  * })
  * ```

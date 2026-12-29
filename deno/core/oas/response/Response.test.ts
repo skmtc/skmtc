@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
@@ -36,7 +37,7 @@ Deno.test('OasResponse - Constructor', async t => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         })
       },
       extensionFields: {
@@ -105,7 +106,11 @@ Deno.test('OasResponse - Type Methods', async t => {
 
 Deno.test('OasResponse - toSchema()', async t => {
   await t.step('should extract schema for default application/json media type', () => {
-    const schema = new OasString({ ...fillers.OasString, description: new Present('Test schema') })
+    // The schema of a body or a response is a ref: the parser makes it a component.
+    const { ref } = toSchemaRefs(() => ({
+      Text: new OasString({ ...fillers.OasString, description: new Present('Test schema') })
+    }))
+    const schema = ref('Text')
     const response = new OasResponse({
       ...fillers.OasResponse,
       description: new Present('Test'),
@@ -122,8 +127,12 @@ Deno.test('OasResponse - toSchema()', async t => {
   })
 
   await t.step('should extract schema for custom media type', () => {
-    const jsonSchema = new OasString({ ...fillers.OasString, description: new Present('JSON schema') })
-    const xmlSchema = new OasString({ ...fillers.OasString, description: new Present('XML schema') })
+    const { ref } = toSchemaRefs(() => ({
+      Json: new OasString({ ...fillers.OasString, description: new Present('JSON schema') }),
+      Xml: new OasString({ ...fillers.OasString, description: new Present('XML schema') })
+    }))
+    const jsonSchema = ref('Json')
+    const xmlSchema = ref('Xml')
     const response = new OasResponse({
       ...fillers.OasResponse,
       description: new Present('Test'),
@@ -159,7 +168,7 @@ Deno.test('OasResponse - toSchema()', async t => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         })
       }
     })
@@ -226,7 +235,7 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         })
       }
     })
@@ -305,15 +314,15 @@ Deno.test('OasResponse - toJsonSchema()', async t => {
       content: {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         }),
         'application/xml': new OasMediaType({
           mediaType: 'application/xml',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         }),
         'text/plain': new OasMediaType({
           mediaType: 'text/plain',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         })
       }
     })

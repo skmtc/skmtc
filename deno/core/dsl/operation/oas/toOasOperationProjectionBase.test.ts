@@ -1,3 +1,4 @@
+import { toTestWorkspacePath } from '@/test/toTestWorkspacePath.ts'
 import { toOasOperationProjectionBase } from './toOasOperationProjectionBase.ts'
 import { assertEquals } from '@std/assert/equals'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
@@ -29,7 +30,7 @@ Deno.test('toOasOperationProjectionBase - returns a class constructor', () => {
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   assertEquals(typeof OperationClass, 'function')
@@ -41,7 +42,7 @@ Deno.test('toOasOperationProjectionBase - sets static id from config', () => {
     id: 'typescript-operations',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   assertEquals(OperationClass.id, 'typescript-operations')
@@ -52,7 +53,7 @@ Deno.test('toOasOperationProjectionBase - sets static type to operation', () => 
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   assertEquals(OperationClass.type, 'oasOperation')
@@ -66,7 +67,7 @@ Deno.test('toOasOperationProjectionBase - sets static toIdentifierName from conf
     id: 'test-operation',
     toIdentifierName: identifierNameFn,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   const mockOperation = new OasOperation({
@@ -91,8 +92,8 @@ Deno.test('toOasOperationProjectionBase - sets static toIdentifierName from conf
 })
 
 Deno.test('toOasOperationProjectionBase - sets static toExportPath from config', () => {
-  const exportPathFn = ({ operation }: ToOasOperationExportPathArgs<Enrichments>) =>
-    `./generated/${operation.operationId}.ts`
+  const exportPathFn = ({ operation, toWorkspacePath }: ToOasOperationExportPathArgs<Enrichments>) =>
+    toWorkspacePath(`./generated/${operation.operationId}.ts`)
 
   const OperationClass = toOasOperationProjectionBase<Enrichments>(TsSnippet, {
     id: 'test-operation',
@@ -111,11 +112,12 @@ Deno.test('toOasOperationProjectionBase - sets static toExportPath from config',
   })
 
   const exportPath = OperationClass.toExportPath({
+    toWorkspacePath: toTestWorkspacePath,
     operation: mockOperation,
     enrichments: emptyEnrichments,
     variant: 'main'
   })
-  assertEquals(exportPath, './generated/createUser.ts')
+  assertEquals(exportPath, '@/generated/createUser.ts')
 })
 
 Deno.test('toOasOperationProjectionBase - toIdentifierName works with different operations', () => {
@@ -123,7 +125,7 @@ Deno.test('toOasOperationProjectionBase - toIdentifierName works with different 
     id: 'test-operation',
     toIdentifierName: ({ operation }) => `${operation.method}${operation.operationId}`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   const getUsersOperation = new OasOperation({
@@ -162,7 +164,7 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./types/${operation.method}-${operation.operationId}.d.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./types/${operation.method}-${operation.operationId}.d.ts`)
   })
 
   const getUsersOperation = new OasOperation({
@@ -175,11 +177,12 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   })
   assertEquals(
     OperationClass.toExportPath({
+      toWorkspacePath: toTestWorkspacePath,
       operation: getUsersOperation,
       enrichments: emptyEnrichments,
       variant: 'main'
     }),
-    './types/get-users.d.ts'
+    '@/types/get-users.d.ts'
   )
 
   const createProductOperation = new OasOperation({
@@ -192,11 +195,12 @@ Deno.test('toOasOperationProjectionBase - toExportPath works with different oper
   })
   assertEquals(
     OperationClass.toExportPath({
+      toWorkspacePath: toTestWorkspacePath,
       operation: createProductOperation,
       enrichments: emptyEnrichments,
       variant: 'main'
     }),
-    './types/post-product.d.ts'
+    '@/types/post-product.d.ts'
   )
 })
 
@@ -205,7 +209,7 @@ Deno.test('toOasOperationProjectionBase - constructor creates correct generatorK
     id: 'api-client',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   const mockOperation = new OasOperation({
@@ -239,7 +243,7 @@ Deno.test('toOasOperationProjectionBase - instance is OasOperationProjectionBase
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   const mockOperation = new OasOperation({
@@ -272,7 +276,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns undefined
     id: 'test-operation',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`)
   })
 
   const mockOperation = new OasOperation({
@@ -302,7 +306,7 @@ Deno.test('toOasOperationProjectionBase - toEnrichmentDefaults returns the compu
     id: 'forms',
     toIdentifierName: ({ operation }) => operation.operationId || 'operation',
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ operation }) => `./operations/${operation.operationId}.ts`,
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`./operations/${operation.operationId}.ts`),
     // Seeds the subject scope from the operation; run-constant scopes stay undefined.
     toEnrichmentDefaults: ({ operation }) => ({
       subject: { title: `${operation.method} ${operation.path}` },

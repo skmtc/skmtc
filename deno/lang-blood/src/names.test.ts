@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { BloodIdentifier } from '@/src/BloodIdentifier.ts'
 import { BloodImport } from '@/src/BloodImport.ts'
@@ -109,7 +110,7 @@ Deno.test('the namespace is the folder of the file', () => {
 })
 
 Deno.test('a file reads its own namespace with no import, and no other folder', () => {
-  const file = new BloodFile({ path: '@/cake.blood', settings: undefined })
+  const file = new BloodFile({ path: normalizeWorkspacePath('@/cake.blood'), settings: undefined })
 
   file.addImports([new BloodImport('@/flavor.blood')])
 

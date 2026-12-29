@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RubyList } from '@/src/RubyList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /** A `{name}` of a path. A string split by it has the names at the odd places. */
@@ -28,21 +28,19 @@ export type RubyPathTemplateArgs = {
 export class RubyPathTemplate {
   /** The names in the path, in order: `['petId']`. */
   placeholders: string[]
-  parts: RubyList<RubyPathText | RubyInterpolation>
+  parts: List<RubyPathText | RubyInterpolation>
 
   constructor({ path, values = new Map() }: RubyPathTemplateArgs) {
     const segments = path.replace(/^\/+/, '').split(PLACEHOLDER)
 
     this.placeholders = segments.filter((_segment, index) => index % 2 === 1)
 
-    this.parts = new RubyList(
+    this.parts = new List(
       segments.map((segment, index) =>
         index % 2 === 1
           ? new RubyInterpolation(values.get(segment) ?? segment)
           : new RubyPathText(segment)
-      ),
-      { separator: '' }
-    )
+      ), '')
   }
 
   toString(): string {

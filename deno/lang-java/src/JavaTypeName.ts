@@ -1,12 +1,13 @@
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { JavaSnippet } from '@/src/JavaSnippet.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Arguments for {@link JavaTypeName}. */
 export type JavaTypeNameArgs = {
   context: GenerateContextType
   /** The file that writes the name. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The full name of the type: `java.util.List`. */
   qualifiedName: string
 }

@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
 import { PyBody } from '@/src/PyBody.ts'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyClassValue}. */
 export type PyClassValueArgs = {
@@ -10,9 +11,9 @@ export type PyClassValueArgs = {
   description?: string
   /**
    * The statements of the body. The array is read when the class renders,
-   * and a member that is `undefined` or `null` is absent.
+   * and a member that is a `Nothing` is absent.
    */
-  members: PyListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
   /** The text between two members: `'\n'` for fields, `'\n\n'` for methods. */
   separator?: string
 }
@@ -30,11 +31,11 @@ export type PyClassValueArgs = {
  * A projection of kind `class` holds one and renders it in `toString()`.
  */
 export class PyClassValue {
-  bases: PyList
+  bases: List
   body: PyBody
 
   constructor({ bases, description, members, separator }: PyClassValueArgs) {
-    this.bases = PyList.toArguments(bases)
+    this.bases = new List(bases)
     this.body = new PyBody(members, { description, separator })
   }
 

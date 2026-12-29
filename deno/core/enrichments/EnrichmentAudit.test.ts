@@ -29,7 +29,7 @@ Deno.test('EnrichmentAudit - report deduplicates on (type, path)', () => {
 })
 
 Deno.test('EnrichmentAudit - insert-only peer slice with consumed reads is not flagged', () => {
-  // A peer reached only via insertOperation has no entry of its own, so
+  // A peer reached only via insert has no entry of its own, so
   // its id is not in the run's generator set — but its projection statics
   // consumed the slice, which marks it live.
   const audit = new EnrichmentAudit()

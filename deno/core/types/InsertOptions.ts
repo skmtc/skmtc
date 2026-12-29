@@ -5,8 +5,8 @@
  * @module InsertOptions
  */
 
-import { readProjectionOptions } from '@/types/ProjectionOptions.ts'
-import type { ProjectionOptionsArg, ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
+import type { ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /** Settings a caller may set when inserting a peer into the caller's own file. */
 export type PeerInsertSettings = {
@@ -22,7 +22,7 @@ export type PeerInsertSettings = {
 /** {@link PeerInsertSettings} plus the file to import the peer into. */
 export type InsertSettings = PeerInsertSettings & {
   /** Custom destination path for the peer's definition */
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 /**
@@ -35,33 +35,3 @@ export type PeerInsertOptions<ProjectionOptions = undefined> = PeerInsertSetting
 /** {@link InsertSettings} plus the peer's caller options. */
 export type InsertOptions<ProjectionOptions = undefined> = InsertSettings &
   ProjectionOptionsArg<NoInfer<ProjectionOptions>>
-
-/**
- * The keys a caller may set on a peer insertion, picked off the trailing
- * argument so nothing else on it reaches the engine.
- */
-export const toPeerInsertOptions = <ProjectionOptions>(
-  rest: ProjectionOptionsRest<PeerInsertOptions<ProjectionOptions>, ProjectionOptions>
-): PeerInsertSettings & { options: ProjectionOptions } => {
-  const [args] = rest
-
-  return {
-    noExport: args?.noExport,
-    variant: args?.variant,
-    options: readProjectionOptions<ProjectionOptions>(args)
-  }
-}
-
-/** {@link toPeerInsertOptions} plus the destination path, for `context.insertModel`. */
-export const toInsertOptions = <ProjectionOptions>(
-  rest: ProjectionOptionsRest<InsertOptions<ProjectionOptions>, ProjectionOptions>
-): InsertSettings & { options: ProjectionOptions } => {
-  const [args] = rest
-
-  return {
-    noExport: args?.noExport,
-    destinationPath: args?.destinationPath,
-    variant: args?.variant,
-    options: readProjectionOptions<ProjectionOptions>(args)
-  }
-}

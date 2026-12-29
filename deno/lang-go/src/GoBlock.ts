@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoIndented } from '@/src/GoIndented.ts'
-import { GoList, type GoListItem } from '@/src/GoList.ts'
 
 /** Options for {@link GoBlock}. */
 export type GoBlockOptions = {
@@ -24,18 +25,18 @@ export type GoBlockOptions = {
  * with no statements renders `{}`.
  */
 export class GoBlock {
-  statements: GoListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
   separator: string
 
-  constructor(statements: GoListItem<Stringable>[], { separator = '\n\n' }: GoBlockOptions = {}) {
+  constructor(statements: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: GoBlockOptions = {}) {
     this.statements = statements
     this.separator = separator
   }
 
   toString(): string {
-    const statements = new GoList(this.statements, { separator: this.separator })
+    const statements = new List(this.statements, this.separator)
 
-    return statements.values.length === 0
+    return statements.isNothing()
       ? '{}'
       : `{
 ${new GoIndented(statements)}

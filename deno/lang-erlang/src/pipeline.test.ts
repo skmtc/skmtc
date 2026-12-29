@@ -3,6 +3,7 @@
  * is a module and refers to another module, and a file of single types
  * and functions, which the file exports.
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { toModelRef } from '@skmtc/core/ModelDriver'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
@@ -41,7 +42,7 @@ const ModelBase = toErlangModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new ErlangName(ref.refName).toAtom(),
   toIdentifierType: () => ({ type: 'module' }),
-  toExportPath: ({ ref }) => `@/${new ErlangName(ref.refName).toAtom()}.erl`,
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${new ErlangName(ref.refName).toAtom()}.erl`),
 })
 
 /**
@@ -86,13 +87,13 @@ class TestModel extends ModelBase {
       identifier: createType(`${settings.identifier.name}_id`),
       value: 'binary()',
       description: 'An id.',
-      destinationPath: '@/ids.erl',
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
 
     defineAndRegister(context, {
       identifier: createFunction(`${settings.identifier.name}_id`, { arity: 1 }),
       value: `${settings.identifier.name}_id(Id) ->\n    Id.`,
-      destinationPath: '@/ids.erl',
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
 
     const check = new ErlangFunction({
@@ -106,7 +107,7 @@ class TestModel extends ModelBase {
     defineAndRegister(context, {
       identifier: check.identifier,
       value: check,
-      destinationPath: '@/ids.erl',
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
   }
 
@@ -122,7 +123,7 @@ const run = (settings: RunSettings = { generatedSuffix: '' }) => {
     id: ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(TestModel, ref)
+      context.insert({ projection: TestModel, ref })
     },
   })
 

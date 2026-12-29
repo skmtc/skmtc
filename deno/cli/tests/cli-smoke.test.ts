@@ -65,7 +65,7 @@ const ModelBase = toTsModelProjectionBase<EmptyEnrichments>({
   id: '@fake/gen-minimal',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ ref }) => '@/types/' + ref.refName + '.ts'
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath('@/types/' + ref.refName + '.ts')
 })
 
 class FakeProjection extends ModelBase {
@@ -77,8 +77,7 @@ class FakeProjection extends ModelBase {
 export default toModelEntry({
   id: '@fake/gen-minimal',
   transform: ({ context, ref }) => {
-    // deno-lint-ignore no-explicit-any
-    context.insertModel(FakeProjection as any, ref)
+    context.insert({ projection: FakeProjection, ref })
   },
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })

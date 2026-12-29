@@ -8,6 +8,7 @@ import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport, type PhpImportArg } from '@/src/PhpImport.ts'
 import { PhpDefinition } from '@/src/PhpDefinition.ts'
 import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a PHP generator can register in a file.
@@ -42,12 +43,12 @@ export type PhpRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: PhpRegisterArgs & { destinationPath: string },
+  args: PhpRegisterArgs & { destinationPath: WorkspacePath },
 ): void => {
   const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new PhpFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings,
       }),
     )
@@ -78,7 +79,7 @@ export const register = (
 export type PhpDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: PhpIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

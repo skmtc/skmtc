@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { GoBlock } from '@/src/GoBlock.ts'
 import { GoComment } from '@/src/GoComment.ts'
@@ -5,24 +6,18 @@ import { GoConstBlock, GoConstant } from '@/src/GoConstBlock.ts'
 import { GoFunctionValue, GoParameter, GoResults } from '@/src/GoFunctionValue.ts'
 import { GoIf } from '@/src/GoIf.ts'
 import { GoIndented } from '@/src/GoIndented.ts'
-import { GoList } from '@/src/GoList.ts'
 import { GoMethodSet } from '@/src/GoMethodSet.ts'
 import { GoPathFormat } from '@/src/GoPathFormat.ts'
 import { GoPointer } from '@/src/GoPointer.ts'
 import { GoField, GoOmitTag, GoStruct, GoTag, GoTags, isJsonTagName } from '@/src/GoStruct.ts'
-
-Deno.test('GoList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${GoList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${GoList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
 
 Deno.test('GoIndented puts a tab before each line and leaves an empty line empty', () => {
   assertEquals(`${new GoIndented('a\n\nb')}`, '\ta\n\n\tb')
 })
 
 Deno.test('GoBlock renders braces, and {} for no statements', () => {
-  assertEquals(`${new GoBlock(['a := 1', undefined, 'return a'])}`, '{\n\ta := 1\n\n\treturn a\n}')
-  assertEquals(`${new GoBlock([undefined])}`, '{}')
+  assertEquals(`${new GoBlock(['a := 1', nothing, 'return a'])}`, '{\n\ta := 1\n\n\treturn a\n}')
+  assertEquals(`${new GoBlock([nothing])}`, '{}')
 })
 
 Deno.test('GoBlock reads its statements when it renders', () => {
@@ -120,7 +115,7 @@ Deno.test('GoFunctionValue renders parameters, results and the body', () => {
   const value = new GoFunctionValue({
     parameters: [
       new GoParameter({ name: 'ctx', type: 'context.Context' }),
-      undefined,
+      nothing,
       new GoParameter({ name: 'petID', type: 'int64' })
     ],
     results: ['*Pet', 'error'],

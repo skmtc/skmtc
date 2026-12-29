@@ -1,30 +1,18 @@
-import type {
-  GenerateContextType,
-  InsertNormalizedModelArgs,
-  InsertNormalizedModelOptions,
-  InsertNormalizedModelReturn
-} from '@/context/generateTypes.ts'
-import {
-  readProjectionOptions,
-  type ProjectionOptionsArg,
-  type ProjectionOptionsRest
-} from '@/types/ProjectionOptions.ts'
-import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
+import { toProjectionInsert } from '@/dsl/toProjectionInsert.ts'
+import type { ProjectionInsert } from '@/dsl/toProjectionInsert.ts'
+import type { GenerateContextType } from '@/context/generateTypes.ts'
+import { readProjectionOptions, type ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
 import { toModelGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
-import type { ProjectionModelInserts } from '@/dsl/ProjectionInserts.ts'
+import type { ProjectionInserts } from '@/dsl/ProjectionInserts.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
-  ModelProjection,
-  NormalizedModelProjection,
   ToModelEnrichmentsArgs,
   ToModelIdentifierNameArgs,
   ToModelExportPathArgs,
@@ -33,6 +21,7 @@ import type {
 import { withDefinitionName } from '@/dsl/withDefinitionName.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { findActiveRun, isNamedModelProjection } from '@/dsl/activeRun.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Arguments accepted by classes generated via {@link toModelProjectionBase}.
@@ -90,7 +79,7 @@ export type ModelProjectionBaseConfig<
    * can have a counter: build the path from `name` where the file must have
    * the name of the declaration.
    */
-  toExportPath: (args: ModelExportPathConfigArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ModelExportPathConfigArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   /**
    * Optional: compute the DEFAULT enrichment values for a model from its schema
    * — the seed the CMS persists and the user then edits (vs the entry's `toEnrichments`,
@@ -110,7 +99,7 @@ export type ModelProjectionBaseConfig<
  * returns.
  */
 export interface ModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
-  extends SnippetBase, ProjectionModelInserts {
+  extends SnippetBase, ProjectionInserts {
   /** The projection's identifier, export path, variant and enrichments. */
   settings: ContentSettings<EnrichmentType>
   /** The ref this model is built for (see {@link RefParts}). */
@@ -142,7 +131,7 @@ export interface ModelProjectionBaseClass<
   /** The config's `toIdentifierType`. */
   toIdentifierType: (ref: RefParts, context: GenerateContextType) => IdType
   /** The config's `toExportPath`, with the name of the run when the caller gives none. */
-  toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToModelEnrichmentsArgs) => EnrichmentType | undefined
 }
@@ -213,7 +202,7 @@ export const toModelProjectionBase = <
     static toExportPath(
       this: unknown,
       args: ToModelExportPathArgs<EnrichmentType, ProjectionOptions>
-    ): string {
+    ): WorkspacePath {
       const named = isNamedModelProjection(this) ? this : undefined
 
       return config.toExportPath(
@@ -248,46 +237,10 @@ export const toModelProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    insertModel<
-      V extends GeneratedValue,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: ModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      ref: RefParts,
-      ...rest: ProjectionOptionsRest<
-        PeerInsertOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): Inserted<V, PeerEnrichmentType> {
-      return this.context.insertModel(projection, ref, {
-        ...toPeerInsertOptions(rest),
-        destinationPath: this.settings.exportPath
-      })
-    }
-
-    insertNormalizedModel<
-      V extends GeneratedValue,
-      Schema extends OasSchema | OasRef<'schema'> | OasVoid,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: NormalizedModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      { schema, fallbackName }: Omit<InsertNormalizedModelArgs<Schema>, 'destinationPath'>,
-      ...rest: ProjectionOptionsRest<
-        InsertNormalizedModelOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): InsertNormalizedModelReturn<V, Schema> {
-      return this.context.insertNormalizedModel(
-        projection,
-        {
-          schema,
-          fallbackName,
-          destinationPath: this.settings.exportPath
-        },
-        ...rest
-      )
-    }
+    /**
+     * Inserts a projection of any kind, or a schema, for the file of this
+     * projection: `context.insert` with that file as `destinationPath`.
+     */
+    insert: ProjectionInsert = toProjectionInsert(this)
   }
 }

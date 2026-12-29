@@ -90,7 +90,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     })
 
     assertEquals(operations, ['get /ping'])
-    assertEquals(keys, [])
+    // The response of the operation that stays: a response is a component whatever its kind.
+    assertEquals(keys, ['GetApiPingResponse'])
   })
 
   Deno.test(`${openapi} a component that is removed takes the schemas that are from it, and \`extracted\` leaves them out`, () => {

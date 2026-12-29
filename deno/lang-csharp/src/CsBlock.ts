@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsIndented } from '@/src/CsIndented.ts'
-import { CsList, type CsListItem } from '@/src/CsList.ts'
 
 /** Options for {@link CsBlock}. */
 export type CsBlockOptions = {
@@ -25,10 +26,10 @@ export type CsBlockOptions = {
  * `{\n}`.
  */
 export class CsBlock {
-  members: CsListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
   separator: string
 
-  constructor(members: CsListItem<Stringable>[], { separator = '\n\n' }: CsBlockOptions = {}) {
+  constructor(members: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: CsBlockOptions = {}) {
     this.members = members
     this.separator = separator
   }
@@ -36,9 +37,9 @@ export class CsBlock {
   toString(): string {
     // The list is made here, and not in the constructor: the members
     // arrive after the constructor.
-    const members = new CsList(this.members, { separator: this.separator })
+    const members = new List(this.members, this.separator)
 
-    return members.values.length === 0
+    return members.isNothing()
       ? '{\n}'
       : `{
 ${new CsIndented(members)}

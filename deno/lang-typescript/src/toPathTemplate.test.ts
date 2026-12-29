@@ -52,7 +52,7 @@ Object.entries(keyForms).forEach(([label, toKey]) => {
   Deno.test(`toPathTemplate - uses the variables FunctionParameter makes, ${label}`, async () => {
     const parameter = toParameter(names.map(toKey))
     const path = toPathTemplate(names.map(name => `/{${name}}`).join(''))
-    const variables = parameter.toPropertyList().values.join(', ')
+    const variables = parameter.toPropertyNames().join(', ')
     const args = names.map(name => `${handleKey(name)}: ${toStringLiteral(`value of ${name}`)}`)
     const values = names.map(name => `value of ${name}`)
 

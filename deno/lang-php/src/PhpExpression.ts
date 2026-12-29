@@ -1,6 +1,8 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /**
  * A value, or `null` when it is not there: `$attributes['note'] ?? null`.
@@ -60,7 +62,7 @@ export class PhpIsNotNull {
 
 /** Constructor arguments for {@link PhpArrowFunction}. */
 export type PhpArrowFunctionArgs = {
-  parameters: PhpListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   returnType: Stringable
   /** The one expression of the function. */
   body: Stringable
@@ -71,12 +73,12 @@ export type PhpArrowFunctionArgs = {
  * `static fn (mixed $item): Pet => Pet::from($item)`.
  */
 export class PhpArrowFunction {
-  parameters: PhpList
+  parameters: List
   returnType: Stringable
   body: Stringable
 
   constructor({ parameters, returnType, body }: PhpArrowFunctionArgs) {
-    this.parameters = PhpList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.returnType = returnType
     this.body = body
   }
@@ -142,7 +144,7 @@ export class PhpMatchArm {
 export type PhpMatchArgs = {
   /** The value that each arm is compared with. */
   subject: Stringable
-  arms: PhpListItem<PhpMatchArm>[]
+  arms: (PhpMatchArm | Maybe<PhpMatchArm>)[]
 }
 
 /**
@@ -164,7 +166,7 @@ export class PhpMatch {
 
   constructor({ subject, arms }: PhpMatchArgs) {
     this.subject = subject
-    this.arms = new PhpIndented(PhpList.toCommaLines(arms))
+    this.arms = new PhpIndented(new PhpCommaLines(arms))
   }
 
   toString(): string {

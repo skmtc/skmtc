@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
@@ -117,7 +118,7 @@ Deno.test('OasParameter - constructor with schema field', () => {
 Deno.test('OasParameter - constructor with content field', () => {
   const mediaType = new OasMediaType({
     mediaType: 'application/json',
-    schema: new OasString(fillers.OasString)
+    schema: toSchemaRef(new OasString(fillers.OasString))
   })
   const param = new OasParameter({
     ...fillers.OasParameter,
@@ -135,7 +136,7 @@ Deno.test('OasParameter - constructor with content field', () => {
 
 Deno.test('OasParameter - constructor with all fields', () => {
   const schema = new OasString(fillers.OasString)
-  const mediaType = new OasMediaType({ mediaType: 'application/json', schema: new OasInteger(fillers.OasInteger) })
+  const mediaType = new OasMediaType({ mediaType: 'application/json', schema: toSchemaRef(new OasInteger(fillers.OasInteger)) })
   const param = new OasParameter({
     name: 'complexParam',
     location: 'query',
@@ -236,13 +237,13 @@ Deno.test('OasParameter - toSchema() extracts schema from content (default appli
     name: 'filter',
     location: 'query',
     content: {
-      'application/json': new OasMediaType({ mediaType: 'application/json', schema })
+      'application/json': new OasMediaType({ mediaType: 'application/json', schema: toSchemaRef(schema) })
     }
   })
 
   const result = param.toSchema()
 
-  assertStrictEquals(result, schema)
+  assertStrictEquals(result?.resolve(), schema)
 })
 
 Deno.test('OasParameter - toSchema() extracts schema from custom media type', () => {
@@ -252,13 +253,13 @@ Deno.test('OasParameter - toSchema() extracts schema from custom media type', ()
     name: 'data',
     location: 'query',
     content: {
-      'application/xml': new OasMediaType({ mediaType: 'application/xml', schema })
+      'application/xml': new OasMediaType({ mediaType: 'application/xml', schema: toSchemaRef(schema) })
     }
   })
 
   const result = param.toSchema('application/xml')
 
-  assertStrictEquals(result, schema)
+  assertStrictEquals(result?.resolve(), schema)
 })
 
 Deno.test('OasParameter - toSchema() falls back to the only content entry', () => {
@@ -270,12 +271,12 @@ Deno.test('OasParameter - toSchema() falls back to the only content entry', () =
     content: {
       'application/x-www-form-urlencoded': new OasMediaType({
         mediaType: 'application/x-www-form-urlencoded',
-        schema
+        schema: toSchemaRef(schema)
       })
     }
   })
 
-  assertStrictEquals(param.toSchema(), schema)
+  assertStrictEquals(param.toSchema()?.resolve(), schema)
 })
 
 Deno.test('OasParameter - toSchema() throws when content has several entries and none matches', () => {
@@ -286,9 +287,9 @@ Deno.test('OasParameter - toSchema() throws when content has several entries and
     content: {
       'application/x-www-form-urlencoded': new OasMediaType({
         mediaType: 'application/x-www-form-urlencoded',
-        schema: new OasString(fillers.OasString)
+        schema: toSchemaRef(new OasString(fillers.OasString))
       }),
-      'text/plain': new OasMediaType({ mediaType: 'text/plain', schema: new OasString(fillers.OasString) })
+      'text/plain': new OasMediaType({ mediaType: 'text/plain', schema: toSchemaRef(new OasString(fillers.OasString)) })
     }
   })
 
@@ -318,7 +319,7 @@ Deno.test('OasParameter - toSchema() prioritizes direct schema over content', ()
     location: 'query',
     schema: directSchema,
     content: {
-      'application/json': new OasMediaType({ mediaType: 'application/json', schema: contentSchema })
+      'application/json': new OasMediaType({ mediaType: 'application/json', schema: toSchemaRef(contentSchema) })
     }
   })
 
@@ -392,7 +393,7 @@ Deno.test('OasParameter - toJsonSchema() converts schema correctly', () => {
 Deno.test('OasParameter - toJsonSchema() converts content correctly', () => {
   const mediaType = new OasMediaType({
     mediaType: 'application/json',
-    schema: new OasInteger(fillers.OasInteger)
+    schema: toSchemaRef(new OasInteger(fillers.OasInteger))
   })
   const param = new OasParameter({
     ...fillers.OasParameter,
@@ -698,7 +699,7 @@ Deno.test('OasParameter - complex query parameter with content/media type', () =
     content: {
       'application/json': new OasMediaType({
         mediaType: 'application/json',
-        schema
+        schema: toSchemaRef(schema)
       })
     },
     style: 'deepObject',
@@ -713,5 +714,5 @@ Deno.test('OasParameter - complex query parameter with content/media type', () =
   assertEquals(param.explode, true)
 
   const extractedSchema = param.toSchema()
-  assertStrictEquals(extractedSchema, schema)
+  assertStrictEquals(extractedSchema?.resolve(), schema)
 })

@@ -1,4 +1,5 @@
 import type { Stringable } from '@/dsl/Stringable.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * The language-neutral coordination surface shared by the engine and
@@ -21,7 +22,7 @@ import type { Stringable } from '@/dsl/Stringable.ts'
  */
 export abstract class FileBase {
   /** The file path for this generated file */
-  path: string
+  path: WorkspacePath
 
   /**
    * Optional free-form content. On a code file this is the leading banner
@@ -32,7 +33,7 @@ export abstract class FileBase {
    */
   custom: Stringable | undefined
 
-  constructor({ path }: { path: string }) {
+  constructor({ path }: { path: WorkspacePath }) {
     this.path = path
   }
 

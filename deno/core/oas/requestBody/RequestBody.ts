@@ -1,9 +1,7 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toJsonContent } from '@/oas/mediaType/jsonMediaType.ts'
@@ -190,7 +188,7 @@ export class OasRequestBody extends OasBase {
    * when its schema is an object, array, union, intersection or `$ref`.
    * `undefined` when there is no such media type or it has no schema.
    */
-  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined {
+  toSchema(mediaType?: string): OasRef<'schema'> | undefined {
     return toContentSchema(this.content, mediaType)
   }
 

@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList } from '@/src/SwiftList.ts'
 
 /**
  * The members that a type gets while the engine generates: the methods
@@ -24,6 +24,6 @@ export class SwiftMemberSet {
   }
 
   toString(): string {
-    return `${SwiftList.toParagraphs(this.members)}`
+    return `${new List(this.members, '\n\n')}`
   }
 }

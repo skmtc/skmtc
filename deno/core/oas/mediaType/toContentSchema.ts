@@ -10,5 +10,5 @@ import { toJsonContent } from '@/oas/mediaType/jsonMediaType.ts'
 export const toContentSchema = (
   content: Record<string, OasMediaType> | undefined,
   mediaType: string | undefined
-): OasFlatSchema | OasRef<'schema'> | undefined =>
+): OasRef<'schema'> | undefined =>
   mediaType === undefined ? toJsonContent(content)?.schema : content?.[mediaType]?.schema

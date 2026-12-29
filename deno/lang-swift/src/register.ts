@@ -7,6 +7,7 @@ import { SwiftFile } from '@/src/SwiftFile.ts'
 import { SwiftImport, type SwiftImportArg } from '@/src/SwiftImport.ts'
 import { SwiftDefinition } from '@/src/SwiftDefinition.ts'
 import type { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Swift generator can register in a file.
@@ -41,11 +42,11 @@ export type SwiftRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: SwiftRegisterArgs & { destinationPath: string }
+  args: SwiftRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
-    context.addFile(new SwiftFile({ path: normalizeWorkspacePath(args.destinationPath) }))
+    context.addFile(new SwiftFile({ path: args.destinationPath }))
 
   if (!(file instanceof SwiftFile)) {
     throw new Error(
@@ -65,7 +66,7 @@ export const register = (
 export type SwiftDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: SwiftIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

@@ -172,7 +172,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/models.txt')
 })
 
 /** A model that cannot be built for `Broken`. */
@@ -216,7 +216,7 @@ const throwingGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
         throw new Error('pets transform failed')
       }
 
-      context.insertModel(BreakableModel, toSchemaComponentRef('Broken' as RefName))
+      context.insert({ projection: BreakableModel, ref: toSchemaComponentRef('Broken' as RefName) })
     }
   }),
   // @ts-expect-error see above
@@ -224,7 +224,7 @@ const throwingGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     id: 'models',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(BreakableModel, ref)
+      context.insert({ projection: BreakableModel, ref })
     }
   })
 })

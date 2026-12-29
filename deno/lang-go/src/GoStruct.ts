@@ -1,7 +1,8 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoBlock } from '@/src/GoBlock.ts'
 import { GoComment } from '@/src/GoComment.ts'
-import { GoList, type GoListItem } from '@/src/GoList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /**
@@ -19,7 +20,7 @@ import { toStringLiteral } from '@/src/toStringLiteral.ts'
 export class GoStruct {
   body: GoBlock
 
-  constructor(fields: GoListItem<Stringable>[]) {
+  constructor(fields: (Stringable | Maybe<Stringable>)[]) {
     this.body = new GoBlock(fields, { separator: '\n' })
   }
 
@@ -33,7 +34,7 @@ export type GoFieldArgs = {
   /** The Go name. An exported name starts with a capital. */
   name: string
   type: Stringable
-  tags?: GoListItem<GoTag | GoOmitTag>[]
+  tags?: (GoTag | GoOmitTag | Maybe<GoTag | GoOmitTag>)[]
   description?: string
 }
 
@@ -161,13 +162,13 @@ export class GoOmitTag {
  * A tag is a raw string, in backticks. No {@link GoTag} holds a backtick.
  */
 export class GoTags {
-  tags: GoList<GoTag | GoOmitTag>
+  tags: List<GoTag | GoOmitTag>
 
-  constructor(tags: GoListItem<GoTag | GoOmitTag>[]) {
-    this.tags = new GoList(tags, { separator: ' ' })
+  constructor(tags: (GoTag | GoOmitTag | Maybe<GoTag | GoOmitTag>)[]) {
+    this.tags = new List(tags, ' ')
   }
 
   toString(): string {
-    return this.tags.values.length === 0 ? '' : ` \`${this.tags}\``
+    return this.tags.isNothing() ? '' : ` \`${this.tags}\``
   }
 }

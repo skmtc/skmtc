@@ -52,9 +52,7 @@ const MUTATOR_VERBS = new Set(['push', 'add', 'set', 'unshift', 'splice', 'delet
 const REGISTER_FAMILY = new Set([
   'register',
   'registerInto',
-  'insertOperation',
-  'insertModel',
-  'insertNormalizedModel',
+  'insert',
   'defineAndRegister'
 ])
 

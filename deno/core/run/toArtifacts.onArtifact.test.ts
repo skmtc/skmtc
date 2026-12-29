@@ -102,7 +102,7 @@ const ShapeBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'shapes',
   toIdentifierName: ({ ref }) => `${ref.refName}Shape`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 /** The models whose shape throws when it is rendered. A test adds to it and clears it. */
@@ -143,7 +143,7 @@ const CheckBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'checks',
   toIdentifierName: ({ ref }) => `${ref.refName}Check`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class Check extends CheckBase {
@@ -172,7 +172,7 @@ const CallBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `call${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`
+  toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/calls${operation.path}.txt`)
 })
 
 class Call extends CallBase {
@@ -186,7 +186,7 @@ class Call extends CallBase {
 
     this.response =
       response?.isRef() === true
-        ? [Check, Shape].map(projection => args.context.insertModel(projection, response).toName()).join(' & ')
+        ? [Check, Shape].map(projection => args.context.insert({ projection: projection, ref: response }).toName()).join(' & ')
         : 'nothing'
   }
 
@@ -200,7 +200,7 @@ const ListedBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `listed${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/calls/all.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/calls/all.txt')
 })
 
 class Listed extends ListedBase {
@@ -233,7 +233,7 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       projections: [Shape],
       transform: ({ context, ref }) => {
         onTransform?.(ref.refName)
-        context.insertModel(Shape, ref)
+        context.insert({ projection: Shape, ref })
       }
     }),
     // @ts-expect-error see above
@@ -242,7 +242,7 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Check],
       transform: ({ context, ref }) => {
-        context.insertModel(Check, ref)
+        context.insert({ projection: Check, ref })
       }
     }),
     // @ts-expect-error see above
@@ -252,8 +252,8 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       projections: [Call, Listed, Check, Shape],
       transform: ({ context, operation }) => {
         onTransform?.(operation.path)
-        context.insertOperation({ projection: Call, operation })
-        context.insertOperation({ projection: Listed, operation })
+        context.insert({ projection: Call, operation })
+        context.insert({ projection: Listed, operation })
       }
     }),
     ...(extra === undefined
@@ -386,7 +386,7 @@ Deno.test('toArtifacts - a generator that writes to a file that was given fails 
     onArtifact: sink.onArtifact,
     extra: ({ context, ref }) => {
       if (ref.refName === 'Zed') {
-        context.insertModel(Shape, toSchemaComponentRef('Tag' as RefName))
+        context.insert({ projection: Shape, ref: toSchemaComponentRef('Tag' as RefName) })
       }
     }
   })
@@ -403,7 +403,7 @@ Deno.test('toArtifacts - the same generator does no harm in a plain run', () => 
   const result = run({
     extra: ({ context, ref }) => {
       if (ref.refName === 'Zed') {
-        context.insertModel(Shape, toSchemaComponentRef('Tag' as RefName))
+        context.insert({ projection: Shape, ref: toSchemaComponentRef('Tag' as RefName) })
       }
     }
   })
@@ -469,7 +469,7 @@ Deno.test('toArtifacts - a run with attribution.postPass gives every file at the
 // and writes nothing, fails the run as a write does.
 Deno.test('toArtifacts - a generator that reads a file that was given fails the run, and the error names the file', () => {
   const lookups = [
-    (context: GenerateContextType) => context.getFile('@/models/Tag.generated.txt'),
+    (context: GenerateContextType) => context.getFile(normalizeWorkspacePath('@/models/Tag.generated.txt')),
     (context: GenerateContextType) =>
       context.getFileByWorkspacePath(normalizeWorkspacePath('@/models/Tag.generated.txt'))
   ]
@@ -548,7 +548,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
     id: 'every',
     toIdentifierName: ({ ref }) => `${ref.refName}Every`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/models/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/models/all.txt')
   })
 
   class Every extends EveryBase {
@@ -567,7 +567,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
         const response = operation.toSuccessResponse()?.resolve().toSchema()
 
         if (response?.isRef() === true) {
-          context.insertModel(Every, response)
+          context.insert({ projection: Every, ref: response })
         }
       }
     }),
@@ -577,7 +577,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Every],
       transform: ({ context, ref }) => {
-        context.insertModel(Every, ref)
+        context.insert({ projection: Every, ref })
       }
     })
   })
@@ -618,7 +618,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'routes',
     toIdentifierName: ({ operation }) => `route${operation.path.replaceAll('/', '_')}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/all.txt')
   })
 
   class Route extends RouteBase {
@@ -631,7 +631,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'hooks',
     toIdentifierName: ({ webhook }) => `hook_${webhook.name}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/all.txt')
   })
 
   class Hook extends HookBase {
@@ -657,7 +657,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Hook],
       transform: ({ context, webhook }) => {
-        context.insertWebhook({ projection: Hook, webhook })
+        context.insert({ projection: Hook, webhook })
       }
     }),
     // @ts-expect-error see `run`
@@ -666,7 +666,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Route],
       transform: ({ context, operation }) => {
-        context.insertOperation({ projection: Route, operation })
+        context.insert({ projection: Route, operation })
       }
     })
   })

@@ -1,6 +1,7 @@
 import type { ToModelExportPathArgs } from '@/dsl/model/types.ts'
 import type { ToOasOperationExportPathArgs } from '@/dsl/operation/oas/types.ts'
 import type { ToWebhookExportPathArgs } from '@/dsl/webhook/types.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * A model projection class as a generator's entry declares it: the statics
@@ -13,21 +14,21 @@ import type { ToWebhookExportPathArgs } from '@/dsl/webhook/types.ts'
 export type DeclaredModelProjection = {
   id: string
   type: 'model'
-  toExportPath(args: ToModelExportPathArgs<unknown, unknown>): string
+  toExportPath(args: ToModelExportPathArgs<unknown, unknown>): WorkspacePath
 }
 
 /** An OpenAPI operation projection class as an entry declares it. See {@link DeclaredModelProjection}. */
 export type DeclaredOasOperationProjection = {
   id: string
   type: 'oasOperation'
-  toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): string
+  toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): WorkspacePath
 }
 
 /** A webhook projection class as an entry declares it. See {@link DeclaredModelProjection}. */
 export type DeclaredWebhookProjection = {
   id: string
   type: 'webhook'
-  toExportPath(args: ToWebhookExportPathArgs<unknown, unknown>): string
+  toExportPath(args: ToWebhookExportPathArgs<unknown, unknown>): WorkspacePath
 }
 
 /**

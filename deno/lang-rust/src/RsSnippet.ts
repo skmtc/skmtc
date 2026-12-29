@@ -9,6 +9,7 @@ import {
   type RsDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { RsDefinition } from '@/src/RsDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Rust snippet, and the place where the Rust language
@@ -25,7 +26,7 @@ export class RsSnippet extends SnippetBase {
   static lang: Lang = rust
 
   /** Registers imports, modules and definitions into the file at `destinationPath`. */
-  register(args: RsRegisterArgs & { destinationPath: string }): void {
+  register(args: RsRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

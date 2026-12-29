@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { dirname } from '@std/path/posix/dirname'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -12,7 +13,7 @@ import { toNamespace } from '@/src/toNamespace.ts'
 
 /** Constructor arguments for {@link BloodFile}: the `Lang.createFile` shape. */
 export type BloodFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 

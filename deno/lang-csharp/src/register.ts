@@ -8,6 +8,7 @@ import { CsFile } from '@/src/CsFile.ts'
 import { CsImport } from '@/src/CsImport.ts'
 import { CsDefinition } from '@/src/CsDefinition.ts'
 import type { CsIdentifier } from '@/src/CsIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a C# generator can register in a file.
@@ -42,13 +43,13 @@ export type CsRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: CsRegisterArgs & { destinationPath: string }
+  args: CsRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
       new CsFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -76,7 +77,7 @@ export const register = (
 export type CsDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: CsIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assert, assertEquals } from '@std/assert'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { TsDefinition, createVariable } from '@skmtc/lang-typescript'
@@ -64,7 +65,7 @@ Deno.test('postPass - single Definition produces one anchor with landmark', () =
     identifier: createVariable('User'),
     value
   })
-  const file = new TsFile({ path: 'out.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('out.ts'), settings: undefined })
   file.addDefinition(def)
 
   const sidecar = postPass({
@@ -96,7 +97,7 @@ Deno.test('postPass - anchor srcPtr matches the model key shape', () => {
     identifier: createVariable('Customer'),
     value
   })
-  const file = new TsFile({ path: 'out.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('out.ts'), settings: undefined })
   file.addDefinition(def)
 
   const sidecar = postPass({
@@ -130,7 +131,7 @@ Deno.test('postPass - multiple Definitions land under their own landmarks', () =
     identifier: createVariable('B'),
     value: new FakeSnippet(c, () => '2', keyB)
   })
-  const file = new TsFile({ path: 'out.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('out.ts'), settings: undefined })
   file.addDefinition(defA)
   file.addDefinition(defB)
 
@@ -160,7 +161,7 @@ Deno.test('postPass - generatorMeta lookup populates generator entries', () => {
     identifier: createVariable('User'),
     value: new FakeSnippet(c, () => "'x'", key)
   })
-  const file = new TsFile({ path: 'out.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('out.ts'), settings: undefined })
   file.addDefinition(def)
 
   const sidecar = postPass({
@@ -190,7 +191,7 @@ Deno.test('postPass - anchor bytes survive a slice through the rendered source',
     identifier: createVariable('Whole'),
     value
   })
-  const file = new TsFile({ path: 'out.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('out.ts'), settings: undefined })
   file.addDefinition(def)
 
   const rendered = renderFile(file)
@@ -210,7 +211,7 @@ Deno.test('postPass - anchor bytes survive a slice through the rendered source',
 })
 
 Deno.test('postPass - empty file yields a sidecar with no anchors', () => {
-  const file = new TsFile({ path: 'empty.ts', settings: undefined })
+  const file = new TsFile({ path: normalizeWorkspacePath('empty.ts'), settings: undefined })
   const sidecar = postPass({
     ...renderFile(file),
     schemaSrc: 'openapi.json',

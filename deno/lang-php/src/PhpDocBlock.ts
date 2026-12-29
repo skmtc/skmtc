@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import { nothing, type Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpDocTag}. */
 export type PhpDocTagArgs = {
@@ -56,8 +57,8 @@ export class PhpDocParam {
 export type PhpDocBlockArgs = {
   /** The text of the comment: a string of the document, or a producer that renders the text. */
   description?: Stringable
-  /** The tags below the text. `undefined` and `null` are absent tags. */
-  tags?: PhpListItem<PhpDocTag>[]
+  /** The tags below the text. A `Nothing` is an absent tag. */
+  tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
 
 /**
@@ -80,23 +81,23 @@ export type PhpDocBlockArgs = {
  */
 export class PhpDocBlock {
   /** The text and the tags, with a blank line between them. */
-  paragraphs: PhpList
+  paragraphs: List
   body: PhpDocLines
 
   constructor({ description, tags = [] }: PhpDocBlockArgs) {
     const text = new PhpDocText(description)
-    const tagLines = PhpList.toLines(tags)
+    const tagLines = new List(tags, '\n')
 
-    this.paragraphs = PhpList.toParagraphs([
-      text.isEmpty ? undefined : text,
-      tagLines.values.length === 0 ? undefined : tagLines,
-    ])
+    this.paragraphs = new List([
+      text.isEmpty ? nothing : text,
+      tagLines.isNothing() ? nothing : tagLines,
+    ], '\n\n')
 
     this.body = new PhpDocLines(this.paragraphs)
   }
 
   toString(): string {
-    return this.paragraphs.values.length === 0 ? '' : `/**
+    return this.paragraphs.isNothing() ? '' : `/**
 ${this.body}
  */
 `

@@ -54,7 +54,7 @@ with a team-specific wrapper.
 ### Mocks: `@skmtc/gen-msw`
 
 Produces per-operation `http.get`/`http.post` handlers plus a shared
-`toRoutesList(deps)` factory. Wired into the app's MSW worker for
+`toRoutesList()` factory. Wired into the app's MSW worker for
 dev-mode mocking.
 
 ### Forms: `@skmtc/gen-shadcn-form`
@@ -169,7 +169,7 @@ Set up MSW in development:
 import { setupWorker } from 'msw/browser'
 import { toRoutesList } from '@/generated/mocks/handlers.generated.ts'
 
-const worker = setupWorker(...toRoutesList({ store: yourMockStore }))
+const worker = setupWorker(...toRoutesList())
 ```
 
 ## Variations

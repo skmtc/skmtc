@@ -1,18 +1,19 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 
 /** Constructor arguments for {@link SwiftFunctionValue}. */
 export type SwiftFunctionValueArgs = {
   /** The parameters: {@link import('@/src/SwiftInitializer.ts').SwiftParameter} values. */
-  parameters: SwiftListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** Whether the function waits for a result: `async`. Defaults to `false`. */
   isAsync?: boolean
   /** Whether the function can throw an error: `throws`. Defaults to `false`. */
   throws?: boolean
   /** The type that the function returns. With none, it returns nothing. */
   result?: Stringable
-  statements: SwiftListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -29,13 +30,13 @@ export type SwiftFunctionValueArgs = {
  * `public func getApiPetsPetId`.
  */
 export class SwiftFunctionValue {
-  parameters: SwiftList
+  parameters: List
   effects: SwiftEffects
   result: SwiftResult
   body: SwiftBlock
 
   constructor({ parameters, isAsync, throws, result, statements }: SwiftFunctionValueArgs) {
-    this.parameters = SwiftList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.effects = new SwiftEffects({ isAsync, throws })
     this.result = new SwiftResult(result)
     this.body = new SwiftBlock(statements)

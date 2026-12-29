@@ -9,6 +9,7 @@ import {
   type ScalaRegisterArgs,
 } from '@/src/register.ts'
 import type { ScalaDefinition } from '@/src/ScalaDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Scala snippet, and the place where the Scala language
@@ -25,7 +26,7 @@ export class ScalaSnippet extends SnippetBase {
   static lang: Lang = scala
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: ScalaRegisterArgs & { destinationPath: string }): void {
+  register(args: ScalaRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

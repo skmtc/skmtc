@@ -1,33 +1,32 @@
 import type { OasDocument } from '@/oas/document/Document.ts'
-import type { RefParts } from '@/helpers/refFns.ts'
+import type { ExtractedOrigin, RefOrigin, RefPlace, RefParts } from '@/helpers/refFns.ts'
 
-/**
- * @internal
- * The key of each component schema that the parser extracted from an inline
- * position, by document (`OasDocument.addSchemas`). A key, not a schema: a
- * run that gives files early lets a component schema go and builds it again
- * when a generator reads it, and the key stays.
- */
-const extractedKeys = new WeakMap<OasDocument, Set<string>>()
+/** For each document, the origin of each component schema that the parser made, by its key. */
+const extractedOrigins = new WeakMap<OasDocument, Map<string, ExtractedOrigin>>()
 
-/** @internal Records that the parser extracted the component schemas `keys` of `document`. */
-export const recordExtractedSchemas = (document: OasDocument, keys: readonly string[]): void => {
-  const known = extractedKeys.get(document) ?? new Set()
+/** @internal Records the component schemas of `document` that the parser made, each with its origin. */
+export const recordExtractedSchemas = (document: OasDocument, origins: Record<string, ExtractedOrigin>): void => {
+  const known = extractedOrigins.get(document) ?? new Map<string, ExtractedOrigin>()
 
-  keys.forEach(key => known.add(key))
-  extractedKeys.set(document, known)
+  Object.entries(origins).forEach(([key, origin]) => known.set(key, origin))
+  extractedOrigins.set(document, known)
 }
 
-/** @internal Forgets the component schema `key` of `document`: the parser removed it. */
+/** @internal Forgets a component schema that the parser removed. */
 export const forgetExtractedSchema = (document: OasDocument, key: string): void => {
-  extractedKeys.get(document)?.delete(key)
+  extractedOrigins.get(document)?.delete(key)
 }
+
+/** @internal Where the schema at `refPath`/`refName` of `document` comes from. */
+export const toSchemaOrigin = (document: OasDocument, { refName, refPath }: RefPlace): RefOrigin =>
+  (refPath === '#/components/schemas' ? extractedOrigins.get(document)?.get(refName) : undefined) ?? 'document'
 
 /**
  * @internal
- * True when `ref` names a component schema of `document` that the parser
- * extracted, and did not remove. `OasRef.isExtracted` gives the answer to a
- * generator.
+ * `ref` with `origin` as `document` has it: the ref of a model that the
+ * engine gives to a model generator.
  */
-export const isExtractedSchemaRef = (document: OasDocument, { refName, refPath }: RefParts): boolean =>
-  refPath === '#/components/schemas' && extractedKeys.get(document)?.has(refName) === true
+export const toSubjectRef = (document: OasDocument, ref: RefParts): RefParts => ({
+  ...ref,
+  origin: toSchemaOrigin(document, ref)
+})

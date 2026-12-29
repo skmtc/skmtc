@@ -59,7 +59,7 @@ export type JsonContent = {
    * JSON-like, `application/json` when the body is read from `*\/*`.
    */
   contentType: string
-  schema: OasFlatSchema | OasRef<'schema'> | undefined
+  schema: OasRef<'schema'> | undefined
 }
 
 /**

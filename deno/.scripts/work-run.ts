@@ -16,6 +16,7 @@ import {
   decapitalize,
   emptyEnrichmentSchema,
   isEmpty,
+  List,
   Maybe,
   OasVoid,
   StackTrail,
@@ -50,12 +51,12 @@ import type {
   SchemaToValueFn,
   SchemaType,
   Stringable,
-  TypeSystemValue
+  TypeSystemValue,
+  WorkspacePath
 } from '@skmtc/core'
 import {
   createType,
   handleKey,
-  List,
   sanitizeIdentifier,
   toPathTemplate,
   toTsModelProjectionBase,
@@ -73,7 +74,7 @@ const applyModifiers = (value: Stringable, modifiers: Modifiers): string =>
 
 type ValueArgs<Schema> = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   generatorKey: GeneratorKey
   modifiers: Modifiers
   schema: Schema
@@ -252,7 +253,7 @@ class WorkIntersection extends TsSnippet {
 
 type WorkPropertiesArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   generatorKey: GeneratorKey
   properties: Readonly<Record<string, OasSchema | OasRef<'schema'> | CustomValue>>
   required: readonly string[]
@@ -261,6 +262,7 @@ type WorkPropertiesArgs = {
 class WorkProperties extends TsSnippet {
   properties: Record<string, TypeSystemValue>
   required: readonly string[]
+  entries: List<List<Stringable>>
 
   constructor(args: WorkPropertiesArgs) {
     const { context, destinationPath, generatorKey, properties, required } = args
@@ -279,22 +281,23 @@ class WorkProperties extends TsSnippet {
         })
       ])
     )
+    this.entries = new List(
+      Object.entries(this.properties).map(([key, value]) => {
+        const name = handleKey(key)
+
+        return new List<Stringable>([required.includes(key) ? name : `${name}?`, value], ': ')
+      })
+    )
   }
 
   override toString(): string {
-    const entries = Object.entries(this.properties).map(([key, value]) => {
-      const name = handleKey(key)
-
-      return List.toKeyValue(this.required.includes(key) ? name : `${name}?`, value)
-    })
-
-    return List.toObject(entries).toString()
+    return `{${this.entries}}`
   }
 }
 
 type WorkRecordPropertiesArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   generatorKey: GeneratorKey
   schema: true | OasSchema | OasRef<'schema'>
 }
@@ -360,7 +363,7 @@ class WorkObject extends TsSnippet {
 
 type WorkRefArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   modifiers: Modifiers
   ref: OasRef<'schema'>
 }
@@ -443,14 +446,16 @@ const WorkModelBase = toTsModelProjectionBase<EmptyEnrichments>({
   toIdentifierName: ({ ref }) =>
     sanitizeIdentifier(capitalize(toModelName(ref, name => camelCase(name)))),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.generated.ts`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(
+      `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.generated.ts`
+    )
   }
 })
 
 type WorkModelArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   ref: RefParts
   settings: ContentSettings<EmptyEnrichments>
 }
@@ -482,8 +487,10 @@ const WorkOperationBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: OPERATION_ID,
   toIdentifierName: ({ operation }) => sanitizeIdentifier(decapitalize(toEndpointName(operation))),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath({ operation, enrichments, variant }) {
-    return `@/operations/${this.toIdentifierName({ operation, enrichments, variant })}.generated.ts`
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(
+      `@/operations/${this.toIdentifierName({ operation, enrichments, variant })}.generated.ts`
+    )
   }
 })
 
@@ -503,32 +510,33 @@ class WorkOperation extends WorkOperationBase {
 
     const name = capitalize(settings.identifier.name)
 
-    this.argsName = this.insertNormalizedModel(WorkModel, {
+    this.argsName = this.insert({
+      projection: WorkModel,
       schema: operation.toParametersObject(),
-      fallbackName: `${name}Args`
-    }).identifier.name
+      name: `${name}Args`
+    }).toName()
 
-    this.bodyName = this.insertNormalizedModel(WorkModel, {
-      schema: operation.toRequestBody(({ schema }) => schema) ?? OasVoid.empty(),
-      fallbackName: `${name}Body`
-    }).identifier.name
+    this.bodyName = this.toModelName(operation.toRequestBodySchema(), `${name}Body`)
+    this.responseName = this.toModelName(operation.toSuccessSchema(), `${name}Response`)
+  }
 
-    this.responseName = this.insertNormalizedModel(WorkModel, {
-      schema: operation.toSuccessResponse()?.resolve().toSchema() ?? OasVoid.empty(),
-      fallbackName: `${name}Response`
-    }).identifier.name
+  /** The name of the model of `schema`, or of a `void` type called `voidName` when there is none. */
+  toModelName(schema: Maybe<OasRef<'schema'>>, voidName: string): string {
+    return schema
+      .map(ref => this.insert({ projection: WorkModel, ref }).toName())
+      .valueOrElse(() =>
+        this.insert({ projection: WorkModel, schema: OasVoid.empty(), name: voidName }).toName()
+      )
   }
 
   override toString(): string {
     const { method, path } = this.operation
-    const parameters = List.toParams([`args: ${this.argsName}`, `body: ${this.bodyName}`])
-    const options = List.toObject([
-      List.toKeyValue('method', `'${method.toUpperCase()}'`),
-      List.toKeyValue('body', 'JSON.stringify(body)')
-    ])
 
-    return `async ${parameters}: Promise<${this.responseName}> => {
-  const response = await fetch(\`${toPathTemplate(path, 'args')}\`, ${options})
+    return `async (args: ${this.argsName}, body: ${this.bodyName}): Promise<${this.responseName}> => {
+  const response = await fetch(\`${toPathTemplate(path, 'args')}\`, {
+    method: '${method.toUpperCase()}',
+    body: JSON.stringify(body)
+  })
 
   return await response.json()
 }`
@@ -539,7 +547,7 @@ const modelEntry = toModelEntry<EmptyEnrichments>({
   id: MODEL_ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform: ({ context, ref }) => {
-    context.insertModel(WorkModel, ref)
+    context.insert({ projection: WorkModel, ref })
   }
 })
 
@@ -547,7 +555,7 @@ const operationEntry = toOasOperationEntry<EmptyEnrichments>({
   id: OPERATION_ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform: ({ context, operation, variant }) => {
-    context.insertOperation({ projection: WorkOperation, operation, variant })
+    context.insert({ projection: WorkOperation, operation, variant })
   }
 })
 

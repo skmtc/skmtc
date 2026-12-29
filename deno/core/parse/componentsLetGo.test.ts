@@ -191,7 +191,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => `${ref.refName}Model`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class ModelDump extends ModelBase {
@@ -233,10 +233,10 @@ const OperationBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, 
   id: 'operations',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => {
+  toExportPath: ({ operation, toWorkspacePath }) => {
     readParameterSchemas(operation)
 
-    return `@/operations${operation.path}.${operation.method}.txt`
+    return toWorkspacePath(`@/operations${operation.path}.${operation.method}.txt`)
   }
 })
 
@@ -291,7 +291,7 @@ const run = ({ document, settings, onArtifact, frames = ['TEST'] }: RunArgs) => 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [ModelDump],
       transform: ({ context, ref }) => {
-        context.insertModel(ModelDump, ref)
+        context.insert({ projection: ModelDump, ref })
       }
     }),
     // @ts-expect-error see above
@@ -300,7 +300,7 @@ const run = ({ document, settings, onArtifact, frames = ['TEST'] }: RunArgs) => 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [OperationDump],
       transform: ({ context, operation }) => {
-        context.insertOperation({ projection: OperationDump, operation })
+        context.insert({ projection: OperationDump, operation })
       }
     })
   })

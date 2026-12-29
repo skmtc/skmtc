@@ -1,7 +1,7 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsAttributes, type CsAttribute } from '@/src/CsAttribute.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
-import type { CsListItem } from '@/src/CsList.ts'
 
 /** Constructor arguments for {@link CsProperty}. */
 export type CsPropertyArgs = {
@@ -10,7 +10,7 @@ export type CsPropertyArgs = {
   type: Stringable
   /** Whether the code that makes the object must set the property. */
   required: boolean
-  attributes?: CsListItem<CsAttribute>[]
+  attributes?: (CsAttribute | Maybe<CsAttribute>)[]
   description?: Stringable
 }
 

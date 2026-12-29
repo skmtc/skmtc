@@ -1,3 +1,4 @@
+import type { ToWorkspacePath } from '@/types/WorkspacePath.ts'
 /**
  * End-to-end engine smoke for caller options (`ProjectionOptions`).
  *
@@ -12,6 +13,7 @@
  * IdentifierBase) — core tests stay language-agnostic.
  */
 
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import {
   assertEquals,
   assertExists,
@@ -34,7 +36,6 @@ import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperation
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toWebhookProjectionBase } from '@/dsl/webhook/toWebhookProjectionBase.ts'
 import { OasWebhook } from '@/oas/webhook/Webhook.ts'
-import { OasString } from '@/oas/string/String.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import { toStackOf } from '@/test/toStackOf.ts'
@@ -96,7 +97,7 @@ const PetBase = toModelProjectionBase<Enrichments, IdentifierType, PetOptions>(N
   id: '@test/pet',
   toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
+  toExportPath: ({ ref, options, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}${options.suffix}.ts`)
 })
 
 class PetModel extends PetBase {
@@ -112,7 +113,7 @@ const ForgetfulBase = toModelProjectionBase<Enrichments, IdentifierType, PetOpti
     id: '@test/forgetful',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
   }
 )
 
@@ -126,7 +127,7 @@ const PlainBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/plain',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
 })
 
 class PlainModel extends PlainBase {
@@ -141,7 +142,7 @@ const MaybeBase = toModelProjectionBase<Enrichments, IdentifierType, PetOptions 
     id: '@test/maybe',
     toIdentifierName: ({ ref, options }) => `${ref.refName}${options?.suffix ?? ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
   }
 )
 
@@ -155,23 +156,28 @@ const HandlerBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/handler',
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/handler.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/handler.ts')
 })
 
 class HandlerProjection extends HandlerBase {
-  input = this.insertModel(PetModel, pet, { options: { suffix: 'Input' } })
-  output = this.insertModel(PetModel, pet, { options: { suffix: 'Output' } })
+  input = this.insert({ projection: PetModel, ref: pet, options: { suffix: 'Input' } })
+  output = this.insert({ projection: PetModel, ref: pet, options: { suffix: 'Output' } })
 
   override toString() {
     return `(${this.input.toName()}) => ${this.output.toName()}`
   }
 }
 
+/** What the `toExportPath` of the forgetful subjects reads. */
+type ForgetfulPathArgs = {
+  toWorkspacePath: ToWorkspacePath
+}
+
 /** An OAS operation and a webhook that forget the fold too. */
 const forgetfulSubject = {
   toIdentifierName: () => 'forgetful',
   toIdentifierType: (): IdentifierType => ({ type: 'entity' }),
-  toExportPath: () => '@/subjects/forgetful.ts',
+  toExportPath: ({ toWorkspacePath }: ForgetfulPathArgs) => toWorkspacePath('@/subjects/forgetful.ts'),
   toEnrichmentSchema: () => emptyEnrichmentSchema
 }
 
@@ -187,16 +193,16 @@ class ForgetfulWebhook extends toWebhookProjectionBase<Enrichments, IdentifierTy
 ) {}
 
 /** A non-literal trailing argument carrying a key the helper must not forward. */
-const bag: InsertModelOptions = { destinationPath: '@/somewhere/else.ts' }
+const bag: InsertModelOptions = { destinationPath: normalizeWorkspacePath('@/somewhere/else.ts') }
 
 // Its own base: a projection has the id that its base states.
 class LeakyHandler extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/leaky-handler',
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/leaky.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/leaky.ts')
 }) {
-  peer = this.insertModel(PlainModel, pet, bag)
+  peer = this.insert({ projection: PlainModel, ref: pet, ...bag })
 
   override toString() {
     return `() => ${this.peer.toName()}`
@@ -218,7 +224,7 @@ const buildContext = <V extends GeneratedValue>(
     id: projection.id,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection, operation, variant })
+      context.insert({ projection, operation, variant })
     }
   })
 
@@ -267,12 +273,12 @@ Deno.test('projection options - each insertion carries its own options through n
 Deno.test('projection options - a cache hit with the same options is reused; different options throw', () => {
   const context = buildContext(HandlerProjection)
 
-  const first = context.insertModel(ForgetfulModel, pet, { options: { suffix: 'Input' } })
-  const again = context.insertModel(ForgetfulModel, pet, { options: { suffix: 'Input' } })
+  const first = context.insert({ projection: ForgetfulModel, ref: pet, options: { suffix: 'Input' } })
+  const again = context.insert({ projection: ForgetfulModel, ref: pet, options: { suffix: 'Input' } })
   assertStrictEquals(again.definition, first.definition)
 
   assertThrows(
-    () => context.insertModel(ForgetfulModel, pet, { options: { suffix: 'Output' } }),
+    () => context.insert({ projection: ForgetfulModel, ref: pet, options: { suffix: 'Output' } }),
     Error,
     'Registered definition mismatch'
   )
@@ -283,8 +289,8 @@ Deno.test('projection options - a cache hit takes the options keys in any order'
   const noted: PetOptions & { note: string } = { suffix: 'Input', note: 'a' }
   const reordered: PetOptions & { note: string } = { note: 'a', suffix: 'Input' }
 
-  const first = context.insertModel(ForgetfulModel, pet, { options: noted })
-  const again = context.insertModel(ForgetfulModel, pet, { options: reordered })
+  const first = context.insert({ projection: ForgetfulModel, ref: pet, options: noted })
+  const again = context.insert({ projection: ForgetfulModel, ref: pet, options: reordered })
 
   assertStrictEquals(again.definition, first.definition)
 })
@@ -293,10 +299,10 @@ Deno.test('projection options - an undefined option differs from a missing one',
   const context = buildContext(HandlerProjection)
   const noted: PetOptions & { note: undefined } = { suffix: 'Input', note: undefined }
 
-  context.insertModel(ForgetfulModel, pet, { options: { suffix: 'Input' } })
+  context.insert({ projection: ForgetfulModel, ref: pet, options: { suffix: 'Input' } })
 
   assertThrows(
-    () => context.insertModel(ForgetfulModel, pet, { options: noted }),
+    () => context.insert({ projection: ForgetfulModel, ref: pet, options: noted }),
     Error,
     'Registered definition mismatch'
   )
@@ -323,11 +329,11 @@ const inserts: [kind: string, insert: Insert][] = [
   [
     'OAS operation',
     (context, options) =>
-      context.insertOperation({ projection: ForgetfulOperation, operation, options })
+      context.insert({ projection: ForgetfulOperation, operation, options })
   ],
   [
     'webhook',
-    (context, options) => context.insertWebhook({ projection: ForgetfulWebhook, webhook, options })
+    (context, options) => context.insert({ projection: ForgetfulWebhook, webhook, options })
   ]
 ]
 
@@ -355,14 +361,6 @@ Deno.test('projection options - only noExport, variant and options reach the eng
   assertInstanceOf(handlerFile, MockFile)
   assertEquals(handlerFile.imports.has('@/models/Pet.generated.ts'), true)
 
-  // Same guarantee on the context: engine-owned keys cannot be overridden.
-  const wide: InsertModelOptions & { ref: RefParts } = {
-    noExport: true,
-    ref: toSchemaComponentRef('Other' as RefName)
-  }
-  const inserted = context.insertModel(PlainModel, pet, wide)
-  assertEquals(inserted.toName(), 'Pet')
-  assertEquals(context.getFile('@/models/Other.generated.ts'), undefined)
 })
 
 // Type-level: the call surface follows what the peer declares. Never run.
@@ -372,35 +370,31 @@ export const _typeChecks = (
   operation: OasOperation,
   handler: HandlerProjection
 ) => {
-  context.insertModel(PetModel, ref, { options: { suffix: 'Input' } })
-  context.insertModel(PetModel, ref, { options: { suffix: 'Input' }, noExport: true })
+  context.insert({ projection: PetModel, ref, options: { suffix: 'Input' } })
+  context.insert({ projection: PetModel, ref, options: { suffix: 'Input' }, noExport: true })
   // @ts-expect-error options are required when the peer declares them
-  context.insertModel(PetModel, ref)
+  context.insert({ projection: PetModel, ref })
   // @ts-expect-error options are required when the peer declares them
-  context.insertModel(PetModel, ref, { noExport: true })
+  context.insert({ projection: PetModel, ref, noExport: true })
   // @ts-expect-error options must match the declared shape
-  context.insertModel(PetModel, ref, { options: { suffix: 1 } })
+  context.insert({ projection: PetModel, ref, options: { suffix: 1 } })
 
-  context.insertModel(PlainModel, ref)
-  context.insertModel(PlainModel, ref, { noExport: true })
+  context.insert({ projection: PlainModel, ref })
+  context.insert({ projection: PlainModel, ref, noExport: true })
   // @ts-expect-error a peer without options refuses stray ones
-  context.insertModel(PlainModel, ref, { options: { suffix: 'Input' } })
+  context.insert({ projection: PlainModel, ref, options: { suffix: 'Input' } })
 
-  context.insertModel(MaybeModel, ref)
-  context.insertModel(MaybeModel, ref, { options: { suffix: 'Input' } })
+  context.insert({ projection: MaybeModel, ref })
+  context.insert({ projection: MaybeModel, ref, options: { suffix: 'Input' } })
 
-  context.insertOperation({ projection: HandlerProjection, operation })
-  context.insertOperation({
-    projection: HandlerProjection,
-    operation,
-    // @ts-expect-error a peer without options refuses stray ones
-    options: { suffix: 'Input' }
-  })
+  context.insert({ projection: HandlerProjection, operation })
+  // @ts-expect-error a peer without options refuses stray ones
+  context.insert({ projection: HandlerProjection, operation, options: { suffix: 'Input' } })
 
-  handler.insertModel(PetModel, ref, { options: { suffix: 'Input' } })
+  handler.insert({ projection: PetModel, ref, options: { suffix: 'Input' } })
   // @ts-expect-error options are required when the peer declares them
-  handler.insertModel(PetModel, ref)
-  handler.insertModel(PlainModel, ref)
+  handler.insert({ projection: PetModel, ref })
+  handler.insert({ projection: PlainModel, ref })
 
   context.toModelContentSettings({ ref, projection: PlainModel, variant: 'main' })
   context.toModelContentSettings({

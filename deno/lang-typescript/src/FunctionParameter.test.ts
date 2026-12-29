@@ -283,19 +283,18 @@ Deno.test('FunctionParameter - hasProperty returns false for non-existing proper
   assertEquals(param.hasProperty('nonExistent'), false)
 })
 
-// Test: toPropertyList returns empty list for void parameter
-Deno.test('FunctionParameter - toPropertyList returns empty for void parameter', () => {
+// Test: toPropertyNames returns empty list for void parameter
+Deno.test('FunctionParameter - toPropertyNames returns empty for void parameter', () => {
   const voidDef = createMockDefinition({ type: 'void' })
   const param = new FunctionParameter({
     typeDefinition: voidDef
   })
 
-  const result = param.toPropertyList()
-  assertEquals(result.toString(), '')
+  assertEquals(param.toPropertyNames(), [])
 })
 
-// Test: toPropertyList returns parameter name for regular parameter
-Deno.test('FunctionParameter - toPropertyList returns name for regular parameter', () => {
+// Test: toPropertyNames returns parameter name for regular parameter
+Deno.test('FunctionParameter - toPropertyNames returns name for regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
     recordProperties: null,
@@ -313,12 +312,11 @@ Deno.test('FunctionParameter - toPropertyList returns name for regular parameter
     required: true
   })
 
-  const result = param.toPropertyList()
-  assertEquals(result.toString(), 'userData')
+  assertEquals(param.toPropertyNames(), ['userData'])
 })
 
-// Test: toPropertyList returns property names for destructured parameter
-Deno.test('FunctionParameter - toPropertyList returns properties for destructured parameter', () => {
+// Test: toPropertyNames returns property names for destructured parameter
+Deno.test('FunctionParameter - toPropertyNames returns properties for destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
     recordProperties: null,
@@ -338,8 +336,7 @@ Deno.test('FunctionParameter - toPropertyList returns properties for destructure
     required: true
   })
 
-  const result = param.toPropertyList()
-  assertEquals(result.toString(), '{name, email, age}')
+  assertEquals(param.toPropertyNames(), ['name', 'email', 'age'])
 })
 
 // Test: toInbound returns empty string for void parameter
@@ -668,7 +665,7 @@ Deno.test('FunctionParameter - an ordinary name destructures without a rename', 
   const param = toDestructuredParameter(['id', 'user_id', '$top', 'toString'])
 
   assertEquals(param.toString(), '{id, user_id, $top, toString}: Args')
-  assertEquals(param.toPropertyList().toString(), '{id, user_id, $top, toString}')
+  assertEquals(param.toPropertyNames(), ['id', 'user_id', '$top', 'toString'])
 })
 
 Deno.test('FunctionParameter - a reserved name destructures under its own name', () => {
@@ -680,10 +677,10 @@ Deno.test('FunctionParameter - a reserved name destructures under its own name',
   )
 })
 
-Deno.test('FunctionParameter - toPropertyList gives the variables', () => {
+Deno.test('FunctionParameter - toPropertyNames gives the variables', () => {
   const param = toDestructuredParameter(["'enterprise-team'", 'actor.ip', 'export', '2fa'])
 
-  assertEquals(param.toPropertyList().values, ['enterpriseTeam', 'actorIp', 'exportValue', '_2fa'])
+  assertEquals(param.toPropertyNames(), ['enterpriseTeam', 'actorIp', 'exportValue', '_2fa'])
 })
 
 Deno.test('FunctionParameter - a key that is a string literal is not quoted again', () => {
@@ -694,7 +691,7 @@ Deno.test('FunctionParameter - a key that is a string literal is not quoted agai
 
 Deno.test('FunctionParameter - a rendered key gives the variable of its name', () => {
   const names = ['a\nb', 'a b', 'a\\nb', "it's"]
-  const variables = toDestructuredParameter(names.map(handleKey)).toPropertyList().values
+  const variables = toDestructuredParameter(names.map(handleKey)).toPropertyNames()
 
   assertEquals(variables, names.map(toParameterVariable))
   assertEquals(variables, ['aB', 'aB', 'aNb', 'itS'])

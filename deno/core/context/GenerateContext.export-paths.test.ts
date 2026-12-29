@@ -73,7 +73,7 @@ const buildContext = ({
     id: GENERATOR_ID,
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => toExportPath(ref.refName)
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(toExportPath(ref.refName))
   })
 
   class Model extends ModelBase {
@@ -81,7 +81,7 @@ const buildContext = ({
       super(args)
 
       if (args.ref.refName === 'Widget') {
-        this.insertModel(Model, toSchemaComponentRef('WidgetOwner' as RefName))
+        this.insert({ projection: Model, ref: toSchemaComponentRef('WidgetOwner' as RefName) })
       }
     }
 
@@ -103,7 +103,7 @@ const buildContext = ({
     id: GENERATOR_ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(Model, ref)
+      context.insert({ projection: Model, ref })
     }
   })
 
@@ -163,21 +163,6 @@ Deno.test('export paths - every accepted spelling is one file', () => {
       `spelling: '${spelling}'`
     )
   }
-})
-
-Deno.test('export paths - a Windows-spelled destinationPath registers into the existing file', () => {
-  const { context } = buildContext({ toExportPath: windowsJoin })
-
-  const file = context.addFile(new MockFile({ path: '@/types/x.ts' }))
-
-  context.register({
-    destinationPath: '@\\types\\x.ts',
-    imports: [new MockImport({ names: ['Y'], module: '@/types/y.ts' })]
-  })
-
-  assertEquals(context.inspectedFiles.size, 1)
-  assertEquals(context.getFile('types\\x.ts'), file)
-  assertEquals([...file.imports.keys()], ['@/types/y.ts'])
 })
 
 Deno.test('export paths - a toExportPath that escapes basePath fails the item, adds no file, and fails the run', () => {

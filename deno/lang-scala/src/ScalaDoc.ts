@@ -1,6 +1,7 @@
+import { Maybe } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaDoc}. */
 export type ScalaDocArgs = {
@@ -33,7 +34,7 @@ export type ScalaDocArgs = {
  */
 export class ScalaDoc {
   description: Stringable | undefined
-  params: ScalaList<ScalaDocParam> | undefined
+  params: List<ScalaDocParam> | undefined
 
   constructor({ description, params = [] }: ScalaDocArgs = {}) {
     const described = params.filter((param) => param.description !== undefined)
@@ -41,7 +42,7 @@ export class ScalaDoc {
     this.description = description
     this.params = described.length === 0
       ? undefined
-      : ScalaList.toLines(described.map((param) => new ScalaDocParam(param)))
+      : new List(described.map((param) => new ScalaDocParam(param)), '\n')
   }
 
   // The description and the `@param` lines can be producers, and the
@@ -49,13 +50,13 @@ export class ScalaDoc {
   // text. That text is known only when the comment renders, so the work
   // is here and not in the constructor.
   toString(): string {
-    const [first = '', ...rest] = `${ScalaList.toParagraphs([this.description, this.params])}`
+    const [first = '', ...rest] = `${new List([Maybe.fromUndefined(this.description), Maybe.fromUndefined(this.params)], '\n\n')}`
       .replaceAll('*/', '*&#47;')
       .replaceAll('/*', '&#47;*')
       .trim()
       .split(/[ \t]*\r?\n/)
 
-    const more = ScalaList.toLines(rest.map((line) => new ScalaDocLine(line)))
+    const more = new List(rest.map((line) => new ScalaDocLine(line)), '\n')
 
     if (first === '') {
       return ''

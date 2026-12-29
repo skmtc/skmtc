@@ -1,8 +1,10 @@
+import type { PyIdentifierType } from '@/src/PyIdentifier.ts'
 /**
  * The language seam through the real engine: a model projection that is a
  * class, one that is a type alias, and an Index class that gets a method
  * for each operation.
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import {
   GenerateContext,
   OasDocument,
@@ -18,7 +20,6 @@ import type {
   GeneratorEntry,
   GeneratorsMapContainer,
   ModelProjectionConstructorArgs,
-  OasOperationIndexConstructorArgs,
   OasOperationProjectionConstructorArgs,
   RefName
 } from '@skmtc/core'
@@ -29,7 +30,9 @@ import { PyFunctionValue } from '@/src/PyFunctionValue.ts'
 import { PyParameter } from '@/src/PyParameter.ts'
 import { PyParameters } from '@/src/PyParameters.ts'
 import { toPyModelProjectionBase } from '@/src/toPyModelProjectionBase.ts'
-import { toPyOasOperationIndexBase } from '@/src/toPyOasOperationIndexBase.ts'
+import { toPyIndexBase } from '@/src/toPyIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjectionBase.ts'
 import { register } from '@/src/register.ts'
 import { snakeCase } from '@/src/snakeCase.ts'
@@ -86,8 +89,8 @@ const toContext = (operations: OasOperation[] = []) =>
 const ModelBase = toPyModelProjectionBase<EmptyEnrichments>({
   id: MODELS_ID,
   toIdentifierName: ({ ref }) => ref.refName,
-  toIdentifierType: ({ refName }) => ({ type: refName === 'PetStatus' ? 'type-alias' : 'class' }),
-  toExportPath: ({ ref }) => `@/petstore/types/${snakeCase(ref.refName)}.py`
+  toIdentifierType: (): PyIdentifierType => ({ type: 'class' }),
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/petstore/types/${snakeCase(ref.refName)}.py`)
 })
 
 class PetModel extends ModelBase {
@@ -117,6 +120,9 @@ class PetModel extends ModelBase {
 }
 
 class PetStatusModel extends ModelBase {
+  // The base states the usual kind. This class overrides it.
+  static override toIdentifierType = (): PyIdentifierType => ({ type: 'type-alias' })
+
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
@@ -131,10 +137,10 @@ class PetStatusModel extends ModelBase {
 Deno.test('a class model renders its header in three groups and its body indented', () => {
   const context = toContext()
 
-  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+  context.insert({ projection: PetModel, ref: toSchemaComponentRef('Pet' as RefName) })
 
   assertEquals(
-    `${context.getFile('@/petstore/types/pet.py')}`,
+    `${context.getFile(normalizeWorkspacePath('@/petstore/types/pet.py'))}`,
     'from __future__ import annotations\n\n' +
       'from pydantic import BaseModel\n\n' +
       'from .pet_status import PetStatus\n\n\n' +
@@ -148,10 +154,10 @@ Deno.test('a class model renders its header in three groups and its body indente
 Deno.test('a type alias renders as a type statement', () => {
   const context = toContext()
 
-  context.insertModel(PetStatusModel, toSchemaComponentRef('PetStatus' as RefName))
+  context.insert({ projection: PetStatusModel, ref: toSchemaComponentRef('PetStatus' as RefName) })
 
   assertEquals(
-    `${context.getFile('@/petstore/types/pet_status.py')}`,
+    `${context.getFile(normalizeWorkspacePath('@/petstore/types/pet_status.py'))}`,
     'from typing import Literal\n\n\ntype PetStatus = Literal["available", "sold"]\n'
   )
 })
@@ -162,15 +168,15 @@ Deno.test('a deferred import renders below the definitions, with the names of it
   // between the two modules stays.
   const context = toContext()
 
-  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+  context.insert({ projection: PetModel, ref: toSchemaComponentRef('Pet' as RefName) })
 
   register(context, {
     deferredImports: { '@/petstore/types/pet_status.py': ['PetStatus'] },
-    destinationPath: '@/petstore/types/pet.py'
+    destinationPath: normalizeWorkspacePath('@/petstore/types/pet.py')
   })
 
   assertEquals(
-    `${context.getFile('@/petstore/types/pet.py')}`,
+    `${context.getFile(normalizeWorkspacePath('@/petstore/types/pet.py'))}`,
     'from __future__ import annotations\n\n' +
       'from pydantic import BaseModel\n\n\n' +
       'class Pet(BaseModel):\n' +
@@ -181,17 +187,17 @@ Deno.test('a deferred import renders below the definitions, with the names of it
   )
 })
 
-const ResourceBase = toPyOasOperationIndexBase<EmptyEnrichments>({
+const ResourceBase = toPyIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'Pets',
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: () => '@/petstore/resources/pets.py'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/petstore/resources/pets.py')
 })
 
 class PetsResource extends ResourceBase {
   value: PyClassValue
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new PyClassValue({
@@ -212,7 +218,6 @@ const MethodBase = toPyOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => `${operation.method}_pets`,
   toIdentifierType: () => ({ type: 'def' }),
-  toIndex: () => PetsResource
 })
 
 /** The method body: a request of the operation's path with its method. */
@@ -255,11 +260,11 @@ Deno.test('each operation adds an indented method to one class', () => {
   const postPets = toOperation('post', '/pets')
   const context = toContext([getPets, postPets])
 
-  context.insertOperation({ projection: ResourceMethod, operation: getPets })
-  context.insertOperation({ projection: ResourceMethod, operation: postPets })
+  context.insert({ projection: PetsResource }).toValue().insert({ projection: ResourceMethod, operation: getPets })
+  context.insert({ projection: PetsResource }).toValue().insert({ projection: ResourceMethod, operation: postPets })
 
   assertEquals(
-    `${context.getFile('@/petstore/resources/pets.py')}`,
+    `${context.getFile(normalizeWorkspacePath('@/petstore/resources/pets.py'))}`,
     'from .._resource import SyncAPIResource\n\n\n' +
       'class Pets(SyncAPIResource):\n' +
       '    @override\n' +
@@ -273,43 +278,19 @@ Deno.test('each operation adds an indented method to one class', () => {
   )
 })
 
-Deno.test('a class Index holds no declaration that is not a member', () => {
-  const getPets = toOperation('get', '/pets')
-  const context = toContext([getPets])
-
-  const NestedClassBase = toPyOasOperationProjectionBase<EmptyEnrichments>({
-    id: ID,
-    toIdentifierName: () => 'Nested',
-    toIdentifierType: () => ({ type: 'class' }),
-    toIndex: () => PetsResource
-  })
-
-  class NestedClass extends NestedClassBase {
-    override toString(): string {
-      return '(object):\n    pass'
-    }
-  }
-
-  assertThrows(
-    () => context.insertOperation({ projection: NestedClass, operation: getPets }),
-    Error,
-    'this Index does not hold that kind of declaration'
-  )
-})
-
 Deno.test('an export path in another spelling merges with its plain twin', () => {
   // The trap: the engine registers `@/…`. A deferred import spelled `./…`
   // must move that statement, not add a second one.
   const context = toContext()
 
-  context.insertModel(PetModel, toSchemaComponentRef('Pet' as RefName))
+  context.insert({ projection: PetModel, ref: toSchemaComponentRef('Pet' as RefName) })
 
   register(context, {
     deferredImports: { './petstore/types/pet_status.py': ['PetStatus'] },
-    destinationPath: '@/petstore/types/pet.py'
+    destinationPath: normalizeWorkspacePath('@/petstore/types/pet.py')
   })
 
-  const file = `${context.getFile('@/petstore/types/pet.py')}`
+  const file = `${context.getFile(normalizeWorkspacePath('@/petstore/types/pet.py'))}`
 
   assertEquals(file.match(/import PetStatus/g)?.length, 1)
   assertEquals(file.endsWith('from .pet_status import PetStatus  # noqa: E402\n'), true)
@@ -322,7 +303,7 @@ Deno.test('a file whose name Python cannot import stops the run', () => {
     () =>
       register(toContext(), {
         imports: { typing: ['Literal'] },
-        destinationPath: '@/petstore/types/pet.generated.py'
+        destinationPath: normalizeWorkspacePath('@/petstore/types/pet.generated.py')
       }),
     Error,
     'settings.generatedSuffix'
@@ -334,10 +315,10 @@ Deno.test('an import of a project file with no names stops the run', () => {
 
   register(context, {
     imports: { '@/petstore/_client.py': [] },
-    destinationPath: '@/petstore/resources/pets.py'
+    destinationPath: normalizeWorkspacePath('@/petstore/resources/pets.py')
   })
 
-  assertThrows(() => `${context.getFile('@/petstore/resources/pets.py')}`, Error, 'has no names')
+  assertThrows(() => `${context.getFile(normalizeWorkspacePath('@/petstore/resources/pets.py'))}`, Error, 'has no names')
 })
 
 Deno.test('a name that a file binds twice stops the run', () => {
@@ -346,11 +327,11 @@ Deno.test('a name that a file binds twice stops the run', () => {
 
   register(context, {
     imports: { pydantic: ['Field'], '@/petstore/types/field.py': ['Field'] },
-    destinationPath: '@/petstore/types/form.py'
+    destinationPath: normalizeWorkspacePath('@/petstore/types/form.py')
   })
 
   assertThrows(
-    () => `${context.getFile('@/petstore/types/form.py')}`,
+    () => `${context.getFile(normalizeWorkspacePath('@/petstore/types/form.py'))}`,
     Error,
     "binds the name 'Field' twice"
   )

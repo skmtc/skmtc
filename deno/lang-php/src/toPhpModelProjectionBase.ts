@@ -5,6 +5,7 @@ import { type PhpRegisterArgs, register } from '@/src/register.ts'
 import type { PhpIdentifierType } from '@/src/PhpIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { PhpProjectionRegister } from '@/src/PhpProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its PHP base class, on `this`. */
 export interface PhpModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -38,7 +39,7 @@ export const toPhpModelProjectionBase = <EnrichmentType = undefined, ProjectionO
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: PhpRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: PhpRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

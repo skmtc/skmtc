@@ -6,6 +6,7 @@ import type { CsIdentifierType } from '@/src/CsIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { CsProjectionRegister } from '@/src/CsProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its C# base class, on `this`. */
 export interface CsOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -46,7 +47,7 @@ export const toCsOasOperationProjectionBase = <
       })
     }
 
-    registerInto(destinationPath: string, args: CsRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: CsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

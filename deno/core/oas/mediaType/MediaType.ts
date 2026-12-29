@@ -12,8 +12,8 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 export type MediaTypeFields = {
   /** The media type string (e.g., 'application/json', 'text/xml') */
   mediaType: string
-  /** The schema defining the structure of the content */
-  schema?: OasFlatSchema | OasRef<'schema'> | undefined
+  /** The ref of the schema of the content. The parser makes that schema a component. */
+  schema?: OasRef<'schema'> | undefined
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
   itemSchema?: OasFlatSchema | OasRef<'schema'> | undefined
   /** Example values for the media type */
@@ -116,8 +116,8 @@ export class OasMediaType extends OasBase {
   oasType: 'mediaType' = 'mediaType'
   /** The media type identifier (e.g., 'application/json', 'text/xml') */
   mediaType: string
-  /** The schema defining the structure and validation rules for the content */
-  schema: OasFlatSchema | OasRef<'schema'> | undefined
+  /** The ref of the schema of the content. The parser makes that schema a component, whatever its kind. */
+  schema: OasRef<'schema'> | undefined
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
   itemSchema: OasFlatSchema | OasRef<'schema'> | undefined
   /** Example values demonstrating the media type content */

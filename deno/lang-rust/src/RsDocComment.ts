@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList } from '@/src/RsList.ts'
 
 /** The break between two lines of a description. */
 const LINE_BREAK = /\r\n|\r|\n/
@@ -28,7 +28,7 @@ export class RsDocComment {
   toString(): string {
     const text = `${this.text ?? ''}`.trim()
 
-    return text === '' ? '' : `${RsList.toLines(new RsDocLines(text).lines)}\n`
+    return text === '' ? '' : `${new List(new RsDocLines(text).lines, '\n')}\n`
   }
 }
 

@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertExists, assertThrows } from '@std/assert'
 import { spy, assertSpyCalls, assertSpyCall } from '@std/testing/mock'
@@ -49,13 +50,13 @@ class MockProjection extends MockGeneratedValue {
   ref: RefParts
   context: GenerateContextType
   settings: ContentSettings<any>
-  destinationPath: string
+  destinationPath: WorkspacePath
 
   constructor(args: {
     ref: RefParts
     context: GenerateContextType
     settings: ContentSettings<any>
-    destinationPath: string
+    destinationPath: WorkspacePath
   }) {
     super()
     this.ref = args.ref
@@ -109,7 +110,7 @@ const createMockContext = (): GenerateContextType => {
   // The export path's file exists, as it does in the engine once a
   // definition is in it: the Driver asks findDefinition only when it does.
   const files = new Map<string, FileBase>([
-    ['@/path/to/export.ts', new MockFile({ path: '@/path/to/export.ts' })]
+    ['@/path/to/export.ts', new MockFile({ path: normalizeWorkspacePath('@/path/to/export.ts') })]
   ])
   const mockContext = {
     pendingStack: [],
@@ -166,7 +167,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'Product' as RefName
-      const destinationPath = '@/path/to/destination.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/destination.ts')
 
       const driver = new ModelDriver({
         context,
@@ -320,7 +321,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/different/path.ts'
+      const destinationPath = normalizeWorkspacePath('@/different/path.ts')
 
       new ModelDriver({
         context,
@@ -354,7 +355,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -374,7 +375,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -443,7 +444,8 @@ Deno.test('ModelDriver', async t => {
       assertSpyCall(context.findDefinition as any, 0, {
         args: [
           {
-            name: refName,
+            // The declaration key: TypeScript puts the kind before the name.
+            key: `type ${refName}`,
             exportPath: '@/path/to/export.ts'
           }
         ]
@@ -509,7 +511,7 @@ Deno.test('ModelDriver', async t => {
       })
 
       // One Definition; nothing went through `register`, which would add a second.
-      const file = context.getFile('@/path/to/export.ts')
+      const file = context.getFile(normalizeWorkspacePath('@/path/to/export.ts'))
 
       assertEquals(file instanceof CodeFileBase ? file.findDefinitions({ name: refName }) : undefined, [
         driver.definition
@@ -564,7 +566,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -602,7 +604,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -660,7 +662,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -698,7 +700,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -763,7 +765,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -801,7 +803,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -839,7 +841,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -877,7 +879,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -971,7 +973,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/different/destination.ts'
+      const destinationPath = normalizeWorkspacePath('@/different/destination.ts')
 
       new ModelDriver({
         context,
@@ -992,7 +994,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -1046,7 +1048,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const longPath = '@/very/long/path/to/some/deeply/nested/directory/structure/file.ts'
+      const longPath = normalizeWorkspacePath('@/very/long/path/to/some/deeply/nested/directory/structure/file.ts')
 
       const driver = new ModelDriver({
         context,
@@ -1075,7 +1077,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -1105,7 +1107,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       const driver = new ModelDriver({
         context,

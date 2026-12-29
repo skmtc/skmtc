@@ -4,7 +4,6 @@
  * declaration that it refuses.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
@@ -16,24 +15,26 @@ import { CsGeneric } from '@/src/CsGeneric.ts'
 import { CsMethodValue } from '@/src/CsMethodValue.ts'
 import { CsName } from '@/src/CsName.ts'
 import { CsParameter } from '@/src/CsParameter.ts'
-import { toCsOasOperationIndexBase } from '@/src/toCsOasOperationIndexBase.ts'
+import { toCsIndexBase } from '@/src/toCsIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toCsOasOperationProjectionBase } from '@/src/toCsOasOperationProjectionBase.ts'
 import { CsStringLiteral } from '@/src/CsStringLiteral.ts'
 
 const ID = '@test/gen-csharp-operations'
 
-const ServiceBase = toCsOasOperationIndexBase<EmptyEnrichments>({
+const ServiceBase = toCsIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: () => '@/PetsService.cs'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/PetsService.cs')
 })
 
 class PetsService extends ServiceBase {
   description = 'The pets of the store.'
   value: CsClassValue
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new CsClassValue({
@@ -51,7 +52,6 @@ const MethodBase = toCsOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => `${new CsName(`${operation.method} pets`).toPascal()}Async`,
   toIdentifierType: () => ({ type: 'method' }),
-  toIndex: () => PetsService
 })
 
 /** The statement of the body: the request of the operation's path with its method. */
@@ -102,19 +102,6 @@ class ServiceMethod extends MethodBase {
   }
 }
 
-const NestedBase = toCsOasOperationProjectionBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'Nested',
-  toIdentifierType: () => ({ type: 'record' }),
-  toIndex: () => PetsService
-})
-
-class NestedRecord extends NestedBase {
-  override toString(): string {
-    return ';'
-  }
-}
-
 /** Two operations of one path. */
 const document = {
   openapi: '3.0.3',
@@ -127,7 +114,7 @@ const document = {
   }
 }
 
-const generate = (projection: typeof ServiceMethod | typeof NestedRecord) =>
+const generate = (projection: typeof ServiceMethod) =>
   toArtifacts({
     traceId: 'csharp-test',
     spanId: 'csharp-test',
@@ -143,7 +130,7 @@ const generate = (projection: typeof ServiceMethod | typeof NestedRecord) =>
         toEnrichmentSchema: () => emptyEnrichmentSchema,
         projections: [projection],
         transform({ context, operation, variant }) {
-          context.insertOperation({ projection, operation, variant })
+          context.insert({ projection: PetsService }).toValue().insert({ projection, operation, variant })
         }
       })
     })) as Parameters<typeof toArtifacts>[0]['toGeneratorConfigMap'],
@@ -193,12 +180,3 @@ public sealed partial class PetsService(ApiClient client)
   )
 })
 
-Deno.test('a class Index holds no declaration that is not a method', () => {
-  const { artifacts, manifest } = generate(NestedRecord)
-
-  assertEquals(artifacts, {})
-  assertStringIncludes(
-    JSON.stringify(manifest.parseIssues),
-    'this Index does not hold that kind of declaration'
-  )
-})

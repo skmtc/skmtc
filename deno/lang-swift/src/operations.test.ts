@@ -3,7 +3,7 @@
  * operation adds a method to the struct of its service, which is an
  * Index.
  */
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
@@ -18,23 +18,25 @@ import { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
 import { SwiftTypeBody } from '@/src/SwiftTypeBody.ts'
 import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
-import { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
+import { toSwiftIndexBase } from '@/src/toSwiftIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
 
 const ID = '@test/gen-swift-sdk'
 
-const ServiceBase = toSwiftOasOperationIndexBase<EmptyEnrichments>({
+const ServiceBase = toSwiftIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'struct' }),
-  toExportPath: () => '@/PetsService.swift'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/PetsService.swift')
 })
 
 class PetsService extends ServiceBase {
   comment = new SwiftComment('The pets of the store.')
   value: SwiftTypeBody
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new SwiftTypeBody({
@@ -54,7 +56,6 @@ const MethodBase = toSwiftOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => new SwiftName(`${operation.method} pets`).toMember(),
   toIdentifierType: operation => ({ type: toKind(new SwiftName(`${operation.method} pets`).toMember()) }),
-  toIndex: () => PetsService
 })
 
 class ServiceMethod extends MethodBase {
@@ -95,7 +96,7 @@ const entry = toOasOperationEntry<EmptyEnrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [ServiceMethod],
   transform({ context, operation }) {
-    context.insertOperation({ projection: ServiceMethod, operation })
+    context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
   }
 })
 
@@ -155,19 +156,13 @@ public struct PetsService: Sendable {
   )
 })
 
-Deno.test('a struct Index holds no protocol', () => {
-  const { manifest } = generate(['trace'])
-
-  assertStringIncludes(JSON.stringify(manifest), 'this Index does not hold that kind of declaration')
-})
-
 Deno.test('SwiftFunctionValue renders the parameters, the effects, the result and the body', () => {
   assertEquals(
     `${new SwiftFunctionValue({ parameters: [], statements: ['return'] })}`,
     '() {\n    return\n}'
   )
   assertEquals(
-    `${new SwiftFunctionValue({ parameters: ['a: A', undefined, 'b: B'], throws: true, result: 'C', statements: [] })}`,
+    `${new SwiftFunctionValue({ parameters: ['a: A', nothing, 'b: B'], throws: true, result: 'C', statements: [] })}`,
     '(a: A, b: B) throws -> C {}'
   )
   assertEquals(
@@ -180,7 +175,7 @@ Deno.test('SwiftCall renders its arguments, with a label where the argument has 
   assertEquals(
     `${new SwiftCall({
       callee: 'APIRequest',
-      arguments: [new SwiftArgument({ label: 'method', value: '"GET"' }), undefined, new SwiftArgument({ value: 0 })]
+      arguments: [new SwiftArgument({ label: 'method', value: '"GET"' }), nothing, new SwiftArgument({ value: 0 })]
     })}`,
     'APIRequest(method: "GET", 0)'
   )
@@ -188,10 +183,10 @@ Deno.test('SwiftCall renders its arguments, with a label where the argument has 
 
 Deno.test('SwiftChain writes each call on a line of its own, and the value only for no call', () => {
   assertEquals(
-    `${new SwiftChain({ receiver: 'request', calls: ['query("a", a)', undefined, 'header("b", b)'] })}`,
+    `${new SwiftChain({ receiver: 'request', calls: ['query("a", a)', nothing, 'header("b", b)'] })}`,
     'request\n    .query("a", a)\n    .header("b", b)'
   )
-  assertEquals(`${new SwiftChain({ receiver: 'request', calls: [undefined] })}`, 'request')
+  assertEquals(`${new SwiftChain({ receiver: 'request', calls: [nothing] })}`, 'request')
 })
 
 Deno.test('SwiftMemberSet reads its members when it renders', () => {

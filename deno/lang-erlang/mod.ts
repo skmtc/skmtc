@@ -11,8 +11,7 @@
  *   {@link ErlangDefinition}, the `register` functions and the projection
  *   bases for a model and an operation.
  * - Producers for Erlang syntax. Each is a class that stores its parts and
- *   renders them in `toString()`: lists ({@link ErlangList},
- *   {@link ErlangIndented}), documentation ({@link ErlangComment},
+ *   renders them in `toString()`: layout ({@link ErlangIndented}), documentation ({@link ErlangComment},
  *   {@link ErlangDoc}), literals ({@link ErlangAtom}, {@link ErlangBinary},
  *   {@link ErlangString}, {@link ErlangVariable}), types
  *   ({@link ErlangRemoteType}, {@link ErlangLocalType}), expressions
@@ -71,7 +70,6 @@ export type { ErlangModelProjectionInstance, ErlangModelProjectionBaseClass } fr
 export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
 export type { ErlangOasOperationProjectionInstance, ErlangOasOperationProjectionBaseClass } from '@/src/toErlangOasOperationProjectionBase.ts'
 
-export { ErlangList, type ErlangListItem, type ErlangListOptions } from '@/src/ErlangList.ts'
 export { ErlangIndented } from '@/src/ErlangIndented.ts'
 export { ErlangComment, ErlangCommentLine } from '@/src/ErlangComment.ts'
 export { ErlangDoc, type ErlangDocArgs } from '@/src/ErlangDoc.ts'

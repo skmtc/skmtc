@@ -1,7 +1,7 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
-import type { JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaClass}. */
 export type JavaClassArgs = {
@@ -9,7 +9,7 @@ export type JavaClassArgs = {
   name: string
   /** The doc comment above the class: a `JavaDoc`. */
   javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
   /**
    * What the class declares, in order: fields, a constructor, methods.
    * An item that is a list can grow after the class is made: the

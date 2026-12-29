@@ -1,3 +1,5 @@
+import { nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -6,12 +8,12 @@ import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { PhpIdentifier } from '@/src/PhpIdentifier.ts'
 import { PhpImport, PhpUse } from '@/src/PhpImport.ts'
-import { PhpList } from '@/src/PhpList.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link PhpFile}: the `Lang.createFile` shape. */
 export type PhpFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -102,11 +104,11 @@ class PhpUses {
 
   toString(): string {
     return `${
-      PhpList.toLines(
+      new List(
         Array.from(this.byBinding.values())
           .filter((use) => use.alias !== undefined || use.className.namespace !== this.namespace)
           .map((use) => `${use}`)
-          .toSorted(),
+          .toSorted(), '\n',
       )
     }`
   }
@@ -190,14 +192,14 @@ export class PhpFile extends CodeFileBase {
   override toString(): string {
     const uses = `${this.uses}`
 
-    const sections = PhpList.toParagraphs([
+    const sections = new List([
       '<?php',
       this.custom ?? GENERATED_NOTICE,
       'declare(strict_types=1);',
-      this.namespace === '' ? undefined : new PhpNamespaceLine(this.namespace),
-      uses === '' ? undefined : uses,
+      this.namespace === '' ? nothing : new PhpNamespaceLine(this.namespace),
+      uses === '' ? nothing : uses,
       ...this.index.definitions.values(),
-    ])
+    ], '\n\n')
 
     return `${sections}
 `

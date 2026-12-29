@@ -1,7 +1,8 @@
+import { List } from '@skmtc/core/List'
+import { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
 import { PyDocstring } from '@/src/PyDocstring.ts'
 import { PyIndented } from '@/src/PyIndented.ts'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor options for {@link PyBody}. */
 export type PyBodyOptions = {
@@ -20,7 +21,7 @@ export type PyBodyOptions = {
  * indented one level.
  *
  * Python does not accept an empty block, so a body with no docstring and
- * no statements renders `pass`. A statement that is `undefined` or `null`
+ * no statements renders `pass`. A statement that is a `Nothing`
  * is absent.
  *
  * The body reads `statements` when it renders, not when it is built. An
@@ -35,11 +36,11 @@ export type PyBodyOptions = {
  */
 export class PyBody {
   docstring: PyDocstring | undefined
-  statements: PyListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
   separator: string
 
   constructor(
-    statements: PyListItem<Stringable>[],
+    statements: (Stringable | Maybe<Stringable>)[],
     { description, separator = '\n' }: PyBodyOptions = {}
   ) {
     this.docstring = description === undefined ? undefined : new PyDocstring(description)
@@ -48,10 +49,8 @@ export class PyBody {
   }
 
   toString(): string {
-    const statements = new PyList([this.docstring, ...this.statements], {
-      separator: this.separator
-    })
+    const statements = new List([Maybe.fromUndefined(this.docstring), ...this.statements], this.separator)
 
-    return `${new PyIndented(statements.values.length === 0 ? 'pass' : statements)}`
+    return `${new PyIndented(statements.isNothing() ? 'pass' : statements)}`
   }
 }

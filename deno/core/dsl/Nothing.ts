@@ -72,6 +72,11 @@ export class Present<T> implements Stringable {
     return this.inner
   }
 
+  /** The value. `make` is for a `Nothing`, and does not run here. */
+  valueOrElse<U>(_make: () => U): T | U {
+    return this.inner
+  }
+
   /** True when the value itself renders nothing: a `List` with no present item. */
   isNothing(): boolean {
     return isNothing(this.inner)
@@ -139,6 +144,14 @@ export class Nothing implements Stringable {
   /** The fallback. */
   valueOr<U>(fallback: U): U {
     return fallback
+  }
+
+  /**
+   * What `make` gives. Use it in place of `valueOr` when the fallback does
+   * work, such as a producer that registers an import: it runs only here.
+   */
+  valueOrElse<U>(make: () => U): U {
+    return make()
   }
 
   /** Always true: a `Nothing` renders nothing. */

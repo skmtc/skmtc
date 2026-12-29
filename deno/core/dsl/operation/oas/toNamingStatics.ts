@@ -4,6 +4,7 @@
  */
 
 import { findActiveRun, isNamedOperationProjection } from '@/dsl/activeRun.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { withDefinitionName } from '@/dsl/withDefinitionName.ts'
 import type {
   OasOperationExportPathConfigArgs,
@@ -15,7 +16,7 @@ type NamingArgs<EnrichmentType, ProjectionOptions> = {
   /** The name as the config gives it. */
   toConfigName: (args: ToOasOperationIdentifierNameArgs<EnrichmentType, ProjectionOptions>) => string
   /** The export path as the config gives it, for the name of the definition in `args.name`. */
-  toConfigPath: (args: OasOperationExportPathConfigArgs<EnrichmentType, ProjectionOptions>) => string
+  toConfigPath: (args: OasOperationExportPathConfigArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
 }
 
 /** The statics `toIdentifierName` and `toExportPath` of a class. Each reads the class it is called on. */
@@ -27,7 +28,7 @@ type NamingStatics<EnrichmentType, ProjectionOptions> = {
   toExportPath: (
     this: unknown,
     args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>
-  ) => string
+  ) => WorkspacePath
 }
 
 /**

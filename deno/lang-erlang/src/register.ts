@@ -6,6 +6,7 @@ import type { GenerateContextType } from '@skmtc/core/generate'
 import { ErlangFile } from '@/src/ErlangFile.ts'
 import { ErlangDefinition } from '@/src/ErlangDefinition.ts'
 import type { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What an Erlang generator can register in a file.
@@ -36,12 +37,12 @@ export type ErlangRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: ErlangRegisterArgs & { destinationPath: string },
+  args: ErlangRegisterArgs & { destinationPath: WorkspacePath },
 ): void => {
   const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new ErlangFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings,
       }),
     )
@@ -63,7 +64,7 @@ export const register = (
 export type ErlangDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: ErlangIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The documentation of the declaration. */
   description?: string
 }

@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { OasObject } from '@/oas/object/Object.ts'
 import { OasArray } from '@/oas/array/Array.ts'
@@ -44,13 +45,13 @@ const jsonResponse = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasResponse({
     ...fillers.OasResponse,
     description: new Present('ok'),
-    content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
+    content: { 'application/json': new OasMediaType({ schema: schema.isRef() ? schema : toSchemaRef(schema), mediaType: 'application/json' }) }
   })
 
 const jsonRequestBody = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasRequestBody({
     ...fillers.OasRequestBody,
-    content: { 'application/json': new OasMediaType({ schema, mediaType: 'application/json' }) }
+    content: { 'application/json': new OasMediaType({ schema: schema.isRef() ? schema : toSchemaRef(schema), mediaType: 'application/json' }) }
   })
 
 const operation = (fields: {

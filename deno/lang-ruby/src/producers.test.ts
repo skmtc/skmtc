@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { RubyArguments, RubyCall, RubyKeywordArgument } from '@/src/RubyArguments.ts'
 import { RubyArray } from '@/src/RubyArray.ts'
@@ -37,7 +38,6 @@ import { RubyComment } from '@/src/RubyComment.ts'
 import { RubyDoBlock } from '@/src/RubyDoBlock.ts'
 import { RubyHash, RubyPair } from '@/src/RubyHash.ts'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyLateList, RubyList } from '@/src/RubyList.ts'
 import {
   RubyKeywordParameter,
   RubyMethod,
@@ -48,21 +48,14 @@ import {
 import { RubyPathTemplate } from '@/src/RubyPathTemplate.ts'
 import { RubyReceiver } from '@/src/RubyReceiver.ts'
 
-Deno.test('RubyList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${RubyList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${RubyList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${RubyList.toEntries(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${RubyList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
-
 Deno.test('RubyIndented puts two spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new RubyIndented('a\n\nb')}`, '  a\n\n  b')
 })
 
 Deno.test('RubyBody renders its statements one level deeper, and the end', () => {
-  assertEquals(`module A${new RubyBody(['B = 1', undefined, 'C = 2'])}`, 'module A\n  B = 1\n\n  C = 2\nend')
+  assertEquals(`module A${new RubyBody(['B = 1', nothing, 'C = 2'])}`, 'module A\n  B = 1\n\n  C = 2\nend')
   assertEquals(`module A${new RubyBody(['B = 1', 'C = 2'], { separator: '\n' })}`, 'module A\n  B = 1\n  C = 2\nend')
-  assertEquals(`module A${new RubyBody([undefined])}`, 'module A\nend')
+  assertEquals(`module A${new RubyBody([nothing])}`, 'module A\nend')
 })
 
 Deno.test('RubyBody reads its statements when it renders', () => {
@@ -108,7 +101,7 @@ Deno.test('RubyMethod renders its comment, its parameters and its body', () => {
 
 Deno.test('RubyMethod has no parentheses for no parameter', () => {
   assertEquals(`${new RubyMethod({ name: 'to_h', statements: ['{}'] })}`, 'def to_h\n  {}\nend')
-  assertEquals(`${new RubyParameters([undefined])}`, '')
+  assertEquals(`${new RubyParameters([nothing])}`, '')
 })
 
 Deno.test('RubyKeywordParameter keeps a default that is falsy', () => {
@@ -174,7 +167,7 @@ Deno.test('RubyMethodValue renders what follows the name of a method', () => {
         new RubyPositionalParameter({ name: 'body', defaultValue: 'nil' }),
         new RubyKeywordParameter({ name: 'limit', defaultValue: 'nil' })
       ],
-      statements: ['a = 1', undefined, 'a']
+      statements: ['a = 1', nothing, 'a']
     })}`,
     'def get(id, body = nil, limit: nil)\n  a = 1\n  a\nend'
   )
@@ -246,7 +239,7 @@ Deno.test('the small expressions render one form each', () => {
   assertEquals(`${new RubyMemoized({ name: 'pets', value: 'x' })}`, '@pets ||= x')
   assertEquals(`${new RubyNil()}`, 'nil')
   assertEquals(`${new RubySuper()}`, 'super')
-  assertEquals(`${new RubyArray(['A', undefined, 'B'])}`, '[\n  A,\n  B\n]')
+  assertEquals(`${new RubyArray(['A', nothing, 'B'])}`, '[\n  A,\n  B\n]')
   assertEquals(`${new RubyArray([])}`, '[]')
 })
 
@@ -291,20 +284,11 @@ Deno.test('the choices render one expression each', () => {
       subject: 'pet["kind"]',
       branches: [
         new RubyWhen({ value: new RubyString('cat'), result: 'Cat.from_hash(pet)' }),
-        undefined,
+        nothing,
         new RubyWhen({ value: new RubyString('dog'), result: 'Dog.from_hash(pet)' })
       ],
       fallback: pet
     })}`,
     '(case pet["kind"] when "cat" then Cat.from_hash(pet) when "dog" then Dog.from_hash(pet) else pet end)'
   )
-})
-
-Deno.test('RubyLateList reads its items when it renders', () => {
-  const items: string[] = []
-  const list = new RubyLateList(items, { separator: ', ' })
-
-  items.push('a', 'b')
-
-  assertEquals(`${list}`, 'a, b')
 })

@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyParameters}. */
 export type PyParametersArgs = {
   /** Parameters a caller can pass by position: `self`, path parameters. */
-  positional?: PyListItem<Stringable>[]
-  /** Parameters a caller must pass by name. One that is `undefined` or `null` is absent. */
-  keywordOnly?: PyListItem<Stringable>[]
+  positional?: (Stringable | Maybe<Stringable>)[]
+  /** Parameters a caller must pass by name. One that is a `Nothing` is absent. */
+  keywordOnly?: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -19,15 +20,15 @@ export type PyParametersArgs = {
  * end is a syntax error.
  */
 export class PyParameters {
-  items: PyList
+  items: List
 
   constructor({ positional = [], keywordOnly = [] }: PyParametersArgs) {
-    const named = PyList.toArguments(keywordOnly)
+    const named = new List(keywordOnly)
 
-    this.items = PyList.toArguments([
+    this.items = new List([
       ...positional,
-      named.values.length === 0 ? undefined : '*',
-      ...named.values
+      named.isNothing() ? nothing : '*',
+      ...keywordOnly
     ])
   }
 

@@ -44,7 +44,7 @@ const HookBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   toIdentifierName: () => 'useListPets',
   toIdentifierType: () => ({ type: 'variable' }),
   // Suffix-less by design: the engine injects the suffix.
-  toExportPath: () => '@/services/useListPets.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/services/useListPets.ts')
 })
 
 class HookProjection extends HookBase {
@@ -82,15 +82,11 @@ const buildContext = (settings: ClientSettings | undefined) => {
     id: '@test/suffix-hook',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, operation }) => {
-      context.insertOperation({ projection: HookProjection, operation })
+      context.insert({ projection: HookProjection, operation })
     },
     toPreviewModule: ({ context, operation, variant }) => ({
       name: 'useListPets',
-      exportPath: HookProjection.toExportPath({
-        operation,
-        enrichments: entry.toEnrichments({ context, operation, variant }),
-        variant
-      }),
+      exportPath: context.toOperationContentSettings({ projection: HookProjection, operation, variant }).exportPath,
       group: 'services'
     })
   })

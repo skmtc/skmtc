@@ -16,7 +16,7 @@
  *   {@link RsFunctionValue}, {@link RsParameter},
  *   {@link RsChain}, {@link RsAwait}, {@link RsReceiver}, {@link RsOption},
  *   {@link RsVec}, {@link RsBox}, {@link RsUnit}, {@link RsDerive},
- *   {@link RsTraitImpl}, {@link RsBlock}, {@link RsIndented}, {@link RsList},
+ *   {@link RsTraitImpl}, {@link RsBlock}, {@link RsIndented},
  *   {@link RsUse} and {@link RsDocComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RsName}, {@link RsNameScope},
@@ -90,7 +90,6 @@ export {
 } from '@/src/createIdentifier.ts'
 export {
   register,
-  registerModule,
   defineAndRegister,
   toRsFile,
   type RsRegisterArgs,
@@ -101,10 +100,14 @@ export { toRsModelProjectionBase } from '@/src/toRsModelProjectionBase.ts'
 export type { RsModelProjectionInstance, RsModelProjectionBaseClass } from '@/src/toRsModelProjectionBase.ts'
 export { toRsOasOperationProjectionBase } from '@/src/toRsOasOperationProjectionBase.ts'
 export type { RsOasOperationProjectionInstance, RsOasOperationProjectionBaseClass } from '@/src/toRsOasOperationProjectionBase.ts'
-export { toRsOasOperationIndexBase } from '@/src/toRsOasOperationIndexBase.ts'
-export type { RsOasOperationIndexInstance, RsOasOperationIndexBaseClass } from '@/src/toRsOasOperationIndexBase.ts'
+export { toRsIndexBase } from '@/src/toRsIndexBase.ts'
+export { toRsParamsProjectionBase } from '@/src/toRsParamsProjectionBase.ts'
+export type {
+  RsParamsProjectionBaseClass,
+  RsParamsProjectionInstance
+} from '@/src/toRsParamsProjectionBase.ts'
+export type { RsIndexBaseClass, RsIndexInstance } from '@/src/toRsIndexBase.ts'
 
-export { RsList, type RsListItem, type RsListOptions } from '@/src/RsList.ts'
 export { RsIndented } from '@/src/RsIndented.ts'
 export { RsBlock, type RsBlockOptions } from '@/src/RsBlock.ts'
 export { RsDocComment, RsDocLine } from '@/src/RsDocComment.ts'

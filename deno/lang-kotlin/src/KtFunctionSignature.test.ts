@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals } from '@std/assert'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { KtFunctionParameter, KtFunctionSignature } from './KtFunctionSignature.ts'
@@ -6,7 +7,7 @@ import { KtAnnotation } from './KtAnnotation.ts'
 // Construction only stores `context`; annotations here carry no
 // packageName, so nothing registers (test-only cast).
 const context = {} as unknown as GenerateContextType
-const destinationPath = '@/test/Test.generated.kt'
+const destinationPath = normalizeWorkspacePath('@/test/Test.generated.kt')
 
 Deno.test('parameter renders name and type', () => {
   const parameter = new KtFunctionParameter({ name: 'id', type: 'String' })

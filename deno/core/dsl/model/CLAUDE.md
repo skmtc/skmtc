@@ -8,8 +8,7 @@ The model half of the projection machinery, symmetric with
   pre-bound by the lang veneer — e.g. `toTsModelProjectionBase` from
   `@skmtc/lang-typescript`) and builds a class on it carrying the
   projection machinery (`settings`, `ref`, `generatorKey`
-  injection, `insertModel` / `insertNormalizedModel` with optional
-  `variant`) plus the statics `toIdentifierName` / `toIdentifierType` /
+  injection, `insert` with optional `variant`) plus the statics `toIdentifierName` / `toIdentifierType` /
   `toExportPath` / `id` / `type` / the inherited
   `lang`. In a run, the static `toIdentifierName` reads the name
   the run gave the model, with its counter
@@ -77,8 +76,8 @@ The model half of the projection machinery, symmetric with
   `this.toIdentifierName({…, variant})` call.
 
 **Cross-generator insertion**: callers compose with the peer's
-`'main'` Definition by default — `context.insertModel(Peer, ref)`
-defaults `variant` to `'main'`. Pass `{ variant }` explicitly only
+`'main'` Definition by default — `context.insert({ projection: Peer, ref })`
+defaults `variant` to `'main'`. Pass `variant` explicitly only
 when the peer is known to be variants-aware AND declares that
 variant in its enrichment block.
 

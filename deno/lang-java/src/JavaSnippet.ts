@@ -9,6 +9,7 @@ import {
   type JavaDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { JavaDefinition } from '@/src/JavaDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Java snippet, and the place where the Java language
@@ -25,7 +26,7 @@ export class JavaSnippet extends SnippetBase {
   static lang: Lang = java
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: JavaRegisterArgs & { destinationPath: string }): void {
+  register(args: JavaRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

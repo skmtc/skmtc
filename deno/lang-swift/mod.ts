@@ -19,7 +19,7 @@
  *   {@link SwiftGenericType}, {@link SwiftAccess},
  *   {@link SwiftFunctionValue}, {@link SwiftCall}, {@link SwiftArgument},
  *   {@link SwiftChain}, {@link SwiftExtension}, {@link SwiftMemberSet},
- *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList},
+ *   {@link SwiftBlock}, {@link SwiftIndented},
  *   {@link SwiftStringLiteral}, {@link SwiftComment},
  *   {@link SwiftAttributes} and {@link SwiftDeprecated}. Each is a class
  *   that stores its parts and renders them in `toString()`.
@@ -76,10 +76,9 @@ export { toSwiftModelProjectionBase } from '@/src/toSwiftModelProjectionBase.ts'
 export type { SwiftModelProjectionInstance, SwiftModelProjectionBaseClass } from '@/src/toSwiftModelProjectionBase.ts'
 export { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
 export type { SwiftOasOperationProjectionInstance, SwiftOasOperationProjectionBaseClass } from '@/src/toSwiftOasOperationProjectionBase.ts'
-export { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
-export type { SwiftOasOperationIndexInstance, SwiftOasOperationIndexBaseClass } from '@/src/toSwiftOasOperationIndexBase.ts'
+export { toSwiftIndexBase } from '@/src/toSwiftIndexBase.ts'
+export type { SwiftIndexBaseClass, SwiftIndexInstance } from '@/src/toSwiftIndexBase.ts'
 
-export { SwiftList, type SwiftListItem, type SwiftListOptions } from '@/src/SwiftList.ts'
 export { SwiftIndented } from '@/src/SwiftIndented.ts'
 export { SwiftBlock, type SwiftBlockOptions } from '@/src/SwiftBlock.ts'
 export { SwiftComment, SwiftCommentLine } from '@/src/SwiftComment.ts'

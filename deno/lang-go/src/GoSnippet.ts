@@ -9,6 +9,7 @@ import {
   type GoDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { GoDefinition } from '@/src/GoDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Go snippet, and the place where the Go language
@@ -25,7 +26,7 @@ export class GoSnippet extends SnippetBase {
   static lang: Lang = go
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: GoRegisterArgs & { destinationPath: string }): void {
+  register(args: GoRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

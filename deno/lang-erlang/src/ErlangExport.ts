@@ -1,7 +1,7 @@
+import { List } from '@skmtc/core/List'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { isErlangIdentifier } from '@/src/ErlangIdentifier.ts'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList } from '@/src/ErlangList.ts'
 import { ErlangSignature } from '@/src/ErlangSignature.ts'
 
 /** Constructor arguments for {@link ErlangExport}. */
@@ -27,7 +27,7 @@ export type ErlangExportArgs = {
  */
 export class ErlangExport {
   attribute: 'export' | 'export_type'
-  signatures: ErlangList<ErlangSignature> | ErlangExportLines
+  signatures: List<ErlangSignature> | ErlangExportLines
 
   constructor({ attribute, definitions }: ErlangExportArgs) {
     this.attribute = attribute
@@ -40,7 +40,7 @@ export class ErlangExport {
 
     this.signatures = signatures.length > 1
       ? new ErlangExportLines(signatures)
-      : ErlangList.toArguments(signatures)
+      : new List(signatures)
   }
 
   toString(): string {
@@ -53,7 +53,7 @@ export class ErlangExportLines {
   signatures: ErlangIndented
 
   constructor(signatures: ErlangSignature[]) {
-    this.signatures = new ErlangIndented(ErlangList.toSequence(signatures))
+    this.signatures = new ErlangIndented(new List(signatures, ',\n'))
   }
 
   toString(): string {

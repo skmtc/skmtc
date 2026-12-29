@@ -1,4 +1,5 @@
 import { FileBase } from '@/dsl/FileBase.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
 
 /**
@@ -6,7 +7,7 @@ import type { Stringable } from '@/dsl/Stringable.ts'
  */
 type MarkdownFileArgs = {
   /** The file path for the generated Markdown file */
-  path: string
+  path: WorkspacePath
   /** The Markdown content to write to the file */
   content: Stringable
 }

@@ -1,3 +1,4 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { Stringable } from '@skmtc/core/Stringable'
@@ -6,7 +7,6 @@ import { RsAttributes } from '@/src/RsAttribute.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
 import type { RsEntityType } from '@/src/createIdentifier.ts'
 import type { RsIdentifier } from '@/src/RsIdentifier.ts'
-import type { RsListItem } from '@/src/RsList.ts'
 import { RsImplementations, type RsTraitImpl } from '@/src/RsTraitImpl.ts'
 
 /** Constructor arguments for {@link RsDefinition}. */
@@ -41,7 +41,7 @@ export const isRsDocumented = (value: unknown): value is RsDocumented =>
  * Each attribute is a producer that ends with its own line break.
  */
 export type RsAttributed = {
-  attributes: RsListItem<Stringable>[]
+  attributes: (Stringable | Maybe<Stringable>)[]
 }
 
 /** Whether a definition's value carries attributes for its declaration. */
@@ -56,7 +56,7 @@ export const isRsAttributed = (value: unknown): value is RsAttributed =>
  * field gives them to its definition.
  */
 export type RsImplemented = {
-  implementations: RsListItem<RsTraitImpl>[]
+  implementations: RsTraitImpl[]
 }
 
 /** Whether a definition's value carries blocks that implement traits for its type. */

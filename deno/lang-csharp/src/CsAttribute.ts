@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { CsList, type CsListItem } from '@/src/CsList.ts'
 
 /** Constructor arguments for {@link CsAttribute}. */
 export type CsAttributeArgs = {
   /** The name of the attribute class, with no `Attribute` at its end: `JsonPropertyName`. */
   name: string
   /** The arguments, as C# writes them: `"id"`, `Condition = JsonIgnoreCondition.Never`. */
-  arguments?: CsListItem<Stringable>[]
+  arguments?: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -23,15 +24,15 @@ export type CsAttributeArgs = {
  */
 export class CsAttribute {
   name: string
-  arguments: CsList
+  arguments: List
 
   constructor({ name, arguments: values = [] }: CsAttributeArgs) {
     this.name = name
-    this.arguments = CsList.toArguments(values)
+    this.arguments = new List(values)
   }
 
   toString(): string {
-    return this.arguments.values.length === 0
+    return this.arguments.isNothing()
       ? `[${this.name}]
 `
       : `[${this.name}(${this.arguments})]
@@ -44,10 +45,10 @@ export class CsAttribute {
  * own. A member with no attributes renders nothing.
  */
 export class CsAttributes {
-  attributes: CsList<CsAttribute>
+  attributes: List<CsAttribute>
 
-  constructor(attributes: CsListItem<CsAttribute>[]) {
-    this.attributes = new CsList(attributes, { separator: '' })
+  constructor(attributes: (CsAttribute | Maybe<CsAttribute>)[]) {
+    this.attributes = new List(attributes, '')
   }
 
   toString(): string {

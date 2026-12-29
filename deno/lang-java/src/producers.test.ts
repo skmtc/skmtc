@@ -1,3 +1,5 @@
+import { nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { assertEquals } from '@std/assert'
 import { JavaAnnotation, JavaAnnotations, JavaElementArray, JavaElementValue } from '@/src/JavaAnnotation.ts'
 import { JavaBlock } from '@/src/JavaBlock.ts'
@@ -9,7 +11,6 @@ import { JavaDoc, JavaDocParam, JavaDocText } from '@/src/JavaDoc.ts'
 import { JavaEnum, JavaEnumConstant } from '@/src/JavaEnum.ts'
 import { JavaField } from '@/src/JavaField.ts'
 import { JavaIndented } from '@/src/JavaIndented.ts'
-import { JavaList } from '@/src/JavaList.ts'
 import { JavaMethod, JavaParameter } from '@/src/JavaMethod.ts'
 import { JavaPathTemplate } from '@/src/JavaPathTemplate.ts'
 import { JavaComponent, JavaRecord } from '@/src/JavaRecord.ts'
@@ -18,13 +19,6 @@ import { JavaAssignment, JavaNew, JavaReturn } from '@/src/JavaStatement.ts'
 import { JavaStringLiteral } from '@/src/JavaStringLiteral.ts'
 import { JavaMember } from '@/src/JavaTypeName.ts'
 
-Deno.test('JavaList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${JavaList.toArguments(['a', undefined, 0, null, false, ''])}`, 'a, 0, false, ')
-  assertEquals(`${JavaList.toCommaLines(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${JavaList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${JavaList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
-
 Deno.test('JavaIndented puts two spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new JavaIndented('a\n\nb')}`, '  a\n\n  b')
 })
@@ -32,7 +26,7 @@ Deno.test('JavaIndented puts two spaces before each line and leaves an empty lin
 Deno.test('JavaBlock renders braces, and {} for no items', () => {
   assertEquals(`${new JavaBlock(['a;', 'b;'])}`, '{\n  a;\n\n  b;\n}')
   assertEquals(`${JavaBlock.toLines(['a;', 'b;'])}`, '{\n  a;\n  b;\n}')
-  assertEquals(`${new JavaBlock([undefined, []])}`, '{}')
+  assertEquals(`${new JavaBlock([nothing, []])}`, '{}')
 })
 
 Deno.test('JavaBlock reads its items when it renders, and each item of a list', () => {
@@ -58,7 +52,7 @@ Deno.test('JavaDoc describes each component that has a description', () => {
     params: [
       new JavaDocParam({ name: 'id', text: 'The id of the order.' }),
       new JavaDocParam({ name: 'notes', text: undefined }),
-      undefined
+      nothing
     ]
   })
 
@@ -74,7 +68,7 @@ Deno.test('JavaDoc describes each component that has a description', () => {
 Deno.test('JavaDoc starts each later paragraph with <p>, and says what a method returns', () => {
   const doc = new JavaDoc({
     text: 'Find a pet.',
-    paragraphs: ['GET /pets/{petId}', undefined, '  '],
+    paragraphs: ['GET /pets/{petId}', nothing, '  '],
     params: [new JavaDocParam({ name: 'petId', text: 'The id.' })],
     returns: 'The <pet>.'
   })
@@ -90,7 +84,7 @@ Deno.test('JavaDoc starts each later paragraph with <p>, and says what a method 
 })
 
 Deno.test('JavaClause lists types after its keyword, and renders nothing for none', () => {
-  assertEquals(`${new JavaClause({ keyword: 'throws', types: ['IOException', undefined, 'E'] })}`, ' throws IOException, E')
+  assertEquals(`${new JavaClause({ keyword: 'throws', types: ['IOException', nothing, 'E'] })}`, ' throws IOException, E')
   assertEquals(`${new JavaClause({ keyword: 'implements', types: [] })}`, '')
 })
 
@@ -129,9 +123,9 @@ Deno.test('JavaAnnotation takes several elements, and an element with several va
   assertEquals(
     `${new JavaAnnotation({
       name: 'JsonTypeInfo',
-      arguments: JavaList.toArguments([
+      arguments: new List([
         new JavaElementValue({ name: 'property', value: new JavaStringLiteral('kind') }),
-        new JavaElementValue({ name: 'names', value: new JavaElementArray(['"a"', undefined, '"b"']) })
+        new JavaElementValue({ name: 'names', value: new JavaElementArray(['"a"', nothing, '"b"']) })
       ])
     })}`,
     '@JsonTypeInfo(property = "kind", names = {"a", "b"})'
@@ -144,7 +138,7 @@ Deno.test('JavaSealedInterface names each type that implements it', () => {
       name: 'Pet',
       javadoc: new JavaDoc({ text: 'A pet.' }),
       annotations: ['@A'],
-      permits: ['Cat', undefined, 'Dog'],
+      permits: ['Cat', nothing, 'Dog'],
       members: ['record Unknown() implements Pet {}']
     })}`,
     `/**
@@ -158,7 +152,7 @@ public sealed interface Pet permits Cat, Dog {
 })
 
 Deno.test('JavaAnnotations puts its separator after each annotation, and renders nothing for none', () => {
-  assertEquals(`${JavaAnnotations.toLines(['@A', undefined, '@B'])}`, '@A\n@B\n')
+  assertEquals(`${JavaAnnotations.toLines(['@A', nothing, '@B'])}`, '@A\n@B\n')
   assertEquals(`${JavaAnnotations.toInline(['@A', '@B'])}`, '@A @B ')
   assertEquals(`${JavaAnnotations.toLines([])}`, '')
 })
@@ -288,8 +282,8 @@ Deno.test('JavaMethod renders its doc comment, its annotations and its head, and
   const method = new JavaMethod({
     name: 'deletePet',
     javadoc: new JavaDoc({ text: 'Deletes a pet.' }),
-    annotations: [new JavaAnnotation({ name: 'Deprecated' }), undefined],
-    parameters: [new JavaParameter({ name: 'petId', type: 'Long' }), undefined, 'String reason'],
+    annotations: [new JavaAnnotation({ name: 'Deprecated' }), nothing],
+    parameters: [new JavaParameter({ name: 'petId', type: 'Long' }), nothing, 'String reason'],
     statements: ['first();', 'second();']
   })
 
@@ -316,17 +310,17 @@ public void deletePet(Long petId, String reason) {
 
 Deno.test('JavaRecord names the interfaces that it implements', () => {
   assertEquals(
-    `${new JavaRecord({ name: 'Cat', components: [], interfaces: ['Pet', undefined] })}`,
+    `${new JavaRecord({ name: 'Cat', components: [], interfaces: ['Pet', nothing] })}`,
     'public record Cat() implements Pet {}'
   )
 })
 
 Deno.test('JavaChain puts each call on a line two levels deeper, and renders the receiver alone with no call', () => {
   assertEquals(
-    `${new JavaChain({ receiver: 'request', calls: ['.a()', undefined, '.b()'] })}`,
+    `${new JavaChain({ receiver: 'request', calls: ['.a()', nothing, '.b()'] })}`,
     'request\n    .a()\n    .b()'
   )
-  assertEquals(`${new JavaChain({ receiver: 'request', calls: [undefined] })}`, 'request')
+  assertEquals(`${new JavaChain({ receiver: 'request', calls: [nothing] })}`, 'request')
 })
 
 Deno.test('JavaPathTemplate keeps each name of the path, and lists them', () => {

@@ -15,13 +15,13 @@
  * - Producers for Scala syntax: {@link ScalaCaseClass}, {@link ScalaParameter},
  *   {@link ScalaEnum}, {@link ScalaEnumCase}, {@link ScalaObject},
  *   {@link ScalaOption}, {@link ScalaGeneric}, {@link ScalaQualified},
- *   {@link ScalaIndented}, {@link ScalaList}, {@link ScalaDoc},
+ *   {@link ScalaIndented}, {@link ScalaDoc},
  *   {@link ScalaClass}, {@link ScalaTrait}, {@link ScalaMembers},
  *   {@link ScalaMethod} and {@link ScalaChain}. Each is a class that stores
  *   its parts and renders them in `toString()`.
  * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
  *   {@link scalaTypes}, {@link toStringLiteral}, {@link toPackageName},
- *   {@link toGeneratedPath}.
+ *.
  *
  * Generated code targets Scala 3.3 or later.
  */
@@ -76,10 +76,9 @@ export { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 export type { ScalaModelProjectionInstance, ScalaModelProjectionBaseClass } from '@/src/toScalaModelProjectionBase.ts'
 export { toScalaOasOperationProjectionBase } from '@/src/toScalaOasOperationProjectionBase.ts'
 export type { ScalaOasOperationProjectionInstance, ScalaOasOperationProjectionBaseClass } from '@/src/toScalaOasOperationProjectionBase.ts'
-export { toScalaOasOperationIndexBase } from '@/src/toScalaOasOperationIndexBase.ts'
-export type { ScalaOasOperationIndexInstance, ScalaOasOperationIndexBaseClass } from '@/src/toScalaOasOperationIndexBase.ts'
+export { toScalaIndexBase } from '@/src/toScalaIndexBase.ts'
+export type { ScalaIndexBaseClass, ScalaIndexInstance } from '@/src/toScalaIndexBase.ts'
 
-export { ScalaList, type ScalaListItem, type ScalaListOptions } from '@/src/ScalaList.ts'
 export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'
 export {
   ScalaDoc,
@@ -108,7 +107,6 @@ export { ScalaChain, type ScalaChainArgs } from '@/src/ScalaChain.ts'
 export { ScalaName } from '@/src/ScalaName.ts'
 export { ScalaNameScope } from '@/src/ScalaNameScope.ts'
 export { scalaTypes } from '@/src/scalaTypes.ts'
-export { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 export { toStringLiteral } from '@/src/toStringLiteral.ts'
 export { DEFAULT_PACKAGE, toPackageFolder, toPackageName } from '@/src/toPackageName.ts'
 export { scalaKeywords, scalaMemberNames } from '@/src/keywords.ts'

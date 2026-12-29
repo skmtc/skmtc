@@ -32,7 +32,7 @@ const ModelBase = toCsModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: ({ refName }) => MODELS[refName].kind,
-  toExportPath: ({ ref }) => `@/${MODELS[ref.refName].folder}${ref.refName}.cs`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${MODELS[ref.refName].folder}${ref.refName}.cs`)
 })
 
 type ModelArgs = ModelProjectionConstructorArgs<EmptyEnrichments>
@@ -94,8 +94,8 @@ class PetModel extends ModelBase {
 
     // The engine registers the import of each model's file.
     const [status, tags] = [
-      this.insertModel(PetStatusModel, toRef('PetStatus')),
-      this.insertModel(TagsModel, toRef('Tags'))
+      this.insert({ projection: PetStatusModel, ref: toRef('PetStatus') }),
+      this.insert({ projection: TagsModel, ref: toRef('Tags') })
     ].map(inserted => inserted.toName())
 
     this.value = new CsRecord([
@@ -128,7 +128,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   projections: PROJECTIONS,
   // The fixture has one component, so the transform runs once.
   transform({ context }) {
-    context.insertModel(PetModel, toRef('Pet'))
+    context.insert({ projection: PetModel, ref: toRef('Pet') })
   }
 })
 

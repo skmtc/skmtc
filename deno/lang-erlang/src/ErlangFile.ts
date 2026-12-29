@@ -1,3 +1,5 @@
+import { nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -7,12 +9,12 @@ import type { ClientSettings } from '@skmtc/core/Settings'
 import { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
 import type { ErlangEntityType } from '@/src/createIdentifier.ts'
 import { ErlangExport } from '@/src/ErlangExport.ts'
-import { ErlangList } from '@/src/ErlangList.ts'
 import { toModuleName } from '@/src/toModuleName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link ErlangFile}: the `Lang.createFile` shape. */
 export type ErlangFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -105,18 +107,18 @@ export class ErlangFile extends CodeFileBase {
     const functions = this.#ofKind('function')
     const types = this.#ofKind('type')
 
-    const attributes = new ErlangList(this.#ofKind('module'), { separator: '' })
+    const attributes = new List(this.#ofKind('module'), '')
 
-    const exports = ErlangList.toLines([
+    const exports = new List([
       functions.length === 0
-        ? undefined
+        ? nothing
         : new ErlangExport({ attribute: 'export', definitions: functions }),
       types.length === 0
-        ? undefined
+        ? nothing
         : new ErlangExport({ attribute: 'export_type', definitions: types }),
-    ])
+    ], '\n')
 
-    const forms = ErlangList.toParagraphs([exports, ...types, ...functions])
+    const forms = new List([exports, ...types, ...functions], '\n\n')
 
     return `${this.custom ?? GENERATED_NOTICE}
 -module(${this.moduleName}).

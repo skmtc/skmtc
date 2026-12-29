@@ -1,3 +1,5 @@
+import type { ExtractedOrigin } from '@/helpers/refFns.ts'
+import { EXTRACTED_MARKER } from '@/extract/extractedMarker.ts'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -69,12 +71,23 @@ const toPosition = (document: unknown, segments: string[]): Position | undefined
     : undefined
 }
 
+/** Arguments of {@link toActions}. */
+type ToActionsArgs = {
+  key: string
+  source: string
+  /** False when the component is in the document already. */
+  isNew: boolean
+  /** Why the parser makes the schema a component: the value of the marker. */
+  origin: ExtractedOrigin
+}
+
 /** The actions that make the schema at `source` the component `key`, or only a `$ref` to it when the component is there. */
-const toActions = ({ key, source, isNew }: { key: string; source: string; isNew: boolean }): ExtractionAction[] => [
+const toActions = ({ key, source, isNew, origin }: ToActionsArgs): ExtractionAction[] => [
   ...(isNew
     ? [
         { target: '$', update: { components: { schemas: { [key]: {} } } } },
-        { target: toJsonPath(['components', 'schemas', key]), copy: source }
+        { target: toJsonPath(['components', 'schemas', key]), copy: source },
+        { target: toJsonPath(['components', 'schemas', key]), update: { [EXTRACTED_MARKER]: origin } }
       ]
     : []),
   { target: `${source}.*`, remove: true },
@@ -151,6 +164,11 @@ const toMovedRefs = (value: unknown, steps: PathStep[], moved: ExtractedSchema[]
  * (`ParseContext.toMovable`). So a parse of the changed document gives what
  * a parse of this one gives.
  *
+ * Each schema that it moves gets the extension `x-skmtc-extracted`, with
+ * the origin of the schema as its value: `'structure'` or `'root'`. The
+ * parser reads it, so `OasRef.origin` is the same for those schemas in a
+ * parse of the changed document.
+ *
  * The step is the same for the same document, and a document that it has
  * read gives itself back.
  */
@@ -179,7 +197,7 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
   const extracted: ExtractedSchema[] = []
 
   // The parser gives the positions in its own order: a schema comes after the schemas below it.
-  moved.forEach(({ key, pointer }) => {
+  moved.forEach(({ key, pointer, origin }) => {
     const position = toPosition(result, fromJsonPointer(pointer) ?? [])
     const last = position?.steps.at(-1)
 
@@ -187,10 +205,12 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
       return
     }
 
-    actions.push(...toActions({ key, source: toJsonPath(position.steps), isNew: !Object.hasOwn(schemas, key) }))
+    actions.push(...toActions({ key, source: toJsonPath(position.steps), isNew: !Object.hasOwn(schemas, key), origin }))
     extracted.push({ key, pointer })
-    // The schema is what the document has at the position: it goes to the components unread.
-    Object.hasOwn(schemas, key) || Reflect.set(schemas, key, Reflect.get(position.holder, last))
+    // The schema is what the document has at the position: it goes to the
+    // components unread, with the marker that has its origin.
+    Object.hasOwn(schemas, key) ||
+      Reflect.set(schemas, key, { ...Object(Reflect.get(position.holder, last)), [EXTRACTED_MARKER]: origin })
     Reflect.set(position.holder, last, { $ref: toWrittenSchemaRef(key) })
   })
 

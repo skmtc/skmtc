@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
@@ -56,7 +57,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: toSchemaRef(new OasString(fillers.OasString))
             })
           }
         }),
@@ -195,7 +196,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: toSchemaRef(new OasString(fillers.OasString))
             })
           }
         }),
@@ -443,7 +444,9 @@ Deno.test('OasOperation', async t => {
 
   await t.step('toRequestBody() method', async t => {
     await t.step('should map request body schema using provided function', () => {
-      const schema = new OasString({ ...fillers.OasString, minLength: new Present(1) })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasString({ ...fillers.OasString, minLength: new Present(1) })
+      })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
@@ -469,7 +472,9 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should use "application/json" as default media type', () => {
-      const schema = new OasInteger({ ...fillers.OasInteger, minimum: new Present(0) })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasInteger({ ...fillers.OasInteger, minimum: new Present(0) })
+      })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
@@ -495,7 +500,7 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('gives a schema that OasObject.addProperty takes', () => {
-      const schema = new OasString(fillers.OasString)
+      const schema = toSchemaRefs(() => ({ Body: new OasString(fillers.OasString) })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
@@ -548,7 +553,9 @@ Deno.test('OasOperation', async t => {
     })
 
     await t.step('should resolve OasRef references', () => {
-      const schema = new OasString({ ...fillers.OasString, pattern: new Present('^[A-Z]+$') })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasString({ ...fillers.OasString, pattern: new Present('^[A-Z]+$') })
+      })).ref('Body')
       const requestBody = new OasRequestBody({
         ...fillers.OasRequestBody,
         content: {
@@ -602,7 +609,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: toSchemaRef(new OasString(fillers.OasString))
             })
           }
         }),
@@ -1229,7 +1236,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: toSchemaRef(new OasString(fillers.OasString))
             })
           }
         }),
@@ -1470,7 +1477,7 @@ Deno.test('OasOperation', async t => {
             content: {
               'application/json': new OasMediaType({
                 mediaType: 'application/json',
-                schema: new OasString(fillers.OasString)
+                schema: toSchemaRef(new OasString(fillers.OasString))
               })
             }
           })
@@ -1492,7 +1499,7 @@ Deno.test('OasOperation', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: toSchemaRef(new OasString(fillers.OasString))
             })
           }
         }),

@@ -6,12 +6,13 @@ import type { TsDefinition } from './TsDefinition.ts'
 import { TsIdentifier } from './TsIdentifier.ts'
 import type { TsEntityType } from './createIdentifier.ts'
 import { TsReExport } from './TsReExport.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Constructor arguments for {@link TsFile}.
  */
 export type TsFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 

@@ -1,6 +1,7 @@
+import { Maybe } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { dirname } from '@std/path/posix/dirname'
 import { relative } from '@std/path/posix/relative'
-import { RsList } from '@/src/RsList.ts'
 import { isModuleFile, toModuleName } from '@/src/toModuleName.ts'
 
 /** Constructor arguments for {@link RsModulePath}. */
@@ -40,14 +41,12 @@ export class RsModulePath {
   }
 
   toString(): string {
-    const segments = new RsList(
+    const segments = new List(
       [
         'super',
         ...this.steps.filter(step => step !== '').map(step => (step === '..' ? 'super' : step)),
-        this.module
-      ],
-      { separator: '::' }
-    )
+        Maybe.fromUndefined(this.module)
+      ], '::')
 
     return `${segments}`
   }

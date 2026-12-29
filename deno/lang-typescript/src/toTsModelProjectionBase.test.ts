@@ -5,6 +5,7 @@
  * check — a veneer that dropped the parameter would fail `deno check` here.
  */
 import { assertEquals } from '@std/assert'
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { toSchemaComponentRef, type RefName } from '@skmtc/core'
 import type { Enrichments } from '@skmtc/core'
 import { toTsModelProjectionBase } from './toTsModelProjectionBase.ts'
@@ -15,7 +16,7 @@ const PetBase = toTsModelProjectionBase<Enrichments, PetOptions>({
   id: '@test/pet',
   toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
+  toExportPath: ({ ref, options, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}${options.suffix}.ts`)
 })
 
 class PetModel extends PetBase {
@@ -44,6 +45,7 @@ Deno.test('toTsModelProjectionBase forwards the options type to the identity sta
   assertEquals(
     PetModel.toExportPath({
       ref,
+      toWorkspacePath: path => normalizeWorkspacePath(path),
       enrichments,
       variant: 'main',
       options: { suffix: 'Input' }

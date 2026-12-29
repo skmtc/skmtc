@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { RubyReceiver } from '@/src/RubyReceiver.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -64,10 +65,10 @@ export class RubyHashRead {
 
 /** The arguments of a call on one line: `(value)`, `(hash, key)`. */
 export class RubyInlineArguments {
-  values: RubyList
+  values: List
 
-  constructor(values: RubyListItem<Stringable>[]) {
-    this.values = RubyList.toArguments(values)
+  constructor(values: (Stringable | Maybe<Stringable>)[]) {
+    this.values = new List(values)
   }
 
   toString(): string {

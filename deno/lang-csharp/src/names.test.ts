@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { assertEquals, assertThrows } from '@std/assert'
 import { CsFile } from '@/src/CsFile.ts'
@@ -143,7 +144,7 @@ Deno.test('CsImport names a library namespace, or the namespace of a project fil
 // is not a part of these tests, so the context is a claim here.
 const context = { capturesRender: false } as GenerateContextType
 
-const toFile = (path = '@/Pet.cs') => new CsFile({ path, settings: { basePath: './Petstore' } })
+const toFile = (path = normalizeWorkspacePath('@/Pet.cs')) => new CsFile({ path, settings: { basePath: './Petstore' } })
 
 Deno.test('CsFile renders the notice, the sorted usings, the namespace and the definitions', () => {
   const file = toFile()

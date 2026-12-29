@@ -5,6 +5,7 @@ import { register, type CsRegisterArgs } from '@/src/register.ts'
 import type { CsIdentifierType } from '@/src/CsIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { CsProjectionRegister } from '@/src/CsProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its C# base class, on `this`. */
 export interface CsModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -38,7 +39,7 @@ export const toCsModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: CsRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: CsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

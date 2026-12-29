@@ -1,3 +1,4 @@
+import type { ExtractedOrigin } from '@/helpers/refFns.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import type { OasTag } from '@/oas/tag/Tag.ts'
 import { type ComponentsEntry, OasComponents } from '@/oas/components/Components.ts'
@@ -338,10 +339,10 @@ export class OasDocument {
   /**
    * Adds the component schemas that the parser extracted from inline
    * positions, after the ones the document has. A document with no
-   * components gets them. `OasRef.isExtracted()` is true for a reference to
-   * each of them, until {@link removeItem} removes the schema.
+   * components gets them. `OasRef.origin` is the one in `origins` for a
+   * reference to each of them, until {@link removeItem} removes the schema.
    */
-  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
+  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>, origins: Record<string, ExtractedOrigin>): void {
     if (!this.#fields) {
       throw new Error(`Adding a schema before fields are set`)
     }
@@ -350,7 +351,7 @@ export class OasDocument {
 
     components.addSchemas(schemas)
     this.#fields.components = components
-    recordExtractedSchemas(this, Object.keys(schemas))
+    recordExtractedSchemas(this, origins)
   }
 
   /** OpenAPI specification version */

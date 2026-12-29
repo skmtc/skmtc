@@ -5,7 +5,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   IsSupportedOasOperationArgs,
   ToOasOperationPreviewModuleArgs,
-  ToOasOperationMappingArgs,
   ToOasOperationEnrichmentsArgs,
   TransformOasOperationArgs
 } from '@/dsl/operation/oas/types.ts'
@@ -108,7 +107,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
  * const operationEntry = toOperationEntry({
  *   id: 'my-operation-generator',
  *   transform: ({ context, operation }) => {
- *     context.insertOperation({ projection: MyOperation, operation });
+ *     context.insert({ projection: MyOperation, operation });
  *   },
  *   isSupported: ({ operation }) => {
  *     return operation.method === 'POST';

@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { PyBody } from '@/src/PyBody.ts'
 import { PyCall, PyKeywordArgument } from '@/src/PyCall.ts'
@@ -6,15 +7,9 @@ import { PyDict, PyDictEntry } from '@/src/PyDict.ts'
 import { PyDocstring } from '@/src/PyDocstring.ts'
 import { PyFunctionValue } from '@/src/PyFunctionValue.ts'
 import { PyIndented } from '@/src/PyIndented.ts'
-import { PyList } from '@/src/PyList.ts'
 import { PyParameter } from '@/src/PyParameter.ts'
 import { PyParameters } from '@/src/PyParameters.ts'
 import { PySubscript } from '@/src/PySubscript.ts'
-
-Deno.test('PyList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${PyList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${PyList.toUnion(['Cat', 'Dog'])}`, 'Cat | Dog')
-})
 
 Deno.test('PyIndented indents each line and leaves an empty line empty', () => {
   assertEquals(`${new PyIndented('a\n\nb')}`, '    a\n\n    b')
@@ -22,7 +17,7 @@ Deno.test('PyIndented indents each line and leaves an empty line empty', () => {
 
 Deno.test('PyBody renders pass for an empty block', () => {
   assertEquals(`${new PyBody([])}`, '    pass')
-  assertEquals(`${new PyBody([undefined])}`, '    pass')
+  assertEquals(`${new PyBody([nothing])}`, '    pass')
   assertEquals(`${new PyBody([], { description: 'Doc.' })}`, '    """Doc."""')
 })
 
@@ -57,7 +52,7 @@ Deno.test('PyParameters adds the * marker only before a keyword-only parameter',
 
   assertEquals(`${new PyParameters({ positional: [self, petId] })}`, 'self, pet_id: str')
   // The trap: an absent keyword-only parameter must not leave a bare `*`.
-  assertEquals(`${new PyParameters({ positional: [self], keywordOnly: [undefined] })}`, 'self')
+  assertEquals(`${new PyParameters({ positional: [self], keywordOnly: [nothing] })}`, 'self')
   assertEquals(
     `${new PyParameters({ positional: [self], keywordOnly: [limit] })}`,
     'self, *, limit: int | None = None'

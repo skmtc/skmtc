@@ -1,3 +1,5 @@
+import { Maybe, nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import invariant from 'tiny-invariant'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
@@ -7,12 +9,12 @@ import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { isJavaIdentifier } from '@/src/JavaIdentifier.ts'
 import { JavaImport } from '@/src/JavaImport.ts'
-import { JavaList } from '@/src/JavaList.ts'
 import { JavaPackage } from '@/src/JavaPackage.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link JavaFile}: the `Lang.createFile` shape. */
 export type JavaFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -104,18 +106,18 @@ export class JavaFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const imports = JavaList.toLines(
+    const imports = new List(
       Array.from(this.imports.keys())
         .toSorted()
-        .map(name => this.imports.get(name))
-    )
+        .map(name => Maybe.fromUndefined(this.imports.get(name)))
+    , '\n')
 
-    const sections = JavaList.toParagraphs([
+    const sections = new List([
       this.custom ?? GENERATED_NOTICE,
       `package ${this.packageName};`,
-      imports.values.length === 0 ? undefined : imports,
+      imports.isNothing() ? nothing : imports,
       ...this.index.definitions.values()
-    ])
+    ], '\n\n')
 
     return `${sections}\n`
   }

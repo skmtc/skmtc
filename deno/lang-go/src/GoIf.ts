@@ -1,11 +1,11 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoBlock } from '@/src/GoBlock.ts'
-import type { GoListItem } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoIf}. */
 export type GoIfArgs = {
   condition: Stringable
-  statements: GoListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

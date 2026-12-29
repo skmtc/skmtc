@@ -9,6 +9,7 @@ import type { TsProjectionRegister } from '@/src/TsProjectionRegister.ts'
 import { TsSnippet } from './TsSnippet.ts'
 import { register, type TsRegisterArgs } from './register.ts'
 import type { TsIdentifierType } from './TsIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its TypeScript base class, on `this`. */
 export interface TsModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -60,7 +61,7 @@ export const toTsModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: TsRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: TsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

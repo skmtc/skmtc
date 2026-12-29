@@ -103,5 +103,10 @@ export { toKtModelProjectionBase } from './src/toKtModelProjectionBase.ts'
 export type { KtModelProjectionInstance, KtModelProjectionBaseClass } from './src/toKtModelProjectionBase.ts'
 export { toKtOasOperationProjectionBase } from './src/toKtOasOperationProjectionBase.ts'
 export type { KtOasOperationProjectionInstance, KtOasOperationProjectionBaseClass } from './src/toKtOasOperationProjectionBase.ts'
-export { toKtOasOperationIndexBase } from './src/toKtOasOperationIndexBase.ts'
-export type { KtOasOperationIndexInstance, KtOasOperationIndexBaseClass } from './src/toKtOasOperationIndexBase.ts'
+export { toKtIndexBase } from './src/toKtIndexBase.ts'
+export { toKtParamsProjectionBase } from './src/toKtParamsProjectionBase.ts'
+export type {
+  KtParamsProjectionBaseClass,
+  KtParamsProjectionInstance
+} from './src/toKtParamsProjectionBase.ts'
+export type { KtIndexBaseClass, KtIndexInstance } from './src/toKtIndexBase.ts'

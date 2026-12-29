@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { ErlangCase } from '@/src/ErlangCase.ts'
 import { ErlangClause } from '@/src/ErlangClause.ts'
@@ -13,16 +14,6 @@ import { ErlangTuple } from '@/src/ErlangTuple.ts'
 import { ErlangFun } from '@/src/ErlangFun.ts'
 import { ErlangFunction, ErlangParameter } from '@/src/ErlangFunction.ts'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList } from '@/src/ErlangList.ts'
-
-Deno.test('ErlangList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${ErlangList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${ErlangList.toUnion(['pending', 'shipped'])}`, 'pending | shipped')
-  assertEquals(`${ErlangList.toSequence(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${ErlangList.toClauses(['a', 'b'])}`, 'a;\nb')
-  assertEquals(`${ErlangList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${ErlangList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
 
 Deno.test('ErlangIndented puts four spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new ErlangIndented('a\n\nb')}`, '    a\n\n    b')
@@ -69,7 +60,7 @@ Deno.test('ErlangCase separates its clauses and leaves out an absent one', () =>
     subject: 'Json',
     clauses: [
       new ErlangClause({ head: '<<"pending">>', body: 'pending' }),
-      undefined,
+      nothing,
       new ErlangClause({ head: 'null', body: 'null' }),
     ],
   })
@@ -113,7 +104,7 @@ Deno.test('ErlangMap puts one association on each line, in a type and in an expr
   assertEquals(
     `${new ErlangMap([
       new ErlangExactAssociation({ key: 'id', value: binary }),
-      undefined,
+      nothing,
       new ErlangAssociation({ key: 'notes', value: binary }),
     ])}`,
     '#{\n    id := binary(),\n    notes => binary()\n}',
@@ -122,7 +113,7 @@ Deno.test('ErlangMap puts one association on each line, in a type and in an expr
     `${new ErlangMap([new ErlangAssociation({ key: 'method', value: 'get' })])}`,
     '#{\n    method => get\n}',
   )
-  assertEquals(`${new ErlangMap([undefined])}`, '#{}')
+  assertEquals(`${new ErlangMap([nothing])}`, '#{}')
 })
 
 Deno.test('ErlangMapUpdate gives a map one more key', () => {
@@ -146,7 +137,7 @@ Deno.test('a type and a function of another module are read through its name', (
     `${new ErlangRemoteCall({
       module: 'api_client',
       function: 'request',
-      arguments: ['Client', undefined, 'Request'],
+      arguments: ['Client', nothing, 'Request'],
     })}`,
     'api_client:request(Client, Request)',
   )
@@ -158,7 +149,7 @@ Deno.test('a type and a function of another module are read through its name', (
 })
 
 Deno.test('ErlangTuple leaves out an absent item', () => {
-  assertEquals(`${new ErlangTuple(['ok', undefined, new ErlangLocalType('t')])}`, '{ok, t()}')
+  assertEquals(`${new ErlangTuple(['ok', nothing, new ErlangLocalType('t')])}`, '{ok, t()}')
 })
 
 Deno.test('ErlangFunction renders its documentation, its spec and its clause', () => {
@@ -167,11 +158,10 @@ Deno.test('ErlangFunction renders its documentation, its spec and its clause', (
     description: 'Find a pet.',
     parameters: [
       new ErlangParameter({ name: 'Client', type: 'api_client:client()' }),
-      undefined,
       new ErlangParameter({ name: 'PetId', type: 'integer()' }),
     ],
     result: '{ok, pet_model:t()} | {error, api_client:error()}',
-    expressions: ['Request = #{}', undefined, 'api_client:request(Client, Request)'],
+    expressions: ['Request = #{}', nothing, 'api_client:request(Client, Request)'],
   })
 
   assertEquals(

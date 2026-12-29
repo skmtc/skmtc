@@ -4,6 +4,7 @@ import { register, type RubyRegisterArgs } from '@/src/register.ts'
 import type { RubyIdentifierType } from '@/src/RubyIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { RubyProjectionRegister } from '@/src/RubyProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Ruby base class, on `this`. */
 export interface RubyModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -40,7 +41,7 @@ export const toRubyModelProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: RubyRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: RubyRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

@@ -6,6 +6,7 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { SnippetBase, SnippetBaseArgs } from '@/dsl/SnippetBase.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Arguments for {@link Lang.toDefinition} — everything the language needs
@@ -74,7 +75,7 @@ export type LangToIdentifierArgs = {
  */
 export type Lang = {
   /** Construct the language's file for `path`. */
-  createFile: (args: { path: string; settings: ClientSettings | undefined }) => FileBase
+  createFile: (args: { path: WorkspacePath; settings: ClientSettings | undefined }) => FileBase
   /** Wrap a generated `value` in this language's `Definition` subclass. */
   toDefinition: <V extends GeneratedValue>(args: LangToDefinitionArgs<V>) => DefinitionBase<V>
   /** Build the import of one peer `IdentifierBase` from a module. */

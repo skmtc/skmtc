@@ -27,8 +27,10 @@ const StatusBase = toJavaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/enums/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+
+    return toWorkspacePath(`@/enums/${name}.java`)
   }
 })
 
@@ -54,8 +56,10 @@ const PetBase = toJavaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+
+    return toWorkspacePath(`@/models/${name}.java`)
   }
 })
 
@@ -75,7 +79,7 @@ class PetModel extends PetBase {
       qualifiedName: 'com.fasterxml.jackson.annotation.JsonProperty'
     })
 
-    const status = this.insertModel(StatusModel, toSchemaComponentRef('pet_status' as RefName))
+    const status = this.insert({ projection: StatusModel, ref: toSchemaComponentRef('pet_status' as RefName) })
 
     this.declaration = new JavaRecord({
       name: settings.identifier.name,
@@ -106,7 +110,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   projections: [PetModel, StatusModel],
   transform({ context, ref }) {
     if (ref.refName === 'pet') {
-      context.insertModel(PetModel, ref)
+      context.insert({ projection: PetModel, ref })
     }
   }
 })

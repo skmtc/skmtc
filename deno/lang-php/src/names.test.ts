@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport } from '@/src/PhpImport.ts'
@@ -147,7 +148,7 @@ Deno.test('an import of a class of a library is a use line', () => {
 })
 
 Deno.test('a file writes a use line for a class of another namespace only', () => {
-  const file = new PhpFile({ path: '@/Model/Order.php', settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Model/Order.php'), settings: undefined })
 
   file.addImports([
     PhpImport.fromConcise('JsonSerializable'),
@@ -179,7 +180,7 @@ use Shared\\Money;
 
 Deno.test('a file in the global namespace writes no use line for a name with no namespace', () => {
   // The trap: PHP warns that `use JsonSerializable;` has no effect there.
-  const file = new PhpFile({ path: '@/Order.php', settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: undefined })
 
   file.addImports([
     PhpImport.fromConcise('JsonSerializable'),
@@ -200,7 +201,7 @@ use Psr\\Log\\LoggerInterface;
 })
 
 Deno.test('a file renders custom content in place of the notice, and refuses a re-export', () => {
-  const file = new PhpFile({ path: '@/Order.php', settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: undefined })
 
   file.custom = '// Written by hand.'
 
@@ -234,7 +235,7 @@ Deno.test('PhpVariableNames and PhpCaseNames give each key of one list a PHP nam
 })
 
 Deno.test('a file fails for a short name that two classes have, and names both', () => {
-  const file = new PhpFile({ path: '@/Api/PetsService.php', settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Api/PetsService.php'), settings: undefined })
 
   file.addImports([new PhpImport({ name: 'Transport', path: '@/Api/Transport.php' })])
   // The same class twice is one class.

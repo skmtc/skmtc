@@ -6,6 +6,7 @@ import type { SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { SwiftProjectionRegister } from '@/src/SwiftProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Swift base class, on `this`. */
 export interface SwiftOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toSwiftOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: SwiftRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: SwiftRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

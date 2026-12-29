@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { GenerateContext, OasDocument } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core'
@@ -143,7 +144,7 @@ Deno.test('TsClass dedups properties + methods by name; the constructor comes fr
   const tsClass = new TsClass({
     heritage: new TsHeritage({
       context: toContext(),
-      destinationPath: '@/x.generated.ts',
+      destinationPath: normalizeWorkspacePath('@/x.generated.ts'),
       extends: { name: 'APIResource', exportPath: '../core/resource' }
     }),
     classConstructor: new TsConstructor({ body: 'super();' })
@@ -166,7 +167,7 @@ Deno.test('TsClass arranges members properties → constructor → methods, newl
   const tsClass = new TsClass({
     heritage: new TsHeritage({
       context,
-      destinationPath: '@/x.generated.ts',
+      destinationPath: normalizeWorkspacePath('@/x.generated.ts'),
       extends: { name: 'Base', exportPath: '@/base.ts' },
       implements: [{ name: 'Closeable', exportPath: '@/closeable.ts' }]
     }),
@@ -195,7 +196,7 @@ Deno.test('TsClass with no members renders empty braces (the formatter collapses
     new TsClass({
       heritage: new TsHeritage({
         context,
-        destinationPath: '@/x.generated.ts',
+        destinationPath: normalizeWorkspacePath('@/x.generated.ts'),
         extends: { name: 'APIResource', exportPath: '../core/resource' }
       })
     }).toString(),
@@ -208,7 +209,7 @@ Deno.test('TsClass with no members renders empty braces (the formatter collapses
 
 Deno.test('TsHeritage renders the extends + implements clauses', () => {
   const context = toContext()
-  const destinationPath = '@/x.generated.ts'
+  const destinationPath = normalizeWorkspacePath('@/x.generated.ts')
   // Same-file symbols (exportPath === destinationPath) so the render check has
   // no import side effects.
   const here = (name: string) => ({ name, exportPath: destinationPath })
@@ -227,7 +228,7 @@ Deno.test('TsHeritage renders the extends + implements clauses', () => {
 
 Deno.test('TsHeritage imports symbols from other files, skips same-file ones', () => {
   const context = toContext()
-  const destinationPath = '@/resources/models.generated.ts'
+  const destinationPath = normalizeWorkspacePath('@/resources/models.generated.ts')
 
   new TsHeritage({
     context,
@@ -256,7 +257,7 @@ Deno.test('OpenAI: the Models resource class is byte-exact (resources/models.ts)
   const tsClass = new TsClass({
     heritage: new TsHeritage({
       context: toContext(),
-      destinationPath: '@/resources/models.generated.ts',
+      destinationPath: normalizeWorkspacePath('@/resources/models.generated.ts'),
       extends: { name: 'APIResource', exportPath: '../core/resource' }
     })
   })
@@ -339,7 +340,7 @@ Deno.test('OpenAI: the Audio sub-resource-properties class is byte-exact (resour
   const tsClass = new TsClass({
     heritage: new TsHeritage({
       context: toContext(),
-      destinationPath: '@/resources/audio.generated.ts',
+      destinationPath: normalizeWorkspacePath('@/resources/audio.generated.ts'),
       extends: { name: 'APIResource', exportPath: '../core/resource' }
     })
   })

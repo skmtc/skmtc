@@ -1,3 +1,5 @@
+import { nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { assertEquals } from '@std/assert'
 import { CsAttribute, CsAttributes } from '@/src/CsAttribute.ts'
@@ -9,7 +11,6 @@ import { CsDocComment } from '@/src/CsDocComment.ts'
 import { CsEnum, CsEnumMember } from '@/src/CsEnum.ts'
 import { CsGeneric } from '@/src/CsGeneric.ts'
 import { CsIndented } from '@/src/CsIndented.ts'
-import { CsList } from '@/src/CsList.ts'
 import { CsMethodValue } from '@/src/CsMethodValue.ts'
 import { CsNullable } from '@/src/CsNullable.ts'
 import { CsParameter } from '@/src/CsParameter.ts'
@@ -25,20 +26,13 @@ import {
 // is not a part of these tests, so the context is a claim here.
 const context = { capturesRender: false } as GenerateContextType
 
-Deno.test('CsList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${CsList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${CsList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${CsList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-  assertEquals(`${CsList.toMembers(['A', 'B'])}`, 'A,\n\nB')
-})
-
 Deno.test('CsIndented puts four spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new CsIndented('a\n\nb')}`, '    a\n\n    b')
 })
 
 Deno.test('CsBlock renders braces on lines of their own', () => {
-  assertEquals(`${new CsBlock(['int a;', undefined, 'int b;'])}`, '{\n    int a;\n\n    int b;\n}')
-  assertEquals(`${new CsBlock([undefined])}`, '{\n}')
+  assertEquals(`${new CsBlock(['int a;', nothing, 'int b;'])}`, '{\n    int a;\n\n    int b;\n}')
+  assertEquals(`${new CsBlock([nothing])}`, '{\n}')
 })
 
 Deno.test('CsBlock reads its members when it renders', () => {
@@ -102,7 +96,7 @@ Deno.test('CsDocComment keeps each line of the text inside the comment', () => {
 Deno.test('CsAttribute renders its arguments, and no brackets for none', () => {
   assertEquals(`${new CsAttribute({ name: 'JsonPropertyName', arguments: ['"id"'] })}`, '[JsonPropertyName("id")]\n')
   assertEquals(
-    `${new CsAttribute({ name: 'Range', arguments: [0, undefined, 10] })}`,
+    `${new CsAttribute({ name: 'Range', arguments: [0, nothing, 10] })}`,
     '[Range(0, 10)]\n'
   )
   assertEquals(`${new CsAttribute({ name: 'Obsolete' })}`, '[Obsolete]\n')
@@ -110,7 +104,7 @@ Deno.test('CsAttribute renders its arguments, and no brackets for none', () => {
 
 Deno.test('CsAttributes renders each attribute on a line, and nothing for none', () => {
   assertEquals(
-    `${new CsAttributes([new CsAttribute({ name: 'A' }), undefined, new CsAttribute({ name: 'B' })])}`,
+    `${new CsAttributes([new CsAttribute({ name: 'A' }), nothing, new CsAttribute({ name: 'B' })])}`,
     '[A]\n[B]\n'
   )
   assertEquals(`${new CsAttributes([])}`, '')
@@ -241,8 +235,8 @@ Deno.test('CsParameter writes a default value only when it has one', () => {
 Deno.test('CsMethodValue renders the parameters and the body below them', () => {
   assertEquals(
     `${new CsMethodValue({
-      parameters: [new CsParameter({ name: 'petId', type: 'long' }), undefined, 'string name'],
-      statements: ['var pet = Find(petId);', undefined, 'return pet;']
+      parameters: [new CsParameter({ name: 'petId', type: 'long' }), nothing, 'string name'],
+      statements: ['var pet = Find(petId);', nothing, 'return pet;']
     })}`,
     `(long petId, string name)
 {
@@ -257,14 +251,14 @@ Deno.test('CsCallChain puts each call on a line, and is the value with no calls'
   assertEquals(
     `${new CsCallChain({
       target: 'new Request()',
-      calls: ['.With(1)', undefined, '.With(2)']
+      calls: ['.With(1)', nothing, '.With(2)']
     })}`,
     `new Request()
     .With(1)
     .With(2)`
   )
   assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [] })}`, 'new Request()')
-  assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [undefined] })}`, 'new Request()')
+  assertEquals(`${new CsCallChain({ target: 'new Request()', calls: [nothing] })}`, 'new Request()')
 })
 
 Deno.test('CsClassValue reads its members when it renders', () => {

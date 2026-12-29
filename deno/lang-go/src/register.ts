@@ -8,6 +8,7 @@ import { GoFile } from '@/src/GoFile.ts'
 import { GoImport, type GoImportArg } from '@/src/GoImport.ts'
 import { GoDefinition } from '@/src/GoDefinition.ts'
 import type { GoIdentifier } from '@/src/GoIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Go generator can register in a file.
@@ -41,13 +42,13 @@ export type GoRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: GoRegisterArgs & { destinationPath: string }
+  args: GoRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
       new GoFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -77,7 +78,7 @@ export const register = (
 export type GoDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: GoIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

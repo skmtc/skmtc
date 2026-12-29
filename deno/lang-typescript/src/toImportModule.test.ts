@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { toImportModule } from '@/src/toImportModule.ts'
 
@@ -10,7 +11,7 @@ Deno.test('toImportModule: a target under no package is written as given', () =>
   // A bare specifier — the import is not an artifact at all.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/client/src/api.ts',
+      destinationPath: normalizeWorkspacePath('packages/client/src/api.ts'),
       module: 'zod',
       packages: flat
     }),
@@ -18,7 +19,7 @@ Deno.test('toImportModule: a target under no package is written as given', () =>
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/client/src/api.ts',
+      destinationPath: normalizeWorkspacePath('packages/client/src/api.ts'),
       module: '@tanstack/react-query',
       packages: flat
     }),
@@ -28,7 +29,7 @@ Deno.test('toImportModule: a target under no package is written as given', () =>
   // the consumer's tsconfig maps to basePath, so it stays.
   assertEquals(
     toImportModule({
-      destinationPath: '@/api.ts',
+      destinationPath: normalizeWorkspacePath('@/api.ts'),
       module: '@/types/User.ts',
       packages: undefined
     }),
@@ -36,7 +37,7 @@ Deno.test('toImportModule: a target under no package is written as given', () =>
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'src/index.ts',
+      destinationPath: normalizeWorkspacePath('src/index.ts'),
       module: 'src/utils.ts',
       packages: []
     }),
@@ -47,7 +48,7 @@ Deno.test('toImportModule: a target under no package is written as given', () =>
 Deno.test('toImportModule: a target in the same package is @/ from the package root', () => {
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/types/src/index.ts',
+      destinationPath: normalizeWorkspacePath('packages/types/src/index.ts'),
       module: '@/packages/types/models/User.ts',
       packages: flat
     }),
@@ -58,7 +59,7 @@ Deno.test('toImportModule: a target in the same package is @/ from the package r
 Deno.test("toImportModule: a target in another package is that package's moduleName", () => {
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/client/src/api.ts',
+      destinationPath: normalizeWorkspacePath('packages/client/src/api.ts'),
       module: '@/packages/types/models/User.ts',
       packages: flat
     }),
@@ -70,12 +71,12 @@ Deno.test('toImportModule: a package without a moduleName cannot be imported fro
   assertThrows(
     () =>
       toImportModule({
-        destinationPath: 'apps/web/src/main.ts',
+        destinationPath: normalizeWorkspacePath('apps/web/src/main.ts'),
         module: '@/packages/types/models/User.ts',
         packages: [{ rootPath: 'packages/types' }]
       }),
     Error,
-    "Package root 'packages/types' has no moduleName, but 'apps/web/src/main.ts' imports '@/packages/types/models/User.ts' from outside it. Set moduleName on that root in settings.packages."
+    "Package root 'packages/types' has no moduleName, but '@/apps/web/src/main.ts' imports '@/packages/types/models/User.ts' from outside it. Set moduleName on that root in settings.packages."
   )
 })
 
@@ -90,7 +91,7 @@ Deno.test('toImportModule: inside the package, every file shares one @ rooted at
   // Across subpaths: client → models.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/sdk/src/client/getUser.ts',
+      destinationPath: normalizeWorkspacePath('packages/sdk/src/client/getUser.ts'),
       module: '@/packages/sdk/src/models/User.ts',
       packages: nested
     }),
@@ -99,7 +100,7 @@ Deno.test('toImportModule: inside the package, every file shares one @ rooted at
   // From a subpath up to the package root.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/sdk/src/models/User.ts',
+      destinationPath: normalizeWorkspacePath('packages/sdk/src/models/User.ts'),
       module: '@/packages/sdk/src/config.ts',
       packages: nested
     }),
@@ -110,7 +111,7 @@ Deno.test('toImportModule: inside the package, every file shares one @ rooted at
 Deno.test('toImportModule: outside the package, a target is the innermost moduleName', () => {
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/sdk/src/models/User.ts',
       packages: nested
     }),
@@ -118,7 +119,7 @@ Deno.test('toImportModule: outside the package, a target is the innermost module
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/sdk/src/config.ts',
       packages: nested
     }),
@@ -130,7 +131,7 @@ Deno.test('toImportModule: a directory import of a root is that root — its bar
   // Outside the package: the subpath's own name, and the package's.
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/sdk/src/models',
       packages: nested
     }),
@@ -138,7 +139,7 @@ Deno.test('toImportModule: a directory import of a root is that root — its bar
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/sdk/src',
       packages: nested
     }),
@@ -147,7 +148,7 @@ Deno.test('toImportModule: a directory import of a root is that root — its bar
   // Inside the package: the subpath folder behind the package alias.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/sdk/src/client/getUser.ts',
+      destinationPath: normalizeWorkspacePath('packages/sdk/src/client/getUser.ts'),
       module: '@/packages/sdk/src/models',
       packages: nested
     }),
@@ -159,17 +160,17 @@ Deno.test('toImportModule: a package file cannot import a workspace-root path un
   assertThrows(
     () =>
       toImportModule({
-        destinationPath: 'packages/sdk/src/client/getUser.ts',
+        destinationPath: normalizeWorkspacePath('packages/sdk/src/client/getUser.ts'),
         module: '@/shared/util.ts',
         packages: nested
       }),
     Error,
-    "'packages/sdk/src/client/getUser.ts' is in package root 'packages/sdk/src' but imports '@/shared/util.ts', which is under no package root"
+    "'@/packages/sdk/src/client/getUser.ts' is in package root 'packages/sdk/src' but imports '@/shared/util.ts', which is under no package root"
   )
   // Outside every package, the workspace-root spelling is the consumer's own alias.
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/web/src/main.ts',
+      destinationPath: normalizeWorkspacePath('apps/web/src/main.ts'),
       module: '@/shared/util.ts',
       packages: nested
     }),
@@ -178,7 +179,7 @@ Deno.test('toImportModule: a package file cannot import a workspace-root path un
   // A bare specifier is not a workspace path and always passes through.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/sdk/src/client/getUser.ts',
+      destinationPath: normalizeWorkspacePath('packages/sdk/src/client/getUser.ts'),
       module: 'zod',
       packages: nested
     }),
@@ -191,7 +192,7 @@ Deno.test('toImportModule: a bare string is a specifier even when a root shares 
   // same string as a path and re-key it through a package root.
   assertEquals(
     toImportModule({
-      destinationPath: '@/app/x.ts',
+      destinationPath: normalizeWorkspacePath('@/app/x.ts'),
       module: 'packages/types/models/User.ts',
       packages: flat
     }),
@@ -203,7 +204,7 @@ Deno.test('toImportModule: a subpath needs its own moduleName to be imported fro
   assertThrows(
     () =>
       toImportModule({
-        destinationPath: 'apps/api/src/routes/users.ts',
+        destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
         module: '@/packages/sdk/src/models/User.ts',
         packages: [
           { rootPath: 'packages/sdk/src', moduleName: '@company/sdk' },
@@ -225,7 +226,7 @@ Deno.test('toImportModule: the three path sources may spell the workspace root d
 
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/sdk/src/client/getUser.ts',
+      destinationPath: normalizeWorkspacePath('packages/sdk/src/client/getUser.ts'),
       module: './packages/sdk/src/models/User.ts',
       packages
     }),
@@ -233,7 +234,7 @@ Deno.test('toImportModule: the three path sources may spell the workspace root d
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/sdk/src/models/User.ts',
       packages
     }),
@@ -250,7 +251,7 @@ Deno.test('toImportModule: a moduleName that ends with /* names each file of the
   // Outside the package: the file's path below the root, without its last extension.
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/models/src/user.generated.ts',
       packages
     }),
@@ -258,7 +259,7 @@ Deno.test('toImportModule: a moduleName that ends with /* names each file of the
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/models/src/billing/invoice.ts',
       packages
     }),
@@ -267,7 +268,7 @@ Deno.test('toImportModule: a moduleName that ends with /* names each file of the
   // Inside the package the alias is the same as for any other root.
   assertEquals(
     toImportModule({
-      destinationPath: 'packages/models/src/account.generated.ts',
+      destinationPath: normalizeWorkspacePath('packages/models/src/account.generated.ts'),
       module: '@/packages/models/src/user.generated.ts',
       packages
     }),
@@ -281,7 +282,7 @@ Deno.test('toImportModule: a directory import of a /* root is the package name',
   // The root folder is its barrel. It has no file to name, so no subpath.
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: '@/packages/models/src',
       packages
     }),
@@ -289,7 +290,7 @@ Deno.test('toImportModule: a directory import of a /* root is the package name',
   )
   assertEquals(
     toImportModule({
-      destinationPath: 'apps/api/src/routes/users.ts',
+      destinationPath: normalizeWorkspacePath('apps/api/src/routes/users.ts'),
       module: './packages/models/src/',
       packages
     }),

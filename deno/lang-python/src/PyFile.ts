@@ -3,10 +3,11 @@ import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@
 import { PyImport, type PyImportGroup, type PyImportSpecifier } from '@/src/PyImport.ts'
 import { PyIdentifier } from '@/src/PyIdentifier.ts'
 import { toModuleParts } from '@/src/toModuleName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link PyFile}: the `Lang.createFile` shape. */
 export type PyFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 

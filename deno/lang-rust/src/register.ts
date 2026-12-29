@@ -8,7 +8,7 @@ import { RsImport } from '@/src/RsImport.ts'
 import { RsModule, type RsModuleArgs } from '@/src/RsModule.ts'
 import { RsDefinition } from '@/src/RsDefinition.ts'
 import type { RsIdentifier } from '@/src/RsIdentifier.ts'
-import { isRootModuleFile, toModuleFilePath } from '@/src/toModuleName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Rust generator can register in a file.
@@ -47,7 +47,7 @@ export type RsRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: RsRegisterArgs & { destinationPath: string }
+  args: RsRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file = toRsFile(context, args.destinationPath)
 
@@ -75,10 +75,10 @@ export const register = (
  *
  * @throws {Error} When the file exists and another language made it
  */
-export const toRsFile = (context: GenerateContextType, destinationPath: string): RsFile => {
+export const toRsFile = (context: GenerateContextType, destinationPath: WorkspacePath): RsFile => {
   const file =
     context.getFile(destinationPath) ??
-    context.addFile(new RsFile({ path: normalizeWorkspacePath(destinationPath) }))
+    context.addFile(new RsFile({ path: destinationPath }))
 
   if (!(file instanceof RsFile)) {
     throw new Error(
@@ -89,33 +89,11 @@ export const toRsFile = (context: GenerateContextType, destinationPath: string):
   return file
 }
 
-/**
- * Declares the module that the file at `path` is, in the `mod.rs` of its
- * folder, with the names that the folder makes public from it. Rust
- * compiles a file only when another file declares it.
- *
- * The folder is a module too, so its `mod.rs` is declared in the `mod.rs`
- * of the folder above, and so on up to the root of the generated files.
- * The project declares the root itself, with one `mod` line.
- */
-export const registerModule = (
-  context: GenerateContextType,
-  { path, names }: RsModuleArgs
-): void => {
-  const destinationPath = toModuleFilePath(normalizeWorkspacePath(path))
-
-  register(context, { modules: [{ path, names }], destinationPath })
-
-  if (!isRootModuleFile(destinationPath)) {
-    registerModule(context, { path: destinationPath, names: [] })
-  }
-}
-
 /** Arguments for {@link defineAndRegister}. */
 export type RsDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: RsIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

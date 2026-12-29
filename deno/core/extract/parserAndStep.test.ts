@@ -713,6 +713,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       'CreateApiUsersIdResponse',
       'GetApiUsersIdFilterParam',
       'GetApiUsersIdFilterParam_properties_by',
+      'GetApiUsersIdResponse',
       'GetApiUsersIdResponseXRateHeader',
       'GetApiUsersIdResponse_items',
       'GetApiUsersIdStatusParam',

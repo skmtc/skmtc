@@ -1,4 +1,5 @@
-import { ErlangList } from '@/src/ErlangList.ts'
+import { List } from '@skmtc/core/List'
+
 
 /**
  * One line of a comment: `%% The id of the order.`, or `%%` for a line
@@ -32,13 +33,13 @@ export class ErlangCommentLine {
  */
 export class ErlangComment {
   text: string
-  lines: ErlangList<ErlangCommentLine>
+  lines: List<ErlangCommentLine>
 
   constructor(text: string | undefined) {
     this.text = (text ?? '').trim()
 
-    this.lines = ErlangList.toLines(
-      this.text.split(/\r?\n/).map((line) => new ErlangCommentLine(line)),
+    this.lines = new List(
+      this.text.split(/\r?\n/).map((line) => new ErlangCommentLine(line)), '\n',
     )
   }
 

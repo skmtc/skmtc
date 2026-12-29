@@ -4,6 +4,7 @@ import type { SwiftEntityType } from '@/src/createIdentifier.ts'
 import { SwiftDefinition } from '@/src/SwiftDefinition.ts'
 import type { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
 import { defineAndRegister } from '@/src/register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Arguments for `declare` of a {@link SwiftTypeScope}. */
 export type SwiftDeclareArgs = {
@@ -103,7 +104,7 @@ export class SwiftNestedTypes implements SwiftTypeScope {
 export type SwiftOwnTypeArgs = {
   context: GenerateContextType
   /** The file of the declaration. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The type name of a text: the name rule of the generator. */
   toTypeName: (text: string) => string
   /** The name of the declaration. */
@@ -158,7 +159,7 @@ export class SwiftOwnType implements SwiftTypeScope {
 export type SwiftFileTypesArgs = {
   context: GenerateContextType
   /** The file that gets the declarations. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The type name of a text: the name rule of the generator. */
   toTypeName: (text: string) => string
   /** The parts of the name. The first is the name of the declaration that the types belong to. */
@@ -182,7 +183,7 @@ export type SwiftFileTypesArgs = {
  */
 export class SwiftFileTypes implements SwiftTypeScope {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   toTypeName: (text: string) => string
   parts: string[]
 

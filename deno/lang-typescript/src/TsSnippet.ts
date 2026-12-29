@@ -7,6 +7,7 @@ import {
   type TsDefineAndRegisterArgs
 } from './register.ts'
 import type { TsDefinition } from './TsDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The TypeScript snippet base — where the TypeScript language enters the
@@ -40,7 +41,7 @@ export class TsSnippet extends SnippetBase {
    * typed by TypeScript's concise vocabulary — keyless: no `generatorId`
    * resolution, no `generatorKey` requirement.
    */
-  register(args: TsRegisterArgs & { destinationPath: string }): void {
+  register(args: TsRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

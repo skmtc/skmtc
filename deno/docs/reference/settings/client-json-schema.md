@@ -565,7 +565,7 @@ project that fixes the names. Default: `{}`. In core, the type is
 
   Two inline schemas at two places of the document can ask for one
   name in one scope. No rule gives one of them a counter, because the
-  run knows them only when it gets to them. `insertNormalizedModel`
+  run knows them only when it gets to them. `insert`
   then gives the definition of the first one, and a language package
   that compares the two places stops the run.
 

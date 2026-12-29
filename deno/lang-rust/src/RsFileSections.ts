@@ -1,8 +1,8 @@
+import { List } from '@skmtc/core/List'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { FileIndex } from '@skmtc/core/FileIndex'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { RsImport, RsImportGroup } from '@/src/RsImport.ts'
-import { RsList } from '@/src/RsList.ts'
 import type { RsModule } from '@/src/RsModule.ts'
 
 /**
@@ -21,14 +21,14 @@ export class RsGeneratedNotice {
  * lines of the part. A part with no line is absent, with its blank line.
  */
 export class RsFileSection {
-  lines: RsList
+  lines: List
 
-  constructor(lines: RsList) {
+  constructor(lines: List) {
     this.lines = lines
   }
 
   toString(): string {
-    return this.lines.values.length === 0 ? '' : `\n\n${this.lines}`
+    return this.lines.isNothing() ? '' : `\n\n${this.lines}`
   }
 }
 
@@ -57,7 +57,7 @@ export class RsUseGroup {
       .filter(importEntry => importEntry.group === this.group)
       .toSorted((first, second) => `${first.path}`.localeCompare(`${second.path}`, 'en'))
 
-    return `${new RsFileSection(RsList.toLines(uses))}`
+    return `${new RsFileSection(new List(uses, '\n'))}`
   }
 }
 
@@ -72,7 +72,7 @@ export class RsModuleDeclarations {
   toString(): string {
     const declarations = toSortedModules(this.modules).map(module => module.declaration)
 
-    return `${new RsFileSection(RsList.toLines(declarations))}`
+    return `${new RsFileSection(new List(declarations, '\n'))}`
   }
 }
 
@@ -89,7 +89,7 @@ export class RsReExports {
       .filter(module => module.names.length > 0)
       .map(module => module.reExport)
 
-    return `${new RsFileSection(RsList.toLines(reExports))}`
+    return `${new RsFileSection(new List(reExports, '\n'))}`
   }
 }
 
@@ -104,7 +104,7 @@ export class RsFileDefinitions {
   toString(): string {
     const definitions: Stringable[] = Array.from(this.index.definitions.values())
 
-    return `${new RsFileSection(RsList.toParagraphs(definitions))}`
+    return `${new RsFileSection(new List(definitions, '\n\n'))}`
   }
 }
 

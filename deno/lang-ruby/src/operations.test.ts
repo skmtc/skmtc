@@ -4,8 +4,6 @@
  */
 import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
-// No own-path export in core for OasOperationIndexConstructorArgs.
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
@@ -17,23 +15,25 @@ import { RubyName } from '@/src/RubyName.ts'
 import { RubyPathTemplate } from '@/src/RubyPathTemplate.ts'
 import { RubySymbol } from '@/src/RubySymbol.ts'
 import { RubyYardReturn } from '@/src/RubyYard.ts'
-import { toRubyOasOperationIndexBase } from '@/src/toRubyOasOperationIndexBase.ts'
+import { toRubyIndexBase } from '@/src/toRubyIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toRubyOasOperationProjectionBase } from '@/src/toRubyOasOperationProjectionBase.ts'
 
 const ID = '@test/gen-ruby-operations'
 
-const ServiceBase = toRubyOasOperationIndexBase<EmptyEnrichments>({
+const ServiceBase = toRubyIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'class', typeName: 'Service' }),
-  toExportPath: () => '@/pets_service.rb'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/pets_service.rb')
 })
 
 class PetsService extends ServiceBase {
   description = 'The pets of the store.'
   body: RubyBody
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.body = new RubyBody(this.definitions)
@@ -83,7 +83,6 @@ const MethodBase = toRubyOasOperationProjectionBase<EmptyEnrichments>({
   toIdentifierName: ({ operation }) =>
     new RubyName(`${operation.method} ${operation.path}`).toSnake(),
   toIdentifierType: () => ({ type: 'method' }),
-  toIndex: () => PetsService
 })
 
 class ServiceMethod extends MethodBase {
@@ -111,20 +110,6 @@ class ServiceMethod extends MethodBase {
   }
 }
 
-/** A projection that is a constant, which a class cannot hold. */
-const NestedBase = toRubyOasOperationProjectionBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'Nested',
-  toIdentifierType: () => ({ type: 'constant' }),
-  toIndex: () => PetsService
-})
-
-class NestedConstant extends NestedBase {
-  override toString(): string {
-    return '1'
-  }
-}
-
 const document: OpenAPIV3.Document = {
   openapi: '3.0.3',
   info: { title: 'Ruby operations', version: '0.0.1' },
@@ -141,14 +126,14 @@ const document: OpenAPIV3.Document = {
   }
 }
 
-type Member = typeof ServiceMethod | typeof NestedConstant
+type Member = typeof ServiceMethod
 
 const generate = (projection: Member) => {
   const entry = toOasOperationEntry<EmptyEnrichments>({
     id: ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform({ context, operation }) {
-      context.insertOperation({ projection, operation })
+      context.insert({ projection: PetsService }).toValue().insert({ projection, operation })
     }
   })
 
@@ -205,9 +190,3 @@ end
   )
 })
 
-Deno.test('a class Index holds no declaration that is not a method', async () => {
-  const { artifacts, manifest } = await generate(NestedConstant)
-
-  assertEquals(artifacts, {})
-  assertEquals(JSON.stringify(manifest.results).includes('error'), true)
-})

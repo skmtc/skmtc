@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftIndented } from '@/src/SwiftIndented.ts'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 
 /** Options for {@link SwiftBlock}. */
 export type SwiftBlockOptions = {
@@ -23,16 +24,16 @@ export type SwiftBlockOptions = {
  * {@link import('@/src/SwiftMemberSet.ts').SwiftMemberSet}.
  */
 export class SwiftBlock {
-  statements: SwiftList
+  statements: List
   body: SwiftIndented
 
-  constructor(statements: SwiftListItem<Stringable>[], { separator = '\n' }: SwiftBlockOptions = {}) {
-    this.statements = new SwiftList(statements, { separator })
+  constructor(statements: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: SwiftBlockOptions = {}) {
+    this.statements = new List(statements, separator)
     this.body = new SwiftIndented(this.statements)
   }
 
   toString(): string {
-    return this.statements.values.length === 0
+    return this.statements.isNothing()
       ? '{}'
       : `{
 ${this.body}

@@ -21,8 +21,8 @@ The engine lives here. Three context classes, one per pipeline phase:
 - `GenerateContext.toOperationContentSettings` /
   `toModelContentSettings` — thread `variant` into the Projection's
   static methods and into `new ContentSettings`.
-- `GenerateContext.insertOperation` / `insertModel` — `variant`
-  defaults to `'main'` when callers omit it.
+- `GenerateContext.insert` — `variant` defaults to `'main'` when
+  callers omit it.
 - `toOasOperationSource` / `toWebhookSource` / `toModelSource` (in `Subject.ts`) — Source descriptors in the
   manifest carry the variant.
 - `matchesPathFilter` / `matchesRefFilter` (in `Subject.ts`) — sibling helpers that

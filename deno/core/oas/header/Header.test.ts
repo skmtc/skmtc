@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
@@ -93,7 +94,7 @@ Deno.test('OasHeader', async t => {
       const content = {
         'application/json': new OasMediaType({
           mediaType: 'application/json',
-          schema: new OasNumber({ ...fillers.OasNumber, minimum: new Present(1), maximum: new Present(1000) })
+          schema: toSchemaRef(new OasNumber({ ...fillers.OasNumber, minimum: new Present(1), maximum: new Present(1000) }))
         })
       }
 
@@ -214,7 +215,7 @@ Deno.test('OasHeader', async t => {
       const content = {
         'text/plain': new OasMediaType({
           mediaType: 'text/plain',
-          schema: new OasString(fillers.OasString)
+          schema: toSchemaRef(new OasString(fillers.OasString))
         })
       }
 
@@ -257,14 +258,14 @@ Deno.test('OasHeader', async t => {
           content: {
             'application/json': new OasMediaType({
               mediaType: 'application/json',
-              schema: jsonSchema
+              schema: toSchemaRef(jsonSchema)
             })
           }
         })
 
         const result = header.toSchema()
 
-        assertEquals(result, jsonSchema)
+        assertEquals(result?.resolve(), jsonSchema)
       }
     )
 
@@ -275,14 +276,14 @@ Deno.test('OasHeader', async t => {
         content: {
           'application/xml': new OasMediaType({
             mediaType: 'application/xml',
-            schema: xmlSchema
+            schema: toSchemaRef(xmlSchema)
           })
         }
       })
 
       const result = header.toSchema('application/xml')
 
-      assertEquals(result, xmlSchema)
+      assertEquals(result?.resolve(), xmlSchema)
     })
 
     await t.step('should handle content with multiple media types', () => {
@@ -295,22 +296,22 @@ Deno.test('OasHeader', async t => {
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: jsonSchema
+            schema: toSchemaRef(jsonSchema)
           }),
           'application/xml': new OasMediaType({
             mediaType: 'application/xml',
-            schema: xmlSchema
+            schema: toSchemaRef(xmlSchema)
           }),
           'text/plain': new OasMediaType({
             mediaType: 'text/plain',
-            schema: textSchema
+            schema: toSchemaRef(textSchema)
           })
         }
       })
 
-      assertEquals(header.toSchema('application/json'), jsonSchema)
-      assertEquals(header.toSchema('application/xml'), xmlSchema)
-      assertEquals(header.toSchema('text/plain'), textSchema)
+      assertEquals(header.toSchema('application/json')?.resolve(), jsonSchema)
+      assertEquals(header.toSchema('application/xml')?.resolve(), xmlSchema)
+      assertEquals(header.toSchema('text/plain')?.resolve(), textSchema)
     })
 
     await t.step('should prioritize schema property over content', () => {
@@ -323,7 +324,7 @@ Deno.test('OasHeader', async t => {
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: contentSchema
+            schema: toSchemaRef(contentSchema)
           })
         }
       })
@@ -343,13 +344,13 @@ Deno.test('OasHeader', async t => {
         content: {
           'application/xml': new OasMediaType({
             mediaType: 'application/xml',
-            schema: xmlSchema
+            schema: toSchemaRef(xmlSchema)
           })
         }
       })
 
-      assertEquals(header.toSchema(), xmlSchema)
-      assertEquals(header.toSchema('application/json'), xmlSchema)
+      assertEquals(header.toSchema()?.resolve(), xmlSchema)
+      assertEquals(header.toSchema('application/json')?.resolve(), xmlSchema)
     })
 
     await t.step('should throw error when content exists but has no schema', () => {
@@ -622,7 +623,7 @@ Deno.test('OasHeader', async t => {
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: contentSchema
+            schema: toSchemaRef(contentSchema)
           })
         }
       })

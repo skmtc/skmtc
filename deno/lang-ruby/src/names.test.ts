@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { RubyConstantRef, RubyTopConstant } from '@/src/RubyConstant.ts'
 import { RubyFile } from '@/src/RubyFile.ts'
@@ -129,7 +130,7 @@ Deno.test('RubyNamespace gives a module for each folder below the root', () => {
 })
 
 Deno.test('RubyFile writes the autoload of another folder in the module of that folder', () => {
-  const file = new RubyFile({ path: 'pets_service.rb', settings: { basePath: './pet_store' } })
+  const file = new RubyFile({ path: normalizeWorkspacePath('pets_service.rb'), settings: { basePath: './pet_store' } })
 
   file.addImports([
     new RubyImport({ path: '@/models/owner.rb', name: 'Owner' }),
@@ -156,7 +157,7 @@ end
 })
 
 Deno.test('RubyFile nests the module of its folder in the root module', () => {
-  const file = new RubyFile({ path: 'models/pet.rb', settings: { basePath: './pet_store' } })
+  const file = new RubyFile({ path: normalizeWorkspacePath('models/pet.rb'), settings: { basePath: './pet_store' } })
 
   file.addImports([
     new RubyImport({ path: '@/models/owner.rb', name: 'Owner' }),
@@ -199,7 +200,7 @@ Deno.test('RubyName.toMember keeps a member apart from a method of every value',
 })
 
 Deno.test('RubyFile refuses a re-export', () => {
-  const file = new RubyFile({ path: 'pet.rb', settings: undefined })
+  const file = new RubyFile({ path: normalizeWorkspacePath('pet.rb'), settings: undefined })
 
   file.addReExports([])
 

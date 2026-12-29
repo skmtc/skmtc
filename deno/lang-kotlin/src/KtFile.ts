@@ -4,12 +4,13 @@ import { KtImport } from './KtImport.ts'
 import { KtIdentifier } from './KtIdentifier.ts'
 import type { KtEntityType } from './createIdentifier.ts'
 import { toPackageName } from './toPackageName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Constructor arguments for {@link KtFile} — the `Lang.createFile` shape.
  */
 export type KtFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 

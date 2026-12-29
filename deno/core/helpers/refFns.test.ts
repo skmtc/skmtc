@@ -20,23 +20,23 @@ import type { RefName } from '@/types/RefName.ts'
 Deno.test('toRefParts - a component ref is its bucket path and its name', () => {
   assertEquals(toRefParts({ $ref: '#/components/schemas/User' }), {
     refName: 'User',
-    refPath: '#/components/schemas'
+    refPath: '#/components/schemas', origin: 'document'
   })
   assertEquals(toRefParts({ $ref: '#/components/responses/ErrorResponse' }), {
     refName: 'ErrorResponse',
-    refPath: '#/components/responses'
+    refPath: '#/components/responses', origin: 'document'
   })
 })
 
 Deno.test('toRefParts - a ref into a deeper path keeps the whole path before its last segment', () => {
   assertEquals(toRefParts({ $ref: '#/components/schemas/__sharedInput/$defs/schema0' }), {
     refName: 'schema0',
-    refPath: '#/components/schemas/__sharedInput/$defs'
+    refPath: '#/components/schemas/__sharedInput/$defs', origin: 'document'
   })
   assertEquals(
     toRefParts({
       $ref: '#/paths/~1card-accounts/post/responses/201/content/application~1json/schema' }),
-    { refName: 'schema', refPath: '#/paths/~1card-accounts/post/responses/201/content/application~1json' }
+    { refName: 'schema', refPath: '#/paths/~1card-accounts/post/responses/201/content/application~1json', origin: 'document' }
   )
 })
 
@@ -55,8 +55,8 @@ Deno.test('toRefParts - unescapes the name as a JSON pointer in a URI fragment, 
 Deno.test('toRefParts - a remote ref keeps its file in refPath, so it is no place in the document', () => {
   const toParts = ($ref: string) => toRefParts({ $ref })
 
-  assertEquals(toParts('other.yml#/components/schemas/A'), { refName: 'A', refPath: 'other.yml#/components/schemas' })
-  assertEquals(toParts('./schemas/pet.yaml'), { refName: 'pet.yaml', refPath: './schemas' })
+  assertEquals(toParts('other.yml#/components/schemas/A'), { refName: 'A', refPath: 'other.yml#/components/schemas', origin: 'document' })
+  assertEquals(toParts('./schemas/pet.yaml'), { refName: 'pet.yaml', refPath: './schemas', origin: 'document' })
   // A bare id, as some docs-platform exports write.
   assertEquals(toParts('b29a71d3-4f97-40ed-a676-731aa1fbe742').refPath, '.')
 
@@ -69,7 +69,7 @@ Deno.test('toRefParts - a remote ref keeps its file in refPath, so it is no plac
 
 Deno.test('toRefParts - does not throw for a ref that names nothing: its name is empty', () => {
   assertEquals(toRefParts({ $ref: '#/components/schemas/' }).refName, '')
-  assertEquals(toRefParts({ $ref: '#' }), { refName: '', refPath: '#' })
+  assertEquals(toRefParts({ $ref: '#' }), { refName: '', refPath: '#', origin: 'document' })
 })
 
 Deno.test('toRefPathBucket - a path that is exactly a bucket of components gives the bucket', () => {
@@ -116,13 +116,13 @@ Deno.test('toModelKey - a component keeps its bare name, so existing keys do not
 })
 
 Deno.test('toSchemaComponentRef - a component ref has refPath #/components/schemas', () => {
-  assertEquals(toSchemaComponentRef('Pet' as RefName), { refName: 'Pet', refPath: '#/components/schemas' })
+  assertEquals(toSchemaComponentRef('Pet' as RefName), { refName: 'Pet', refPath: '#/components/schemas', origin: 'document' })
 })
 
 Deno.test('fromModelKey - reverses toModelKey for a component and for a deep target', () => {
   const component = toSchemaComponentRef('Pet' as RefName)
   // A property name with `/` and `~`: the pointer escapes both, and the key round-trips.
-  const deep = { refName: 'a/b~c' as RefName, refPath: '#/components/schemas/Pet/properties' }
+  const deep = { refName: 'a/b~c' as RefName, refPath: '#/components/schemas/Pet/properties', origin: 'document' }
 
   assertEquals(fromModelKey(toModelKey(component)), component)
   assertEquals(toModelKey(deep), '#/components/schemas/Pet/properties/a~1b~0c')
@@ -285,7 +285,7 @@ Deno.test('fromModelKey - reads a % or a leading # in a name as written', () => 
   const names = ['Foo%20Bar', '#Foo', 'a%20b']
   const refs = [
     ...names.map(name => toSchemaComponentRef(name as RefName)),
-    ...names.map(name => ({ refName: name as RefName, refPath: '#/components/schemas/Pet/properties' }))
+    ...names.map(name => ({ refName: name as RefName, refPath: '#/components/schemas/Pet/properties', origin: 'document' }))
   ]
 
   assertEquals(refs.map(ref => fromModelKey(toModelKey(ref))), refs)

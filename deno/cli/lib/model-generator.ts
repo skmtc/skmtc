@@ -36,14 +36,14 @@ export const ${camelCase(this.generator.packageName)}Entry = toModelEntry({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
 
   transform({ context, ref }) {
-    context.insertModel(${mainModule}Projection, ref)
+    context.insert({ projection: ${mainModule}Projection, ref })
   }
 })`
   }
 
   toModelProjectionBase(mainModule: string) {
     return `import { decapitalize, camelCase, toModelName } from '@skmtc/core'
-import type { EmptyEnrichments } from '@skmtc/core'
+import type { EmptyEnrichments, WorkspacePath } from '@skmtc/core'
 import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
@@ -63,25 +63,25 @@ export const ${mainModule}Base = toTsModelProjectionBase<EmptyEnrichments>({
     return { type: 'variable' }
   },
 
-  toExportPath({ ref, enrichments, variant }): string {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    // The engine injects the generated-file suffix (settings.generatedSuffix,
-    // default '.generated') when this result is stored into ContentSettings.
-    return \`@/types/\${decapitalize(name)}.tsx\`
+    // toWorkspacePath adds the generated-file suffix (settings.generatedSuffix,
+    // default '.generated').
+    return toWorkspacePath(\`@/types/\${decapitalize(name)}.tsx\`)
   }
 })
 `
   }
 
   toModelProjection(mainModule: string) {
-    return `import type { TypeSystemValue, GenerateContext, RefParts, ContentSettings, EmptyEnrichments } from '@skmtc/core'
+    return `import type { TypeSystemValue, GenerateContextType, RefParts, ContentSettings, EmptyEnrichments, WorkspacePath } from '@skmtc/core'
 import { to${mainModule}Value } from './${mainModule}.ts'
 import { ${mainModule}Base } from './base.ts'
 
 type ConstructorArgs = {
-  context: GenerateContext
-  destinationPath: string
+  context: GenerateContextType
+  destinationPath: WorkspacePath
   ref: RefParts
   // Matches the base's type argument.
   settings: ContentSettings<EmptyEnrichments>

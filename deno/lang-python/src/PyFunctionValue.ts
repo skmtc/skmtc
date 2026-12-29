@@ -1,6 +1,6 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
 import { PyBody } from '@/src/PyBody.ts'
-import type { PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyFunctionValue}. */
 export type PyFunctionValueArgs = {
@@ -10,8 +10,8 @@ export type PyFunctionValueArgs = {
   returnType: Stringable
   /** The text of the docstring. */
   description?: string
-  /** The statements of the body. One that is `undefined` or `null` is absent. */
-  statements: PyListItem<Stringable>[]
+  /** The statements of the body. One that is a `Nothing` is absent. */
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

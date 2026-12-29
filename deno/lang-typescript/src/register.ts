@@ -5,6 +5,7 @@ import { TsImport, type ImportNameArg } from './TsImport.ts'
 import { TsReExport } from './TsReExport.ts'
 import { TsDefinition } from './TsDefinition.ts'
 import type { TsIdentifier } from './TsIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * TypeScript's concise register vocabulary — the generator-facing form.
@@ -48,7 +49,7 @@ export type TsRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: TsRegisterArgs & { destinationPath: string }
+  args: TsRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   // The file is looked up once, by the path as given; its own `path` is the
   // normalized one, which every step below uses.
@@ -56,7 +57,7 @@ export const register = (
     context.getFile(args.destinationPath) ??
     context.addFile(
       new TsFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -96,7 +97,7 @@ export const register = (
 export type TsDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: TsIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** JSDoc description rendered above the declaration. */
   description?: string
   /** A `//` line comment rendered verbatim above the declaration (see {@link TsDefinition}). */

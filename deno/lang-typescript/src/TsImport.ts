@@ -1,5 +1,6 @@
 import { ImportBase } from '@skmtc/core'
-import { List } from './List.ts'
+import { List } from '@skmtc/core/List'
+import { Maybe } from '@skmtc/core/Nothing'
 import type { TsIdentifier } from './TsIdentifier.ts'
 import { isTypeOnly, type TsEntityType } from './createIdentifier.ts'
 
@@ -128,13 +129,13 @@ export class TsImport extends ImportBase {
 
     const importObject =
       named.length > 0 || namespace === undefined
-        ? List.toObject(named.map(renderSpecifier))
+        ? `{${new List(named.map(renderSpecifier))}}`
         : undefined
     const namespaceRender = namespace ? `* as ${namespace.alias}` : undefined
-    const importItems = new List([namespaceRender, importObject], {
-      separator: ', ',
-      skipEmpty: true
-    })
+    const importItems = new List([
+      Maybe.fromUndefined(namespaceRender),
+      Maybe.fromUndefined(importObject)
+    ])
 
     return `import ${importItems} from '${this.module}'`
   }

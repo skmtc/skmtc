@@ -1,6 +1,7 @@
+import type { Maybe } from '@skmtc/core/Nothing'
+import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 import { PhpString } from '@/src/PhpString.ts'
 
 /** Constructor arguments for {@link PhpArrayEntry}. */
@@ -52,18 +53,18 @@ export class PhpSpread {
  * ]
  * ```
  *
- * An array with no items renders `[]`. `undefined` and `null` are absent
- * items.
+ * An array with no items renders `[]`. A `Nothing` is an absent
+ * item.
  */
 export class PhpArray {
-  items: PhpList
+  items: PhpCommaLines
 
-  constructor(items: PhpListItem<Stringable>[]) {
-    this.items = PhpList.toCommaLines(items)
+  constructor(items: (Stringable | Maybe<Stringable>)[]) {
+    this.items = new PhpCommaLines(items)
   }
 
   toString(): string {
-    return this.items.values.length === 0 ? '[]' : `[
+    return this.items.isNothing() ? '[]' : `[
 ${new PhpIndented(this.items)}
 ]`
   }

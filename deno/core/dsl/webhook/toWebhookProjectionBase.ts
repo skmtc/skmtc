@@ -1,30 +1,18 @@
+import { toProjectionInsert } from '@/dsl/toProjectionInsert.ts'
+import type { ProjectionInsert } from '@/dsl/toProjectionInsert.ts'
 import { toWebhookGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
-import type {
-  InsertNormalizedModelArgs,
-  InsertNormalizedModelOptions,
-  InsertNormalizedModelReturn
-} from '@/context/generateTypes.ts'
-import { readProjectionOptions, type ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
-import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
+import { readProjectionOptions } from '@/types/ProjectionOptions.ts'
 import type { OasWebhook } from '@/oas/webhook/Webhook.ts'
-import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type {
-  ProjectionModelInserts,
-  ProjectionOperationInserts
+  ProjectionInserts
 } from '@/dsl/ProjectionInserts.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
-import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
-import type { OasOperationProjection } from '@/dsl/operation/oas/types.ts'
-import type { RefParts } from '@/helpers/refFns.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
   WebhookProjectionConstructorArgs,
   ToWebhookEnrichmentsArgs,
@@ -32,6 +20,7 @@ import type {
   ToWebhookExportPathArgs
 } from '@/dsl/webhook/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Configuration for {@link toWebhookProjectionBase}.
@@ -56,7 +45,7 @@ export type WebhookProjectionBaseConfig<
    * language's `XxIdentifierType` (`IdType`; the loose `type: string` by default).
    */
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
-  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   /**
    * Optional: compute the DEFAULT enrichment values for a webhook from its
    * schema — the seed the CMS persists and the user then edits (vs
@@ -80,7 +69,7 @@ type ToEnrichmentsArgs = {
  * function returns.
  */
 export interface WebhookProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
-  extends SnippetBase, ProjectionModelInserts, ProjectionOperationInserts {
+  extends SnippetBase, ProjectionInserts {
   /** The projection's identifier, export path, variant and enrichments. */
   settings: ContentSettings<EnrichmentType>
   /** The webhook this projection is built for. */
@@ -112,7 +101,7 @@ export interface WebhookProjectionBaseClass<
   /** The config's `toIdentifierType`. */
   toIdentifierType: (webhook: OasWebhook, context: GenerateContextType) => IdType
   /** The config's `toExportPath`. */
-  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ToWebhookExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   /** Calls the config's `toEnrichmentDefaults`; returns `undefined` when it has none. */
   toEnrichmentDefaults: (args: ToWebhookEnrichmentsArgs) => EnrichmentType | undefined
 }
@@ -173,66 +162,10 @@ export const toWebhookProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    insertOperation<
-      V extends GeneratedValue,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: OasOperationProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      operation: OasOperation,
-      ...rest: ProjectionOptionsRest<
-        PeerInsertOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): Inserted<V, PeerEnrichmentType> {
-      return this.context.insertOperation({
-        projection,
-        operation,
-        destinationPath: this.settings.exportPath,
-        ...toPeerInsertOptions(rest)
-      })
-    }
-
-    insertModel<
-      V extends GeneratedValue,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: ModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      ref: RefParts,
-      ...rest: ProjectionOptionsRest<
-        PeerInsertOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): Inserted<V, PeerEnrichmentType> {
-      return this.context.insertModel(projection, ref, {
-        ...toPeerInsertOptions(rest),
-        destinationPath: this.settings.exportPath
-      })
-    }
-
-    insertNormalizedModel<
-      V extends GeneratedValue,
-      Schema extends OasSchema | OasRef<'schema'> | OasVoid,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: NormalizedModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      { schema, fallbackName }: Omit<InsertNormalizedModelArgs<Schema>, 'destinationPath'>,
-      ...rest: ProjectionOptionsRest<
-        InsertNormalizedModelOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): InsertNormalizedModelReturn<V, Schema> {
-      return this.context.insertNormalizedModel(
-        projection,
-        {
-          schema,
-          fallbackName,
-          destinationPath: this.settings.exportPath
-        },
-        ...rest
-      )
-    }
+    /**
+     * Inserts a projection of any kind, or a schema, for the file of this
+     * projection: `context.insert` with that file as `destinationPath`.
+     */
+    insert: ProjectionInsert = toProjectionInsert(this)
   }
 }

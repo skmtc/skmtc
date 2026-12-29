@@ -5,6 +5,7 @@ import { KtFile } from './KtFile.ts'
 import { KtImport, type KtImportNameArg } from './KtImport.ts'
 import { KtDefinition } from './KtDefinition.ts'
 import type { KtIdentifier } from './KtIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Kotlin's concise register vocabulary — the generator-facing form.
@@ -49,7 +50,7 @@ export type KtRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: KtRegisterArgs & { destinationPath: string }
+  args: KtRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   // The file is looked up once, by the path as given; its own `path` is the
   // normalized one.
@@ -57,7 +58,7 @@ export const register = (
     context.getFile(args.destinationPath) ??
     context.addFile(
       new KtFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -85,7 +86,7 @@ export const register = (
 export type KtDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: KtIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
   /**
    * KDoc description rendered above the declaration — wins over the
    * value-carried {@link import('./KtDocumented.ts').KtDocumented}

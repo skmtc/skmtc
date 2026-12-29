@@ -14,13 +14,13 @@ Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `ruby`, `RubySnippet`, `RubyFile`, `RubyImport`, `RubyIdentifier`, `RubyDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyOasOperationIndexBase` |
+| Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyIndexBase` |
 | Identifier kinds | `createConstant`, `createClass`, `createModule`, `createMethod` |
 | Declarations | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubySplat`, `RubySuper`, `RubyComment` |
 | Expressions | `RubyCall`, `RubySend`, `RubyBlockCall`, `RubyGuarded`, `RubyFallback`, `RubyTernary`, `RubyCase`, `RubyWhen`, `RubyString`, `RubyArguments`, `RubyInlineArguments`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyHashRead`, `RubyArray`, `RubyLocal`, `RubyInstanceVariable`, `RubyNil`, `RubyAssignment`, `RubyMemoized`, `RubyReceiver`, `RubySymbol`, `RubyPathTemplate` |
 | Constants | `RubyTopConstant`, `RubyConstantRef`, `RubyNestedConstant`, `RubyRequire`, `RubyAutoload` |
 | YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable`, `RubyYardUnion` |
-| Lists | `RubyList`, `RubyLateList`, `RubyIndented` |
+| Layout | `RubyIndented` |
 | Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:

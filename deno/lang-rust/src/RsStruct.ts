@@ -1,8 +1,8 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RsAttributes } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
 import { RsDocComment } from '@/src/RsDocComment.ts'
-import type { RsListItem } from '@/src/RsList.ts'
 
 /**
  * The body of a struct: what follows the name in `pub struct Pet { … }`.
@@ -19,7 +19,7 @@ import type { RsListItem } from '@/src/RsList.ts'
 export class RsStruct {
   body: RsBlock
 
-  constructor(fields: RsListItem<Stringable>[]) {
+  constructor(fields: (Stringable | Maybe<Stringable>)[]) {
     this.body = new RsBlock(fields)
   }
 
@@ -34,7 +34,7 @@ export type RsFieldArgs = {
   name: string
   type: Stringable
   /** The attributes of the field, each a producer that ends with its own line break. */
-  attributes?: RsListItem<Stringable>[]
+  attributes?: (Stringable | Maybe<Stringable>)[]
   description?: string
   /** Whether code outside the module reads the field: `pub`. Defaults to `true`. */
   exported?: boolean

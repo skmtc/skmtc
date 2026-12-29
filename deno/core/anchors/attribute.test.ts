@@ -70,7 +70,7 @@ Deno.test('attribute - a deep model key produces its whole pointer', () => {
   // `#/components/schemas/` gives `#/components/schemas/#/components/...`.
   const key = toModelGeneratorKey({
     generatorId: '@scope/gen-zod',
-    ref: { refName: 'disk' as RefName, refPath: '#/components/schemas/diskWithCursor/properties' },
+    ref: { refName: 'disk' as RefName, refPath: '#/components/schemas/diskWithCursor/properties', origin: 'document' },
     variant: 'main'
   })
   const attr = attribute(new TestProducer(key))

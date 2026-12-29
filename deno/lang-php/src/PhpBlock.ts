@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Options for {@link PhpBlock}. */
 export type PhpBlockOptions = {
@@ -27,18 +28,18 @@ export type PhpBlockOptions = {
  * the two braces, each on its own line.
  */
 export class PhpBlock {
-  items: PhpListItem<Stringable>[]
+  items: (Stringable | Maybe<Stringable>)[]
   separator: string
 
-  constructor(items: PhpListItem<Stringable>[], { separator = '\n' }: PhpBlockOptions = {}) {
+  constructor(items: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: PhpBlockOptions = {}) {
     this.items = items
     this.separator = separator
   }
 
   toString(): string {
-    const items = new PhpList(this.items, { separator: this.separator })
+    const items = new List(this.items, this.separator)
 
-    return items.values.length === 0
+    return items.isNothing()
       ? `{
 }`
       : `{

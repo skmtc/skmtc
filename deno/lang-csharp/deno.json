@@ -19,7 +19,6 @@
     "./CsImport": "./src/CsImport.ts",
     "./CsIndented": "./src/CsIndented.ts",
     "./CsLang": "./src/CsLang.ts",
-    "./CsList": "./src/CsList.ts",
     "./CsMethodHead": "./src/CsMethodHead.ts",
     "./CsMethodValue": "./src/CsMethodValue.ts",
     "./CsName": "./src/CsName.ts",
@@ -34,7 +33,7 @@
     "./keywords": "./src/keywords.ts",
     "./register": "./src/register.ts",
     "./toCsModelProjectionBase": "./src/toCsModelProjectionBase.ts",
-    "./toCsOasOperationIndexBase": "./src/toCsOasOperationIndexBase.ts",
+    "./toCsIndexBase": "./src/toCsIndexBase.ts",
     "./toCsOasOperationProjectionBase": "./src/toCsOasOperationProjectionBase.ts",
     "./toNamespaceName": "./src/toNamespaceName.ts"
   },

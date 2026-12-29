@@ -14,9 +14,9 @@ Renders: `'.go'`. Generated code targets Go 1.24 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `go`, `GoSnippet`, `GoFile`, `GoImport`, `GoIdentifier`, `GoDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toGoModelProjectionBase`, `toGoOasOperationProjectionBase`, `toGoOasOperationIndexBase` |
+| Projection bases | `toGoModelProjectionBase`, `toGoOasOperationProjectionBase`, `toGoIndexBase` |
 | Identifier kinds | `createType`, `createAlias`, `createFunction`, `createMethod` |
-| Producers | `GoStruct`, `GoField`, `GoTag`, `GoOmitTag`, `GoTags`, `GoFunctionValue`, `GoParameter`, `GoResults`, `GoBlock`, `GoIf`, `GoIndented`, `GoList`, `GoPointer`, `GoConstBlock`, `GoConstant`, `GoMethodSet`, `GoPathFormat`, `GoComment` |
+| Producers | `GoStruct`, `GoField`, `GoTag`, `GoOmitTag`, `GoTags`, `GoFunctionValue`, `GoParameter`, `GoResults`, `GoBlock`, `GoIf`, `GoIndented`, `GoPointer`, `GoConstBlock`, `GoConstant`, `GoMethodSet`, `GoPathFormat`, `GoComment` |
 | Names and literals | `GoName`, `GoNameScope`, `toStringLiteral`, `isJsonTagName`, `toPackageName` |
 
 ## What Go changes

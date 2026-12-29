@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /**
  * The members of a class or a trait: one level deeper, with a blank line
@@ -16,13 +17,13 @@ import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
  * constructor (the `definitions` of an Index) is complete in the output.
  */
 export class ScalaMembers {
-  members: ScalaListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 
-  constructor(members: ScalaListItem<Stringable>[]) {
+  constructor(members: (Stringable | Maybe<Stringable>)[]) {
     this.members = members
   }
 
   toString(): string {
-    return `${new ScalaIndented(ScalaList.toParagraphs(this.members))}`
+    return `${new ScalaIndented(new List(this.members, '\n\n'))}`
   }
 }

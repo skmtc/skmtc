@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import { isNothing, type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftIndented } from '@/src/SwiftIndented.ts'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 
 /** Constructor arguments for {@link SwiftArgument}. */
 export type SwiftArgumentArgs = {
@@ -28,7 +29,7 @@ export class SwiftArgument {
 export type SwiftCallArgs = {
   /** What is called: a function, a method or a type (`APIRequest`). */
   callee: Stringable
-  arguments: SwiftListItem<Stringable>[]
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -37,11 +38,11 @@ export type SwiftCallArgs = {
  */
 export class SwiftCall {
   callee: Stringable
-  arguments: SwiftList
+  arguments: List
 
   constructor({ callee, arguments: callArguments }: SwiftCallArgs) {
     this.callee = callee
-    this.arguments = SwiftList.toArguments(callArguments)
+    this.arguments = new List(callArguments)
   }
 
   toString(): string {
@@ -54,7 +55,7 @@ export type SwiftChainArgs = {
   /** The value that the first call is made on. */
   receiver: Stringable
   /** The calls, in order: each is made on the result of the one before it. */
-  calls: SwiftListItem<Stringable>[]
+  calls: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -70,23 +71,21 @@ export type SwiftChainArgs = {
  */
 export class SwiftChain {
   receiver: Stringable
-  calls: SwiftList<SwiftChainedCall>
+  calls: List<SwiftChainedCall>
   indentedCalls: SwiftIndented
 
   constructor({ receiver, calls }: SwiftChainArgs) {
     this.receiver = receiver
 
-    this.calls = SwiftList.toLines(
-      calls
-        .filter((call): call is Stringable => call !== undefined && call !== null)
-        .map(call => new SwiftChainedCall(call))
-    )
+    this.calls = new List(
+      calls.map(call => (isNothing(call) ? nothing : new SwiftChainedCall(call)))
+    , '\n')
 
     this.indentedCalls = new SwiftIndented(this.calls)
   }
 
   toString(): string {
-    return this.calls.values.length === 0
+    return this.calls.isNothing()
       ? `${this.receiver}`
       : `${this.receiver}
 ${this.indentedCalls}`

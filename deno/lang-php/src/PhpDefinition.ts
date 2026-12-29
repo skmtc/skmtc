@@ -1,9 +1,9 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
-import type { PhpListItem } from '@/src/PhpList.ts'
 import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
 
 /** Constructor arguments for {@link PhpDefinition}. */
@@ -25,7 +25,7 @@ export type PhpDefinitionArgs<Value extends GeneratedValue> = {
  */
 export type PhpDocumented = {
   description: Stringable | undefined
-  tags?: PhpListItem<PhpDocTag>[]
+  tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
 
 /** Whether a definition's value carries a description for its declaration. */

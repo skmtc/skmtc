@@ -1,4 +1,5 @@
 import type { JavaRegisterArgs } from '@/src/register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** The methods of a Java projection that add imports and definitions to a file. */
 export interface JavaProjectionRegister {
@@ -12,5 +13,5 @@ export interface JavaProjectionRegister {
    * Register imports and definitions in the file you name. {@link register}
    * always uses this projection's own export file.
    */
-  registerInto(destinationPath: string, args: JavaRegisterArgs): void
+  registerInto(destinationPath: WorkspacePath, args: JavaRegisterArgs): void
 }

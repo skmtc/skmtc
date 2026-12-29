@@ -1,6 +1,6 @@
 import { type Stringable, Maybe } from '@skmtc/core'
 import { withDescription } from './withDescription.ts'
-import { List } from './List.ts'
+import { List } from '@skmtc/core/List'
 import type { TsHeritage } from './TsHeritage.ts'
 
 /**
@@ -135,7 +135,7 @@ export class TsMethod {
     const annotation = this.returnType === undefined ? '' : `: ${this.returnType}`
 
     return withDescription(
-      `${prefix}${this.name}${List.toParams(this.parameters)}${annotation}${toBodyBlock(this.body)}`,
+      `${prefix}${this.name}(${new List(this.parameters)})${annotation}${toBodyBlock(this.body)}`,
       { description: Maybe.fromUndefined(this.description) }
     )
   }
@@ -173,7 +173,7 @@ export class TsConstructor {
     const prefix = toModifierPrefix([this.accessibility])
 
     return withDescription(
-      `${prefix}constructor${List.toParams(this.parameters)}${toBodyBlock(this.body)}`,
+      `${prefix}constructor(${new List(this.parameters)})${toBodyBlock(this.body)}`,
       {
         description: Maybe.fromUndefined(this.description)
       }
@@ -248,13 +248,13 @@ export class TsClass {
     // flush, the only diff from byte-exact openai-node; see note 42). A method
     // body's *internal* whitespace stays the formatter's job (`{return x;}`
     // renders inline). An empty class renders `{\n\n}`.
-    const propertyBlock = this.properties.size
-      ? List.toLines([...this.properties.values()])
-      : undefined
+    const propertyBlock = new List([...this.properties.values()], '\n')
 
-    const body = new List([propertyBlock, this.classConstructor, ...this.methods.values()], {
-      separator: '\n\n'
-    })
+    // A `List` with no item is nothing, so the body leaves it out.
+    const body = new List<Stringable>(
+      [propertyBlock, Maybe.fromUndefined(this.classConstructor), ...this.methods.values()],
+      '\n\n'
+    )
 
     // `this.heritage` renders the `extends … implements …` clause (with its
     // trailing space); a missing one contributes nothing.

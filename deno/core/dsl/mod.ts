@@ -36,6 +36,5 @@ export type {
   OasOperationProjection
 } from './operation/oas/types.ts'
 export { FileBase } from './FileBase.ts'
-export { GeneratedValueList } from './GeneratedValueList.ts'
 export { EMPTY } from './constants.ts'
 export { CustomValue } from './CustomValue.ts'

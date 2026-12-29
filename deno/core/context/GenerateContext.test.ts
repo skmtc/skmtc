@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { GenerateContext } from './GenerateContext.ts'
 import { OasDocument } from '@/oas/document/Document.ts'
@@ -89,7 +90,7 @@ Deno.test('GenerateContext - Constructor', async t => {
     // Files map is private, but we can verify it exists through public methods
     // by attempting to register a file
     context.registerJson({
-      destinationPath: './test.json',
+      destinationPath: normalizeWorkspacePath('./test.json'),
       json: { test: 'data' }
     })
     // If no error thrown, the files map exists and works
@@ -102,14 +103,14 @@ Deno.test('GenerateContext - File Management', async t => {
     const { context } = createTestContext()
 
     context.registerJson({
-      destinationPath: './config.json',
+      destinationPath: normalizeWorkspacePath('./config.json'),
       json: { key: 'value', number: 42 }
     })
 
     // Verify file was created by attempting to register content again
     // (should not throw if file exists)
     context.registerJson({
-      destinationPath: './config.json',
+      destinationPath: normalizeWorkspacePath('./config.json'),
       json: { updated: true }
     })
 
@@ -120,17 +121,17 @@ Deno.test('GenerateContext - File Management', async t => {
     const { context } = createTestContext()
 
     context.registerJson({
-      destinationPath: './file1.json',
+      destinationPath: normalizeWorkspacePath('./file1.json'),
       json: { data: 1 }
     })
 
     context.registerJson({
-      destinationPath: './file2.json',
+      destinationPath: normalizeWorkspacePath('./file2.json'),
       json: { data: 2 }
     })
 
     context.registerJson({
-      destinationPath: './file3.json',
+      destinationPath: normalizeWorkspacePath('./file3.json'),
       json: { data: 3 }
     })
 
@@ -150,7 +151,7 @@ Deno.test('GenerateContext - File Management', async t => {
     })
 
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       definitions: [definition]
     })
 
@@ -161,7 +162,7 @@ Deno.test('GenerateContext - File Management', async t => {
     const { context } = createTestContext()
 
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       imports: {
         './base': ['BaseType', 'BaseInterface']
       }
@@ -180,13 +181,13 @@ Deno.test('GenerateContext - Definition Lookup', async t => {
 
     // Register a file first
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       definitions: []
     })
 
     const result = context.findDefinition({
       name: 'NonExistent',
-      exportPath: './types.ts'
+      exportPath: normalizeWorkspacePath('./types.ts')
     })
 
     assertEquals(result, undefined)
@@ -205,13 +206,13 @@ Deno.test('GenerateContext - Definition Lookup', async t => {
     })
 
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       definitions: [definition]
     })
 
     const result = context.findDefinition({
       name: 'ExistingType',
-      exportPath: './types.ts'
+      exportPath: normalizeWorkspacePath('./types.ts')
     })
 
     assertEquals(result, definition)
@@ -230,19 +231,19 @@ Deno.test('GenerateContext - Definition Lookup', async t => {
     })
 
     register(context, {
-      destinationPath: './file1.ts',
+      destinationPath: normalizeWorkspacePath('./file1.ts'),
       definitions: [definition]
     })
 
     // Create another file
     register(context, {
-      destinationPath: './file2.ts',
+      destinationPath: normalizeWorkspacePath('./file2.ts'),
       definitions: []
     })
 
     const result = context.findDefinition({
       name: 'TypeInFile1',
-      exportPath: './file2.ts'
+      exportPath: normalizeWorkspacePath('./file2.ts')
     })
 
     assertEquals(result, undefined)
@@ -323,7 +324,7 @@ Deno.test('GenerateContext - Integration', async t => {
     })
 
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       definitions: [definition1, definition2],
       imports: {
         './base': ['BaseEntity']
@@ -333,12 +334,12 @@ Deno.test('GenerateContext - Integration', async t => {
     // 2. Look up the definitions
     const foundUser = context.findDefinition({
       name: 'User',
-      exportPath: './types.ts'
+      exportPath: normalizeWorkspacePath('./types.ts')
     })
 
     const foundProduct = context.findDefinition({
       name: 'Product',
-      exportPath: './types.ts'
+      exportPath: normalizeWorkspacePath('./types.ts')
     })
 
     assertEquals(foundUser, definition1)
@@ -350,7 +351,7 @@ Deno.test('GenerateContext - Integration', async t => {
 
     // Register JSON file
     context.registerJson({
-      destinationPath: './config.json',
+      destinationPath: normalizeWorkspacePath('./config.json'),
       json: { apiUrl: 'https://api.example.com' }
     })
 
@@ -365,7 +366,7 @@ Deno.test('GenerateContext - Integration', async t => {
     })
 
     register(context, {
-      destinationPath: './constants.ts',
+      destinationPath: normalizeWorkspacePath('./constants.ts'),
       definitions: [definition]
     })
 
@@ -396,23 +397,23 @@ Deno.test('GenerateContext - Integration', async t => {
 
     // Same name 'Config' but in different files
     register(context, {
-      destinationPath: './types.ts',
+      destinationPath: normalizeWorkspacePath('./types.ts'),
       definitions: [typeDefinition]
     })
 
     register(context, {
-      destinationPath: './constants.ts',
+      destinationPath: normalizeWorkspacePath('./constants.ts'),
       definitions: [constantDefinition]
     })
 
     const foundType = context.findDefinition({
       name: 'Config',
-      exportPath: './types.ts'
+      exportPath: normalizeWorkspacePath('./types.ts')
     })
 
     const foundConstant = context.findDefinition({
       name: 'Config',
-      exportPath: './constants.ts'
+      exportPath: normalizeWorkspacePath('./constants.ts')
     })
 
     assertEquals(foundType, typeDefinition)

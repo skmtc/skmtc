@@ -24,7 +24,7 @@ import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
- * The `insertOperation` call plus the context. The Driver defaults
+ * The `insert` call plus the context. The Driver defaults
  * `variant` to `'main'` and `noExport` to `false`, and reads the caller's
  * options once for the identity statics and the constructor.
  */
@@ -39,7 +39,7 @@ type CreateOperationArgs<
 }
 
 type ApplyArgs = {
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 type GetDefinitionArgs = {
@@ -65,11 +65,11 @@ export class OasOperationDriver<
   projection: OasOperationProjection<V, EnrichmentType, ProjectionOptions>
   operation: OasOperation
   settings: ContentSettings<EnrichmentType>
-  destinationPath?: string
+  destinationPath?: WorkspacePath
   definition: GeneratedDefinition<V>
   noExport: boolean
   variant: string
-  /** The caller's options, as passed to `insertOperation`. */
+  /** The caller's options, as passed to `insert`. */
   options: ProjectionOptions
   /**
    * The Index this projection's own definition goes inside, when it
@@ -103,21 +103,13 @@ export class OasOperationDriver<
       variant
     })
 
-    // A definition's Index is declared on the projection, like its name and
-    // its file are. The Index is inserted the same way anything else is —
-    // its own run of this Driver, with its own identity, cache probe and
-    // integrity check — so nothing about placing a definition is written
-    // twice, and an Index inside an Index is the same step again. Resolved
-    // before the definition's settings, which take its file and path.
-    const index = projection.toIndex?.({
-      operation,
-      enrichments: entry.toEnrichments({ context, operation, variant }),
-      variant
-    })
+    // The Index that the caller inserts into.
+    const target = args.index
 
-    const insertedIndex = index
-      ? this.context.insertOperation({ projection: index, operation, variant })
-      : undefined
+    // A projection with no file of its own is written only in the Index it
+    // is inserted into. One with a file is written there, and the Index
+    // holds it too.
+    const insertedIndex = target !== undefined && projection.hasFile === false ? target : undefined
 
     this.#into = insertedIndex
       ? [...(insertedIndex.settings.indexPath ?? []), insertedIndex.settings.identifier]
@@ -135,7 +127,14 @@ export class OasOperationDriver<
         : {})
     })
 
-    this.definition = this.apply({ destinationPath })
+    // The file of the Index is where the import of a definition with its own file goes.
+    this.definition = this.apply({
+      destinationPath: target === undefined ? destinationPath : target.settings.exportPath
+    })
+
+    if (target !== undefined && insertedIndex === undefined) {
+      target.addDefinition(this.definition)
+    }
   }
 
   private apply({ destinationPath }: ApplyArgs = {}): GeneratedDefinition<V> {
@@ -165,7 +164,7 @@ export class OasOperationDriver<
       // The language builds the import object (`toImport`) and creates the
       // destination file on first write (caller-side); the engine stores
       // via the pure-data `context.register`. The import lands in the
-      // caller's file (`destinationPath`); `insertOperation` only composes
+      // caller's file (`destinationPath`); `insert` only composes
       // same-language generators, so the peer's `lang` is the caller's.
       this.context.register({
         imports: [this.projection.lang.toImport({ identifier, module: exportPath })],
@@ -200,7 +199,7 @@ export class OasOperationDriver<
     // what it was, so nothing downstream sees a key it never had.
     const cachedDefinition = findDefinitionAt({
       context: this.context,
-      name: identifier.name,
+      key: identifier.declarationKey(),
       exportPath,
       ...(into !== undefined ? { into } : {})
     })

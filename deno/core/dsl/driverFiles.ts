@@ -2,7 +2,7 @@ import type { FindDefinitionArgs, GenerateContextType } from '@/context/generate
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
 import type { Lang } from '@/dsl/Lang.ts'
-import { normalizeWorkspacePath, type WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /** The file an import goes into: the file when it exists, its normalized path when it does not yet. */
 export type ImportDestination = FileBase | WorkspacePath
@@ -12,7 +12,7 @@ type ToImportDestinationArgs = {
   /** The file the imported symbol is declared in. */
   exportPath: WorkspacePath
   /** The file that uses the symbol, as a generator spelled it. */
-  destinationPath: string | undefined
+  destinationPath: WorkspacePath | undefined
 }
 
 /**
@@ -36,9 +36,7 @@ export const toImportDestination = ({
     return file.path === exportPath ? undefined : file
   }
 
-  const path = normalizeWorkspacePath(destinationPath)
-
-  return path === exportPath ? undefined : path
+  return destinationPath
 }
 
 type ToImportFileArgs = {

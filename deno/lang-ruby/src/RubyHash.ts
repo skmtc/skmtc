@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /**
@@ -16,14 +17,14 @@ import { toStringLiteral } from '@/src/toStringLiteral.ts'
  * A hash with no pair renders `{}`.
  */
 export class RubyHash {
-  pairs: RubyList
+  pairs: List
 
-  constructor(pairs: RubyListItem<Stringable>[]) {
-    this.pairs = RubyList.toEntries(pairs)
+  constructor(pairs: (Stringable | Maybe<Stringable>)[]) {
+    this.pairs = new List(pairs, ',\n')
   }
 
   toString(): string {
-    return this.pairs.values.length === 0
+    return this.pairs.isNothing()
       ? '{}'
       : `{
 ${new RubyIndented(this.pairs)}

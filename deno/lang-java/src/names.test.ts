@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { JavaFile } from '@/src/JavaFile.ts'
 import { JavaIdentifier } from '@/src/JavaIdentifier.ts'
@@ -122,7 +123,7 @@ Deno.test('a name is one definition in a folder', () => {
 })
 
 Deno.test('JavaFile renders the package, and the imports sorted', () => {
-  const file = new JavaFile({ path: '@/Order.java', settings: { basePath: './src/main/java/com/acme' } })
+  const file = new JavaFile({ path: normalizeWorkspacePath('@/Order.java'), settings: { basePath: './src/main/java/com/acme' } })
 
   file.addImports([
     new JavaImport({ name: 'java.util.List' }),
@@ -144,7 +145,7 @@ import java.util.List;
 
 Deno.test('JavaFile imports a definition of another package, and none of its own or of java.lang', () => {
   const file = new JavaFile({
-    path: '@/models/Order.java',
+    path: normalizeWorkspacePath('@/models/Order.java'),
     settings: { basePath: './src/main/java/com/acme' }
   })
 
@@ -170,7 +171,7 @@ import java.lang.reflect.Type;
 })
 
 Deno.test('JavaFile has no re-export', () => {
-  const file = new JavaFile({ path: '@/Order.java', settings: undefined })
+  const file = new JavaFile({ path: normalizeWorkspacePath('@/Order.java'), settings: undefined })
 
   file.addReExports([])
 

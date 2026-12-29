@@ -1,3 +1,5 @@
+import type { ToModelExportPathArgs } from '@skmtc/core/modelTypes'
+import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
  * generator of this test, with a projection that is a case class with a
@@ -15,22 +17,17 @@ import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { scala } from '@/src/ScalaLang.ts'
-import { createType, type ScalaEntityType } from '@/src/createIdentifier.ts'
+import { createType } from '@/src/createIdentifier.ts'
 import { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 const ID = '@test/gen-scala'
 
-const KINDS = new Map<string, ScalaEntityType>([
-  ['Pet', 'caseClass'],
-  ['PetStatus', 'enum'],
-])
-
 const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
-  toIdentifierType: ({ refName }) => ({ type: KINDS.get(refName) ?? 'type' }),
-  toExportPath: ({ ref }) => `@/${ref.refName === 'Money' ? 'shared/' : ''}${ref.refName}.scala`,
+  toIdentifierType: (): ScalaIdentifierType => ({ type: 'caseClass' }),
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${ref.refName}.scala`),
 })
 
 type Args = ModelProjectionConstructorArgs<EmptyEnrichments>
@@ -65,6 +62,9 @@ class PetModel extends ModelBase {
 }
 
 class PetStatusModel extends ModelBase {
+  // The base states the usual kind. This class overrides it.
+  static override toIdentifierType = (): ScalaIdentifierType => ({ type: 'enum' })
+
   value: ScalaEnum
 
   constructor(args: Args) {
@@ -88,6 +88,12 @@ class PetStatusModel extends ModelBase {
 }
 
 class MoneyModel extends ModelBase {
+  // The base states the usual kind and folder. This class overrides both.
+  static override toIdentifierType = (): ScalaIdentifierType => ({ type: 'type' })
+
+  static override toExportPath = ({ ref, toWorkspacePath }: ToModelExportPathArgs<EmptyEnrichments>) =>
+    toWorkspacePath(`@/shared/${ref.refName}.scala`)
+
   override toString(): string {
     return 'BigDecimal'
   }
@@ -107,7 +113,7 @@ const entry = toModelEntry<EmptyEnrichments>({
     const model = MODELS.get(ref.refName)
 
     if (model !== undefined) {
-      context.insertModel(model, ref)
+      context.insert({ projection: model, ref })
     }
   },
 })

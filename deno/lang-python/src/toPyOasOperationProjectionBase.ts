@@ -5,6 +5,7 @@ import { register, type PyRegisterArgs } from '@/src/register.ts'
 import type { PyIdentifierType } from '@/src/PyIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import type { PyProjectionRegister } from '@/src/PyProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Python base class, on `this`. */
 export interface PyOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -42,7 +43,7 @@ export const toPyOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: PyRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: PyRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

@@ -17,7 +17,7 @@ export const WebhookHandlerBase = toTsWebhookProjectionBase<EmptyEnrichments>({
     return `${toPascalCase(webhook.name)}WebhookHandler`
   },
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ webhook }) {
-    return `@/webhooks/${toPascalCase(webhook.name)}.generated.ts`
+  toExportPath({ webhook, toWorkspacePath }) {
+    return toWorkspacePath(`@/webhooks/${toPascalCase(webhook.name)}.generated.ts`)
   }
 })

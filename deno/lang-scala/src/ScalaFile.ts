@@ -1,3 +1,5 @@
+import { Maybe, nothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
@@ -7,12 +9,12 @@ import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { hasScalaImportFields, ScalaImport } from '@/src/ScalaImport.ts'
 import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
-import { ScalaList } from '@/src/ScalaList.ts'
 import { toPackageName } from '@/src/toPackageName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link ScalaFile}: the `Lang.createFile` shape. */
 export type ScalaFileArgs = {
-  path: string
+  path: WorkspacePath
   settings: ClientSettings | undefined
 }
 
@@ -87,14 +89,14 @@ export class ScalaFile extends CodeFileBase {
   override toString(): string {
     const imports = Array.from(this.imports.keys())
       .toSorted()
-      .map((module) => this.imports.get(module))
+      .map((module) => Maybe.fromUndefined(this.imports.get(module)))
 
-    const sections = ScalaList.toParagraphs([
+    const sections = new List([
       this.custom ?? GENERATED_NOTICE,
-      this.packageName === '' ? undefined : `package ${this.packageName}`,
-      imports.length === 0 ? undefined : ScalaList.toLines(imports),
+      this.packageName === '' ? nothing : `package ${this.packageName}`,
+      imports.length === 0 ? nothing : new List(imports, '\n'),
       ...this.index.definitions.values(),
-    ])
+    ], '\n\n')
 
     return `${sections}\n`
   }

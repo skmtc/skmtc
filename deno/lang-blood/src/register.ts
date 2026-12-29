@@ -1,8 +1,8 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import invariant from 'tiny-invariant'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
-import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { BloodDefinition } from '@/src/BloodDefinition.ts'
 import { BloodFile } from '@/src/BloodFile.ts'
@@ -33,12 +33,12 @@ export type BloodRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  { definitions, custom, destinationPath }: BloodRegisterArgs & { destinationPath: string }
+  { definitions, custom, destinationPath }: BloodRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(destinationPath) ??
     context.addFile(
-      new BloodFile({ path: normalizeWorkspacePath(destinationPath), settings: context.settings })
+      new BloodFile({ path: destinationPath, settings: context.settings })
     )
 
   invariant(
@@ -53,7 +53,7 @@ export const register = (
 export type BloodDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: BloodIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

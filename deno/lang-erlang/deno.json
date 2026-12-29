@@ -29,7 +29,6 @@
     "./ErlangFunRef": "./src/ErlangFunRef.ts",
     "./ErlangFunction": "./src/ErlangFunction.ts",
     "./ErlangIndented": "./src/ErlangIndented.ts",
-    "./ErlangList": "./src/ErlangList.ts",
     "./ErlangLocalType": "./src/ErlangLocalType.ts",
     "./ErlangMap": "./src/ErlangMap.ts",
     "./ErlangName": "./src/ErlangName.ts",

@@ -1,7 +1,8 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock } from '@/src/JavaBlock.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaEnum}. */
 export type JavaEnumArgs = {
@@ -9,8 +10,8 @@ export type JavaEnumArgs = {
   name: string
   /** The doc comment above the enum: a `JavaDoc`. */
   javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
-  constants: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
+  constants: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -36,7 +37,7 @@ export class JavaEnum {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)
-    this.body = new JavaBlock([JavaList.toCommaLines(constants)])
+    this.body = new JavaBlock([new List(constants, ',\n')])
   }
 
   toString(): string {
@@ -48,7 +49,7 @@ export class JavaEnum {
 export type JavaEnumConstantArgs = {
   /** The Java name: from `JavaName.toConstantName()`, and unique in its enum. */
   name: string
-  annotations?: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
 }
 
 /** One constant of an enum, with its annotations: `@JsonProperty("pending") PENDING`. */

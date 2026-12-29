@@ -1,4 +1,5 @@
-import { CsList } from '@/src/CsList.ts'
+import { List } from '@skmtc/core/List'
+
 
 /** Constructor arguments for {@link CsUsings}. */
 export type CsUsingsArgs = {
@@ -31,13 +32,13 @@ export class CsUsings {
   }
 
   toString(): string {
-    const lines = CsList.toLines(
+    const lines = new List(
       Array.from(this.namespaces, namespace => new CsUsing(namespace))
         .filter(using => using.namespace !== this.own)
         .toSorted((first, second) => first.compare(second))
-    )
+    , '\n')
 
-    return lines.values.length === 0
+    return lines.isNothing()
       ? ''
       : `${lines}
 

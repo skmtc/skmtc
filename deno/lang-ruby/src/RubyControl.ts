@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /** A string of the document as a Ruby string in double quotes: `"shipTo"`. */
@@ -93,7 +94,7 @@ export class RubyWhen {
 export type RubyCaseArgs = {
   /** The expression that each branch compares its value with. */
   subject: Stringable
-  branches: RubyListItem<RubyWhen>[]
+  branches: (RubyWhen | Maybe<RubyWhen>)[]
   /** The value for a subject that no branch has. */
   fallback: Stringable
 }
@@ -107,12 +108,12 @@ export type RubyCaseArgs = {
  */
 export class RubyCase {
   subject: Stringable
-  branches: RubyList<RubyWhen>
+  branches: List<RubyWhen>
   fallback: Stringable
 
   constructor({ subject, branches, fallback }: RubyCaseArgs) {
     this.subject = subject
-    this.branches = new RubyList(branches, { separator: ' ' })
+    this.branches = new List(branches, ' ')
     this.fallback = fallback
   }
 

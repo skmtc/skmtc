@@ -1,10 +1,11 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpMethodSet}. */
 export type PhpMethodSetArgs = {
   /** The members that the class always has: its constructor. */
-  members: PhpListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
   /** The methods of the class: the `definitions` of its Index. */
   methods: Stringable[]
 }
@@ -31,7 +32,7 @@ export type PhpMethodSetArgs = {
  * the Index itself: the methods arrive after the constructor.
  */
 export class PhpMethodSet {
-  members: PhpListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
   methods: Stringable[]
 
   constructor({ members, methods }: PhpMethodSetArgs) {
@@ -40,6 +41,6 @@ export class PhpMethodSet {
   }
 
   toString(): string {
-    return `${PhpList.toParagraphs([...this.members, ...this.methods])}`
+    return `${new List([...this.members, ...this.methods], '\n\n')}`
   }
 }

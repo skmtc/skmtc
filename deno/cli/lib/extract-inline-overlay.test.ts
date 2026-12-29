@@ -64,7 +64,8 @@ Deno.test('the Overlay of the step gives the document of the step', () => {
     ...report.actions.flatMap(action => [action.error, action.warning])
   ])
 
-  assertEquals(result.extracted.length, 6)
+  // Six for their structure, and the array of the 200 response as a root schema.
+  assertEquals(result.extracted.length, 7)
   assertEquals(
     problems.filter(problem => problem !== null),
     []

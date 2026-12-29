@@ -34,7 +34,7 @@ const FunctionBase = toErlangOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => `${operation.method}_pets`,
   toIdentifierType: () => ({ type: 'function', typeName: '1' }),
-  toExportPath: () => '@/pets_api.erl',
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/pets_api.erl'),
 })
 
 /** A function for each operation. Each one registers the module, and the file keeps the first. */
@@ -94,7 +94,7 @@ const run = (projection: typeof PetsFunction | typeof OrdersFunction) => {
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     projections: [projection],
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection, operation, variant })
+      context.insert({ projection, operation, variant })
     },
   })
 

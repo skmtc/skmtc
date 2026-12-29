@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { SwiftFile } from '@/src/SwiftFile.ts'
 import { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
@@ -126,7 +127,7 @@ Deno.test('every file is in one name scope: the module', () => {
 })
 
 Deno.test('SwiftFile renders the notice, sorted imports and no import of a project file', () => {
-  const file = new SwiftFile({ path: '@/Pet.swift' })
+  const file = new SwiftFile({ path: normalizeWorkspacePath('@/Pet.swift') })
 
   file.addImports([
     new SwiftImport({ module: 'UIKit' }),
@@ -139,7 +140,7 @@ Deno.test('SwiftFile renders the notice, sorted imports and no import of a proje
 })
 
 Deno.test('SwiftFile refuses a re-export', () => {
-  const file = new SwiftFile({ path: '@/Pet.swift' })
+  const file = new SwiftFile({ path: normalizeWorkspacePath('@/Pet.swift') })
 
   file.addReExports([])
 

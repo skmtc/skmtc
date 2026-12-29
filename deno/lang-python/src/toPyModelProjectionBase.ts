@@ -5,6 +5,7 @@ import { register, type PyRegisterArgs } from '@/src/register.ts'
 import type { PyIdentifierType } from '@/src/PyIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core'
 import type { PyProjectionRegister } from '@/src/PyProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Python base class, on `this`. */
 export interface PyModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -38,7 +39,7 @@ export const toPyModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: PyRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: PyRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

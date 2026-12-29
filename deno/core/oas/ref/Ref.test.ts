@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assertEquals, assertExists, assertThrows, assertStrictEquals } from '@std/assert'
 import { OasRef } from './Ref.ts'
@@ -349,7 +350,7 @@ Deno.test('OasRef', async t => {
         content: {
           'application/json': new OasMediaType({
             mediaType: 'application/json',
-            schema: new OasString(fillers.OasString)
+            schema: toSchemaRef(new OasString(fillers.OasString))
           })
         }
       })

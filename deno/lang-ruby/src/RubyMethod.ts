@@ -1,15 +1,16 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyBody } from '@/src/RubyBody.ts'
 import { RubyComment } from '@/src/RubyComment.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
 /** Constructor arguments for {@link RubyMethod}. */
 export type RubyMethodArgs = {
   name: string
   /** Whether the method is one of the class itself: `def self.from_hash`. */
   singleton?: boolean
-  parameters?: RubyListItem<Stringable>[]
-  statements: RubyListItem<Stringable>[]
+  parameters?: (Stringable | Maybe<Stringable>)[]
+  statements: (Stringable | Maybe<Stringable>)[]
   /** The comment above the method: its description and its YARD tags. */
   documentation?: Stringable
 }
@@ -48,8 +49,8 @@ export class RubyMethod {
 
 /** Constructor arguments for {@link RubyMethodValue}. */
 export type RubyMethodValueArgs = {
-  parameters?: RubyListItem<Stringable>[]
-  statements: RubyListItem<Stringable>[]
+  parameters?: (Stringable | Maybe<Stringable>)[]
+  statements: (Stringable | Maybe<Stringable>)[]
   /** What is between two statements. The default is one line break. */
   separator?: string
 }
@@ -108,14 +109,14 @@ export class RubyPositionalParameter {
 
 /** The parameters of a method in parentheses: `(id:, name: nil)`, or nothing for none. */
 export class RubyParameters {
-  parameters: RubyList
+  parameters: List
 
-  constructor(parameters: RubyListItem<Stringable>[]) {
-    this.parameters = RubyList.toArguments(parameters)
+  constructor(parameters: (Stringable | Maybe<Stringable>)[]) {
+    this.parameters = new List(parameters)
   }
 
   toString(): string {
-    return this.parameters.values.length === 0 ? '' : `(${this.parameters})`
+    return this.parameters.isNothing() ? '' : `(${this.parameters})`
   }
 }
 

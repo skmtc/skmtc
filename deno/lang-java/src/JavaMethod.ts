@@ -1,8 +1,9 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
 import { JavaClause } from '@/src/JavaClause.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaParameter}. */
 export type JavaParameterArgs = {
@@ -32,12 +33,12 @@ export type JavaMethodArgs = {
   name: string
   /** The doc comment above the method: a `JavaDoc`. */
   javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
   /** The type that the method returns. With none, the method is `void`. */
   returnType?: Stringable
-  parameters?: JavaListItem<Stringable>[]
+  parameters?: (Stringable | Maybe<Stringable>)[]
   /** The checked exceptions that the method can throw: a string, or a `JavaTypeName`. */
-  exceptions?: JavaListItem<Stringable>[]
+  exceptions?: (Stringable | Maybe<Stringable>)[]
   statements: JavaBlockItem[]
 }
 
@@ -63,7 +64,7 @@ export class JavaMethod {
   javadoc: Stringable
   annotations: JavaAnnotations
   returnType: Stringable
-  parameters: JavaList
+  parameters: List
   exceptions: JavaClause
   body: JavaBlock
 
@@ -80,7 +81,7 @@ export class JavaMethod {
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)
     this.returnType = returnType
-    this.parameters = JavaList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.exceptions = new JavaClause({ keyword: 'throws', types: exceptions })
     this.body = new JavaBlock(statements)
   }

@@ -1,3 +1,4 @@
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { RsAttribute, RsAttributes, RsNameValue } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
@@ -9,7 +10,6 @@ import { RsEnum, RsTupleVariant, RsUnitVariant } from '@/src/RsEnum.ts'
 import { RsFunctionValue, RsParameter, RsReceiver } from '@/src/RsFunction.ts'
 import { RsGeneric } from '@/src/RsGeneric.ts'
 import { RsIndented } from '@/src/RsIndented.ts'
-import { RsList } from '@/src/RsList.ts'
 import { RsModuleDeclaration } from '@/src/RsModule.ts'
 import { RsStringLiteral } from '@/src/RsStringLiteral.ts'
 import { RsField, RsStruct } from '@/src/RsStruct.ts'
@@ -17,19 +17,13 @@ import { RsImplementations, RsTraitImpl } from '@/src/RsTraitImpl.ts'
 import { RsBox, RsOption, RsUnit, RsVec } from '@/src/RsType.ts'
 import { RsUse } from '@/src/RsUse.ts'
 
-Deno.test('RsList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${RsList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${RsList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-  assertEquals(`${RsList.toSequence(['a\n', 'b\n'])}`, 'a\nb\n')
-})
-
 Deno.test('RsIndented puts four spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new RsIndented('a\n\nb')}`, '    a\n\n    b')
 })
 
 Deno.test('RsBlock renders braces, and {} for no items', () => {
-  assertEquals(`${new RsBlock(['a,', undefined, 'b,'])}`, '{\n    a,\n    b,\n}')
-  assertEquals(`${new RsBlock([undefined])}`, '{}')
+  assertEquals(`${new RsBlock(['a,', nothing, 'b,'])}`, '{\n    a,\n    b,\n}')
+  assertEquals(`${new RsBlock([nothing])}`, '{}')
 })
 
 Deno.test('RsBlock reads its items when it renders', () => {
@@ -111,12 +105,12 @@ Deno.test('RsAttribute renders its arguments, and nothing with none', () => {
   assertEquals(
     `${new RsAttribute({
       name: 'serde',
-      arguments: [new RsNameValue({ name: 'rename', value: 'ship"To' }), undefined, 'default']
+      arguments: [new RsNameValue({ name: 'rename', value: 'ship"To' }), nothing, 'default']
     })}`,
     '#[serde(rename = "ship\\"To", default)]\n'
   )
   // A field that needs no option has no empty attribute above it.
-  assertEquals(`${new RsAttribute({ name: 'serde', arguments: [undefined] })}`, '')
+  assertEquals(`${new RsAttribute({ name: 'serde', arguments: [nothing] })}`, '')
 })
 
 Deno.test('RsAttributes renders each attribute on its own line', () => {
@@ -230,7 +224,7 @@ Deno.test('RsField has no pub when it is not exported', () => {
 Deno.test('RsFunctionValue renders the parameters, the result and the body', () => {
   assertEquals(
     `${new RsFunctionValue({
-      parameters: ['&self', undefined, new RsParameter({ name: 'pet_id', type: 'i64' })],
+      parameters: ['&self', nothing, new RsParameter({ name: 'pet_id', type: 'i64' })],
       result: new RsGeneric({ name: 'Option', arguments: ['Pet'] }),
       statements: ['self.find(pet_id)']
     })}`,
@@ -246,7 +240,7 @@ Deno.test('RsFunctionValue has no arrow with no result', () => {
 
 Deno.test('RsChain renders one call on each line, and leaves out an absent one', () => {
   assertEquals(
-    `${new RsChain({ receiver: 'self.client', links: ['.request("GET", "/pets")', undefined, '.await'] })}`,
+    `${new RsChain({ receiver: 'self.client', links: ['.request("GET", "/pets")', nothing, '.await'] })}`,
     `self.client
     .request("GET", "/pets")
     .await`
@@ -281,7 +275,6 @@ Deno.test('RsImplementations writes the name of the type into each trait block',
     name: 'Pet',
     implementations: [
       new RsTraitImpl({ generics: ["'de"], trait: "Deserialize<'de>", body: new RsBlock(['todo!()']) }),
-      undefined,
       new RsTraitImpl({ trait: 'Default', body: new RsBlock([]) })
     ]
   })

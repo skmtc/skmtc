@@ -3,7 +3,7 @@ import { ModelSubject, type PlannedSubject } from '@/context/Subject.ts'
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
 import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import { fromModelKey } from '@/helpers/refFns.ts'
-import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 import { toVariantList } from '@/helpers/toVariantList.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
@@ -15,7 +15,9 @@ type FilePlanArgs = {
   projections: readonly DeclaredProjection[]
   reach: Reach
   /** Makes an export path a projection gives into the path of a file of the run. */
-  toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
+  toFilePath: (exportPath: WorkspacePath) => WorkspacePath
+  /** What the `toExportPath` of a projection of a generator gets to make its path. */
+  toWorkspacePath: (generatorId: string) => ToWorkspacePath
   /** Finds the entry of a projection's generator. Throws when the stack has none. */
   findEntry: (generatorId: string) => GeneratorEntry<unknown>
 }
@@ -90,7 +92,8 @@ export class FilePlan {
   #context: GenerateContextType
   /** The declared projections, by the kind of subject they take. */
   #projections: Map<DeclaredProjection['type'], DeclaredOfType>
-  #toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
+  #toFilePath: (exportPath: WorkspacePath) => WorkspacePath
+  #toWorkspacePath: (generatorId: string) => ToWorkspacePath
   #findEntry: (generatorId: string) => GeneratorEntry<unknown>
   #paths: WorkspacePath[] = []
   #indexes = new Map<WorkspacePath, number>()
@@ -112,7 +115,15 @@ export class FilePlan {
    */
   unanswered = 0
 
-  constructor({ context, subjects, projections, reach, toFilePath, findEntry }: FilePlanArgs) {
+  constructor({
+    context,
+    subjects,
+    projections,
+    reach,
+    toFilePath,
+    toWorkspacePath,
+    findEntry
+  }: FilePlanArgs) {
     this.#context = context
     this.#projections = new Map(
       [...Map.groupBy(projections, projection => projection.type)].map(([type, ofType]) => [
@@ -121,6 +132,7 @@ export class FilePlan {
       ])
     )
     this.#toFilePath = toFilePath
+    this.#toWorkspacePath = toWorkspacePath
     this.#findEntry = findEntry
 
     subjects.forEach(subject => {
@@ -258,10 +270,11 @@ export class FilePlan {
           context: this.#context,
           projection,
           entry: this.#findEntry(projection.id),
+          toWorkspacePath: this.#toWorkspacePath(projection.id),
           variant
         })
 
-        return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath, projection.id))]
+        return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath))]
       } catch {
         this.unanswered += size
 

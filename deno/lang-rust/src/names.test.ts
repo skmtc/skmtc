@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import { RsFile } from '@/src/RsFile.ts'
 import { RsIdentifier } from '@/src/RsIdentifier.ts'
@@ -149,7 +150,7 @@ Deno.test('RsImport renders a crate path as it is, and a file of the project fro
 })
 
 Deno.test('RsFile merges the names of one module into one use', () => {
-  const file = new RsFile({ path: '@/models/order.rs' })
+  const file = new RsFile({ path: normalizeWorkspacePath('@/models/order.rs') })
 
   file.addImports([new RsImport({ module: 'serde', names: ['Serialize'] })])
   file.addImports([new RsImport({ module: 'serde', names: ['Deserialize'] })])
@@ -172,7 +173,7 @@ Deno.test('RsModulePath goes up to the folder that holds both files, and then do
 })
 
 Deno.test('RsFile writes a definition in another folder from the folder that holds both', () => {
-  const file = new RsFile({ path: '@/operations.rs' })
+  const file = new RsFile({ path: normalizeWorkspacePath('@/operations.rs') })
 
   file.addImports([new RsImport({ module: '@/types/address.rs', names: ['Address'] })])
   file.addImports([new RsImport({ module: '@/mod.rs', names: ['client'] })])
@@ -188,7 +189,7 @@ use super::types::address::Address;
 })
 
 Deno.test('a folder is a module that the folder above declares', () => {
-  const file = new RsFile({ path: '@/mod.rs' })
+  const file = new RsFile({ path: normalizeWorkspacePath('@/mod.rs') })
 
   file.addReExports([new RsModule({ path: '@/types/mod.rs', names: [] })])
 
@@ -199,7 +200,7 @@ Deno.test('a folder is a module that the folder above declares', () => {
 })
 
 Deno.test('RsFile declares a module with no public name, and makes no name public from it', () => {
-  const file = new RsFile({ path: '@/models/mod.rs' })
+  const file = new RsFile({ path: normalizeWorkspacePath('@/models/mod.rs') })
 
   file.addReExports([new RsModule({ path: '@/models/order.rs', names: [] })])
   file.addReExports([new RsModule({ path: '@/models/address.rs', names: ['Address'] })])

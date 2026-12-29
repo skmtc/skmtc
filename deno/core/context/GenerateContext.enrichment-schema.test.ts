@@ -81,7 +81,7 @@ const ModelBase = toModelProjectionBase<ModelEnrichments>(NeutralSnippet, {
   id: MODELS_ID,
   toIdentifierName: ({ ref, enrichments }) => `${enrichments.generator.prefix}${ref.refName}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
 })
 
 class Model extends ModelBase {
@@ -94,9 +94,9 @@ class Handler extends toOasOperationProjectionBase<EmptyEnrichments>(NeutralSnip
   id: HANDLERS_ID,
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/handler.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/handler.ts')
 }) {
-  model = this.insertModel(Model, pet)
+  model = this.insert({ projection: Model, ref: pet })
 
   override toString() {
     return this.model.toName()
@@ -109,7 +109,7 @@ const handlersEntry = toOasOperationEntry({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Handler, Model],
   transform: ({ context, operation, variant }) => {
-    context.insertOperation({ projection: Handler, operation, variant })
+    context.insert({ projection: Handler, operation, variant })
   }
 })
 
@@ -119,7 +119,7 @@ const silentHandlersEntry = toOasOperationEntry({
   id: HANDLERS_ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform: ({ context, operation, variant }) => {
-    context.insertOperation({ projection: Handler, operation, variant })
+    context.insert({ projection: Handler, operation, variant })
   }
 })
 
@@ -128,7 +128,7 @@ const modelsEntry = toModelEntry({
   id: MODELS_ID,
   toEnrichmentSchema: () => modelEnrichmentSchema,
   transform: ({ context, ref }) => {
-    context.insertModel(Model, ref)
+    context.insert({ projection: Model, ref })
   }
 })
 

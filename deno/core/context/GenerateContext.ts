@@ -1,10 +1,10 @@
+import { toSubjectRef } from '@/oas/document/extractedSchemas.ts'
 import {
   applyGeneratedSuffixToWorkspacePath,
-  normalizeWorkspacePath,
-  type WorkspacePath
+  normalizeWorkspacePath
 } from '@/helpers/normalizeWorkspacePath.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 import { setOwn, toOwnChild } from '@/helpers/ownKeys.ts'
-import { getByWorkspacePath } from '@/helpers/getByWorkspacePath.ts'
 import { DEFAULT_GENERATED_SUFFIX } from '@/helpers/applyGeneratedSuffix.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { PendingDefinition } from '@/dsl/PendingDefinition.ts'
@@ -37,13 +37,16 @@ import type {
   BuildModelSettingsArgs,
   GenerateContextType,
   GenerateResult,
-  InsertModelOptions,
-  InsertNormalizedModelArgs,
   ClaimInlineNameArgs,
-  InsertNormalizedModelOptions,
-  InsertNormalizedModelReturn,
+  IndexTarget,
+  AnyInsertArgs,
+  InsertModelArgs,
+  InsertOasOperationArgs,
+  InsertParamsArgs,
   InsertOperationArgs,
   InsertWebhookArgs,
+  InsertSchemaArgs,
+  InsertedSchema,
   FindDefinitionArgs,
   ContextRegisterArgs,
   RegisterJsonArgs,
@@ -65,8 +68,7 @@ import type { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasOperationDriver } from '@/dsl/operation/oas/OasOperationDriver.ts'
 import { WebhookDriver } from '@/dsl/webhook/WebhookDriver.ts'
 import { ModelDriver } from '@/dsl/model/ModelDriver.ts'
-import { readProjectionOptions, type ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
-import { toInsertOptions, toPeerInsertOptions } from '@/types/InsertOptions.ts'
+import { readProjectionOptions } from '@/types/ProjectionOptions.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import { ContentSettings } from '@/dsl/ContentSettings.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
@@ -120,7 +122,15 @@ import { Inserted } from '@/dsl/Inserted.ts'
 import type { CaptureChannel, CaptureSink } from '@/anchors/CaptureSink.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { findStep, isIndex, toIndexPathText } from '@/dsl/Index.ts'
-import type { Index, IndexPath } from '@/dsl/Index.ts'
+import type {
+  ParamsProjection,
+  ParamsProjectionInstance,
+  ParamsProjectionStatics
+} from '@/dsl/toParamsProjectionBase.ts'
+import type { IdentifierPath, Index, IndexPath } from '@/dsl/Index.ts'
+import { ensureFile, findDefinitionAt, toImportDestination, toImportFile } from '@/dsl/driverFiles.ts'
+import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
 import { MarkdownFile } from '@/dsl/MarkdownFile.ts'
@@ -137,8 +147,7 @@ import type {
   PreviewModule
 } from '@/types/Preview.ts'
 import type { OasVoid } from '@/oas/void/Void.ts'
-import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
-import type { ToGeneratorKeyArgs, ToOasOperationIndexArgs } from '@/dsl/operation/oas/types.ts'
+import type { ToGeneratorKeyArgs } from '@/dsl/operation/oas/types.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import { findUnknownKeys } from '@/enrichments/findUnknownKeys.ts'
 import { parseEnrichmentValue } from '@/enrichments/parseEnrichmentValue.ts'
@@ -293,7 +302,7 @@ type BaseIdentity = {
   /** The names of the Indexes that lead to the definition. None for a definition of the file. */
   indexNames: string[]
   /** The export path as the generator gives it for a name: the one it asks for, when `name` is `undefined`. */
-  toPath: (name: string | undefined) => string
+  toPath: (name: string | undefined) => WorkspacePath
 }
 
 /** A definition and the projection class the run keeps its name by. */
@@ -314,7 +323,7 @@ type ToModelBaseArgs = {
   /** The name as the generator gives it. */
   toName: () => string
   /** The export path as the generator gives it for a name. */
-  toPath: (name: string | undefined) => string
+  toPath: (name: string | undefined) => WorkspacePath
 }
 
 type ToModelIdentityArgs = ToModelBaseArgs & {
@@ -324,15 +333,29 @@ type ToModelIdentityArgs = ToModelBaseArgs & {
 
 /** An operation projection class as the run names its operations: its Index and its key too. */
 type KeyedOperationProjection = NamedOperationProjection & {
-  toIndex?(args: ToOasOperationIndexArgs<unknown>): KeyedOperationProjection
+  hasFile?: boolean
   toGeneratorKey?(args: ToGeneratorKeyArgs<unknown>): string
 }
+
+/** What `#holdInIndex` gets: a definition with a file of its own, and the Index that it was inserted into. */
+type HoldInIndexArgs = {
+  index: IndexTarget | undefined
+  destinationPath: WorkspacePath | undefined
+  definition: DefinitionBase
+  exportPath: WorkspacePath
+  lang: Lang
+}
+
+/** The Index that holds a definition with no file of its own: its file, and the Indexes that lead to the definition. */
+type IndexPlace = { exportPath: WorkspacePath; indexPath: IdentifierPath }
 
 type ToOperationIdentityArgs = {
   projection: KeyedOperationProjection
   operation: OasOperation
   variant: string
   enrichments: unknown
+  /** Where the definition is, for a projection with no file of its own. */
+  place?: IndexPlace
   /** The caller's options. A name with options is not kept. */
   options: unknown
 }
@@ -367,17 +390,21 @@ const toOperationIdentityKey = ({
   variant: string
 }): string => `${operation.path.length}:${operation.method}:${operation.path}${variant}`
 
-/** The names of the Indexes that lead to the definition of `projection`, the outermost first, as the generator names them. */
-const toIndexNames = (
-  projection: KeyedOperationProjection,
-  args: ToOasOperationIndexArgs<unknown>
-): string[] => {
-  const index = projection.toIndex?.(args)
-
-  return index === undefined
-    ? []
-    : [...toIndexNames(index, args), index.toIdentifierName({ ...args, options: undefined })]
+type MadeBy<V extends ParamsProjectionInstance<Params>, Params> = {
+  projection: ParamsProjection<V, Params>
+  settings: ContentSettings
 }
+
+/**
+ * Whether a definition that is there already is the one this projection
+ * made. The definition is an argument of its own: a type guard cannot name a
+ * property of an object argument.
+ */
+const isParamsDefinition = <V extends ParamsProjectionInstance<Params>, Params>(
+  definition: DefinitionBase,
+  { projection, settings }: MadeBy<V, Params>
+): definition is DefinitionBase<V> =>
+  definition.value instanceof projection && definition.generatorKey === projection.toGeneratorKey({ settings })
 
 /** What two definitions both asked for, for the message of the warning. */
 const toClashText = (slot: NameSlot, base: BaseIdentity): string =>
@@ -445,9 +472,9 @@ const toSubjectNoun = ({ type }: GeneratorEntry): string => {
  */
 export type ApplyPackageImportsArgs = {
   /** The destination file path where imports should be applied */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The export path for the module being imported */
-  exportPath: string
+  exportPath: WorkspacePath
 }
 
 /**
@@ -464,7 +491,7 @@ export type CreateAndRegisterDefinition<Schema extends SchemaType> = {
   /** The identifier for the generated definition */
   identifier: IdentifierBase
   /** The destination file path where the definition should be registered */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** Function to transform the schema into a generated value */
   schemaToValueFn: SchemaToValueFn
   /** Whether to exclude this definition from exports */
@@ -537,8 +564,7 @@ const isEnrichmentLeaf = (value: unknown): value is EnrichmentDefaultsLeaf =>
  * The engine runs each generator over the parsed document and passes this
  * context to its `transform`. A generator uses it to:
  *
- * - insert a projection: {@link insertModel}, {@link insertOperation},
- *   {@link insertWebhook} and {@link insertNormalizedModel}. Each one makes the
+ * - insert a projection: {@link insert}. It makes the
  *   definition on the first call, uses that definition again after it, and adds
  *   the import to the file that needs it
  * - register imports and definitions in a file, with the `register` function
@@ -550,7 +576,7 @@ const isEnrichmentLeaf = (value: unknown): value is EnrichmentDefaultsLeaf =>
  * @example Insert a projection for each model
  * ```typescript
  * transform({ context, ref, variant }) {
- *   context.insertModel(MyProjection, ref, { variant })
+ *   context.insert({ projection: MyProjection, ref, variant })
  * }
  * ```
  */
@@ -929,6 +955,7 @@ export class GenerateContext implements GenerateContextType {
 
     // The plan keeps both functions, so they are made where they close over no subject.
     const toFilePath = this.#toFilePlanPath()
+    const toWorkspacePath = this.#toWorkspacePathOfGenerator()
     const findEntry = this.#toFindEntry()
 
     return this.#enrichmentAudit.withoutRecording(
@@ -939,6 +966,7 @@ export class GenerateContext implements GenerateContextType {
           projections: [...new Set(projections)],
           reach,
           toFilePath,
+          toWorkspacePath,
           findEntry
         })
     )
@@ -950,17 +978,13 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** How the file plan finds the path of a definition's file. */
-  #toFilePlanPath(): (exportPath: string, generatorId: string) => WorkspacePath {
+  #toFilePlanPath(): (exportPath: WorkspacePath) => WorkspacePath {
     // The plan joins the paths that differ only in case by itself. The run
     // keeps the spelling that a definition asks for first, so a run with a
     // plan and a run with none give a file the same path.
     const planned = new FoldedPaths<WorkspacePath>()
 
-    return (exportPath, generatorId) => {
-      const path = this.#toExportFilePath(exportPath, generatorId)
-
-      return this.#mergesFileCase ? (planned.add(path) ?? path) : path
-    }
+    return exportPath => (this.#mergesFileCase ? (planned.add(exportPath) ?? exportPath) : exportPath)
   }
 
   /**
@@ -1074,7 +1098,7 @@ export class GenerateContext implements GenerateContextType {
    */
   #toPlannedSteps(oasDocument: OasDocument, generators: GeneratorEntry[], stackTrail: StackTrail, reach: Reach) {
     const runs = this.#toGeneratorRuns(generators, stackTrail)
-    const models = this.#schemaRefNames().map(refName => new ModelSubject(toSchemaComponentRef(refName)))
+    const models = this.#schemaRefNames().map(refName => new ModelSubject(this.#toSubjectRef(refName)))
     const modelSteps = this.#toSteps(models, runs.models)
 
     const laterSteps = [
@@ -1302,7 +1326,7 @@ export class GenerateContext implements GenerateContextType {
       case 'model':
         this.#runSubjects(
           entry,
-          this.#schemaRefNames().map(refName => new ModelSubject(toSchemaComponentRef(refName))),
+          this.#schemaRefNames().map(refName => new ModelSubject(this.#toSubjectRef(refName))),
           {
             include: toIncludeModels(include, entry.id),
             skip: toSkipModels(skip, entry.id)
@@ -1360,7 +1384,7 @@ export class GenerateContext implements GenerateContextType {
           const models = this.#schemaRefNames().filter(refName =>
             entry.isSupported({
               context: this,
-              ref: toSchemaComponentRef(refName),
+              ref: this.#toSubjectRef(refName),
               variant: DEFAULT_VARIANT
             })
           )
@@ -1469,7 +1493,7 @@ export class GenerateContext implements GenerateContextType {
             if (
               !entry.isSupported({
                 context: this,
-                ref: toSchemaComponentRef(refName),
+                ref: this.#toSubjectRef(refName),
                 variant: DEFAULT_VARIANT
               })
             ) {
@@ -1478,7 +1502,7 @@ export class GenerateContext implements GenerateContextType {
 
             const leaf = this.#subjectDefaults(() =>
               toDefaults({
-                ref: toSchemaComponentRef(refName),
+                ref: this.#toSubjectRef(refName),
                 context: this,
                 variant: DEFAULT_VARIANT
               })
@@ -1608,7 +1632,7 @@ export class GenerateContext implements GenerateContextType {
       // (generators call the static `toExportPath` directly), so they
       // bypass the ContentSettings construction path — run them through the same
       // suffix injection or previews point at files that don't exist.
-      module: { ...module, exportPath: this.#toContentSettingsExportPath(module.exportPath) },
+      module: { ...module, exportPath: this.#toMergedPath(this.#toExportFilePath(module.exportPath)) },
       source
     }
   }
@@ -1626,8 +1650,31 @@ export class GenerateContext implements GenerateContextType {
    * name real files verbatim (a JSON config or a hand-named barrel
    * must not be renamed).
    */
-  #toContentSettingsExportPath(exportPath: string, generatorId?: string): WorkspacePath {
-    return this.#toMergedPath(this.#toExportFilePath(exportPath, generatorId))
+  #toContentSettingsExportPath(exportPath: WorkspacePath): WorkspacePath {
+    return this.#toMergedPath(exportPath)
+  }
+
+  /**
+   * What the `toExportPath` of a projection of the generator `generatorId`
+   * gets to make its path. Only `toExportPath` gets it: it is the one way
+   * to make the path of a file of the run.
+   */
+  #toWorkspacePath(generatorId: string): ToWorkspacePath {
+    return (path, options) =>
+      this.#toKeptPath(
+        options?.suffix === false
+          ? normalizeWorkspacePath(path, { generatorId })
+          : this.#toExportFilePath(path, generatorId)
+      )
+  }
+
+  /**
+   * {@link GenerateContext.#toWorkspacePath} for the file plan, which keeps
+   * it. Made here and not in `toFilePlan`: a function made there keeps the
+   * subjects of the run, which that method has in scope.
+   */
+  #toWorkspacePathOfGenerator(): (generatorId: string) => ToWorkspacePath {
+    return generatorId => this.#toWorkspacePath(generatorId)
   }
 
   /** The path of the file an export path names, before paths that differ only in case are joined. */
@@ -1661,6 +1708,8 @@ export class GenerateContext implements GenerateContextType {
 
   /** By a projection class: the name and the export path of each subject and variant it was asked for. */
   #identities = new Map<object, Map<string, RunIdentity>>()
+  /** The identity of each Index of the run, by its generator key. */
+  #indexIdentities = new Map<string, RunIdentity>()
 
   /**
    * Look up an already-registered file by path, or `undefined` if none
@@ -1674,14 +1723,8 @@ export class GenerateContext implements GenerateContextType {
    * `filePath` may be in any spelling. It is normalized only when it is no
    * key: a key is a normalized path. The file's own `path` is the key.
    */
-  getFile(filePath: string): FileBase | undefined {
-    const file = getByWorkspacePath(this.#files, filePath)
-
-    if (file === undefined && this.#released.size > 0) {
-      this.#affirmNotReleased(normalizeWorkspacePath(filePath))
-    }
-
-    return file
+  getFile(filePath: WorkspacePath): FileBase | undefined {
+    return this.getFileByWorkspacePath(filePath)
   }
 
   /**
@@ -1724,7 +1767,7 @@ export class GenerateContext implements GenerateContextType {
    * (`context.getFile(path) ?? context.addFile(new KtFile({ … }))`).
    */
   addFile<File extends FileBase>(file: File): File {
-    const normalizedPath = normalizeWorkspacePath(file.path)
+    const normalizedPath = file.path
 
     if (this.#files.has(normalizedPath)) {
       throw new Error(`File already exists: ${normalizedPath}`)
@@ -1762,7 +1805,7 @@ export class GenerateContext implements GenerateContextType {
   registerJson({ destinationPath, json }: RegisterJsonArgs) {
     const currentFile =
       this.getFile(destinationPath) ??
-      this.addFile(new JsonFile({ path: normalizeWorkspacePath(destinationPath), content: {} }))
+      this.addFile(new JsonFile({ path: destinationPath, content: {} }))
 
     invariant(
       currentFile instanceof JsonFile,
@@ -1784,7 +1827,7 @@ export class GenerateContext implements GenerateContextType {
   registerMarkdown({ destinationPath, markdown }: RegisterMarkdownArgs) {
     const currentFile =
       this.getFile(destinationPath) ??
-      this.addFile(new MarkdownFile({ path: normalizeWorkspacePath(destinationPath), content: '' }))
+      this.addFile(new MarkdownFile({ path: destinationPath, content: '' }))
 
     invariant(
       currentFile instanceof MarkdownFile,
@@ -1823,7 +1866,7 @@ export class GenerateContext implements GenerateContextType {
     invariant(
       currentFile,
       () =>
-        `Cannot register into '${normalizeWorkspacePath(destinationPath)}' — the file does not exist. ` +
+        `Cannot register into '${destinationPath}' — the file does not exist. ` +
         `Pre-create it through your lang (its register function does this).`
     )
 
@@ -1869,18 +1912,11 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /**
-   * Insert operation into the output file with path `destinationPath`.
-   *
-   * Insert will perform the following steps:
-   * Insert an operation definition into `destinationPath`.
-   *
-   * Resolves identifier and export path from the projection, registers the
-   * definition (or reuses a cached one), and stitches an import into
-   * `destinationPath` if it differs from the projection's `exportPath`.
-   *
-   * @mutates this.files
+   * `insert` for an operation. It takes the name and the export path from
+   * the projection, registers the definition or uses the one it has, and
+   * adds an import to `destinationPath` when that is another file.
    */
-  insertOperation<
+  #insertOperation<
     V extends GeneratedValue,
     EnrichmentType = undefined,
     ProjectionOptions = undefined
@@ -1893,123 +1929,13 @@ export class GenerateContext implements GenerateContextType {
     return new Inserted({ settings, definition })
   }
 
-  /**
-   * Insert a webhook's projection. Sibling of {@link insertOperation} for
-   * the OAS 3.1 webhook subject — webhooks are OAS-only, so there is no
-   * protocol discrimination.
-   */
-  insertWebhook<
+  /** The definition of a webhook projection, as `#insertOperation` gives that of an operation. */
+  #insertWebhook<
     V extends GeneratedValue,
     EnrichmentType = undefined,
     ProjectionOptions = undefined
   >(args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>): Inserted<V, EnrichmentType> {
     const { settings, definition } = new WebhookDriver({ ...args, context: this })
-
-    return new Inserted({ settings, definition })
-  }
-
-  /**
-   * Insert a normalized model: dispatch to {@link insertModel} when the schema
-   * is a `$ref`, otherwise produce a one-off definition under `fallbackName`.
-   */
-  insertNormalizedModel<
-    V extends GeneratedValue,
-    Schema extends OasSchema | OasRef<'schema'> | OasVoid,
-    EnrichmentType,
-    ProjectionOptions = undefined
-  >(
-    projection: NormalizedModelProjection<V, EnrichmentType, ProjectionOptions>,
-    { schema, fallbackName, destinationPath }: InsertNormalizedModelArgs<Schema>,
-    ...rest: ProjectionOptionsRest<
-      InsertNormalizedModelOptions<ProjectionOptions>,
-      ProjectionOptions
-    >
-  ): InsertNormalizedModelReturn<V, Schema> {
-    const insertOptions = toPeerInsertOptions(rest)
-
-    if (schema.isRef()) {
-      const { definition } = this.insertModel(projection, schema, {
-        ...insertOptions,
-        destinationPath
-      })
-
-      // @TODO Using mapped types would help avoid generics casting
-      return definition as InsertNormalizedModelReturn<V, Schema>
-    }
-
-    // The name in the run: with a counter when a model or an operation has
-    // `fallbackName` in the scope, or when the definition built now has one.
-    const name = this.claimInlineName({
-      name: fallbackName,
-      destinationPath,
-      lang: projection.lang,
-      projection
-    })
-
-    const cachedDefinition = this.findDefinition({ name, exportPath: destinationPath })
-
-    // @TODO add check to make sure retrieved definition
-    // used same generator and same schema #SKM-47
-    if (cachedDefinition) {
-      return cachedDefinition as InsertNormalizedModelReturn<V, Schema>
-    }
-
-    const value = projection.schemaToValueFn({
-      context: this,
-      schema,
-      destinationPath,
-      required: true
-    })
-
-    // The inline-schema fallback builds the Definition through the
-    // projection's language — the static read off the projection class at
-    // the use site (same ephemeral read the Drivers make) — pre-creates
-    // the destination file caller-side, and stores via the pure-data
-    // `register`.
-    const file =
-      this.getFile(destinationPath) ??
-      this.addFile(
-        projection.lang.createFile({
-          path: normalizeWorkspacePath(destinationPath),
-          settings: this.settings
-        })
-      )
-
-    const definition = projection.lang.toDefinition({
-      context: this,
-      identifier: projection.createIdentifier(name),
-      value,
-      noExport: insertOptions.noExport
-    })
-
-    this.register({ definitions: [definition], destinationPath: file.path })
-
-    // @TODO Using mapped types would help avoid generics casting
-    return definition as InsertNormalizedModelReturn<V, Schema>
-  }
-
-  /**
-   * Insert a model definition into `destinationPath`.
-   *
-   * Resolves identifier and export path from the projection, registers the
-   * definition (or reuses a cached one), and stitches an import into
-   * `destinationPath` if it differs from the projection's `exportPath`.
-   *
-   * @mutates this.files
-   */
-  insertModel<V extends GeneratedValue, EnrichmentType, ProjectionOptions = undefined>(
-    projection: ModelProjection<V, EnrichmentType, ProjectionOptions>,
-    ref: RefParts,
-    ...rest: ProjectionOptionsRest<InsertModelOptions<ProjectionOptions>, ProjectionOptions>
-  ): Inserted<V, EnrichmentType> {
-    // The Driver defaults `variant` and `noExport` and reads the caller's
-    // options off the call.
-    const { settings, definition } = new ModelDriver({
-      context: this,
-      projection,
-      ref,
-      ...toInsertOptions(rest)
-    })
 
     return new Inserted({ settings, definition })
   }
@@ -2030,6 +1956,312 @@ export class GenerateContext implements GenerateContextType {
     }
 
     return entry
+  }
+
+  /**
+   * The Index of `projection` for `params`. The first call builds it and
+   * registers it in its file. Each later call with the same params gives the
+   * same Index.
+   *
+   * @mutates this.files
+   */
+  insert<V extends ParamsProjectionInstance<Params>, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  insert<V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  insert<V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertModelArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  insert<V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  insert<
+    Schema extends OasSchema | OasVoid,
+    V extends GeneratedValue = GeneratedValue,
+    EnrichmentType = undefined,
+    ProjectionOptions = undefined
+  >(
+    args: InsertSchemaArgs<Schema, V, EnrichmentType, ProjectionOptions>
+  ): InsertedSchema<Schema>
+  insert(args: AnyInsertArgs): unknown {
+    if ('operation' in args) {
+      return this.#insertOperation(args)
+    }
+
+    if ('schema' in args) {
+      return this.#insertSchema(args)
+    }
+
+    if ('ref' in args) {
+      return this.#insertModelInto(args)
+    }
+
+    if ('webhook' in args) {
+      return this.#insertWebhookInto(args)
+    }
+
+    return this.#insertParams(args)
+  }
+
+  /**
+   * `insert` for a schema with no component. The definition goes into
+   * `destinationPath` with the name `name`. The name gets a counter when a
+   * model or an operation has it in the scope.
+   */
+  #insertSchema<Schema extends OasSchema | OasVoid, V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
+    { projection, schema, name: asked, destinationPath, noExport }: InsertSchemaArgs<Schema, V, EnrichmentType, ProjectionOptions>
+  ): InsertedSchema<Schema> {
+    const name = this.claimInlineName({ name: asked, destinationPath, lang: projection.lang, projection })
+    const identifier = projection.createIdentifier(name)
+    const settings = ContentSettings.empty({ identifier, exportPath: destinationPath })
+    const cached = this.findDefinition({ name, exportPath: destinationPath })
+
+    if (cached) {
+      // The router of a projection gives the value for the type of the schema. Its type does not say so.
+      return new Inserted({ settings, definition: cached }) as InsertedSchema<Schema>
+    }
+
+    const value = projection.schemaToValueFn({ context: this, schema, destinationPath, required: true })
+
+    const file =
+      this.getFile(destinationPath) ??
+      this.addFile(projection.lang.createFile({ path: destinationPath, settings: this.settings }))
+
+    const definition = projection.lang.toDefinition({ context: this, identifier, value, noExport })
+
+    this.register({ definitions: [definition], destinationPath: file.path })
+
+    return new Inserted({ settings, definition }) as InsertedSchema<Schema>
+  }
+
+  /** `insert` for a model. A model has a file of its own: an Index holds it and imports it. */
+  #insertModelInto<V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
+    args: InsertModelArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType> {
+    const { projection, ref, index, noExport, variant } = args
+
+    const { settings, definition } = new ModelDriver<V, EnrichmentType, ProjectionOptions>({
+      context: this,
+      projection,
+      ref,
+      noExport,
+      variant,
+      destinationPath: index?.settings.exportPath ?? args.destinationPath,
+      options: readProjectionOptions<ProjectionOptions>(args)
+    })
+
+    index?.addDefinition(definition)
+
+    return new Inserted({ settings, definition })
+  }
+
+  /** `insert` for a webhook. A webhook has a file of its own: an Index holds it and imports it. */
+  #insertWebhookInto<V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
+    args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType> {
+    const { index } = args
+
+    const inserted = this.#insertWebhook({
+      ...args,
+      destinationPath: index?.settings.exportPath ?? args.destinationPath
+    })
+
+    index?.addDefinition(inserted.definition)
+
+    return inserted
+  }
+
+  /** `insert` for a projection with params. */
+  #insertParams<V extends ParamsProjectionInstance<Params>, Params = undefined>(
+    args: InsertParamsArgs<V, Params>
+  ): Inserted<V, undefined> {
+    const { projection } = args
+    // `undefined` is what an Index with no params has.
+    const params = args.params as Params
+    const settings = this.toParamsContentSettings(args)
+    const identity = { name: settings.identifier.name, exportPath: settings.exportPath }
+    // A definition is found by the declaration key of its identifier, as a file keeps it.
+    const key = settings.identifier.declarationKey()
+    // The Index that a projection with no file of its own is written in.
+    const holder = this.#toHolder(projection, args.index)
+
+    const existing =
+      holder === undefined
+        ? findDefinitionAt({ context: this, key, exportPath: identity.exportPath })
+        : holder.findDefinitions({ key })?.[0]
+
+    if (existing !== undefined) {
+      if (holder === undefined) {
+        this.#holdInIndex({
+          index: args.index,
+          destinationPath: args.destinationPath,
+          definition: existing,
+          exportPath: identity.exportPath,
+          lang: projection.lang
+        })
+      }
+
+      if (!isParamsDefinition(existing, { projection, settings })) {
+        throw new Error(
+          `Registered definition mismatch: '${identity.name}' in file '${identity.exportPath}' is not the definition of this projection of '${projection.id}'.`
+        )
+      }
+
+      invariant(
+        isDeepEqual(existing.value.params, params),
+        () =>
+          `The params ${JSON.stringify(existing.value.params)} and ${JSON.stringify(params)} give one definition, '${identity.name}' in file '${identity.exportPath}'. Build its name or its path from the params.`
+      )
+
+      return new Inserted({ settings, definition: existing })
+    }
+
+    const value = new projection({ context: this, params, settings })
+
+    const definition = projection.lang.toDefinition({
+      context: this,
+      identifier: settings.identifier,
+      value,
+      noExport: false
+    })
+
+    if (holder !== undefined) {
+      holder.addDefinition(definition)
+
+      return new Inserted({ settings, definition })
+    }
+
+    ensureFile({ context: this, lang: projection.lang, path: identity.exportPath })
+
+    this.register({ definitions: [definition], destinationPath: identity.exportPath })
+    this.#holdInIndex({
+      index: args.index,
+      destinationPath: args.destinationPath,
+      definition,
+      exportPath: identity.exportPath,
+      lang: projection.lang
+    })
+
+    return new Inserted({ settings, definition })
+  }
+
+  /**
+   * Adds a definition with a file of its own to the Index that it was
+   * inserted into, and imports it into the file of that Index.
+   */
+  #holdInIndex({ index, destinationPath, definition, exportPath, lang }: HoldInIndexArgs): void {
+    // The file that uses the definition: the file of the Index, or the one the caller names.
+    const usedIn = index?.settings.exportPath ?? destinationPath
+
+    const importInto = toImportDestination({ context: this, exportPath, destinationPath: usedIn })
+
+    if (importInto !== undefined) {
+      this.register({
+        imports: [lang.toImport({ identifier: definition.identifier, module: exportPath })],
+        destinationPath: toImportFile({ context: this, lang, destination: importInto }).path
+      })
+    }
+
+    index?.addDefinition(definition)
+  }
+
+  /**
+   * The content settings of the Index of `projection` for `params`: its
+   * identifier and its export path, as its statics give them. It builds
+   * nothing.
+   */
+  toParamsContentSettings<V extends ParamsProjectionInstance<Params>, Params = undefined>(
+    args: InsertParamsArgs<V, Params>
+  ): ContentSettings {
+    const { projection } = args
+    // `undefined` is what an Index with no params has.
+    const params = args.params as Params
+    const holder = this.#toHolder(projection, args.index)
+
+    const place =
+      holder === undefined
+        ? undefined
+        : {
+          exportPath: holder.settings.exportPath,
+          indexPath: [...(holder.settings.indexPath ?? []), holder.settings.identifier]
+        }
+
+    const identity = this.#toIndexIdentity(projection, params, place)
+
+    return new ContentSettings({
+      identifier: projection.lang.toIdentifier({
+        name: identity.name,
+        ...projection.toIdentifierType({ params }, this)
+      }),
+      exportPath: identity.exportPath,
+      enrichments: undefined,
+      variant: DEFAULT_VARIANT,
+      indexPath: place?.indexPath,
+      counter: identity.counter
+    })
+  }
+
+  /** The Index that holds a projection with no file of its own. A projection with a file has none. */
+  #toHolder(projection: ParamsProjectionStatics<never>, index: IndexTarget | undefined): IndexTarget | undefined {
+    if (projection.hasFile !== false) {
+      return undefined
+    }
+
+    invariant(
+      index !== undefined,
+      () => `A projection of '${projection.id}' has no file of its own. Insert it into an Index.`
+    )
+
+    return index
+  }
+
+  /** The name and the file of a projection with params in the run: one for each class, name and place. */
+  #toIndexIdentity<Params>(
+    projection: ParamsProjectionStatics<Params>,
+    params: Params,
+    place: IndexPlace | undefined
+  ): RunIdentity {
+    const name = projection.toIdentifierName({ params })
+    const indexNames = place?.indexPath.map(identifier => identifier.name) ?? []
+    const exportPath =
+      place?.exportPath ??
+      this.#toContentSettingsExportPath(
+        projection.toExportPath({ params, toWorkspacePath: this.#toWorkspacePath(projection.id) })
+      )
+    const claimant = toIndexGeneratorKey({
+      generatorId: projection.id,
+      exportPath,
+      path: [...indexNames, name]
+    })
+    const kept = this.#indexIdentities.get(claimant)
+
+    if (kept !== undefined) {
+      return kept
+    }
+
+    this.#nameDeclared()
+
+    const identity = this.#toClaimedIdentity({
+      key: claimant,
+      name,
+      exportPath,
+      claimant,
+      projection,
+      indexNames,
+      toPath: () => exportPath
+    })
+
+    this.#indexIdentities.set(claimant, identity)
+    this.#reportCounter(identity)
+
+    return identity
+  }
+
+  /** The ref of the component `refName`, as the engine gives it to a model generator. */
+  #toSubjectRef(refName: RefName): RefParts {
+    const ref = toSchemaComponentRef(refName)
+
+    return this.document.type === 'oas' ? toSubjectRef(this.document.value, ref) : ref
   }
 
   /** The entry of an operation projection. Its generator must take operations. */
@@ -2066,7 +2298,11 @@ export class GenerateContext implements GenerateContextType {
       operation: args.operation,
       variant,
       enrichments,
-      options
+      options,
+      place:
+        args.projection.hasFile === false && args.exportPath !== undefined && args.indexPath !== undefined
+          ? { exportPath: args.exportPath, indexPath: args.indexPath }
+          : undefined
     })
 
     this.#reportCounter(identity)
@@ -2118,11 +2354,11 @@ export class GenerateContext implements GenerateContextType {
       exportPath: this.#toContentSettingsExportPath(
         args.projection.toExportPath({
           webhook: args.webhook,
+          toWorkspacePath: this.#toWorkspacePath(args.projection.id),
           enrichments,
           variant,
           options
-        }),
-        args.projection.id
+        })
       ),
       enrichments,
       variant
@@ -2159,7 +2395,15 @@ export class GenerateContext implements GenerateContextType {
       variant,
       options,
       toName: () => projection.toIdentifierName({ ref, enrichments, variant, options }),
-      toPath: name => projection.toExportPath({ ref, enrichments, variant, options, name })
+      toPath: name =>
+        projection.toExportPath({
+          ref,
+          toWorkspacePath: this.#toWorkspacePath(projection.id),
+          enrichments,
+          variant,
+          options,
+          name
+        })
     })
 
     this.#reportCounter(identity)
@@ -2241,7 +2485,7 @@ export class GenerateContext implements GenerateContextType {
     return {
       key: toModelIdentityKey({ ref, variant }),
       name: base.name,
-      exportPath: this.#toContentSettingsExportPath(base.exportPath, projection.id),
+      exportPath: this.#toContentSettingsExportPath(base.exportPath),
       claimant: toModelGeneratorKey({ generatorId: projection.id, ref, variant }),
       projection,
       indexNames: [],
@@ -2255,17 +2499,25 @@ export class GenerateContext implements GenerateContextType {
    * Index, which is thus one definition with one name.
    */
   #toOperationBase(args: ToOperationIdentityArgs): BaseIdentity {
-    const { projection, operation, variant, enrichments, options } = args
+    const { projection, operation, variant, enrichments, options, place } = args
+    // A definition with no file of its own is in the file of its Index.
     const toPath = (name: string | undefined) =>
-      projection.toExportPath({ operation, enrichments, variant, options, name })
+      place !== undefined ? place.exportPath : projection.toExportPath({
+        operation,
+        toWorkspacePath: this.#toWorkspacePath(projection.id),
+        enrichments,
+        variant,
+        options,
+        name
+      })
 
     const base = withBaseNames(() => ({
       name: projection.toIdentifierName({ operation, enrichments, variant, options }),
       exportPath: toPath(undefined),
-      indexNames: toIndexNames(projection, { operation, enrichments, variant })
+      indexNames: place?.indexPath.map(identifier => identifier.name) ?? []
     }))
 
-    const exportPath = this.#toContentSettingsExportPath(base.exportPath, projection.id)
+    const exportPath = this.#toContentSettingsExportPath(base.exportPath)
 
     // The key of an Index reads the name, the file and the Indexes that lead to it.
     const settings = new ContentSettings({
@@ -2316,7 +2568,7 @@ export class GenerateContext implements GenerateContextType {
 
     return this.#toCandidateAt(base, {
       name,
-      exportPath: this.#toContentSettingsExportPath(exportPath, base.projection.id)
+      exportPath: this.#toContentSettingsExportPath(exportPath)
     })
   }
 
@@ -2477,7 +2729,7 @@ export class GenerateContext implements GenerateContextType {
 
     const bases = this.#enrichmentAudit.withoutRecording(() =>
       refNames.flatMap(refName => {
-        const ref = toSchemaComponentRef(refName)
+        const ref = this.#toSubjectRef(refName)
 
         // Each variant the run takes for the model, as `#runSubjects` reads them.
         const variants =
@@ -2498,7 +2750,14 @@ export class GenerateContext implements GenerateContextType {
               ref,
               variant,
               toName: () => projection.toIdentifierName({ ref, enrichments, variant }),
-              toPath: name => projection.toExportPath({ ref, enrichments, variant, name })
+              toPath: name =>
+                projection.toExportPath({
+                  ref,
+                  toWorkspacePath: this.#toWorkspacePath(projection.id),
+                  enrichments,
+                  variant,
+                  name
+                })
             })
           })
 
@@ -2749,14 +3008,14 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** The file of an inline definition as the run spells it. A generator gives the same path many times, so each is worked out once. */
-  #toInlinePath(destinationPath: string): WorkspacePath {
+  #toInlinePath(destinationPath: WorkspacePath): WorkspacePath {
     const kept = this.#inlinePaths.get(destinationPath)
 
     if (kept !== undefined) {
       return kept
     }
 
-    const path = this.#toKeptPath(normalizeWorkspacePath(destinationPath))
+    const path = this.#toKeptPath(destinationPath)
 
     this.#inlinePaths.set(destinationPath, path)
 
@@ -2834,7 +3093,7 @@ export class GenerateContext implements GenerateContextType {
    * @param { name, exportPath }
    * @returns Matching definition if found or `undefined` otherwise
    */
-  findDefinition({ name, exportPath, into }: FindDefinitionArgs): DefinitionBase | undefined {
+  findDefinition({ name, key, exportPath, into }: FindDefinitionArgs): DefinitionBase | undefined {
     // Pure lookup — no file is created on a miss. Definitions live on the
     // code-file subclass, so narrow; a non-code file (`JsonFile`) has none.
     // The cache wants the single primary for the name → first match.
@@ -2850,7 +3109,7 @@ export class GenerateContext implements GenerateContextType {
     // it.
     const place = into === undefined ? file : this.#findIndex(file, into)
 
-    return place?.findDefinitions({ name })?.[0]
+    return place?.findDefinitions({ name, key })?.[0]
   }
 
   /**
