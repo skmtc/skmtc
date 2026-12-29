@@ -20,9 +20,9 @@ The document has more than names. Its patterns are of these kinds:
 
 | File             | OpenAPI | Patterns |
 | ---------------- | ------- | -------- |
-| `names.3.0.json` | 3.0     | 151      |
-| `names.3.1.json` | 3.1     | 151      |
-| `names.3.2.json` | 3.2     | 151      |
+| `names.3.0.json` | 3.0     | 149      |
+| `names.3.1.json` | 3.1     | 149      |
+| `names.3.2.json` | 3.2     | 149      |
 
 ```ts
 import names from '@skmtc/cake-shop/names/3.1' with { type: 'json' }
@@ -59,7 +59,7 @@ key `x-skmtc-pattern` with the `id`:
 
 | Pattern                   | Where it is                                                                                                                         |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A model pattern (79)      | A component schema, the `subject` of the pattern. The pattern can have more schemas that the subject refers to, or that refer to it |
+| A model pattern (77)      | A component schema, the `subject` of the pattern. The pattern can have more schemas that the subject refers to, or that refer to it |
 | An operation pattern (72) | An operation. Its `operationId` is the `id` in camel case                                                                           |
 
 A name in Names is the pattern, so the schemas keep their own names: the model

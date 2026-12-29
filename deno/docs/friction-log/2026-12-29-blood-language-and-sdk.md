@@ -26,7 +26,7 @@ operation generator with an Index.
 | # | Entry | Severity | Status |
 |---|-------|----------|--------|
 | 1 | The guide told each language to write a list class, and core already had one | friction | open |
-| 2 | Cake Shop passed, and a review found four valid documents that did not compile | friction | open |
+| 2 | Cake Shop passed, and a review found four documents that did not compile | friction | open |
 | 3 | I merged both pull requests with no second review | friction | open |
 | 4 | The quality check runs late, and does not say what a router must look like | friction | open |
 | 5 | A stack overflow in the parser is reported as a fault of the document | friction | open |
@@ -64,13 +64,13 @@ request could search for the copies and for the guides that name them.
 
 **Status:** open
 
-### 2. Cake Shop passed, and a review found four valid documents that did not compile [friction]
+### 2. Cake Shop passed, and a review found four documents that did not compile [friction]
 
 All nine Cake Shop documents compiled, and 14 tests of the output passed.
 The pull request said so, and I took that as proof of the generators.
 
 **What happened:** the reviewer wrote small documents and compiled them.
-Four kinds of valid document failed:
+Four kinds of document failed:
 
 - a model named `Show` or `Eq`, which hid the trait in `@derive(Eq, Show)`;
 - union members that share one `enum` for the discriminator, with no
@@ -83,11 +83,16 @@ One form of the second fault was silent. When the enums overlapped only in
 part, the output compiled, and the shared value always read as the first
 member.
 
+**Correction (2026-12-29):** the first text of this entry called all four
+kinds valid. The second kind is not valid, because a value of a discriminator
+must name one member of the union. That fault is in the document. A path with
+`?`, `#` or a space is not valid in OpenAPI 3.2. Cake Shop Names has these
+cases in `patternsNotValid`.
+
 **Why it matters:** Cake Shop Names tests many names, but its names come
 from the languages of that time. A new language has its own names that
-clash. Two of the four faults (the shared discriminator and the two
-placeholders) do not depend on Blood. The other generators can have them
-too. I did not check that.
+clash. The fault of the two placeholders does not depend on Blood. The other
+generators can have it too. I did not check that.
 
 **Possible fixes:** add three cases to the edge-case or the name documents:
 the discriminator, the two placeholders, and the signs in a path. Then read
@@ -204,6 +209,6 @@ that refusal in the source of the compiler.
 
 | Rank | Entry | Why it matters | Action path |
 |------|-------|----------------|-------------|
-| 1 | #2 — Cake Shop passed, and a review found four valid documents that did not compile | Two of the four faults can be in every generator, and one of them gives wrong output with no error | New edge-case and name documents, then a fix in each generator that fails |
+| 1 | #2 — Cake Shop passed, and a review found four documents that did not compile | The fault of the two placeholders can be in every generator | New edge-case and name documents, then a fix in each generator that fails |
 | 2 | #3 — I merged both pull requests with no second review | Published code has changes that no independent reader saw | A review of the merged code now, and a change to `add-a-language.md` |
 | 3 | #5 — A stack overflow in the parser is reported as a fault of the document | A valid schema disappears, and the message sends the reader to the wrong place | Skmtc code |
