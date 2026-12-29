@@ -1118,45 +1118,6 @@ const modelPatterns: ModelPattern[] = [
   },
   {
     kind: 'model',
-    id: 'union-members-share-each-discriminator-value',
-    title:
-      'Two members of a union refer to one enum for the discriminator, and there is no `mapping`',
-    why: 'Each value of the discriminator is a value of both members, so the value does not say which member the JSON has.',
-    subject: 'Bread',
-    schemas: {
-      Bread: {
-        oneOf: [ref('BreadLoaf'), ref('BreadRoll')],
-        discriminator: { propertyName: 'kind' }
-      },
-      BreadKind: { type: 'string', enum: ['white', 'rye'] },
-      BreadLoaf: object({ kind: ref('BreadKind'), slices: integer }, ['kind', 'slices']),
-      BreadRoll: object({ kind: ref('BreadKind'), seeds: text }, ['kind', 'seeds'])
-    }
-  },
-  {
-    kind: 'model',
-    id: 'union-members-share-one-discriminator-value',
-    title:
-      'Two members of a union have their own enums for the discriminator, one value is in both, and there is no `mapping`',
-    why: 'The value `cherry` does not say which member the JSON has, and each other value does.',
-    subject: 'Jam',
-    schemas: {
-      Jam: {
-        oneOf: [ref('JamJar'), ref('JamTube')],
-        discriminator: { propertyName: 'kind' }
-      },
-      JamJar: object({ kind: { type: 'string', enum: ['apricot', 'cherry'] }, lid: text }, [
-        'kind',
-        'lid'
-      ]),
-      JamTube: object({ kind: { type: 'string', enum: ['cherry', 'plum'] }, length: integer }, [
-        'kind',
-        'length'
-      ])
-    }
-  },
-  {
-    kind: 'model',
     id: 'inline-discriminated-union-property',
     title: 'A property is an inline union with a discriminator',
     why: 'The union has no component name.',
@@ -2459,9 +2420,9 @@ export type PatternNotValid = {
 
 /**
  * The patterns that are not in Names, because a document with one of them is
- * not valid. Names has only valid patterns. The last three are from the review
+ * not valid. Names has only valid patterns. The last five are from the review
  * of the Blood generators, and the others are from the gathered fixtures. Core
- * reports no issue for the first three and the last three.
+ * reports no issue for the first three and the last five.
  */
 export const patternsNotValid: PatternNotValid[] = [
   { id: 'duplicate-enum-value', reason: 'The rule `duplicated-entry-in-enum`.' },
@@ -2492,5 +2453,15 @@ export const patternsNotValid: PatternNotValid[] = [
   {
     id: 'path-with-space',
     reason: 'The path template of OpenAPI 3.2 permits no `?`, `#` or space in a literal part.'
+  },
+  {
+    id: 'union-members-share-each-discriminator-value',
+    reason:
+      'A value of a discriminator names one member of the union. Here each value is a value of two members.'
+  },
+  {
+    id: 'union-members-share-one-discriminator-value',
+    reason:
+      'A value of a discriminator names one member of the union. Here one value is a value of two members.'
   }
 ]
