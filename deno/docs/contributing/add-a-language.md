@@ -104,9 +104,11 @@ language package owns.
    - `<X>NameScope` holds the names of one declaration;
    - `keywords.ts`;
    - a producer for a string literal.
-6. Write the producers that both generators share: blocks, lists,
-   indentation, doc comments, declarations and methods. Each producer is
-   a class. It keeps its parts in fields and renders them in `toString()`.
+6. Write the producers that both generators share: blocks, indentation,
+   doc comments, declarations and methods. Each producer is a class. It
+   keeps its parts in fields and renders them in `toString()`. For a list,
+   use `List` from `@skmtc/core/List`. Do not write a list class for the
+   language.
 7. In `mod.ts`, export `langId`, `fileExtensions` and each module.
 8. In `deno.json`, give each module its own export path, as `lang-java`
    does.

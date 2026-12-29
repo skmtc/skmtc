@@ -49,6 +49,7 @@ The status of a package is one of four values:
 | Scala | `@skmtc/lang-scala` | [released](https://jsr.io/@skmtc/lang-scala) |
 | Erlang | `@skmtc/lang-erlang` | [released](https://jsr.io/@skmtc/lang-erlang) |
 | Ruby | `@skmtc/lang-ruby` | [released](https://jsr.io/@skmtc/lang-ruby) |
+| Blood | `@skmtc/lang-blood` | not released |
 
 ## Generators
 
@@ -95,6 +96,8 @@ generator writes one definition for each operation that it supports.
 | Erlang | `@skmtc/lang-erlang` | `@skmtc/gen-erlang-httpc` | a client function for each operation | `httpc` of OTP; Erlang/OTP 27 | not released |
 | Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-data` | a `Data` class for each object schema | no library; Ruby 3.2 | not released |
 | Ruby | `@skmtc/lang-ruby` | `@skmtc/gen-ruby-faraday` | a client method for each operation | Faraday 2; Ruby 3.2 | not released |
+| Blood | `@skmtc/lang-blood` | `@skmtc/gen-blood-json` | a model for each schema | `std.Json`; Blood 0.0.26 | not released |
+| Blood | `@skmtc/lang-blood` | `@skmtc/gen-blood-http` | a client function for each operation | `http` of Blood; Blood 0.0.26 | not released |
 
 A version after a library is the version that the README of the
 generator gives for that library. A library without a version has no
@@ -214,6 +217,13 @@ The per-generator pages are in
   [`@skmtc/gen-ruby-faraday`](https://github.com/skmtc/skmtc-generators/blob/main/gen-ruby-faraday/README.md)
 - Skill: [`skmtc-lang-ruby`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-ruby/SKILL.md)
 - How-to: [a Ruby SDK](../using/how-to/generate-a-ruby-sdk.md)
+
+### Blood
+
+- [`@skmtc/lang-blood`](https://github.com/skmtc/skmtc/blob/main/deno/lang-blood/README.md)
+- [`@skmtc/gen-blood-json`](https://github.com/skmtc/skmtc-generators/blob/main/gen-blood-json/README.md),
+  [`@skmtc/gen-blood-http`](https://github.com/skmtc/skmtc-generators/blob/main/gen-blood-http/README.md)
+- Skill: [`skmtc-lang-blood`](https://github.com/skmtc/skmtc/blob/main/deno/docs/skills/skmtc-lang-blood/SKILL.md)
 
 ## Packages not in the tables
 
