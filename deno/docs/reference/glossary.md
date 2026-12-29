@@ -445,6 +445,15 @@ options into the name whenever the output depends on them. Contrast
 [Enrichment](#enrichment), the project author's per-subject
 configuration.
 
+### Overlay
+
+An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.0.0.html)
+document that patches the [schema source](#schema-source) before
+generation. Use it to repair a definition that has errors or that gives
+its intent only in prose. Listed in order in `client.json#overlays`, beside `source`; each
+applies to the document as its author wrote it, before normalization.
+OpenAPI only.
+
 ## P
 
 ### Parse phase
