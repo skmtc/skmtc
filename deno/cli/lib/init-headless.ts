@@ -28,7 +28,7 @@ type InitHeadlessArgs = {
 
 export type InitHeadlessResult =
   | ({ type: 'created'; projectName: string; basePath: string } & RootLocation)
-  | { type: 'existed'; projectName: string; rootPath: string }
+  | ({ type: 'existed'; projectName: string } & RootLocation)
 
 export class InvalidBasePathError extends Error {
   constructor(
@@ -79,7 +79,7 @@ export const initHeadless = async ({
 
   // A folder that did not load exists too: creating over it would rewrite its files.
   if (skmtcRoot.toProjectNames().includes(projectName)) {
-    return { type: 'existed', projectName, rootPath: rootLocation.rootPath }
+    return { type: 'existed', projectName, ...rootLocation }
   }
 
   await skmtcRoot.createProject({

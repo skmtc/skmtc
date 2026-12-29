@@ -129,7 +129,7 @@ Deno.test('printInitResult - text format for existing project (no-op)', () => {
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'existed', projectName: 'my-api', rootPath: '/work/app' },
+      { type: 'existed', projectName: 'my-api', ...rootLocation },
       { format: 'text' }
     )
   } finally {
@@ -165,7 +165,7 @@ Deno.test('printInitResult - json format nextStep is null when project already e
   console.log = (msg: string) => logs.push(msg)
   try {
     printInitResult(
-      { type: 'existed', projectName: 'my-api', rootPath: '/work/app' },
+      { type: 'existed', projectName: 'my-api', ...rootLocation },
       { format: 'json' }
     )
   } finally {
@@ -297,6 +297,11 @@ const runInit = async (jsonFlag: boolean): Promise<string[]> =>
     assertEquals(exitCode, 0)
   })
 
+const toWarningLine = (rootPath: string): string =>
+  `  Warning: the Skmtc root is "${rootPath}", a folder above the current folder, and ` +
+  'basePath is relative to that root. For a root in the current folder, run ' +
+  '`mkdir .skmtc`, then `skmtc init` again.'
+
 // The trap: `init` in a folder below another Skmtc root writes the project
 // into that root, and its result did not say so (#777).
 Deno.test('renderInit - below a folder with .skmtc/, the JSON result names that root', async () => {
@@ -321,6 +326,7 @@ Deno.test('renderInit - below a folder with .skmtc/, the JSON result names that 
       type: 'existed',
       projectName: 'my-api',
       rootPath,
+      rootFrom: 'ancestor',
       nextStep: null
     })
   })
@@ -334,11 +340,31 @@ Deno.test('renderInit - below a folder with .skmtc/, the text result has one war
       logs[0],
       `Initialized project "my-api" at ${join(rootPath, '.skmtc', 'my-api')}`
     )
-    assertEquals(logs.filter(line => line.includes('Warning:')), [
-      `  Warning: the Skmtc root is "${rootPath}", a folder above the current folder, and ` +
-        'basePath is relative to that root. For a root in the current folder, run ' +
-        '`mkdir .skmtc`, then `skmtc init` again.'
-    ])
+    assertEquals(logs.filter(line => line.includes('Warning:')), [toWarningLine(rootPath)])
+  })
+})
+
+// A later `install` would change the project of another app.
+Deno.test('renderInit - a project that exists in a root above gets the warning too', async () => {
+  await withRootFolders('ancestor', async rootPath => {
+    await runInit(false)
+
+    const expected = [
+      `Project "my-api" already exists at ${join(rootPath, '.skmtc', 'my-api')} — nothing to do.`,
+      toWarningLine(rootPath)
+    ]
+
+    assertEquals(await runInit(false), expected)
+
+    const atTerminal = await captureStdout(async () => {
+      await withFakeTty(async () => {
+        await withCapturedExit(async () => {
+          await renderInit({ projectName: 'my-api', basePath: './src' })
+        })
+      })
+    })
+
+    assertEquals(atTerminal, expected)
   })
 })
 

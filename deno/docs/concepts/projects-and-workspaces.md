@@ -262,12 +262,13 @@ one — generators run independently per project anyway.
 3. Writes `.settings/skmtc.config.json` with `basePath` and no source
 4. Returns `{ type: 'created', projectName, basePath, rootPath, rootFrom }`
 
-`rootPath` is the Skmtc root that `init` wrote to. When that is a folder
-above the current one, `rootFrom` is `'ancestor'` and the text output
-warns.
+If the project already exists, `init` returns
+`{ type: 'existed', projectName, rootPath, rootFrom }` and exits
+cleanly — it's idempotent.
 
-If the project already exists, `init` returns `{ type: 'existed', projectName, rootPath }`
-and exits cleanly — it's idempotent.
+`rootPath` is the Skmtc root that holds the project. When that is a
+folder above the current one, `rootFrom` is `'ancestor'` and the text
+output warns.
 
 The `basePath` argument:
 

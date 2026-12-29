@@ -16,7 +16,7 @@ import {
   toAliasUnusableText,
   toFoundAliasRoot
 } from '@/lib/alias-root.ts'
-import { toAbsoluteRootPath, toAncestorRootText } from '@/lib/to-root-path.ts'
+import { toAbsoluteRootPath, toAncestorRootText, toRootLocation } from '@/lib/to-root-path.ts'
 import { join } from '@std/path/join'
 import { renderApp } from '@/commands/render-app.tsx'
 
@@ -128,10 +128,7 @@ export const renderInit = async ({
   // A named folder that exists, loaded or not, is never created over: the
   // name argument skips the prompt that checks it (#374).
   if (projectName !== undefined && skmtcRoot.toProjectNames().includes(projectName)) {
-    printInitResult(
-      { type: 'existed', projectName, rootPath: toAbsoluteRootPath() },
-      { format: 'text' }
-    )
+    printInitResult({ type: 'existed', projectName, ...toRootLocation() }, { format: 'text' })
     Deno.exit(0)
   }
 
@@ -207,11 +204,11 @@ export const printInitResult = (
     }
     case 'text': {
       const projectPath = join(result.rootPath, '.skmtc', result.projectName)
+      const ancestorRootText = toAncestorRootText(result)
 
       switch (result.type) {
         case 'created': {
           const aliasLine = toAliasLine(result, options)
-          const ancestorRootText = toAncestorRootText(result)
 
           console.log(`Initialized project "${result.projectName}" at ${projectPath}`)
           console.log(`  basePath: ${result.basePath}`)
@@ -224,6 +221,7 @@ export const printInitResult = (
           console.log(
             `Project "${result.projectName}" already exists at ${projectPath} — nothing to do.`
           )
+          if (ancestorRootText !== undefined) console.log(`  ${ancestorRootText}`)
           return
         }
         default: {

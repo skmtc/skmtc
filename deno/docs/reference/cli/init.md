@@ -61,10 +61,10 @@ The root is the nearest folder that has a `.skmtc/`, from the current
 folder up. `init` looks only at folders below your home folder. When no
 folder has a `.skmtc/`, the root is the current folder.
 
-The result names the root. When `init` creates a project and the root is
-a folder above, the text output has a `Warning:` line. `basePath` is
-then relative to that root, not to the current folder. For a root in the
-current folder, make `.skmtc/` first:
+The result names the root. When the root is a folder above, the text
+output has a `Warning:` line, also for a project that already exists.
+`basePath` is then relative to that root, not to the current folder. For
+a root in the current folder, make `.skmtc/` first:
 
 ```bash
 mkdir .skmtc
@@ -122,7 +122,13 @@ works. To rename it, run `skmtc migrate config <project>`.
 Re-running `init` with an existing project name is a no-op:
 
 ```jsonc
-{ "type": "existed", "projectName": "my-api", "rootPath": "/home/ana/my-app", "nextStep": null }
+{
+  "type": "existed",
+  "projectName": "my-api",
+  "rootPath": "/home/ana/my-app",
+  "rootFrom": "currentFolder",
+  "nextStep": null
+}
 ```
 
 No files are overwritten; the existing config is preserved.
@@ -182,6 +188,7 @@ names the root. In JSON, `rootPath` and `rootFrom` carry it. See
   "type": "existed",
   "projectName": "my-api",
   "rootPath": "/home/ana/my-app",
+  "rootFrom": "currentFolder",
   "nextStep": null
 }
 ```
