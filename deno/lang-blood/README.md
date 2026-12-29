@@ -6,8 +6,9 @@ projection bases from this package writes Blood.
 
 Renders: `'.blood'`. Generated code targets Blood 0.0.26 or later.
 
-**Status:** not released. Two generators in `skmtc-generators` use it:
-`@skmtc/gen-blood-json` and `@skmtc/gen-blood-http`.
+Two generators use it:
+[`@skmtc/gen-blood-json`](https://jsr.io/@skmtc/gen-blood-json) and
+[`@skmtc/gen-blood-http`](https://jsr.io/@skmtc/gen-blood-http).
 
 ## What is in it
 
