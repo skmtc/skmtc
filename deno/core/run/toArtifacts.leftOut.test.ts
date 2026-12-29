@@ -7,6 +7,7 @@ import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { ClientSettings } from '@/types/Settings.ts'
+import type { ParseIssue } from '@/context/ParseIssue.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
 // An error in an operation or a webhook that no generator in the stack takes
@@ -51,9 +52,9 @@ type ErrorIssue = { location: string; leftOut: boolean }
 const FRAMES = ['trace', 'span']
 const PREFIX = 'trace:span:parse:'
 
-/** Each error of a run: its location in the document, and whether the run marked it. */
-const toErrors = ({ document, entries = [toOperations('ops')], settings }: RunArgs): ErrorIssue[] => {
-  const { manifest } = toArtifacts({
+/** The parse issues in the manifest of a run. */
+const toIssues = ({ document, entries = [toOperations('ops')], settings }: RunArgs): ParseIssue[] =>
+  toArtifacts({
     traceId: 'trace',
     spanId: 'span',
     document: {
@@ -70,9 +71,11 @@ const toErrors = ({ document, entries = [toOperations('ops')], settings }: RunAr
     startAt: Date.now(),
     silent: true,
     stackTrail: new StackTrail(FRAMES)
-  })
+  }).manifest.parseIssues
 
-  return manifest.parseIssues.flatMap(issue => {
+/** Each error of a run: its location in the document, and whether the run marked it. */
+const toErrors = (args: RunArgs): ErrorIssue[] =>
+  toIssues(args).flatMap(issue => {
     if (issue.level !== 'error') {
       return []
     }
@@ -84,7 +87,6 @@ const toErrors = ({ document, entries = [toOperations('ops')], settings }: RunAr
 
     return [{ location: issue.location.slice(PREFIX.length), leftOut: issue.leftOut === true }]
   })
-}
 
 const document = { paths: { '/good': { get: ok }, '/bad/{id}': { get: invalid } } }
 
@@ -219,6 +221,21 @@ Deno.test('leftOut - an error deeper in an operation that is left out is marked'
 
   assertEquals(toErrors({ document: deeper, settings: onlyGood }), [{ location, leftOut: true }])
   assertEquals(toErrors({ document: deeper }), [{ location, leftOut: false }])
+})
+
+Deno.test('leftOut - a warning in an operation that is left out has no field', () => {
+  const schema = { type: 'object', notAKeyword: true }
+  const warns = {
+    responses: { '200': { description: 'ok', content: { 'application/json': { schema } } } }
+  }
+
+  assertEquals(
+    toIssues({
+      document: { paths: { '/good': { get: ok }, '/warn': { get: warns } } },
+      settings: onlyGood
+    }).map(issue => ({ level: issue.level, type: issue.type, marked: 'leftOut' in issue })),
+    [{ level: 'warning', type: 'UNEXPECTED_PROPERTY', marked: false }]
+  )
 })
 
 Deno.test('leftOut - a path with a colon, slashes and a parameter is matched to its filter', () => {

@@ -85,7 +85,8 @@ const checkSaveTarget = (projectName: string): void => {
 }
 
 /**
- * Stores the schema source of a run that did not fail. A source is stored
+ * Stores the schema source of a run that had no `error` issue without
+ * `leftOut`. A failed typecheck does not stop it. A source is stored
  * only after it gave a result: `generate` takes any text a URL returns as
  * the schema, the page of a 404 too, and a source stored before the run
  * would replace one that works with one that does not.

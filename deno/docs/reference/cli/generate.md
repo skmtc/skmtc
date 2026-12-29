@@ -38,10 +38,11 @@ project's config file. Later runs then need no schema argument.
 
 - The command stores the value as you typed it: a URL, or a path from
   the folder that holds `.skmtc/`.
-- The command stores the source after a run that did not fail. A run with
-  an `error` level issue stores nothing, and the source that was there
+- The command stores the source after a run with no `error` level issue.
+  A run with such an issue stores nothing, and the source that was there
   stays. An issue with `leftOut: true` does not count (see
-  [Exit codes](#exit-codes)). `generate` takes any text a URL returns as the schema. Thus
+  [Exit codes](#exit-codes)). A failed `--typecheck` does not stop the
+  save. `generate` takes any text a URL returns as the schema. Thus
   the command stores a source only after it gave a result.
 - No other key of the config changes. The file keeps its indent and
   its trailing newline, and a `source` that was there keeps its place.
@@ -451,7 +452,7 @@ A generator that prints its own lines must use `console.error`.
     "source": "./schema.json",
     "configPath": ".../.skmtc/my-api/.settings/skmtc.config.json",
     "changed": true,                       // false when it was already stored
-    "stored": true                         // false when the run failed
+    "stored": true                         // false for an error issue without leftOut
   }
 }
 ```
@@ -623,8 +624,8 @@ A generator takes an operation unless one of these is true:
 - Its `skip` filter names the operation for every variant, with an empty
   list.
 
-`isSupported` has no effect here. The parser removed the operation, so a
-generator with no filter takes it.
+`isSupported` has no effect here. A generator with no filter takes the
+operation, also when its `isSupported` refuses it.
 
 The project bundle must have a `@skmtc/core` that writes `leftOut`. With
 an earlier core, each `error` issue makes the run exit `1`.

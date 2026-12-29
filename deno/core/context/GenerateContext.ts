@@ -2596,7 +2596,7 @@ export class GenerateContext implements GenerateContextType {
    * @internal
    * `issues`, with `leftOut: true` on each error at or below one operation
    * or webhook that no entry of the stack takes. `isSupported` is not asked:
-   * the parser dropped the operation, so there is nothing to ask about.
+   * a generator with no filter takes the operation.
    */
   markLeftOut(issues: readonly ParseIssue[]): ParseIssue[] {
     const entries: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
