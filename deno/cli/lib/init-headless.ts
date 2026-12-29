@@ -17,6 +17,7 @@
  */
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
+import { type RootLocation, toRootLocation } from '@/lib/to-root-path.ts'
 import { hasParentSegment, isAbsolutePath } from '@skmtc/core/normalizeWorkspacePath'
 
 type InitHeadlessArgs = {
@@ -26,8 +27,8 @@ type InitHeadlessArgs = {
 }
 
 export type InitHeadlessResult =
-  | { type: 'created'; projectName: string; basePath: string }
-  | { type: 'existed'; projectName: string }
+  | ({ type: 'created'; projectName: string; basePath: string } & RootLocation)
+  | ({ type: 'existed'; projectName: string } & RootLocation)
 
 export class InvalidBasePathError extends Error {
   constructor(
@@ -74,9 +75,11 @@ export const initHeadless = async ({
 }: InitHeadlessArgs): Promise<InitHeadlessResult> => {
   validateBasePath(basePath)
 
+  const rootLocation = toRootLocation()
+
   // A folder that did not load exists too: creating over it would rewrite its files.
   if (skmtcRoot.toProjectNames().includes(projectName)) {
-    return { type: 'existed', projectName }
+    return { type: 'existed', projectName, ...rootLocation }
   }
 
   await skmtcRoot.createProject({
@@ -86,5 +89,5 @@ export const initHeadless = async ({
     availableGenerators: []
   })
 
-  return { type: 'created', projectName, basePath }
+  return { type: 'created', projectName, basePath, ...rootLocation }
 }

@@ -95,7 +95,12 @@ Deno.test(
       const result = await initHeadless({ skmtcRoot, projectName: 'broken', basePath: './other' })
       await manager.cleanup()
 
-      assertEquals(result, { type: 'existed', projectName: 'broken' })
+      assertEquals(result, {
+        type: 'existed',
+        projectName: 'broken',
+        rootPath: await Deno.realPath(root),
+        rootFrom: 'currentFolder'
+      })
       // Creating over the folder replaced a custom .skmtcignore with the template.
       assertEquals(
         await Deno.readTextFile(join(root, '.skmtc', 'broken', SKMTC_IGNORE_FILE)),

@@ -59,3 +59,24 @@ export const toAbsoluteRootPath = () => {
 
   return appRootPath
 }
+
+export type RootLocation = {
+  /** The absolute path of the folder that holds `.skmtc/`. */
+  rootPath: string
+  /** Whether that folder is the current folder or one above it. */
+  rootFrom: 'currentFolder' | 'ancestor'
+}
+
+export const toRootLocation = (): RootLocation => {
+  const rootPath = toAbsoluteRootPath()
+
+  return { rootPath, rootFrom: rootPath === Deno.cwd() ? 'currentFolder' : 'ancestor' }
+}
+
+/** The warning of `init` when the root is a folder above. `undefined` when it is the current folder. */
+export const toAncestorRootText = ({ rootPath, rootFrom }: RootLocation): string | undefined =>
+  rootFrom === 'currentFolder'
+    ? undefined
+    : `Warning: the Skmtc root is "${rootPath}", a folder above the current folder, and ` +
+      'basePath is relative to that root. For a root in the current folder, run ' +
+      '`mkdir .skmtc`, then `skmtc init` again.'

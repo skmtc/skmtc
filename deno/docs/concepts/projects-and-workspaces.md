@@ -260,10 +260,15 @@ one — generators run independently per project anyway.
 1. Creates `.skmtc/<projectName>/`
 2. Writes `deno.json` with the core peer-dep pin and an empty imports list
 3. Writes `.settings/skmtc.config.json` with `basePath` and no source
-4. Returns `{ type: 'created', projectName, basePath }`
+4. Returns `{ type: 'created', projectName, basePath, rootPath, rootFrom }`
 
-If the project already exists, `init` returns `{ type: 'existed' }`
-and exits cleanly — it's idempotent.
+If the project already exists, `init` returns
+`{ type: 'existed', projectName, rootPath, rootFrom }` and exits
+cleanly — it's idempotent.
+
+`rootPath` is the Skmtc root that holds the project. When that is a
+folder above the current one, `rootFrom` is `'ancestor'` and the text
+output warns.
 
 The `basePath` argument:
 

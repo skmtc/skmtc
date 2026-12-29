@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant'
 import { isAliasRoot, toAliasMismatchText } from '@/lib/alias-root.ts'
 import { isStackError, toCompletedStackLines } from '@/lib/complete-stack.ts'
 import { CoreConflictError } from '@/lib/stack-core.ts'
+import { toAncestorRootText, toRootLocation } from '@/lib/to-root-path.ts'
 
 export const CreateProjectTask = () => {
   const { state, dispatchMessage } = useSkmtc()
@@ -49,11 +50,14 @@ export const CreateProjectTask = () => {
             : [toAliasMismatchText({ aliasRoot, basePath, projectName: project.name })]
 
         dispatchMessage({
-          success: `Project "${project.name}" created`,
+          success: `Project "${project.name}" created at ${project.toPath()}`,
           sub: [
             ...toCompletedStackLines({ added, stillSkipped, projectName: project.name }),
-            ...aliasLines
-          ].join('\n  ')
+            ...aliasLines,
+            toAncestorRootText(toRootLocation())
+          ]
+            .filter(line => line !== undefined)
+            .join('\n  ')
         })
 
         taskDispatch({
