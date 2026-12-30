@@ -8,15 +8,15 @@ part is not built. The proposal was checked on core 0.82.0 and CLI 0.23.33, on
 
 Built:
 
-- Core converts the enrichments of each generator to JSON Schema in the
-  `DESCRIBE` pass (`toEnrichmentJsonSchemas`), and joins them with the
-  supported subjects (`toConfigJsonSchema`).
+- Core makes the schema in the `DESCRIBE` pass (`toConfigJsonSchema`). It
+  builds one Valibot schema from `skmtcClientConfig`, the enrichment schema of
+  each generator and the supported subjects, and converts it once.
 - `skmtc config-schema <project>` writes `.settings/config.schema.json`, and
   `--check` compares only. `skmtc generate` and watch mode do the same step
-  before each run.
+  after each run.
 - The schema describes `settings.enrichments`, `settings.include` and
   `settings.skip`. A subject that the document does not have is an error.
-- `skmtc describe --json` has the JSON Schemas in `enrichmentSchemas`.
+- `skmtc describe --json` has the schema in `configSchema`.
 
 Different from the text below:
 

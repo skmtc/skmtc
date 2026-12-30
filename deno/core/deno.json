@@ -30,7 +30,6 @@
     "./SerializedError": "./types/SerializedError.ts",
     "./LogLine": "./types/LogLine.ts",
     "./EnrichmentDescriptor": "./enrichments/toEnrichmentDescriptor.ts",
-    "./EnrichmentJsonSchemas": "./enrichments/toEnrichmentJsonSchemas.ts",
     "./ConfigJsonSchema": "./enrichments/toConfigJsonSchema.ts",
     "./Preview": "./types/Preview.ts",
     "./RefName": "./types/RefName.ts",

@@ -50,9 +50,9 @@ names the generators that you named and that `skip` still names.
    of each generator of the stack as JSON Schema, and the operations
    and models that each generator supports. `skmtc generate` keeps it
    up to date, and `skmtc config-schema <project>` writes it between
-   runs. An editor reads it through the config's `$schema` key. For one
-   generator only, `skmtc describe <project> --json` has the same
-   schemas in `enrichmentSchemas`. The source is the generator's
+   runs. An editor reads it through the config's `$schema` key. The
+   settings of one generator are in `$defs`, for example
+   `@skmtc/gen-shadcn-form.subject`. The source is the generator's
    `gen-x/src/enrichments.ts` (in `skmtc-generators/` or via
    `deno info`). The variant axis is core-owned;
    generator schemas describe what goes inside a single variant.

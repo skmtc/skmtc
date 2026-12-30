@@ -245,7 +245,7 @@ export const toEnrichmentFields = (schema: v.GenericSchema | undefined): Enrichm
   return walkEntries(inner.entries)
 }
 
-export const toSubjectType = (entryType: EnrichmentSource['type']): SubjectType => {
+const toSubjectType = (entryType: EnrichmentSource['type']): SubjectType => {
   switch (entryType) {
     case 'model':
       return 'model'

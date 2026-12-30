@@ -9,7 +9,7 @@ import type {
 import type { RegistryEntry, Sidecar, GenerationMapEntry } from '@/anchors/mod.ts'
 import type { ManifestContent } from '@/types/Manifest.ts'
 import type { LogLine } from '@/types/LogLine.ts'
-import type { EnrichmentJsonSchemas } from '@/enrichments/toEnrichmentJsonSchemas.ts'
+import type { ConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
 
 /**
  * Wire-protocol types for `@skmtc/worker`.
@@ -138,16 +138,15 @@ export type WorkerInspectorMessage = {
  * shapes the hub runner does. `parseIssues` are the union of the
  * subjects + defaults passes (descriptors are documentless).
  *
- * `enrichmentSchemas` are the enrichments of each generator as JSON Schemas,
- * for the schema of the project's `skmtc.config.json` (see
- * `toConfigJsonSchema`). Like the descriptors they need no document. A
- * bundle with a core before 0.85.1 does not send them.
+ * `configSchema` is the JSON Schema of the project's `skmtc.config.json` (see
+ * `toConfigJsonSchema`). It is made here because the enrichment schemas of the
+ * generators are here. A bundle with a core before 0.85.1 does not send it.
  */
 export type WorkerDescribeResult = {
   type: 'RESULT'
   subjects: SupportedSubjects
   descriptors: EnrichmentDescriptor[]
-  enrichmentSchemas?: EnrichmentJsonSchemas[]
+  configSchema?: ConfigJsonSchema
   enrichmentDefaults: EnrichmentDefaults
   parseIssues: ParseIssue[]
 }

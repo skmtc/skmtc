@@ -1,13 +1,14 @@
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals } from '@std/assert'
 import { join } from '@std/path/join'
-import { toEnrichmentJsonSchemas } from '@skmtc/core/EnrichmentJsonSchemas'
-import { toGeneratorEnrichment } from '@skmtc/core/readEnrichments'
-import { toRunSettings } from '@skmtc/core/Settings'
+import { toConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
+import { type EnrichmentSource, toEnrichmentDescriptor } from '@skmtc/core/EnrichmentDescriptor'
 import * as v from 'valibot'
+import type { SupportedSubjects } from '@skmtc/core/SupportedSubjects'
 import type { DescribeResponse } from '@/lib/describe-worker.ts'
 import {
   ensureConfigSchemaRef,
   syncConfigSchema,
+  syncRunConfigSchema,
   toConfigSchemaLine,
   toConfigSchemaPath
 } from '@/lib/config-schema.ts'
@@ -17,7 +18,7 @@ import {
  * is written, when it is left alone, and what is said about it.
  */
 
-const formSchemas = toEnrichmentJsonSchemas({
+const form: EnrichmentSource = {
   id: '@acme/gen-form',
   type: 'oasOperation',
   supportsVariant: () => false,
@@ -27,9 +28,9 @@ const formSchemas = toEnrichmentJsonSchemas({
       generator: v.undefined(),
       stack: v.undefined()
     })
-})
+}
 
-const wideFormSchemas = toEnrichmentJsonSchemas({
+const wideForm: EnrichmentSource = {
   id: '@acme/gen-form',
   type: 'oasOperation',
   supportsVariant: () => false,
@@ -41,14 +42,25 @@ const wideFormSchemas = toEnrichmentJsonSchemas({
       generator: v.undefined(),
       stack: v.undefined()
     })
-})
+}
 
-const toDescribed = (overrides: Partial<DescribeResponse> = {}): DescribeResponse => ({
-  subjects: {
-    '@acme/gen-form': { type: 'oasOperation', operations: [{ path: '/pets', method: 'post' }] }
-  },
-  descriptors: [],
-  enrichmentSchemas: [formSchemas],
+const petSubjects: SupportedSubjects = {
+  '@acme/gen-form': { type: 'oasOperation', operations: [{ path: '/pets', method: 'post' }] }
+}
+
+type StackArgs = {
+  generator?: EnrichmentSource
+  subjects?: SupportedSubjects
+}
+
+/** What the worker answers for a stack of one generator. */
+const toDescribed = (
+  { generator = form, subjects = petSubjects }: StackArgs = {},
+  overrides: Partial<DescribeResponse> = {}
+): DescribeResponse => ({
+  subjects,
+  descriptors: [toEnrichmentDescriptor(generator)],
+  configSchema: toConfigJsonSchema({ generators: [generator], subjects }),
   enrichmentDefaults: {},
   parseIssues: [],
   ...overrides
@@ -128,7 +140,7 @@ Deno.test('a new setting of a generator is named as the cause, and the API is no
     await syncConfigSchema(toArgs(projectPath, toDescribed()))
 
     const sync = await syncConfigSchema(
-      toArgs(projectPath, toDescribed({ enrichmentSchemas: [wideFormSchemas] }))
+      toArgs(projectPath, toDescribed({ generator: wideForm }))
     )
 
     assertEquals(sync.type === 'updated' && sync.causes, ['stack'])
@@ -147,7 +159,7 @@ Deno.test('check reports a file that is out of date and leaves it as it is', asy
     const before = await readSchemaFile(projectPath)
 
     const stale = await syncConfigSchema({
-      ...toArgs(projectPath, toDescribed({ enrichmentSchemas: [wideFormSchemas] })),
+      ...toArgs(projectPath, toDescribed({ generator: wideForm })),
       check: true
     })
 
@@ -159,14 +171,14 @@ Deno.test('check reports a file that is out of date and leaves it as it is', asy
 Deno.test('a bundle with an older core gives no schemas: nothing is written, and the line says why', async () => {
   await withProject(async projectPath => {
     const sync = await syncConfigSchema(
-      toArgs(projectPath, toDescribed({ enrichmentSchemas: undefined }))
+      toArgs(projectPath, toDescribed({}, { configSchema: undefined }))
     )
 
     assertEquals(sync.type, 'unavailable')
     assertEquals(await readSchemaFile(projectPath), undefined)
     assertEquals(
       toConfigSchemaLine(sync),
-      "Config schema not updated: the project's @skmtc/core is before 0.85.1, which cannot describe enrichments as JSON Schema"
+      "Config schema not updated: the project's @skmtc/core is before 0.85.1, which cannot make the schema of the config"
     )
   })
 })
@@ -181,25 +193,27 @@ Deno.test('a pass that gives no subjects does not replace a good schema with one
     const sync = await syncConfigSchema(
       toArgs(
         projectPath,
-        toDescribed({
-          subjects: {},
-          parseIssues: [
-            {
-              protocol: 'oas',
-              level: 'error',
-              type: 'RUN_FAILED',
-              location: '',
-              message: 'isSupported of @acme/gen-form: boom'
-            }
-          ]
-        })
+        toDescribed(
+          { subjects: {} },
+          {
+            parseIssues: [
+              {
+                protocol: 'oas',
+                level: 'error',
+                type: 'RUN_FAILED',
+                location: '',
+                message: 'isSupported of @acme/gen-form: boom'
+              }
+            ]
+          }
+        )
       )
     )
 
-    assertEquals(
-      sync.type === 'unavailable' && sync.reason.endsWith('The failure: isSupported of @acme/gen-form: boom'),
-      true
-    )
+    assertEquals(sync, {
+      type: 'unavailable',
+      reason: 'the supported subjects could not be read: isSupported of @acme/gen-form: boom'
+    })
     assertEquals(await readSchemaFile(projectPath), before)
   })
 })
@@ -287,7 +301,7 @@ Deno.test('a real worker describes the stack: the schema names its generators, s
     // `gen-form` supports `post` only, so `get` is not a key of `/pets`.
     assertEquals(Object.keys(enrichments['@acme/gen-form'].properties['/pets'].properties), ['post'])
     assertEquals(Object.keys(enrichments['@acme/gen-model'].properties), ['Pet'])
-    assertEquals(schema.definitions['@acme/gen-form.subject'].properties.title, {
+    assertEquals(schema.$defs['@acme/gen-form.subject'].properties.title, {
       type: 'string',
       description: 'The heading of the form.'
     })
@@ -322,51 +336,60 @@ Deno.test('a schema file that a formatter or a checkout changed, with the same c
   })
 })
 
-Deno.test('a failure of the pass does not tell the user to fix the config', async () => {
+Deno.test('an `isSupported` that reads enrichments is named, and the user is not told to fix the config', async () => {
   await withProject(async projectPath => {
-    // The engine's own error, not a copy of its text: a new wording in core
-    // that the CLI does not know then fails this test.
-    const { message } = assertThrows(
-      () =>
-        toGeneratorEnrichment(
-          { settings: toRunSettings({}) },
-          '@acme/gen-form',
-          v.object({ methods: v.array(v.string()) })
-        ),
-      Error,
-      'Fix them in skmtc.config.json'
-    )
+    const configPath = join(projectPath, '.settings', 'skmtc.config.json')
+    await Deno.writeTextFile(configPath, '{ "settings": {} }')
 
+    // A real worker and a real error of the engine. Its message says "Fix them
+    // in skmtc.config.json", which is wrong here: this step does not send the
+    // enrichments, so the config can be right and a run can work.
     const sync = await syncConfigSchema({
-      ...toArgs(projectPath, toDescribed()),
-      describeFn: () =>
-        Promise.resolve(
-          toDescribed({
-            subjects: {},
-            parseIssues: [
-              {
-                protocol: 'oas',
-                level: 'error',
-                type: 'RUN_FAILED',
-                location: '',
-                message
-              }
-            ]
-          })
-        )
+      projectPath,
+      bundlePath: new URL('../tests/fixtures/reads-enrichments-worker.ts', import.meta.url).href,
+      schemaContents: JSON.stringify({
+        openapi: '3.0.0',
+        info: { title: 'T', version: '1' },
+        paths: { '/pets': { post: { responses: { '200': { description: 'ok' } } } } }
+      }),
+      fileType: 'json',
+      clientSettings: undefined
     })
 
-    // The trap: this step does not send the enrichments. An `isSupported`
-    // that reads them throws here, although the config is right and the run
-    // works. The engine's own error says "Fix them in skmtc.config.json".
     assertEquals(sync, {
       type: 'unavailable',
       reason:
-        'this step could not ask the generators which subjects they support. ' +
-        'It runs each `isSupported` without the enrichments of the config, ' +
-        'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config. ' +
-        "The failure: Enrichments for '@acme/gen-form' do not match its enrichment schema:\n" +
-        "- '@acme/gen-form → _generator': Invalid type: Expected Object but received undefined"
+        'a generator reads its enrichments in `isSupported` (toSupportedSubjects:generate:@acme/gen-form). ' +
+        'This step asks which subjects each generator supports, without the enrichments of the config. ' +
+        'That is a fault of the generator, not of the config'
     })
+  })
+})
+
+Deno.test('a run makes the schema for the document of the config only, and points the config at a new file', async () => {
+  await withProject(async projectPath => {
+    const configPath = join(projectPath, '.settings', 'skmtc.config.json')
+    const config = '{\n  "settings": {}\n}\n'
+    await Deno.writeTextFile(configPath, config)
+
+    const args = toArgs(projectPath, toDescribed())
+
+    // The trap: `generate <project> <another-schema>` would replace the
+    // committed schema with one for that other API.
+    const other = await syncRunConfigSchema({ ...args, isConfigDocument: false })
+    // A run on a deployed stack has no bundle to describe.
+    const deployed = await syncRunConfigSchema({ ...args, bundlePath: undefined, isConfigDocument: true })
+
+    assertEquals([other, deployed], [undefined, undefined])
+    assertEquals(await readSchemaFile(projectPath), undefined)
+    assertEquals(await Deno.readTextFile(configPath), config)
+
+    const sync = await syncRunConfigSchema({ ...args, isConfigDocument: true })
+
+    assertEquals(sync?.type, 'created')
+    assertEquals(
+      await Deno.readTextFile(configPath),
+      '{\n  "$schema": "./config.schema.json",\n  "settings": {}\n}\n'
+    )
   })
 })

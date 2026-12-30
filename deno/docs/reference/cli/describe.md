@@ -57,20 +57,20 @@ Per generator:
   values).
 - **Enrichment defaults** — the schema-derived default enrichment
   values.
-- **Enrichment schemas** (`enrichmentSchemas` with `--json`): the
-  enrichments of the generator as JSON Schemas. There is one for each
-  scope that the generator declares (`subject`, `generator`, `stack`).
-  They keep what the descriptors do not have:
+
+For the project, with `--json`:
+
+- **Config schema** (`configSchema`): the JSON Schema of the project's
+  config, which [`config-schema`](config-schema.md) writes to a file. The
+  enrichments of each generator are in `$defs`, for example
+  `@acme/gen-form.subject`. They keep what the descriptors do not have:
   - a `v.strictObject`
   - a number
   - a rule such as `v.regex`
   - the text of `v.description(...)`
 
   A project that pins an `@skmtc/core` before 0.85.1 has no
-  `enrichmentSchemas`.
-
-[`config-schema`](config-schema.md) joins the supported subjects and the
-enrichment schemas into the JSON Schema of the project's config.
+  `configSchema`.
 
 ## See also
 

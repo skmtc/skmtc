@@ -32,6 +32,7 @@ import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import type { EnrichmentDefaults } from '@/types/EnrichmentDefaults.ts'
 import { whileGenerating } from '@/dsl/activeRun.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
+import { EnrichmentMismatchError } from '@/enrichments/parseEnrichmentValue.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import { GenerationFailure } from '@/context/toGenerationFailure.ts'
@@ -914,12 +915,13 @@ export class CoreContext {
   /**
    * The issue for a run that failed outside the per-item catches. Its
    * `location` names the entry and the phase, for example
-   * `toArtifacts:render`.
+   * `toArtifacts:render`, and the generator when its enrichments do not match.
    */
   #toRunFailedIssue({ entry, error }: ToRunFailedIssueArgs): ParseIssue {
     const phaseName = this.#phaseName
     const cause = toSerializedError(error)
-    const location = new StackTrail([entry, phaseName]).toString()
+    const generatorId = error instanceof EnrichmentMismatchError ? error.generatorId : undefined
+    const location = new StackTrail([entry, phaseName, ...(generatorId ? [generatorId] : [])]).toString()
     const message = `${phaseName} phase failed: ${cause.message}`
 
     return { protocol: 'oas', level: 'error', type: 'RUN_FAILED', location, message, cause }

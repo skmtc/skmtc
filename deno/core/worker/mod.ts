@@ -1,9 +1,9 @@
 import { type GeneratorsMapContainer, toArtifacts } from '@/mod.ts'
 import {
   StackTrail,
+  toConfigJsonSchema,
   toEnrichmentDefaults,
   toEnrichmentDescriptor,
-  toEnrichmentJsonSchemas,
   toSupportedSubjects
 } from '@/mod.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
@@ -215,15 +215,16 @@ const toWorker = (
           })
 
           const descriptors = Object.values(toGeneratorConfigMap()).map(toEnrichmentDescriptor)
-          const enrichmentSchemas = Object.values(toGeneratorConfigMap()).map(
-            toEnrichmentJsonSchemas
-          )
+          const configSchema = toConfigJsonSchema({
+            generators: Object.values(toGeneratorConfigMap()),
+            subjects
+          })
 
           scope.postMessage({
             type: 'RESULT',
             subjects,
             descriptors,
-            enrichmentSchemas,
+            configSchema,
             enrichmentDefaults,
             parseIssues: [...subjectIssues, ...defaultIssues]
           })

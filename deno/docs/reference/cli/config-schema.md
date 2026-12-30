@@ -118,9 +118,9 @@ are such schemas. The schema then accepts each value there.
 ## When the schema is made again
 
 No one has to remember to run this command. `skmtc generate` makes the schema
-again before each run, and `generate --watch` before each run of the watch.
-The CLI writes the file only when its text changed, and the run then says so
-in one line:
+again after each run, and `generate --watch` after each run of the watch. A run
+that reports an error makes it too. The CLI writes the file only when its
+content changed, and the run then says so in one line:
 
 ```
 Config schema updated: API changed
@@ -139,8 +139,8 @@ Three kinds of run leave the schema as it is:
 - A run on a document that the config does not name. That is a run with a
   `[schema]` argument that is not the config's `source`, or with an
   `--overlay` flag. The schema is for the config's own document. With
-  `--save` the config names the document after the run, so the CLI makes the
-  schema then.
+  `--save` the config names the document of the run, so the CLI makes the
+  schema.
 - A run in the interactive view, which asks for the schema in the terminal.
 
 ## Output
@@ -158,13 +158,15 @@ In text, one line. With `--json`, one object with `projectName` and:
 `unavailable` has these usual reasons:
 
 - The CLI could not read the API document, or could not build the bundle.
-- The project pins an `@skmtc/core` before 0.85.1. That core cannot give the
-  enrichments as JSON Schema. Move the project to a newer core.
-- The step got no supported subjects. It asks each generator which subjects
-  it supports, and it does not send the enrichments of the config. An
-  `isSupported` that reads enrichments can thus fail here while a run works.
-  That is a fault of the generator, not of the config: `isSupported` must
-  not read enrichments. The reason has the message of the failure.
+- The project pins an `@skmtc/core` before 0.85.1. That core cannot make the
+  schema of the config. Move the project to a newer core.
+- A generator reads its enrichments in `isSupported`. This step asks each
+  generator which subjects it supports, and it does not send the enrichments
+  of the config. It can thus fail here while a run works. That is a fault of
+  the generator, not of the config: `isSupported` must not read enrichments.
+  The reason names the generator.
+- An `isSupported` threw another error. The reason has the message of the
+  error.
 
 In each case the CLI does not change the file. A schema with no subjects
 would refuse every subject key of the config.
@@ -180,8 +182,8 @@ bundle and the API document.
 
 ## See also
 
-- [describe](describe.md): the same pass as JSON, with the JSON Schema of
-  each generator's enrichments in `enrichmentSchemas`
+- [describe](describe.md): the same pass as JSON, with this schema in
+  `configSchema`
 - [`generate`](generate.md)
 - [The config file](../settings/client-json-schema.md)
 - [Enrichments concept](../../concepts/enrichments.md)

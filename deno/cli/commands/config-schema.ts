@@ -79,7 +79,7 @@ export const printConfigSchemaResult = (
  * `lib/config-schema.ts`), so an editor can complete and check the
  * enrichments of each generator.
  *
- * `generate` does the same step before each run. This command is for the
+ * `generate` does the same step after each run. This command is for the
  * time between runs: after a change to a generator or to the API document,
  * and in CI with `--check`, which writes nothing and exits 1 when the file is
  * out of date.

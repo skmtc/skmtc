@@ -4,7 +4,7 @@ import chokidar from 'chokidar'
 import { openBundleProject } from '@/lib/bundle-project.ts'
 import { createBundle } from '@/lib/create-bundle.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
-import { toConfigSchemaLine } from '@/lib/config-schema.ts'
+import { syncRunConfigSchema, toConfigSchemaLine } from '@/lib/config-schema.ts'
 import { Manager } from '@/lib/manager.ts'
 import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
@@ -175,13 +175,14 @@ class WatchRun {
     // A project with `serverUrl` generates on its stack server and builds nothing.
     const bundlePath = generateLocalArgs.stackUrl ? undefined : await this.#bundle(reuse)
 
-    const { stats, parseIssues, enrichmentWarnings, configSchema } = await generateLocal({
+    const { stats, parseIssues, enrichmentWarnings } = await generateLocal({
       ...generateLocalArgs,
       bundlePath,
       anchorsFlag,
       countTokens
     })
 
+    const configSchema = await syncRunConfigSchema({ ...generateLocalArgs, bundlePath })
     const configSchemaLine = configSchema && toConfigSchemaLine(configSchema)
 
     if (configSchemaLine) {

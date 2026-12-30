@@ -395,12 +395,7 @@
       ],
       "agentMode": "json-only",
       "jsonOutput": null,
-      "guideTopics": [
-        {
-          "id": "enrichments",
-          "summary": "Give a generator the settings it declares, for one operation or model"
-        }
-      ]
+      "guideTopics": []
     },
     {
       "name": "config-schema",

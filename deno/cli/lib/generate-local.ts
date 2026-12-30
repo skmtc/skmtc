@@ -13,11 +13,6 @@ import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { toAttributionPayload } from '@/lib/to-attribution-payload.ts'
 import { writeLogLines } from '@/lib/write-log-lines.ts'
 import { formatGenerated } from '@/lib/format-generated.ts'
-import {
-  ensureConfigSchemaRef,
-  syncConfigSchema,
-  type ConfigSchemaSync
-} from '@/lib/config-schema.ts'
 
 type GenerateLocalArgs = {
   /** URL of the bundle the caller just built. Unused with `stackUrl`. */
@@ -53,15 +48,6 @@ type GenerateLocalArgs = {
   anchorsFlag?: boolean
   /** `true` from `--count-tokens`: count the GPT tokens of the output into `stats.tokens`. */
   countTokens?: boolean
-  /**
-   * Whether the document of the run is the one that the config names: its
-   * `source`, with its `overlays`. `false` for a schema argument or an
-   * `--overlay` flag. The schema of the config is for the config's document,
-   * so a run on another document leaves it as it is.
-   */
-  isConfigDocument?: boolean
-  /** Makes the JSON Schema of the config again. Tests pass their own. */
-  syncConfigSchemaFn?: typeof syncConfigSchema
 }
 
 /**
@@ -110,12 +96,6 @@ export type GenerateLocalResult = {
   anchors?: GenerateLocalAnchorsStats
   /** Artifact keys refused for resolving outside the app root (see `WriteGeneratedFilesResult`). */
   escaped: string[]
-  /**
-   * What the run did with the JSON Schema of the project's config. Absent
-   * for a run on a deployed stack, which has no local bundle to describe, and
-   * for a run on a document that the config does not name.
-   */
-  configSchema?: ConfigSchemaSync
 }
 
 export const generateLocal = async ({
@@ -128,28 +108,9 @@ export const generateLocal = async ({
   projectPath,
   schemaSource,
   anchorsFlag,
-  countTokens,
-  isConfigDocument = true,
-  syncConfigSchemaFn = syncConfigSchema
+  countTokens
 }: GenerateLocalArgs): Promise<GenerateLocalResult> => {
   try {
-    // Before the run, so the schema is current even when the run fails. It
-    // is made from the bundle and the document only, never from the config.
-    const configSchema =
-      bundlePath !== undefined && isConfigDocument
-        ? await syncConfigSchemaFn({
-            projectPath,
-            bundlePath,
-            schemaContents,
-            fileType,
-            clientSettings
-          })
-        : undefined
-
-    if (configSchema?.type === 'created') {
-      await ensureConfigSchemaRef(projectPath)
-    }
-
     const attribution = toAttributionPayload({
       anchors: clientSettings?.anchors,
       schemaSource,
@@ -242,8 +203,7 @@ export const generateLocal = async ({
       enrichmentWarnings: manifest.enrichmentWarnings ?? [],
       filePaths: Object.keys(writtenArtifacts),
       anchors: anchorsStats,
-      escaped,
-      configSchema
+      escaped
     }
   } catch (error) {
     console.error(error instanceof Error ? error : 'Failed to generate artifacts')

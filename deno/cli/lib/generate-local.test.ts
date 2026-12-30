@@ -46,9 +46,7 @@ const generateWith = async (
       manifestPath: join(projectPath, '.settings', 'manifest.json'),
       projectPath,
       schemaSource: undefined,
-      anchorsFlag,
-      // These tests are about the run. The schema of the config has its own.
-      syncConfigSchemaFn: () => Promise.resolve({ type: 'unavailable', reason: 'not in this test' })
+      anchorsFlag
     })
   } finally {
     workerStub.restore()
@@ -172,109 +170,4 @@ Deno.test('generateLocal - files that a stack server formatted keep the style of
   const result = await generateFile([{ formatter: 'oxfmt' }], [])
 
   assertEquals(result, { content: unformatted, characters: unformatted.length })
-})
-
-Deno.test('generateLocal - makes the schema of the config before the run, and points a first schema from the config', async () => {
-  const projectPath = Deno.makeTempDirSync()
-  const configPath = join(projectPath, '.settings', 'skmtc.config.json')
-  const steps: string[] = []
-
-  Deno.mkdirSync(join(projectPath, '.settings'))
-  Deno.writeTextFileSync(configPath, '{\n  "settings": {}\n}\n')
-
-  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () => {
-    steps.push('run')
-    return Promise.resolve({ artifacts: {}, manifest })
-  })
-
-  try {
-    const result = await generateLocal({
-      bundlePath: 'bundle.js',
-      schemaContents: '{"openapi":"3.0.0"}',
-      fileType: 'json',
-      clientSettings: { basePath: 'src' },
-      manifestPath: join(projectPath, '.settings', 'manifest.json'),
-      projectPath,
-      schemaSource: undefined,
-      syncConfigSchemaFn: args => {
-        steps.push(`schema ${args.bundlePath} ${args.schemaContents}`)
-        return Promise.resolve({ type: 'created', path: 'config.schema.json' })
-      }
-    })
-
-    // The schema first: it is then current even when the run fails.
-    assertEquals(steps, ['schema bundle.js {"openapi":"3.0.0"}', 'run'])
-    assertEquals(result.configSchema, { type: 'created', path: 'config.schema.json' })
-    assertEquals(
-      Deno.readTextFileSync(configPath),
-      '{\n  "$schema": "./config.schema.json",\n  "settings": {}\n}\n'
-    )
-  } finally {
-    workerStub.restore()
-    Deno.removeSync(projectPath, { recursive: true })
-  }
-})
-
-Deno.test('generateLocal - a run on a deployed stack has no bundle to describe, so it leaves the schema alone', async () => {
-  const projectPath = Deno.makeTempDirSync()
-  const calls: string[] = []
-  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () =>
-    Promise.resolve({ artifacts: {}, manifest })
-  )
-
-  try {
-    const result = await generateLocal({
-      bundlePath: undefined,
-      stackUrl: 'https://stack.example',
-      schemaContents: '{}',
-      fileType: 'json',
-      clientSettings: undefined,
-      manifestPath: join(projectPath, '.settings', 'manifest.json'),
-      projectPath,
-      schemaSource: undefined,
-      syncConfigSchemaFn: () => {
-        calls.push('schema')
-        return Promise.resolve({ type: 'current', path: 'config.schema.json' })
-      }
-    })
-
-    assertEquals(calls, [])
-    assertEquals(result.configSchema, undefined)
-  } finally {
-    workerStub.restore()
-    Deno.removeSync(projectPath, { recursive: true })
-  }
-})
-
-Deno.test('generateLocal - a run on a document that the config does not name leaves the schema alone', async () => {
-  const projectPath = Deno.makeTempDirSync()
-  const calls: string[] = []
-  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () =>
-    Promise.resolve({ artifacts: {}, manifest })
-  )
-
-  try {
-    // The trap: `generate <project> <another-schema>` would replace the
-    // committed schema with one for that other API.
-    const result = await generateLocal({
-      bundlePath: 'bundle.js',
-      isConfigDocument: false,
-      schemaContents: '{}',
-      fileType: 'json',
-      clientSettings: undefined,
-      manifestPath: join(projectPath, '.settings', 'manifest.json'),
-      projectPath,
-      schemaSource: 'another.json',
-      syncConfigSchemaFn: () => {
-        calls.push('schema')
-        return Promise.resolve({ type: 'current', path: 'config.schema.json' })
-      }
-    })
-
-    assertEquals(calls, [])
-    assertEquals(result.configSchema, undefined)
-  } finally {
-    workerStub.restore()
-    Deno.removeSync(projectPath, { recursive: true })
-  }
 })

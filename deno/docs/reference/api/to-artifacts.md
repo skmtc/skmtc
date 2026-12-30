@@ -135,8 +135,9 @@ The CLI sets `logsPath` to a per-invocation directory under the project's
 #### `silent`
 
 When `true`, the run prints no log line to the console, not even an error.
-The returned `logs`, the manifest and the log file still have them. The CLI sets `silent: false` for normal
-runs; bench scripts and tests typically set `silent: true`.
+The returned `logs`, the manifest and the log file still have them. The CLI
+sets `silent: false` for normal runs. Bench scripts and tests typically set
+`silent: true`.
 
 #### `logLevel`
 

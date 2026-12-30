@@ -98,7 +98,6 @@ await build({
     { name: './ParseIssue', path: './context/ParseIssue.ts' },
     { name: './EnrichmentDefaults', path: './types/EnrichmentDefaults.ts' },
     { name: './EnrichmentWarning', path: './enrichments/EnrichmentWarning.ts' },
-    { name: './EnrichmentJsonSchemas', path: './enrichments/toEnrichmentJsonSchemas.ts' },
     { name: './ConfigJsonSchema', path: './enrichments/toConfigJsonSchema.ts' },
     { name: './FormatterConfig', path: './types/FormatterConfig.ts' },
     { name: './SkmtcDocument', path: './types/SkmtcDocument.ts' },

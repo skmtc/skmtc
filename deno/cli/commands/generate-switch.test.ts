@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert/equals'
 import { assertStringIncludes } from '@std/assert/string-includes'
-import { generateSwitch, toSavedConfigSchema } from '@/commands/generate-switch.ts'
+import { generateSwitch } from '@/commands/generate-switch.ts'
 import {
   captureStdout,
   type CapturedExit,
@@ -276,6 +276,7 @@ const runGenerate = async (
         schemaSourceString,
         watch: undefined,
         noInputFlag: true,
+        syncConfigSchemaFn: noSchemaSync,
         generateLocalFn
       })
     )
@@ -527,7 +528,13 @@ Deno.test('generateSwitch - in interactive mode, asks to migrate an old-name pro
     try {
       await captureStdout(async () => {
         await withCapturedExit(() =>
-          generateSwitch({ projectName: 'pets', schemaSourceString: undefined, watch: undefined, generateLocalFn })
+          generateSwitch({
+            projectName: 'pets',
+            schemaSourceString: undefined,
+            watch: undefined,
+            syncConfigSchemaFn: noSchemaSync,
+            generateLocalFn
+          })
         )
       })
     } finally {
@@ -939,72 +946,56 @@ Deno.test('generateSwitch - with --count-tokens, the success line has the token 
   assertEquals(/^Generated \d+ tokens, 1 files under src in 1ms\.$/.test(logs[0]), true)
 })
 
-// The schema of the config after `--save`. The run itself leaves the schema
-// alone, because the config does not name the document of the run until the
-// save, which comes after the run.
-const savedRun = {
-  projectPath: '/p/.skmtc/my-api',
-  schemaContents: '{"openapi":"3.0.3"}',
-  fileType: 'json' as const,
-  clientSettings: undefined
-}
+Deno.test('generateSwitch - the schema of the config is made after the save, for the document that the config then names', async () => {
+  await withJsrRegistryServer(twoCoreRegistry, async () => {
+    await withRegistryProject({ generatorVersion: '0.1.0' }, async ({ tempRoot, projectName, projectPath }) => {
+      const configPath = join(projectPath, '.settings', 'skmtc.config.json')
+      const openapi = await Deno.readTextFile(join(tempRoot, 'openapi.json'))
+      const overlay = JSON.stringify({
+        overlay: '1.0.0',
+        info: { title: 'o', version: '1' },
+        actions: [{ target: '$.info', update: { description: 'changed' } }]
+      })
+      await Deno.writeTextFile(join(tempRoot, 'other.json'), openapi)
+      await Deno.writeTextFile(join(tempRoot, 'overlay.json'), overlay)
 
-type SyncCall = {
-  bundlePath: string
-  schemaContents: string
-}
+      const { generateLocalFn } = toRecordingGenerateLocal()
 
-const toSavedArgs = (calls: string[]) => ({
-  savedSource: { type: 'saved' as const, source: 'openapi.json', configPath: '/p/config.json' },
-  hasConfigSchema: false,
-  hasOverlayFlags: false,
-  bundlePath: 'bundle.js',
-  generateLocalArgs: savedRun,
-  syncConfigSchemaFn: ({ bundlePath, schemaContents }: SyncCall) => {
-    calls.push(`${bundlePath} ${schemaContents}`)
-    return Promise.resolve({ type: 'created' as const, path: 'config.schema.json' })
-  }
-})
+      /** Whether the run is for the document of the config, and the `source` when the schema is made. */
+      const run = async (saveFlag: boolean, overlays?: string[]) => {
+        await Deno.writeTextFile(
+          configPath,
+          JSON.stringify({ source: 'openapi.json', settings: { basePath: 'src/api' } })
+        )
+        const seen: unknown[] = []
 
-Deno.test('toSavedConfigSchema - the first run with --save gives the project its schema, from the document of the run', async () => {
-  const calls: string[] = []
+        await captureStdout(async () => {
+          await withCapturedExit(() =>
+            generateSwitch({
+              projectName,
+              schemaSourceString: 'other.json',
+              watch: undefined,
+              jsonFlag: true,
+              saveFlag,
+              overlays,
+              generateLocalFn,
+              syncConfigSchemaFn: async ({ isConfigDocument }) => {
+                const { source } = JSON.parse(await Deno.readTextFile(configPath))
+                seen.push({ isConfigDocument, source })
+                return undefined
+              }
+            })
+          )
+        })
 
-  // The trap: after `init` the config has no source, so the documented first
-  // run is `generate <project> <schema> --save`. Without this step it writes
-  // no schema, and `config-schema --check` then says "out of date".
-  assertEquals(await toSavedConfigSchema(toSavedArgs(calls)), {
-    type: 'created',
-    path: 'config.schema.json'
+        return seen
+      }
+
+      // The trap: asked before the save, the config still names `openapi.json`.
+      assertEquals(await run(true), [{ isConfigDocument: true, source: 'other.json' }])
+      assertEquals(await run(false), [{ isConfigDocument: false, source: 'openapi.json' }])
+      // `--overlay` flags: the next run without them has another document.
+      assertEquals(await run(true, ['overlay.json']), [{ isConfigDocument: false, source: 'other.json' }])
+    })
   })
-  assertEquals(calls, ['bundle.js {"openapi":"3.0.3"}'])
-
-  // A source that was in the config already, with no schema made yet, is the same case.
-  const unchanged = { type: 'unchanged' as const, source: 'openapi.json', configPath: '/p/config.json' }
-  const again = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: unchanged })
-
-  assertEquals(again?.type, 'created')
-})
-
-Deno.test("toSavedConfigSchema - nothing is made when the save did not happen, or the document is not the config's", async () => {
-  const calls: string[] = []
-  const skipped = { type: 'skipped' as const, source: 'openapi.json', configPath: '/p/config.json' }
-
-  // No `--save`, and a run that failed, so that `--save` stored nothing.
-  const noSave = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: undefined })
-  const failedRun = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: skipped })
-  // The run made the schema already.
-  const made = await toSavedConfigSchema({ ...toSavedArgs(calls), hasConfigSchema: true })
-  // `--overlay` flags: the config will not give this document on the next run.
-  const overlaid = await toSavedConfigSchema({ ...toSavedArgs(calls), hasOverlayFlags: true })
-  // A run on a deployed stack has no bundle to describe.
-  const deployed = await toSavedConfigSchema({ ...toSavedArgs(calls), bundlePath: undefined })
-
-  assertEquals([noSave, failedRun, made, overlaid, deployed], [
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined
-  ])
-  assertEquals(calls, [])
 })

@@ -390,10 +390,10 @@ The manifest is overwritten on every run. See
 
 ### The JSON Schema of the config
 
-Before the run, `generate` makes the JSON Schema of the project's config
+After the run, `generate` makes the JSON Schema of the project's config
 again, from the bundle and the API document of the run. This is one more
 read-only pass in a Worker. The CLI writes
-`.settings/config.schema.json` only when the text of the schema changed.
+`.settings/config.schema.json` only when the content of the schema changed.
 The run then says so in one line, for example
 `Config schema updated: API changed`. The first time, it also adds
 `$schema` to the config.
@@ -407,7 +407,7 @@ it as it is:
 
 - a run on a deployed stack (`serverUrl`)
 - a run with a `[schema]` argument that is not the config's `source`. With
-  `--save`, the CLI makes the schema after it has stored the source.
+  `--save` it becomes the `source`, so the CLI makes the schema.
 - a run with `--overlay`
 - a run in the interactive view
 

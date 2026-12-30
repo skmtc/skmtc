@@ -1,5 +1,4 @@
-import { toConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
-import { isJsonSchemaNode, type JsonSchemaNode } from '@skmtc/core/EnrichmentJsonSchemas'
+import type { ConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
 import { type ClientSettings, skmtcClientConfig } from '@skmtc/core/Settings'
 import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { dirname } from '@std/path/dirname'
@@ -21,7 +20,7 @@ import type { FileType } from '@/lib/types.ts'
  * The file holds no record of what it was made from. The only fingerprint
  * of a stack that the CLI has (`.settings/bundle-inputs.json`) includes the
  * versions of the CLI and of Deno, so in a committed file it would change
- * from one machine to the next. The step compares the text instead.
+ * from one machine to the next. The step compares the content instead.
  */
 
 export const CONFIG_SCHEMA_FILE = 'config.schema.json'
@@ -62,55 +61,48 @@ export type SyncConfigSchemaArgs = {
   describeFn?: typeof describeWithWorker
 }
 
-/** Core 0.85.1 is the first whose `DESCRIBE` pass gives the enrichments as JSON Schemas. */
+/** Core 0.85.1 is the first whose `DESCRIBE` pass gives the schema of the config. */
 const OLD_CORE_REASON =
-  "the project's @skmtc/core is before 0.85.1, which cannot describe enrichments as JSON Schema"
+  "the project's @skmtc/core is before 0.85.1, which cannot make the schema of the config"
 
 /**
  * The CLI keeps `overlays` in the config file itself (see
  * `config-overlays.ts`), so the settings schema of core does not have it.
  */
-const withCliKeys = (schema: JsonSchemaNode): JsonSchemaNode => ({
+const withCliKeys = (schema: ConfigJsonSchema): ConfigJsonSchema => ({
   ...schema,
   properties: {
-    ...(isJsonSchemaNode(schema.properties) ? schema.properties : {}),
+    ...schema.properties,
     overlays: { type: 'array', items: { type: 'string' } }
   }
 })
 
 /**
+ * Why the pass gave no subjects.
+ *
  * This step asks each generator which subjects it supports, and it does not
  * send the enrichments of the config. A generator whose `isSupported` reads
  * its enrichments can then throw, although the config is right and a run
- * works. So the reason names the step and the generator's part, and does not
- * tell the user to change the config.
- */
-const NO_SUBJECTS_REASON =
-  'this step could not ask the generators which subjects they support. ' +
-  'It runs each `isSupported` without the enrichments of the config, ' +
-  'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config'
-
-/**
- * The instruction that the engine adds when enrichments do not match (see
- * `parseEnrichmentValue` in core). It is right for a run, and wrong here:
- * this step did not send the enrichments, so the config can be right.
- */
-const FIX_CONFIG_INSTRUCTION = /\. Fix them in skmtc\.config\.json[^:\n]*:/
-
-/**
- * Why the pass gave no subjects, with the failure that it reports, when it
- * reports one. The failure keeps the generator and the setting it could not
- * read, and loses the instruction to change the config.
+ * works. The message of that error tells the user to fix the config, so it is
+ * not repeated: `location` names the generator.
  */
 const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
   const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
 
-  if (failure === undefined) return NO_SUBJECTS_REASON
+  if (failure === undefined) return 'the supported subjects could not be read'
 
-  return `${NO_SUBJECTS_REASON}. The failure: ${failure.message.replace(FIX_CONFIG_INSTRUCTION, ':')}`
+  if ('cause' in failure && failure.cause?.name === 'EnrichmentMismatchError') {
+    return (
+      `a generator reads its enrichments in \`isSupported\` (${failure.location}). ` +
+      'This step asks which subjects each generator supports, without the enrichments of the config. ' +
+      'That is a fault of the generator, not of the config'
+    )
+  }
+
+  return `the supported subjects could not be read: ${failure.message}`
 }
 
-export const toConfigSchemaText = (schema: JsonSchemaNode): string =>
+export const toConfigSchemaText = (schema: ConfigJsonSchema): string =>
   `${JSON.stringify(schema, null, 2)}\n`
 
 const readText = async (path: string): Promise<string | undefined> => {
@@ -121,22 +113,20 @@ const readText = async (path: string): Promise<string | undefined> => {
   }
 }
 
-const parseSchema = (text: string): JsonSchemaNode => {
+/** The JSON of a schema file. `undefined` for a file that is not JSON, which is then written again. */
+const parseSchema = (text: string): unknown => {
   try {
-    const parsed: unknown = JSON.parse(text)
-
-    return isJsonSchemaNode(parsed) ? parsed : {}
+    return JSON.parse(text)
   } catch {
-    return {}
+    return undefined
   }
 }
 
-const enrichmentsOf = (schema: JsonSchemaNode): unknown => {
-  const settings = isJsonSchemaNode(schema.properties) ? schema.properties.settings : undefined
-  const properties = isJsonSchemaNode(settings) ? settings.properties : undefined
-
-  return isJsonSchemaNode(properties) ? properties.enrichments : undefined
-}
+/** The two parts of a schema that say why it changed. */
+const schemaParts = v.object({
+  $defs: v.unknown(),
+  properties: v.object({ settings: v.object({ properties: v.object({ enrichments: v.unknown() }) }) })
+})
 
 /** One possible cause of a change, and whether it happened. */
 type CauseCheck = {
@@ -152,13 +142,19 @@ const isSame = (first: unknown, second: unknown): boolean =>
  * so they change with the stack. The keys of `enrichments` are the subjects,
  * so they change with the API document. A new generator changes both.
  */
-export const toConfigSchemaCauses = (
-  previous: JsonSchemaNode,
-  next: JsonSchemaNode
-): ConfigSchemaCause[] => {
+export const toConfigSchemaCauses = (previous: unknown, next: unknown): ConfigSchemaCause[] => {
+  const before = v.safeParse(schemaParts, previous)
+  const after = v.safeParse(schemaParts, next)
+
+  // The file is not a schema that this command wrote, so no cause is known.
+  if (!before.success || !after.success) return []
+
+  const toEnrichments = ({ properties }: v.InferOutput<typeof schemaParts>): unknown =>
+    properties.settings.properties.enrichments
+
   const checks: CauseCheck[] = [
-    { cause: 'stack', changed: !isSame(previous.definitions, next.definitions) },
-    { cause: 'api', changed: !isSame(enrichmentsOf(previous), enrichmentsOf(next)) }
+    { cause: 'stack', changed: !isSame(before.output.$defs, after.output.$defs) },
+    { cause: 'api', changed: !isSame(toEnrichments(before.output), toEnrichments(after.output)) }
   ]
 
   return checks.filter(({ changed }) => changed).map(({ cause }) => cause)
@@ -190,20 +186,20 @@ export const syncConfigSchema = async ({
       bundlePath
     })
 
-    const { enrichmentSchemas, subjects, parseIssues } = described
+    const { configSchema, descriptors, subjects, parseIssues } = described
 
-    if (enrichmentSchemas === undefined) {
+    if (configSchema === undefined) {
       return { type: 'unavailable', reason: OLD_CORE_REASON }
     }
 
     // The pass fails open: when the document cannot be parsed, or an
     // `isSupported` throws, it gives no subjects at all. A schema made from
     // that would refuse every subject key of the config, so the file stays.
-    if (enrichmentSchemas.length > 0 && Object.keys(subjects).length === 0) {
+    if (descriptors.length > 0 && Object.keys(subjects).length === 0) {
       return { type: 'unavailable', reason: toNoSubjectsReason(parseIssues) }
     }
 
-    const schema = withCliKeys(toConfigJsonSchema({ enrichmentSchemas, subjects }))
+    const schema = withCliKeys(configSchema)
     const text = toConfigSchemaText(schema)
     const path = toConfigSchemaPath(projectPath)
     const previous = await readText(path)
@@ -229,9 +225,26 @@ export const syncConfigSchema = async ({
   }
 }
 
-/** `syncConfigSchema`, and `$schema` in the config when the schema file is new. */
-export const syncConfigSchemaAndRef = async (args: SyncConfigSchemaArgs): Promise<ConfigSchemaSync> => {
-  const sync = await syncConfigSchema(args)
+type SyncRunConfigSchemaArgs = Omit<SyncConfigSchemaArgs, 'bundlePath'> & {
+  /** `undefined` for a run on a deployed stack, which has no local bundle to describe. */
+  bundlePath: string | undefined
+  /** Whether the document of the run is the one that the config names. */
+  isConfigDocument: boolean
+}
+
+/**
+ * The step of a `generate` run: the schema, and `$schema` in the config when
+ * the schema file is new. `undefined` for a run that leaves the schema as it
+ * is, because its document is not the config's or it has no local bundle.
+ */
+export const syncRunConfigSchema = async ({
+  bundlePath,
+  isConfigDocument,
+  ...args
+}: SyncRunConfigSchemaArgs): Promise<ConfigSchemaSync | undefined> => {
+  if (bundlePath === undefined || !isConfigDocument) return undefined
+
+  const sync = await syncConfigSchema({ ...args, bundlePath })
 
   if (sync.type === 'created') {
     await ensureConfigSchemaRef(args.projectPath)

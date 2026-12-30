@@ -1,7 +1,7 @@
+import type { ConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import type { EnrichmentDefaults } from '@skmtc/core/EnrichmentDefaults'
 import type { EnrichmentDescriptor } from '@skmtc/core/EnrichmentDescriptor'
-import type { EnrichmentJsonSchemas } from '@skmtc/core/EnrichmentJsonSchemas'
 import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import type { SupportedSubjects } from '@skmtc/core/SupportedSubjects'
 import { toDocumentInput } from '@/lib/document-input.ts'
@@ -17,11 +17,10 @@ export type DescribeResponse = {
   subjects: SupportedSubjects
   descriptors: EnrichmentDescriptor[]
   /**
-   * The enrichments of each generator as JSON Schemas, for the schema of the
-   * project's config (see `config-schema.ts`). Absent when the project's
-   * bundle has a core before 0.85.1.
+   * The JSON Schema of the project's config (see `config-schema.ts`). Absent
+   * when the project's bundle has a core before 0.85.1.
    */
-  enrichmentSchemas?: EnrichmentJsonSchemas[]
+  configSchema?: ConfigJsonSchema
   enrichmentDefaults: EnrichmentDefaults
   parseIssues: ParseIssue[]
 }
@@ -90,9 +89,8 @@ export const describeWithWorker = ({
 
         case 'RESULT': {
           worker.terminate()
-          const { subjects, descriptors, enrichmentSchemas, enrichmentDefaults, parseIssues } =
-            e.data
-          resolve({ subjects, descriptors, enrichmentSchemas, enrichmentDefaults, parseIssues })
+          const { subjects, descriptors, configSchema, enrichmentDefaults, parseIssues } = e.data
+          resolve({ subjects, descriptors, configSchema, enrichmentDefaults, parseIssues })
           break
         }
 

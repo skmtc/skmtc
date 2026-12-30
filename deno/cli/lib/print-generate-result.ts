@@ -14,7 +14,7 @@
 
 import { printJsonResult } from '@/lib/project-config.ts'
 import type { GenerateLocalResult } from '@/lib/generate-local.ts'
-import { toConfigSchemaLine } from '@/lib/config-schema.ts'
+import { type ConfigSchemaSync, toConfigSchemaLine } from '@/lib/config-schema.ts'
 import { toGenerateMessageString } from '@/lib/to-generate-message-string.ts'
 import type { TypecheckResult } from '@/lib/typecheck.ts'
 import type { SaveReport } from '@/lib/save-source.ts'
@@ -32,6 +32,8 @@ type PrintGenerateResultArgs = {
   typecheck?: TypecheckResult
   /** What `--save` did with the schema source. Absent without `--save`. */
   savedSource?: SaveReport
+  /** What the run did with the JSON Schema of the config. Absent for a run that leaves it as it is. */
+  configSchema?: ConfigSchemaSync
   format: 'text' | 'json'
 }
 
@@ -42,6 +44,7 @@ export const printGenerateResult = ({
   manifestPath,
   typecheck,
   savedSource,
+  configSchema,
   format
 }: PrintGenerateResultArgs): void => {
   switch (format) {
@@ -71,7 +74,7 @@ export const printGenerateResult = ({
         // can pin to it.
         enrichmentWarnings: result.enrichmentWarnings,
         // The JSON Schema of the project's config: what this run did with it.
-        ...(result.configSchema ? { configSchema: result.configSchema } : {}),
+        ...(configSchema ? { configSchema } : {}),
         ...(typecheck ? { typecheck } : {}),
         // `--save`: the stored source, and whether the file changed.
         ...(savedSource
@@ -103,7 +106,7 @@ export const printGenerateResult = ({
       return
     }
     case 'text': {
-      const configSchemaLine = result.configSchema && toConfigSchemaLine(result.configSchema)
+      const configSchemaLine = configSchema && toConfigSchemaLine(configSchema)
 
       console.log(
         toGenerateMessageString({
