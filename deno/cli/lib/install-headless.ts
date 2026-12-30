@@ -7,6 +7,7 @@
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
+import { type ConfigSchemaSync, syncProjectConfigSchema } from '@/lib/config-schema.ts'
 import type { CompletedStack } from '@/lib/complete-stack.ts'
 
 type InstallHeadlessArgs = {
@@ -18,6 +19,8 @@ type InstallHeadlessArgs = {
    * the install assertions free of the `deno bundle` subprocess.
    */
   bundleFn?: typeof bundleHeadless
+  /** Makes the schema of the config after the build. Tests pass their own. */
+  syncConfigSchemaFn?: typeof syncProjectConfigSchema
 }
 
 export type InstallHeadlessResult = CompletedStack & {
@@ -32,6 +35,11 @@ export type InstallHeadlessResult = CompletedStack & {
    * inputs changed.)
    */
   bundle: BundleHeadlessResult
+  /**
+   * What the command did to the JSON Schema of the config. `undefined` when
+   * the config names no `source`.
+   */
+  configSchema: ConfigSchemaSync | undefined
 }
 
 /** The `jsr:` module name for a generator given with or without the prefix. */
@@ -42,7 +50,8 @@ export const installHeadless = async ({
   skmtcRoot,
   projectName,
   generators,
-  bundleFn = bundleHeadless
+  bundleFn = bundleHeadless,
+  syncConfigSchemaFn = syncProjectConfigSchema
 }: InstallHeadlessArgs): Promise<InstallHeadlessResult> => {
   const project = skmtcRoot.findProject(projectName)
 
@@ -53,11 +62,14 @@ export const installHeadless = async ({
     build: () => bundleFn({ skmtcRoot, projectName })
   })
 
+  const configSchema = await syncConfigSchemaFn({ project, bundlePath: built.bundlePath })
+
   return {
     projectName,
     installed: generators,
     added,
     stillSkipped,
-    bundle: built
+    bundle: built,
+    configSchema
   }
 }

@@ -1,3 +1,4 @@
+import { toConfigSchemaLines } from '@/lib/config-schema.ts'
 import { printJsonResult } from '@/lib/project-config.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
@@ -149,6 +150,7 @@ export const printInstallResult = (
         added: result.added,
         stillSkipped: result.stillSkipped,
         bundle: result.bundle,
+        configSchema: result.configSchema,
         verifyWith: `cat .skmtc/${result.projectName}/deno.json`
       }
       printJsonResult(payload)
@@ -163,6 +165,7 @@ export const printInstallResult = (
       // The post-install rebundle confirms the new generator builds —
       // remote-only and hybrid alike.
       console.log(`\nRebundled: ${result.bundle.bundlePath}`)
+      toConfigSchemaLines(result.configSchema).forEach(line => console.log(line))
       console.log(`Verify with: cat .skmtc/${result.projectName}/deno.json`)
       return
     }

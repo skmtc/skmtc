@@ -138,6 +138,13 @@ that the project still resolves one copy of `@skmtc/core`.
 `generate` builds the bundle again when `deno.json` changed, so it
 always includes the new generator.
 
+### Config schema
+
+When the config names a `source`, the CLI then makes the JSON Schema of the
+config again. An editor thus shows the settings of the new generator. See
+[`config-schema`](config-schema.md#when-the-schema-is-made-again). If the CLI
+cannot make the schema, the install still succeeds.
+
 ### Verification
 
 If the CLI cannot write `deno.json` or `skmtc.config.json`, the
@@ -181,6 +188,10 @@ command fails. To see the imports after an install, use the
 - **`bundle.type`**: always `"bundled"` — the post-install rebundle
   runs for every project. (The former `"noop"` remote-only outcome
   was removed along with the remote-only special case.)
+- **`configSchema`**: what the command did to the JSON Schema of the
+  config. Its `type` is `created`, `updated`, `current` or
+  `unavailable`, with a `path` or a `reason`. The key is absent when
+  the config names no `source`.
 - **`verifyWith`**: a follow-up command the agent can run to confirm
   the install landed.
 

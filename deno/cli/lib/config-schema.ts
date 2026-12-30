@@ -7,6 +7,9 @@ import * as v from 'valibot'
 import { describeWithWorker } from '@/lib/describe-worker.ts'
 import { toConfigLocation } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
+import type { Project } from '@/lib/project.ts'
+import { readDescribeSchema } from '@/lib/describe-headless.ts'
+import { createReadOnlyBundle } from '@/lib/create-bundle.ts'
 
 /**
  * The JSON Schema of a project's `skmtc.config.json`, kept beside it.
@@ -198,6 +201,98 @@ export const syncRunConfigSchema = async ({
   return sync
 }
 
+type SyncProjectConfigSchemaArgs = {
+  project: Project
+  /** URL of the `bundle.js` that the command has just built. */
+  bundlePath: string
+  /** Makes the schema. Tests pass their own. */
+  syncFn?: typeof syncConfigSchema
+}
+
+const toErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/**
+ * The step of a command that changes the stack (`install`, `clone`,
+ * `create`): the schema, and `$schema` in the config when the schema file is
+ * new. The consumer then has the settings of the new generator in the editor
+ * before the next `generate`.
+ *
+ * `undefined` when the config names no `source`: the schema needs the API
+ * document, and the first `generate` with a document makes it. The step
+ * never throws, because the command has done its own work by then.
+ */
+export const syncProjectConfigSchema = async ({
+  project,
+  bundlePath,
+  syncFn = syncConfigSchema
+}: SyncProjectConfigSchemaArgs): Promise<ConfigSchemaSync | undefined> => {
+  const source = project.clientJson.contents?.source
+
+  if (typeof source !== 'string' || source.length === 0) return undefined
+
+  try {
+    const schema = await readDescribeSchema({ project, schemaSourceString: undefined })
+    const projectPath = project.toPath()
+
+    const sync = await syncFn({
+      projectPath,
+      bundlePath,
+      schemaContents: schema.contents,
+      fileType: schema.fileType,
+      clientSettings: project.clientJson.contents?.settings
+    })
+
+    if (sync.type === 'created') {
+      await ensureConfigSchemaRef(projectPath)
+    }
+
+    return sync
+  } catch (error) {
+    return {
+      type: 'unavailable',
+      reason: `the API document could not be read: ${toErrorMessage(error)}`
+    }
+  }
+}
+
+type SyncAfterScaffoldArgs = {
+  project: Project
+  /** Builds a bundle that the step deletes after it. Tests pass their own. */
+  buildBundleFn?: typeof createReadOnlyBundle
+  syncFn?: typeof syncConfigSchema
+}
+
+/**
+ * `syncProjectConfigSchema` for a command that builds no bundle of its own
+ * (`create`). The build is only for the schema, so a stack that does not
+ * build yet is a reason, not a failure of the command.
+ */
+export const syncConfigSchemaAfterScaffold = async ({
+  project,
+  buildBundleFn = createReadOnlyBundle,
+  syncFn
+}: SyncAfterScaffoldArgs): Promise<ConfigSchemaSync | undefined> => {
+  const source = project.clientJson.contents?.source
+
+  if (typeof source !== 'string' || source.length === 0) return undefined
+
+  try {
+    const bundle = await buildBundleFn({ projectName: project.name, projectPath: project.toPath() })
+
+    return await syncProjectConfigSchema({
+      project,
+      bundlePath: bundle.bundlePath,
+      syncFn
+    }).finally(() => bundle[Symbol.asyncDispose]())
+  } catch (error) {
+    return {
+      type: 'unavailable',
+      reason: `the stack does not build yet: ${toErrorMessage(error)}`
+    }
+  }
+}
+
 /**
  * Puts `$schema` first in the project's config file, when the config has no
  * `$schema` yet. A config that names another schema (a hosted one) keeps it.
@@ -229,6 +324,15 @@ export const ensureConfigSchemaRef = async (projectPath: string): Promise<boolea
   } catch {
     return false
   }
+}
+
+/** `toConfigSchemaLine` as a list, for a command that may have no schema step: empty when there is nothing to say. */
+export const toConfigSchemaLines = (sync: ConfigSchemaSync | undefined): string[] => {
+  if (sync === undefined) return []
+
+  const line = toConfigSchemaLine(sync)
+
+  return line === undefined ? [] : [line]
 }
 
 /** The one line that a command prints about the schema, or `undefined` when there is nothing to say. */

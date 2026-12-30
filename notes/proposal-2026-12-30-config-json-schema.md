@@ -48,8 +48,10 @@ Different from the text below:
 
 Not built yet:
 
-- `skmtc install`, `skmtc clone`, `skmtc create` and `skmtc init` do not write
-  the schema. The first `generate` after them does.
+- `skmtc init` does not write the schema: a new project has no generator and
+  no API document. `skmtc install`, `skmtc clone` and `skmtc create` write it
+  when the config names a `source`. For a project with no `source`, the first
+  `generate --save` does.
 - The hosted schema on skmtc.dev.
 - The stock generators still explain their settings in comments. They need
   `v.description(...)` for an editor to show the text.

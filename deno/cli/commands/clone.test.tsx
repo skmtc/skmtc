@@ -97,7 +97,8 @@ Deno.test('printCloneResult - text format reports cloned ids@version + verify hi
           type: 'bundled',
           projectName: 'my-api',
           bundlePath: '.skmtc/my-api/bundle.js'
-        }
+        },
+        configSchema: undefined
       },
       { format: 'text' }
     )
@@ -136,7 +137,8 @@ Deno.test('printCloneResult - json format emits a parseable object with verifyWi
           type: 'bundled',
           projectName: 'my-api',
           bundlePath: '.skmtc/my-api/bundle.js'
-        }
+        },
+        configSchema: undefined
       },
       { format: 'json' }
     )

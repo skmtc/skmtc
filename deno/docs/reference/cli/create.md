@@ -164,6 +164,13 @@ that the new generator compiles. The
 generator's scaffold produces a valid (but mostly-empty) Projection
 from the start, so the bundle compiles cleanly.
 
+### Config schema
+
+When the config names a `source`, the CLI then makes the JSON Schema of the
+config again. The new generator thus has its key in the schema. See
+[`config-schema`](config-schema.md#when-the-schema-is-made-again). If the CLI
+cannot make the schema, the command still succeeds.
+
 ## Examples
 
 ### Create a model generator
