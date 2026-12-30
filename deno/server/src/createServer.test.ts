@@ -446,6 +446,58 @@ Deno.test("POST /config-schema - the settings of each generator, at the subjects
   assertEquals(JSON.stringify(body.configSchema).includes("The name of the model."), true);
 });
 
+Deno.test("POST /config-schema - the enrichments of the request do not change the schema, and a failed pass says RUN_FAILED", async () => {
+  type Enrichment = { subject?: { hidden?: boolean }; generator?: undefined; stack?: undefined };
+  const schema = v.object({
+    subject: v.optional(v.object({ hidden: v.optional(v.boolean()) })),
+    generator: v.undefined(),
+    stack: v.undefined(),
+  });
+  const toApp = (isSupported: () => boolean) =>
+    createServer({
+      toGeneratorConfigMap: (() => ({
+        modelGen: toModelEntry<Enrichment>({
+          id: "modelGen",
+          toEnrichmentSchema: () => schema,
+          isSupported,
+          transform(_args: TransformModelArgs): void {},
+        }),
+      })) as <EnrichmentType = undefined>() => GeneratorsMapContainer<EnrichmentType>,
+    });
+  const post = (app: ReturnType<typeof createServer>, clientSettings: unknown) =>
+    app.request("/config-schema", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        schema: JSON.stringify({ ...minimalOas, components: { schemas: { Pet: { type: "object" } } } }),
+        clientSettings,
+      }),
+    });
+
+  const plain = await (await post(toApp(() => true), { basePath: "./src" })).json();
+  const withEnrichments = await (await post(toApp(() => true), {
+    basePath: "./src",
+    skip: ["modelGen"],
+    enrichments: { modelGen: { Pet: { main: { hidden: "not a boolean" } } } },
+  })).json();
+
+  assertEquals(withEnrichments.parseIssues, []);
+  assertEquals(withEnrichments.configSchema, plain.configSchema);
+
+  const failed = await (await post(
+    toApp(() => {
+      throw new Error("isSupported failed");
+    }),
+    { basePath: "./src" },
+  )).json();
+
+  assertEquals(failed.parseIssues.map((issue: { type: string }) => issue.type), ["RUN_FAILED"]);
+  assertEquals(
+    Object.keys(failed.configSchema.properties.settings.properties.enrichments.properties.modelGen.properties ?? {}),
+    [],
+  );
+});
+
 Deno.test("POST /config-schema - a body with no schema is refused, as on /subjects", async () => {
   const res = await mkApp().request("/config-schema", {
     method: "POST",

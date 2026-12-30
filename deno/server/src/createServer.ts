@@ -492,6 +492,11 @@ export const createServer = (
   // Runs Parse + each generator's `isSupported`, as `/subjects` does, then
   // converts. Same request body as `/subjects`. A host keeps the result for
   // an editor to read through the config's `$schema` key.
+  //
+  // Only the parse settings of `clientSettings` are used, as in the CLI
+  // (`syncConfigSchema`): the schema must not depend on the enrichments,
+  // `include` or `skip` that it describes. A pass that failed has a
+  // `RUN_FAILED` issue and a schema with no subjects: a host must not keep it.
   app.post("/config-schema", async (c) => {
     const body = v.parse(schemaInputBody, await readJsonBody(c));
     const resolved = await resolveSchemaInput(body);
@@ -507,7 +512,10 @@ export const createServer = (
       traceId,
       spanId,
       document,
-      settings: body.clientSettings,
+      settings: {
+        parse: body.clientSettings?.parse,
+        system: body.clientSettings?.system,
+      },
       toGeneratorConfigMap,
       stackTrail,
       silent: true,

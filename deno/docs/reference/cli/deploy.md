@@ -465,8 +465,9 @@ root `deno.json` must be part of the upload.
 
 ## Network isolation
 
-A deployed stack server accepts a `source` URL on `/artifacts` and
-`/to-v3-json` and fetches it server-side. The server rejects URLs whose
+A deployed stack server accepts a `source` URL on `/artifacts`,
+`/to-v3-json`, `/subjects`, `/config-schema` and `/enrichment-defaults`,
+and fetches it server-side. The server rejects URLs whose
 hostname is a loopback, private, link-local or `.internal`/`.local` name,
 and checks every redirect hop again — but it inspects the **hostname
 only**. A public name with a private DNS record still resolves and is
