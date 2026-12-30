@@ -11,16 +11,9 @@ import type { FileType } from '@/lib/types.ts'
 /**
  * The JSON Schema of a project's `skmtc.config.json`, kept beside it.
  *
- * The schema is for one stack and one API document: it names the generators
- * of the stack, the subjects that each supports, and the enrichments that
- * each takes. An editor reads it through the config's `$schema` key. No one
- * edits the file. Each command that has the bundle and the API document
- * makes it again (`syncConfigSchema`), and writes it only when it changed.
- *
- * The file holds no record of what it was made from. The only fingerprint
- * of a stack that the CLI has (`.settings/bundle-inputs.json`) includes the
- * versions of the CLI and of Deno, so in a committed file it would change
- * from one machine to the next. The step compares the content instead.
+ * Core makes the schema (`toConfigJsonSchema`), and an editor reads it through
+ * the config's `$schema` key. The file is committed, so it is written only
+ * when its content changed.
  */
 
 export const CONFIG_SCHEMA_FILE = 'config.schema.json'
@@ -31,14 +24,11 @@ export const CONFIG_SCHEMA_REF = `./${CONFIG_SCHEMA_FILE}`
 export const toConfigSchemaPath = (projectPath: string): string =>
   join(projectPath, '.settings', CONFIG_SCHEMA_FILE)
 
-/** What changed between the schema on disk and the one just made. */
-export type ConfigSchemaCause = 'stack' | 'api'
-
 export type ConfigSchemaSync =
   /** The file did not exist, and was written. */
   | { type: 'created'; path: string }
-  /** The file was out of date, and was written. `causes` is empty when only the CLI's part changed. */
-  | { type: 'updated'; path: string; causes: ConfigSchemaCause[] }
+  /** The file was out of date, and was written. */
+  | { type: 'updated'; path: string }
   /** The file is up to date. Nothing was written. */
   | { type: 'current'; path: string }
   /** With `check`: the file is missing or out of date. Nothing was written. */
@@ -78,13 +68,9 @@ const withCliKeys = (schema: ConfigJsonSchema): ConfigJsonSchema => ({
 })
 
 /**
- * Why the pass gave no subjects.
- *
- * This step asks each generator which subjects it supports, and it does not
- * send the enrichments of the config. A generator whose `isSupported` reads
- * its enrichments can then throw, although the config is right and a run
- * works. The message of that error tells the user to fix the config, so it is
- * not repeated: `location` names the generator.
+ * Why the pass gave no subjects. It does not send the enrichments of the
+ * config, so an `isSupported` that reads them throws here when the config is
+ * right. That error tells the user to fix the config, so it is not repeated.
  */
 const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
   const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
@@ -101,9 +87,6 @@ const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
 
   return `the supported subjects could not be read: ${failure.message}`
 }
-
-export const toConfigSchemaText = (schema: ConfigJsonSchema): string =>
-  `${JSON.stringify(schema, null, 2)}\n`
 
 const readText = async (path: string): Promise<string | undefined> => {
   try {
@@ -122,43 +105,8 @@ const parseSchema = (text: string): unknown => {
   }
 }
 
-/** The two parts of a schema that say why it changed. */
-const schemaParts = v.object({
-  $defs: v.unknown(),
-  properties: v.object({ settings: v.object({ properties: v.object({ enrichments: v.unknown() }) }) })
-})
-
-/** One possible cause of a change, and whether it happened. */
-type CauseCheck = {
-  cause: ConfigSchemaCause
-  changed: boolean
-}
-
 const isSame = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second)
-
-/**
- * Why the schema changed. The definitions are the generators' own schemas,
- * so they change with the stack. The keys of `enrichments` are the subjects,
- * so they change with the API document. A new generator changes both.
- */
-export const toConfigSchemaCauses = (previous: unknown, next: unknown): ConfigSchemaCause[] => {
-  const before = v.safeParse(schemaParts, previous)
-  const after = v.safeParse(schemaParts, next)
-
-  // The file is not a schema that this command wrote, so no cause is known.
-  if (!before.success || !after.success) return []
-
-  const toEnrichments = ({ properties }: v.InferOutput<typeof schemaParts>): unknown =>
-    properties.settings.properties.enrichments
-
-  const checks: CauseCheck[] = [
-    { cause: 'stack', changed: !isSame(before.output.$defs, after.output.$defs) },
-    { cause: 'api', changed: !isSame(toEnrichments(before.output), toEnrichments(after.output)) }
-  ]
-
-  return checks.filter(({ changed }) => changed).map(({ cause }) => cause)
-}
 
 /**
  * Makes the schema of the project's config from its bundle and its API
@@ -200,7 +148,6 @@ export const syncConfigSchema = async ({
     }
 
     const schema = withCliKeys(configSchema)
-    const text = toConfigSchemaText(schema)
     const path = toConfigSchemaPath(projectPath)
     const previous = await readText(path)
 
@@ -215,11 +162,9 @@ export const syncConfigSchema = async ({
     }
 
     await Deno.mkdir(dirname(path), { recursive: true })
-    await Deno.writeTextFile(path, text)
+    await Deno.writeTextFile(path, `${JSON.stringify(schema, null, 2)}\n`)
 
-    return previous === undefined
-      ? { type: 'created', path }
-      : { type: 'updated', path, causes: toConfigSchemaCauses(parseSchema(previous), schema) }
+    return { type: previous === undefined ? 'created' : 'updated', path }
   } catch (error) {
     return { type: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
   }
@@ -286,21 +231,13 @@ export const ensureConfigSchemaRef = async (projectPath: string): Promise<boolea
   }
 }
 
-const causeText: Record<ConfigSchemaCause, string> = {
-  stack: 'generator settings changed',
-  api: 'API changed'
-}
-
 /** The one line that a command prints about the schema, or `undefined` when there is nothing to say. */
 export const toConfigSchemaLine = (sync: ConfigSchemaSync): string | undefined => {
   switch (sync.type) {
     case 'created':
       return `Config schema written: ${sync.path}`
-    case 'updated': {
-      const causes = sync.causes.map(cause => causeText[cause]).join(' and ')
-
-      return `Config schema updated${causes ? `: ${causes}` : ''}`
-    }
+    case 'updated':
+      return `Config schema updated: ${sync.path}`
     case 'current':
       return undefined
     case 'stale':

@@ -123,11 +123,8 @@ that reports an error makes it too. The CLI writes the file only when its
 content changed, and the run then says so in one line:
 
 ```
-Config schema updated: API changed
+Config schema updated: .skmtc/my-api/.settings/config.schema.json
 ```
-
-The causes are `API changed`, when the subjects are different, and `generator
-settings changed`, when the schema of a generator is different.
 
 Run `config-schema` yourself when you changed a generator or the API document
 and want the editor to know before the next run.
@@ -150,7 +147,7 @@ In text, one line. With `--json`, one object with `projectName` and:
 | `type` | Meaning | Other fields | Exit |
 | --- | --- | --- | --- |
 | `created` | The file did not exist and was written. | `path` | 0 |
-| `updated` | The file was out of date and was written. | `path`, `causes` (`stack`, `api`) | 0 |
+| `updated` | The file was out of date and was written. | `path` | 0 |
 | `current` | The file is up to date. Nothing was written. | `path` | 0 |
 | `stale` | With `--check`: there is no file, or it is out of date. | `path` | 1 |
 | `unavailable` | The schema could not be made. Nothing was written. | `reason` | 1 |

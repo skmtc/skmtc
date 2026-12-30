@@ -122,7 +122,7 @@ Deno.test('config-schema - a schema that cannot be made exits 1 and says why', a
 
 Deno.test('config-schema --json - one object with the project and what was done', async () => {
   const result = await run({
-    sync: { type: 'updated', path: '/p/.settings/config.schema.json', causes: ['api'] },
+    sync: { type: 'updated', path: '/p/.settings/config.schema.json' },
     jsonFlag: true
   })
 
@@ -131,8 +131,7 @@ Deno.test('config-schema --json - one object with the project and what was done'
     {
       projectName: 'my-api',
       type: 'updated',
-      path: '/p/.settings/config.schema.json',
-      causes: ['api']
+      path: '/p/.settings/config.schema.json'
     }
   ])
 })

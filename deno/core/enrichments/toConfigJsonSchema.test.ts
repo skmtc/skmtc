@@ -1,16 +1,30 @@
 import { assertEquals } from '@std/assert'
+import { Ajv } from 'ajv'
 import * as v from 'valibot'
-import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
-import { toConfigJsonSchema, type ConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
-import { isJsonValue } from '@/types/JsonValue.ts'
+import { toInputJsonSchema } from '@/enrichments/toInputJsonSchema.ts'
+import { toConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
 import { setting } from '@/enrichments/setting.ts'
+import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 
 /**
- * These tests are the specification of the config schema: no outside
- * standard says which keys of a `skmtc.config.json` are right. They pin
- * what an editor will accept and refuse.
+ * The config schema, as a real JSON Schema validator reads it. In the settings
+ * of a generator, the schema must not refuse a value that a run accepts. Each
+ * "accepts" case here is such a value, which an earlier version of the schema
+ * refused.
  */
+
+/** A tree of sections: a schema that names itself, through `v.lazy`. */
+type Section = {
+  title: string
+  children?: Section[]
+}
+
+const section: v.GenericSchema<Section> = v.object({
+  title: v.string(),
+  children: v.optional(v.array(v.lazy(() => section)))
+})
 
 const formEntry: EnrichmentSource = {
   id: '@acme/gen-form',
@@ -18,14 +32,23 @@ const formEntry: EnrichmentSource = {
   supportsVariant: () => true,
   toEnrichmentSchema: () =>
     v.object({
-      subject: v.optional(
+      subject: setting(
         v.strictObject({
-          title: v.optional(v.pipe(v.string(), v.description('The heading of the form.'))),
-          columns: v.optional(v.number()),
-          slug: v.optional(v.pipe(v.string(), v.regex(/^[a-z-]+$/)))
+          title: setting(v.string()),
+          // The flag has no JSON Schema keyword.
+          code: v.optional(v.pipe(v.string(), v.regex(/^[a-z]+$/i))),
+          // The rule is about the number that the transform gives, not the text.
+          size: v.optional(
+            v.pipe(
+              v.string(),
+              v.transform(text => text.length),
+              v.minValue(3)
+            )
+          ),
+          layout: v.optional(section)
         })
       ),
-      generator: v.optional(v.object({ locale: v.optional(v.picklist(['en', 'fr'])) })),
+      generator: v.undefined(),
       stack: v.optional(v.object({ client: v.optional(v.string()) }))
     })
 }
@@ -36,225 +59,298 @@ const modelEntry: EnrichmentSource = {
   supportsVariant: () => false,
   toEnrichmentSchema: () =>
     v.object({
-      subject: v.optional(v.object({ name: v.optional(v.string()) })),
+      subject: setting(v.object({ name: setting(v.string()) })),
       generator: v.undefined(),
-      stack: v.optional(v.object({ strict: v.optional(v.boolean()) }))
+      stack: v.undefined()
     })
 }
 
-const plainEntry: EnrichmentSource = {
-  id: '@acme/gen-plain',
-  type: 'model',
-  supportsVariant: () => false,
-  toEnrichmentSchema: () => emptyEnrichmentSchema
+const subjects: SupportedSubjects = {
+  '@acme/gen-form': {
+    type: 'oasOperation',
+    operations: [
+      { path: '/pets', method: 'get' },
+      { path: '/pets', method: 'post' }
+    ]
+  },
+  '@acme/gen-model': { type: 'model', models: ['Pet'] }
 }
 
 const schema = toConfigJsonSchema({
-  generators: [formEntry, modelEntry, plainEntry],
-  subjects: {
-    '@acme/gen-form': {
-      type: 'oasOperation',
-      operations: [
-        { path: '/pets', method: 'get' },
-        { path: '/pets', method: 'post' },
-        { path: '/pets/{id}', method: 'get' }
-      ]
-    },
-    '@acme/gen-model': { type: 'model', models: ['Pet', 'Owner'] },
-    '@acme/gen-plain': { type: 'model', models: ['Pet'] }
-  }
+  generators: [formEntry, modelEntry],
+  subjects
 })
 
-const step = (current: unknown, key: string): unknown =>
-  typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined
+// `strict` refuses a schema with a keyword or a shape that Ajv does not know,
+// so a schema that compiles here is one that an editor can read.
+const validate = new Ajv({ strict: true }).compile(schema)
 
-/** The value at a path of keys and list positions, or `undefined` when one is absent. */
-const at = (node: unknown, ...keys: string[]): unknown => keys.reduce(step, node)
+const accepts = (enrichments: unknown): boolean => validate({ settings: { enrichments } }) === true
 
-const keysAt = (node: ConfigJsonSchema, ...keys: string[]): string[] => {
-  const value = at(node, ...keys)
+const formAt = (leaf: unknown): unknown => ({
+  '@acme/gen-form': { '/pets': { post: { main: leaf } } }
+})
 
-  return typeof value === 'object' && value !== null ? Object.keys(value) : []
+Deno.test('a plain config of the stack is accepted', () => {
+  assertEquals(
+    validate({
+      $schema: './config.schema.json',
+      source: 'openapi.json',
+      settings: {
+        basePath: 'src',
+        enrichments: {
+          _stack: { client: 'fetch' },
+          '@acme/gen-form': { '/pets': { post: { main: { title: 'New pet' } } } },
+          '@acme/gen-model': { Pet: { main: { name: 'Animal' } } }
+        },
+        include: ['@acme/gen-model', { '@acme/gen-form': { '/pets': { post: [] } } }],
+        skip: [{ '@acme/gen-model': { Pet: ['main'] } }]
+      }
+    }),
+    true
+  )
+})
+
+Deno.test('a generator, a path or a method that is not there is refused', () => {
+  assertEquals(accepts({ '@acme/gen-from': {} }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pet': { post: { main: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { delete: { main: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-model': { Pets: { main: {} } } }), false)
+})
+
+Deno.test('a setting that the generator does not declare, or of a wrong type, is refused', () => {
+  assertEquals(accepts(formAt({ titel: 'New pet' })), false)
+  assertEquals(accepts(formAt({ title: 3 })), false)
+})
+
+Deno.test('variants with no `main` are refused, as a run refuses them', () => {
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { customer: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, customer: {} } } } }), true)
+})
+
+Deno.test('a subject with no variants is accepted: a run reads it as `main` alone', () => {
+  // The trap: `required: ['main']` alone refuses `{}`, which a run takes.
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: {} } } }), true)
+})
+
+Deno.test('accepts a value that only a flag of the regex allows', () => {
+  // The trap: `/^[a-z]+$/i` as a `pattern` loses the `i`, and refuses `ABC`.
+  assertEquals(accepts(formAt({ code: 'ABC' })), true)
+})
+
+Deno.test('accepts a value whose rule is about what a transform gives', () => {
+  // The trap: `minValue(3)` as `minimum` on the text refuses every text.
+  assertEquals(accepts(formAt({ size: 'abcd' })), true)
+})
+
+Deno.test('a schema that names itself is followed at each depth', () => {
+  const nested = { title: 'a', children: [{ title: 'b', children: [{ title: 'c' }] }] }
+
+  // The trap: a reference that names no definition. The validator then cannot
+  // read the file at all.
+  assertEquals(accepts(formAt({ layout: nested })), true)
+  assertEquals(
+    accepts(formAt({ layout: { title: 'a', children: [{ title: 'b', children: [{ title: 3 }] }] } })),
+    false
+  )
+})
+
+Deno.test('a model generator accepts a pointer to a schema that is not a component', () => {
+  assertEquals(
+    accepts({ '@acme/gen-model': { '#/components/schemas/Pet/properties/tag': { main: {} } } }),
+    true
+  )
+})
+
+Deno.test('the schema of a stack with no generators is one that a validator can read', () => {
+  // The trap: an `enum` with no values is not a valid schema.
+  const empty = new Ajv({ strict: true }).compile(
+    toConfigJsonSchema({ generators: [], subjects: {} })
+  )
+
+  assertEquals(empty({ settings: { include: ['anything'] } }), true)
+  assertEquals(empty({ settings: { enrichments: { '@acme/gen-form': {} } } }), false)
+})
+
+/** The JSON Schema of one setting, without the `$schema` that names the dialect. */
+const toPlainSchema = (setting: v.GenericSchema) => {
+  const { $schema: _dialect, ...schema } = toInputJsonSchema(setting)
+
+  return schema
 }
 
-const enrichments = ['properties', 'settings', 'properties', 'enrichments']
+/** Whether the JSON Schema of one setting accepts `value`, in a validator. */
+const settingAccepts = (setting: v.GenericSchema, value: unknown): boolean =>
+  new Ajv({ strict: true }).compile(toInputJsonSchema(setting))(value) === true
 
-Deno.test('the schema is plain JSON, so it can be written to a file as it is', () => {
-  assertEquals(isJsonValue(schema), true)
-  assertEquals(schema.$schema, 'http://json-schema.org/draft-07/schema#')
-})
-
-Deno.test('enrichments take the generators of the stack and `_stack`, and no other key', () => {
-  assertEquals(keysAt(schema, ...enrichments, 'properties'), [
-    '_stack',
-    '@acme/gen-form',
-    '@acme/gen-model',
-    '@acme/gen-plain'
-  ])
-  // The trap: without this, a generator id with a typing error is accepted.
-  assertEquals(at(schema, ...enrichments, 'additionalProperties'), false)
-})
-
-Deno.test('an operation generator takes the paths it supports, each with its own methods', () => {
-  const slot = [...enrichments, 'properties', '@acme/gen-form']
-
-  assertEquals(keysAt(schema, ...slot, 'properties'), ['_generator', '/pets', '/pets/{id}'])
-  assertEquals(at(schema, ...slot, 'additionalProperties'), false)
-
-  assertEquals(keysAt(schema, ...slot, 'properties', '/pets', 'properties'), ['get', 'post'])
-  // `/pets/{id}` has no `post` in the document, so `post` is refused there.
-  assertEquals(keysAt(schema, ...slot, 'properties', '/pets/{id}', 'properties'), ['get'])
-  assertEquals(at(schema, ...slot, 'properties', '/pets/{id}', 'additionalProperties'), false)
-})
-
-Deno.test('a method points at the variants of its generator, and a variant name is open', () => {
-  const method = [...enrichments, 'properties', '@acme/gen-form', 'properties', '/pets', 'properties', 'get']
-
-  // The `/` of the generator id is escaped, or the reference names a different definition.
-  assertEquals(at(schema, ...method), { $ref: '#/$defs/@acme~1gen-form.variants' })
-  // No variants at all, or `main` among them: what a run accepts.
-  assertEquals(at(schema, '$defs', '@acme/gen-form.variants'), {
-    anyOf: [
-      { type: 'object', properties: {}, required: [], additionalProperties: false },
-      {
-        type: 'object',
-        properties: { main: { anyOf: [{ $ref: '#/$defs/@acme~1gen-form.subject' }] } },
-        required: ['main'],
-        additionalProperties: { $ref: '#/$defs/@acme~1gen-form.subject' }
-      }
+Deno.test('a rule after a transformation is about the changed value, so the schema leaves it out', async t => {
+  // Each value passes the Valibot schema. The trap: the rule, applied to the
+  // value as written, refuses it.
+  const cases: [string, v.GenericSchema, unknown][] = [
+    ['toLowerCase then regex', v.pipe(v.string(), v.toLowerCase(), v.regex(/^[a-z]+$/)), 'ABC'],
+    ['trim then regex', v.pipe(v.string(), v.trim(), v.regex(/^[a-z]+$/)), ' abc '],
+    ['trim then maxLength', v.pipe(v.string(), v.trim(), v.maxLength(3)), '  abc  '],
+    ['toUpperCase then startsWith', v.pipe(v.string(), v.toUpperCase(), v.startsWith('X')), 'xy'],
+    ['toMinValue then minValue', v.pipe(v.number(), v.toMinValue(1), v.minValue(1)), 0],
+    [
+      'filterItems then maxLength',
+      v.pipe(
+        v.array(v.string()),
+        v.filterItems(item => item !== ''),
+        v.maxLength(1)
+      ),
+      ['', 'a']
     ]
-  })
-})
+  ]
 
-Deno.test("the leaf of a subject is the generator's own schema, with its rules and descriptions", () => {
-  assertEquals(at(schema, '$defs', '@acme/gen-form.subject'), {
-    type: 'object',
-    properties: {
-      title: { type: 'string', description: 'The heading of the form.' },
-      columns: { type: 'number' },
-      slug: { type: 'string', pattern: '^[a-z-]+$' }
-    },
-    required: [],
-    additionalProperties: false
-  })
-  assertEquals(at(schema, '$defs', '@acme/gen-form.generator', 'properties', 'locale'), {
-    enum: ['en', 'fr'],
-    type: 'string'
-  })
-})
-
-Deno.test('a model generator takes its models, and a pointer for a schema that is not a component', () => {
-  const slot = [...enrichments, 'properties', '@acme/gen-model']
-
-  // No `_generator` key: the generator declares that scope as `v.undefined()`.
-  assertEquals(keysAt(schema, ...slot, 'properties'), ['Pet', 'Owner'])
-  assertEquals(at(schema, ...slot, 'additionalProperties'), false)
-  assertEquals(at(schema, ...slot, 'patternProperties'), {
-    '^#/': { $ref: '#/$defs/@acme~1gen-model.variants' }
-  })
-})
-
-Deno.test('a generator with no enrichments keeps its key and takes nothing under it', () => {
-  const slot = [...enrichments, 'properties', '@acme/gen-plain']
-
-  assertEquals(at(schema, ...slot), {
-    type: 'object',
-    properties: {},
-    required: [],
-    additionalProperties: false
-  })
-  assertEquals(at(schema, '$defs', '@acme/gen-plain.subject'), undefined)
-})
-
-Deno.test('`_stack` must fit each generator that reads it', () => {
-  assertEquals(at(schema, ...enrichments, 'properties', '_stack'), {
-    allOf: [
-      { $ref: '#/$defs/@acme~1gen-form.stack' },
-      { $ref: '#/$defs/@acme~1gen-model.stack' }
-    ]
-  })
-  assertEquals(keysAt(schema, '$defs', '@acme/gen-form.stack', 'properties'), ['client'])
-})
-
-Deno.test('include and skip take a generator id, or the same subjects with a list of variants', () => {
-  for (const key of ['include', 'skip']) {
-    const item = ['properties', 'settings', 'properties', key, 'items', 'anyOf']
-
-    assertEquals(at(schema, ...item, '0'), {
-      type: 'string',
-      enum: ['@acme/gen-form', '@acme/gen-model', '@acme/gen-plain']
+  for (const [name, setting, value] of cases) {
+    await t.step(name, () => {
+      assertEquals(v.safeParse(setting, value).success, true)
+      assertEquals(settingAccepts(setting, value), true)
     })
-    assertEquals(
-      at(schema, ...item, '1', 'properties', '@acme/gen-form', 'properties', '/pets', 'properties', 'post'),
-      { $ref: '#/$defs/variantList' }
-    )
-    // A generator with no enrichments still has subjects to include or skip.
-    assertEquals(keysAt(schema, ...item, '1', 'properties', '@acme/gen-plain', 'properties'), ['Pet'])
-    assertEquals(at(schema, ...item, '1', 'additionalProperties'), false)
   }
 })
 
-Deno.test('the rest of the config comes from the schema that reads the file', () => {
-  assertEquals(at(schema, 'properties', 'source'), { type: 'string' })
-  assertEquals(at(schema, 'properties', '$schema'), { type: 'string' })
-  assertEquals(at(schema, 'properties', 'settings', 'properties', 'basePath'), { type: 'string' })
+Deno.test('a rule before a transformation stays, and so does a description after it', () => {
+  const setting = v.pipe(v.string(), v.minLength(2), v.trim(), v.maxLength(3), v.description('A code.'))
+
+  // `maxLength` comes after `trim` and is left out. The rest is kept.
+  assertEquals(toPlainSchema(setting), { type: 'string', minLength: 2, description: 'A code.' })
+  // The type of the value still counts after a transformation.
+  assertEquals(settingAccepts(setting, 3), false)
 })
 
-Deno.test('a generator that the subjects do not name has no subject keys', () => {
-  const lone = toConfigJsonSchema({
-    generators: [formEntry],
-    subjects: {}
-  })
+Deno.test('a regex that is not valid with the `u` flag does not stop the whole schema', () => {
+  // The trap: a validator reads each `pattern` with `u`, which refuses `\@`.
+  // One such pattern makes the schema of every generator unreadable.
+  const setting = v.pipe(v.string(), v.regex(/^\@acme\/[\w-.]+$/))
 
-  assertEquals(keysAt(lone, ...enrichments, 'properties', '@acme/gen-form', 'properties'), [
-    '_generator'
-  ])
-  assertEquals(at(lone, ...enrichments, 'properties', '_stack'), {
-    allOf: [{ $ref: '#/$defs/@acme~1gen-form.stack' }]
-  })
+  assertEquals(toPlainSchema(setting), { type: 'string' })
+  assertEquals(settingAccepts(setting, '@acme/gen-form'), true)
+})
+
+Deno.test('a format that is stricter than its rule is left out', () => {
+  // `10:30`, `2026-12-30T10:30` and `https://a.b/{id}` pass these rules, and
+  // fail the `time`, `date-time` and `uri` formats of JSON Schema.
+  assertEquals(toPlainSchema(v.pipe(v.string(), v.isoTime())), { type: 'string' })
+  assertEquals(toPlainSchema(v.pipe(v.string(), v.isoDateTime())), { type: 'string' })
+  assertEquals(toPlainSchema(v.pipe(v.string(), v.url())), { type: 'string' })
+  // A format that says what its rule says stays.
+  assertEquals(toPlainSchema(v.pipe(v.string(), v.email())), { type: 'string', format: 'email' })
+})
+
+Deno.test('an umbrella that is not a plain object takes any settings: a run reads them', () => {
+  const subject = v.optional(v.object({ title: v.optional(v.string()) }))
+  const umbrellas: [string, v.GenericSchema][] = [
+    [
+      'v.intersect',
+      v.intersect([
+        v.object({ subject }),
+        v.object({ generator: v.undefined(), stack: v.undefined() })
+      ])
+    ],
+    ['v.objectWithRest', v.objectWithRest({ subject }, v.unknown())],
+    ['v.lazy', v.lazy(() => v.object({ subject }))]
+  ]
+
+  for (const [name, umbrella] of umbrellas) {
+    const entry: EnrichmentSource = {
+      id: '@acme/gen-form',
+      type: 'oasOperation',
+      supportsVariant: () => false,
+      toEnrichmentSchema: () => umbrella
+    }
+    const check = new Ajv({ strict: true }).compile(
+      toConfigJsonSchema({ generators: [entry], subjects })
+    )
+
+    // The trap: "no scopes" read as "takes nothing" refuses `/pets` here.
+    assertEquals(
+      check({
+        settings: { enrichments: { '@acme/gen-form': { '/pets': { post: { main: { title: 'a' } } } } } }
+      }),
+      true,
+      name
+    )
+  }
+})
+
+Deno.test('`_stack` must fit each generator that reads it, and takes no key when none does', () => {
+  const strictEntry: EnrichmentSource = {
+    id: '@acme/gen-strict',
+    type: 'model',
+    supportsVariant: () => false,
+    toEnrichmentSchema: () =>
+      v.object({
+        subject: v.undefined(),
+        generator: v.undefined(),
+        stack: v.optional(v.object({ strict: v.optional(v.boolean()) }))
+      })
+  }
+  const both = new Ajv({ strict: true }).compile(
+    toConfigJsonSchema({ generators: [formEntry, strictEntry], subjects })
+  )
+  const none = new Ajv({ strict: true }).compile(toConfigJsonSchema({ generators: [modelEntry], subjects }))
+  const toConfig = (stack: unknown) => ({ settings: { enrichments: { _stack: stack } } })
+
+  assertEquals(both(toConfig({ client: 'fetch', strict: true })), true)
+  assertEquals(both(toConfig({ client: 3 })), false)
+  assertEquals(both(toConfig({ strict: 'yes' })), false)
+  assertEquals(none(toConfig({})), false)
+})
+
+Deno.test('include and skip refuse a generator or a subject that is not there', () => {
+  const selects = (item: unknown): boolean =>
+    [{ include: [item] }, { skip: [item] }].every(settings => validate({ settings }) === true)
+
+  assertEquals(selects('@acme/gen-form'), true)
+  assertEquals(selects('@acme/gen-from'), false)
+  assertEquals(selects({ '@acme/gen-form': { '/pets': { post: ['main'] } } }), true)
+  assertEquals(selects({ '@acme/gen-form': { '/pets': { delete: [] } } }), false)
+  assertEquals(selects({ '@acme/gen-model': { Pets: [] } }), false)
+})
+
+Deno.test('a generator with no enrichments takes nothing, and can still be selected by subject', () => {
+  const plainEntry: EnrichmentSource = {
+    id: '@acme/gen-model',
+    type: 'model',
+    supportsVariant: () => false,
+    toEnrichmentSchema: () => emptyEnrichmentSchema
+  }
+  const check = new Ajv({ strict: true }).compile(toConfigJsonSchema({ generators: [plainEntry], subjects }))
+
+  assertEquals(check({ settings: { enrichments: { '@acme/gen-model': {} } } }), true)
+  assertEquals(check({ settings: { enrichments: { '@acme/gen-model': { Pet: {} } } } }), false)
+  assertEquals(check({ settings: { skip: [{ '@acme/gen-model': { Pet: [] } }] } }), true)
 })
 
 Deno.test('a scope that cannot be converted takes any value and does not stop the others', () => {
   const broken: EnrichmentSource = {
-    id: '@acme/gen-broken',
-    type: 'model',
-    supportsVariant: () => false,
+    ...modelEntry,
     toEnrichmentSchema: () =>
       v.object({
         subject: v.lazy((): v.GenericSchema => {
           throw new Error('no schema')
-        }),
-        generator: v.undefined(),
-        stack: v.undefined()
+        })
       })
   }
-  const both = toConfigJsonSchema({ generators: [broken, formEntry], subjects: {} })
+  const check = new Ajv({ strict: true }).compile(
+    toConfigJsonSchema({ generators: [broken, formEntry], subjects })
+  )
 
-  assertEquals(at(both, '$defs', '@acme/gen-broken.subject'), {})
-  assertEquals(keysAt(both, '$defs', '@acme/gen-form.subject', 'properties'), ['title', 'columns', 'slug'])
+  assertEquals(check({ settings: { enrichments: { '@acme/gen-model': { Pet: { main: { any: 1 } } } } } }), true)
+  assertEquals(check({ settings: { enrichments: formAt({ title: 3 }) } }), false)
 })
 
-Deno.test('a `setting` reads as the plain value that a consumer writes, with its description and default', () => {
-  const entry: EnrichmentSource = {
-    id: '@acme/gen-setting',
-    type: 'model',
-    supportsVariant: () => false,
-    toEnrichmentSchema: () =>
-      v.object({
-        subject: setting(
-          v.object({
-            name: setting(v.pipe(v.string(), v.description('The name of the model.'))),
-            depth: v.optional(v.number(), 3)
-          })
-        ),
-        generator: v.undefined(),
-        stack: v.undefined()
-      })
-  }
-
+Deno.test('a `setting` keeps the description and the default that an editor shows', () => {
   // The trap: a `setting` gives the generator a `Maybe`, through a transform.
   // The schema must describe what the consumer writes, not what the generator gets.
-  assertEquals(at(toConfigJsonSchema({ generators: [entry], subjects: {} }), '$defs', '@acme/gen-setting.subject'), {
+  const settings = v.object({
+    name: setting(v.pipe(v.string(), v.description('The name of the model.'))),
+    depth: v.optional(v.number(), 3)
+  })
+
+  assertEquals(toPlainSchema(setting(settings)), {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'The name of the model.' },

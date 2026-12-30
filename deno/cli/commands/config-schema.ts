@@ -73,19 +73,9 @@ export const printConfigSchemaResult = (
 }
 
 /**
- * `config-schema` writes the JSON Schema of a project's config:
- * `.settings/config.schema.json`, beside `skmtc.config.json`. The schema is
- * made from the project's bundle and its API document (see
- * `lib/config-schema.ts`), so an editor can complete and check the
- * enrichments of each generator.
- *
- * `generate` does the same step after each run. This command is for the
- * time between runs: after a change to a generator or to the API document,
- * and in CI with `--check`, which writes nothing and exits 1 when the file is
- * out of date.
- *
- * Like `describe` it has no Ink variant, and it builds the bundle outside
- * the project (see `createReadOnlyBundle`).
+ * `config-schema` writes the JSON Schema of a project's config (see
+ * `lib/config-schema.ts`). `generate` does the same after each run, so this
+ * command is for the time between runs, and for CI with `--check`.
  */
 export const renderConfigSchema = async ({
   projectName,

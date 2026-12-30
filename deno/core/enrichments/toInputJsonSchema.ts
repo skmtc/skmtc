@@ -57,19 +57,13 @@ const restore = (schema: JsonSchema, snapshot: JsonSchema): void => {
 
 /**
  * The `overrideAction` of one conversion. The converter calls it after each
- * action of a pipe, in order, with the JSON Schema that the pipe has made so
- * far. It takes back what must not be in the schema, because the schema must
- * never refuse a value that a run accepts:
+ * action of a pipe, in order, with the JSON Schema so far. It takes back an
+ * unsafe `pattern`, a stricter `format`, and each validation after a
+ * transformation (`v.trim`, `v.transform`, ...): that rule is about the
+ * changed value, not the value as written.
  *
- *  - Each validation after a transformation (`v.trim`, `v.toLowerCase`,
- *    `v.transform`, ...). The rule is about the changed value, and the schema
- *    is about the value as the consumer writes it. `v.description` and
- *    `v.title` after a transformation stay.
- *  - The `pattern` of a regex that JSON Schema cannot say.
- *  - A `format` that is stricter than its rule.
- *
- * It returns nothing: the converter then keeps its own object, which this
- * function has changed, and the next call gets the same object.
+ * It returns nothing, so the converter goes on with the object that this
+ * function changed in place.
  */
 const toActionOverride = (): ((context: OverrideActionContext) => undefined) => {
   /** The schema of each pipe that has had a transformation, as it was after its last kept action. */

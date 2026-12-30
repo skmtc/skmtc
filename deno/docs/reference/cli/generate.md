@@ -394,8 +394,7 @@ After the run, `generate` makes the JSON Schema of the project's config
 again, from the bundle and the API document of the run. This is one more
 read-only pass in a Worker. The CLI writes
 `.settings/config.schema.json` only when the content of the schema changed.
-The run then says so in one line, for example
-`Config schema updated: API changed`. The first time, it also adds
+The run then says so in one line. The first time, it also adds
 `$schema` to the config.
 
 The run does not read the schema. A schema that the CLI cannot make
@@ -524,7 +523,7 @@ prints this object, prints the reason on stderr too, and exits 1:
   an operation that no generator takes also has `leftOut: true`.
 - **`configSchema`**: what the run did with the JSON Schema of the
   config. Its `type` is `created`, `updated`, `current` or
-  `unavailable`. It also has `path`, `causes` or `reason`. A run that
+  `unavailable`. It also has `path` or `reason`. A run that
   leaves the schema as it is has no `configSchema`. See
   [config-schema](config-schema.md#output).
 - **`typecheck`**: present only with `--typecheck`. See subsection.

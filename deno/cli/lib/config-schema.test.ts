@@ -113,38 +113,16 @@ Deno.test('the first sync writes the file, and a second sync with the same input
   })
 })
 
-Deno.test('a new operation in the API is named as the cause, and the stack is not', async () => {
+Deno.test('a file that is out of date is written again, and the run says so', async () => {
   await withProject(async projectPath => {
+    const path = toConfigSchemaPath(projectPath)
     await syncConfigSchema(toArgs(projectPath, toDescribed()))
 
-    const moreOperations = toDescribed({
-      subjects: {
-        '@acme/gen-form': {
-          type: 'oasOperation',
-          operations: [
-            { path: '/pets', method: 'post' },
-            { path: '/owners', method: 'post' }
-          ]
-        }
-      }
-    })
-    const sync = await syncConfigSchema(toArgs(projectPath, moreOperations))
+    const sync = await syncConfigSchema(toArgs(projectPath, toDescribed({ generator: wideForm })))
 
-    assertEquals(sync, { type: 'updated', path: toConfigSchemaPath(projectPath), causes: ['api'] })
-    assertEquals(toConfigSchemaLine(sync), 'Config schema updated: API changed')
-  })
-})
-
-Deno.test('a new setting of a generator is named as the cause, and the API is not', async () => {
-  await withProject(async projectPath => {
-    await syncConfigSchema(toArgs(projectPath, toDescribed()))
-
-    const sync = await syncConfigSchema(
-      toArgs(projectPath, toDescribed({ generator: wideForm }))
-    )
-
-    assertEquals(sync.type === 'updated' && sync.causes, ['stack'])
-    assertEquals(toConfigSchemaLine(sync), 'Config schema updated: generator settings changed')
+    assertEquals(sync, { type: 'updated', path })
+    assertEquals(toConfigSchemaLine(sync), `Config schema updated: ${path}`)
+    assertEquals((await readSchemaFile(projectPath))?.includes('"columns"'), true)
   })
 })
 

@@ -10,15 +10,9 @@
  *  - the supported subjects (`toSupportedSubjects`), which say where: the
  *    operations, webhooks and models that the generator supports.
  *
- * The subject keys of a generator are the subjects that its `isSupported`
- * accepts: the schema shows what each generator takes. Two things that a
- * generator must not do can thus give an error that a run does not give: an
- * `isSupported` that reads the enrichments, and an insert of a peer's
- * projection for a subject that the peer does not support.
- *
- * It does not read the config. A subject or a generator that the stack and
- * the document do not have is thus an error in the schema, whatever the
- * config says.
+ * The schema can give an error that a run does not give, in two cases that a
+ * generator must not make: an `isSupported` that reads the enrichments, and an
+ * insert of a peer's projection for a subject that the peer does not support.
  *
  * @module toConfigJsonSchema
  */

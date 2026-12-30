@@ -30,8 +30,8 @@ Different from the text below:
   of the bundle, took 1.7 seconds.
 - **`$schema` is a key of `skmtcClientConfig` in core**, as this proposal says.
   `ClientJson` thus reads it and writes it back with the other keys.
-- **The line of a run names the cause without counts:** `Config schema
-  updated: API changed`, or `generator settings changed`.
+- **The line of a run does not name the cause:** it says that the schema was
+  updated, and names the file. The Git diff shows what changed.
 - **The subject keys stay the supported subjects of each generator** (decided
   on 2026-12-30, after the review of the pull request). The review found two
   cases where a run reads enrichments at a subject that `isSupported` does
