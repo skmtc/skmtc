@@ -1,7 +1,58 @@
 # Proposal: a JSON Schema for each project's `skmtc.config.json`
 
-Status: proposal only, nothing built. Checked on core 0.82.0 and CLI
-0.23.33, on 2026-12-30.
+Status: the local part is built, in core 0.85.1 and CLI 0.25.2. The hosted
+part is not built. The proposal was checked on core 0.82.0 and CLI 0.23.33, on
+2026-12-30.
+
+## What is built, and where it differs from the proposal
+
+Built:
+
+- Core makes the schema in the `DESCRIBE` pass (`toConfigJsonSchema`). It
+  builds one Valibot schema from `skmtcClientConfig`, the enrichment schema of
+  each generator and the supported subjects, and converts it once.
+- `skmtc config-schema <project>` writes `.settings/config.schema.json`, and
+  `--check` compares only. `skmtc generate` and watch mode do the same step
+  after each run.
+- The schema describes `settings.enrichments`, `settings.include` and
+  `settings.skip`. A subject that the document does not have is an error.
+- `skmtc describe --json` has the schema in `configSchema`.
+
+Different from the text below:
+
+- **The command is `skmtc config-schema`, not `skmtc sync`.** The name says
+  what the command writes.
+- **The file keeps no hash of its inputs.** The only fingerprint of a stack
+  that the CLI has includes the versions of the CLI and of Deno. In a committed
+  file it would change from one machine to the next. The step makes the schema
+  each time and writes the file only when its text changed. On the trigger.dev
+  `api` project (957 models, 266 operations) the whole command, with the build
+  of the bundle, took 1.7 seconds.
+- **`$schema` is a key of `skmtcClientConfig` in core**, as this proposal says.
+  `ClientJson` thus reads it and writes it back with the other keys.
+- **The line of a run does not name the cause:** it says that the schema was
+  updated, and names the file. The Git diff shows what changed.
+- **The subject keys stay the supported subjects of each generator** (decided
+  on 2026-12-30, after the review of the pull request). The review found two
+  cases where a run reads enrichments at a subject that `isSupported` does
+  not accept: another generator inserts the subject, or `isSupported` itself
+  reads the enrichments. Both are things that a generator must not do, so the
+  schema can give an error there that a run does not give. Open: core could
+  refuse an insert of a subject that the peer does not support.
+- **A run on another document leaves the schema as it is:** a `[schema]`
+  argument that is not the config's `source`, an `--overlay` flag, and the
+  interactive view.
+- **A model generator also takes a key that starts with `#/`.** `gen-zod`
+  reads settings at a pointer to a schema that is not a component. The
+  supported subjects do not list those, so the schema does not check them.
+
+Not built yet:
+
+- `skmtc install`, `skmtc clone`, `skmtc create` and `skmtc init` do not write
+  the schema. The first `generate` after them does.
+- The hosted schema on skmtc.dev.
+- The stock generators still explain their settings in comments. They need
+  `v.description(...)` for an editor to show the text.
 
 ## The problem
 
@@ -199,6 +250,15 @@ who does not use skmtc.dev needs nothing more:
 }
 ```
 
+The schema file is committed (decided on 2026-12-30, and open to change after
+the trial). Completion then works right after `git clone`, for a person and
+for an agent, and a change to the settings shows in review.
+
+The `$schema` key needs a change in core. `ClientJson` in the CLI reads the
+config through `skmtcClientConfig`, a `v.object` that drops unknown keys, and
+writes the parsed value back. A `$schema` key is thus lost at the first write
+by the CLI. Add `$schema` to `skmtcClientConfig` as an optional string.
+
 **Hosted on skmtc.dev.** A schema is for one stack and one API document. On
 the hub, the project joins the two, so there is one schema URL for each hub
 project. The config already names its project, in the `project` field that
@@ -255,18 +315,12 @@ small additions do more for it:
 
 ## Open questions
 
-- The config parser uses `v.object`, which ignores unknown keys, so a
-  `$schema` key does not stop a read. Does the key stay when the CLI or the
-  hub writes the file again (`skmtc push`, `skmtc pull`)?
 - Is a subject that the document does not have an error in the schema? An
   error finds a wrong path at once. But a schema that is out of date then
   marks a new, correct path as wrong until it is made again.
 - `settings.include` and `settings.skip` use the same generator ids and
   subjects as keys. The same schema can describe them. Is that in the first
   version?
-- Is the schema file committed, or ignored by git as the maps are? Committed
-  is the recommendation: completion then works right after `git clone`, and a
-  change to the settings shows in review.
 - One hosted URL for each project changes over time, so a config at an old
   commit gets the newest schema. Is a fixed URL, with the stack version and
   the API revision, needed as well?

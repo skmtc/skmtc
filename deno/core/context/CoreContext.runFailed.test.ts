@@ -6,6 +6,7 @@
 import { assertEquals } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import type { OpenAPIV3 } from 'openapi-types'
+import * as v from 'valibot'
 import { CoreContext } from '@/context/CoreContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
@@ -301,4 +302,78 @@ Deno.test('toSupportedSubjects and toEnrichmentDefaults - write and close the lo
     consoleStub.restore()
     Deno.removeSync(logsPath, { recursive: true })
   }
+})
+
+Deno.test('toSupportedSubjects - an `isSupported` that reads enrichments which do not match is named in the location, as data', () => {
+  const reader = toOasOperationEntry({
+    id: '@acme/gen-reader',
+    toEnrichmentSchema: () =>
+      v.object({
+        subject: v.undefined(),
+        generator: v.object({ methods: v.array(v.string()) }),
+        stack: v.undefined()
+      }),
+    isSupported: ({ context, operation }): boolean =>
+      reader
+        .toEnrichments?.({ context, operation, variant: 'main' })
+        .generator.methods.includes(operation.method) ?? false,
+    transform: () => {}
+  })
+
+  const { parseIssues } = new CoreContext({ spanId: 's', silent: true }).toSupportedSubjects({
+    document: { type: 'oas', value: oasDocument },
+    settings: undefined,
+    // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+    toGeneratorConfigMap: () => ({ [reader.id]: reader }),
+    stackTrail: new StackTrail(['TEST'])
+  })
+
+  // The message tells the user to fix the config. A host that did not send the
+  // enrichments must not repeat it, so it needs the error and the generator as data.
+  assertEquals(
+    runFailedIssues(parseIssues).map(({ location, ...issue }) => ({
+      location,
+      name: 'cause' in issue ? issue.cause?.name : undefined
+    })),
+    [{ location: 'toSupportedSubjects:generate:@acme/gen-reader', name: 'EnrichmentMismatchError' }]
+  )
+})
+
+Deno.test('toEnrichmentDefaults - a hook that throws is one issue that names its generator', () => {
+  const failing = toOasOperationEntry({
+    id: '@acme/gen-failing',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    toEnrichmentDefaults: () => {
+      throw new Error('boom in defaults')
+    },
+    transform: () => {}
+  })
+
+  // The hook throws two times, and gives one issue.
+  const twoOperations: OpenAPIV3.Document = {
+    ...oasDocument,
+    paths: { '/pets': { get: ok, post: ok } }
+  }
+
+  const { enrichmentDefaults, parseIssues } = new CoreContext({
+    spanId: 's',
+    silent: true
+  }).toEnrichmentDefaults({
+    document: { type: 'oas', value: twoOperations },
+    settings: undefined,
+    // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+    toGeneratorConfigMap: () => ({ [failing.id]: failing }),
+    stackTrail: new StackTrail(['TEST'])
+  })
+
+  assertEquals(enrichmentDefaults, {})
+  assertEquals(
+    runFailedIssues(parseIssues).map(({ location, message }) => ({ location, message })),
+    [
+      {
+        location: 'toEnrichmentDefaults:generate:@acme/gen-failing',
+        message: '@acme/gen-failing could not give its enrichment defaults: boom in defaults'
+      }
+    ]
+  )
 })

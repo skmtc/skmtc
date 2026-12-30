@@ -26,6 +26,10 @@ import {
   withRegistryProject
 } from '@/tests/mocks/jsr-registry-server.mock.ts'
 
+// The runs of these tests have a stub bundle, which no worker can describe.
+const noSchemaSync = () =>
+  Promise.resolve({ type: 'unavailable' as const, reason: 'a stub bundle' })
+
 Deno.test('generateSwitch - strict mode without a resolvable schema fails with a recipe error', async () => {
   // Reproduces the routing path that previously fell through to
   // Ink: a remote-only project with no schema in client.json and
@@ -272,6 +276,7 @@ const runGenerate = async (
         schemaSourceString,
         watch: undefined,
         noInputFlag: true,
+        syncConfigSchemaFn: noSchemaSync,
         generateLocalFn
       })
     )
@@ -523,7 +528,13 @@ Deno.test('generateSwitch - in interactive mode, asks to migrate an old-name pro
     try {
       await captureStdout(async () => {
         await withCapturedExit(() =>
-          generateSwitch({ projectName: 'pets', schemaSourceString: undefined, watch: undefined, generateLocalFn })
+          generateSwitch({
+            projectName: 'pets',
+            schemaSourceString: undefined,
+            watch: undefined,
+            syncConfigSchemaFn: noSchemaSync,
+            generateLocalFn
+          })
         )
       })
     } finally {
@@ -581,6 +592,7 @@ Deno.test('generateSwitch - --save stores the schema, and the next run needs no 
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn
               })
             )
@@ -631,6 +643,7 @@ Deno.test('generateSwitch - --save stores a relative path that later runs read f
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn
               })
             )
@@ -698,6 +711,7 @@ Deno.test('generateSwitch - --save does not store the source of a run that had a
               watch: undefined,
               jsonFlag: true,
               saveFlag: true,
+              syncConfigSchemaFn: noSchemaSync,
               generateLocalFn: failingGenerateLocal
             })
           )
@@ -767,6 +781,7 @@ for (const { name, parseIssues, exitCode, stored } of [
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag: true,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn: () =>
                   Promise.resolve({
                     stats: { lines: 0, totalTime: 0, errors: [], files: 0 },
@@ -817,6 +832,7 @@ Deno.test('generateSwitch - --save refuses a config that generate cannot read, b
               watch: undefined,
               jsonFlag: true,
               saveFlag: true,
+              syncConfigSchemaFn: noSchemaSync,
               generateLocalFn
             })
           )
@@ -928,4 +944,58 @@ Deno.test('generateSwitch - with --count-tokens, the success line has the token 
 
   assertEquals(exitCode, 0)
   assertEquals(/^Generated \d+ tokens, 1 files under src in 1ms\.$/.test(logs[0]), true)
+})
+
+Deno.test('generateSwitch - the schema of the config is made after the save, for the document that the config then names', async () => {
+  await withJsrRegistryServer(twoCoreRegistry, async () => {
+    await withRegistryProject({ generatorVersion: '0.1.0' }, async ({ tempRoot, projectName, projectPath }) => {
+      const configPath = join(projectPath, '.settings', 'skmtc.config.json')
+      const openapi = await Deno.readTextFile(join(tempRoot, 'openapi.json'))
+      const overlay = JSON.stringify({
+        overlay: '1.0.0',
+        info: { title: 'o', version: '1' },
+        actions: [{ target: '$.info', update: { description: 'changed' } }]
+      })
+      await Deno.writeTextFile(join(tempRoot, 'other.json'), openapi)
+      await Deno.writeTextFile(join(tempRoot, 'overlay.json'), overlay)
+
+      const { generateLocalFn } = toRecordingGenerateLocal()
+
+      /** Whether the run is for the document of the config, and the `source` when the schema is made. */
+      const run = async (saveFlag: boolean, overlays?: string[]) => {
+        await Deno.writeTextFile(
+          configPath,
+          JSON.stringify({ source: 'openapi.json', settings: { basePath: 'src/api' } })
+        )
+        const seen: unknown[] = []
+
+        await captureStdout(async () => {
+          await withCapturedExit(() =>
+            generateSwitch({
+              projectName,
+              schemaSourceString: 'other.json',
+              watch: undefined,
+              jsonFlag: true,
+              saveFlag,
+              overlays,
+              generateLocalFn,
+              syncConfigSchemaFn: async ({ isConfigDocument }) => {
+                const { source } = JSON.parse(await Deno.readTextFile(configPath))
+                seen.push({ isConfigDocument, source })
+                return undefined
+              }
+            })
+          )
+        })
+
+        return seen
+      }
+
+      // The trap: asked before the save, the config still names `openapi.json`.
+      assertEquals(await run(true), [{ isConfigDocument: true, source: 'other.json' }])
+      assertEquals(await run(false), [{ isConfigDocument: false, source: 'openapi.json' }])
+      // `--overlay` flags: the next run without them has another document.
+      assertEquals(await run(true, ['overlay.json']), [{ isConfigDocument: false, source: 'other.json' }])
+    })
+  })
 })

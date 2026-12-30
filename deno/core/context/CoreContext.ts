@@ -32,6 +32,7 @@ import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import type { EnrichmentDefaults } from '@/types/EnrichmentDefaults.ts'
 import { whileGenerating } from '@/dsl/activeRun.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
+import { EnrichmentMismatchError } from '@/enrichments/parseEnrichmentValue.ts'
 import { toSerializedError } from '@/types/SerializedError.ts'
 import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import { GenerationFailure } from '@/context/toGenerationFailure.ts'
@@ -204,6 +205,7 @@ type SetupLoggerArgs = {
   spanId: string
   logsPath?: string
   logLines: LogLinesHandler
+  silent: boolean
 }
 
 /**
@@ -304,7 +306,8 @@ export class CoreContext {
    * @param args - Configuration for the context
    * @param args.spanId - Unique identifier for this transformation span
    * @param args.logsPath - Optional directory path for log files
-   * @param args.silent - Whether to suppress console output
+   * @param args.silent - Whether to suppress console output, errors too. The
+   *   returned `logs` and the log file still have each line.
    *
    * @example
    * ```typescript
@@ -329,7 +332,7 @@ export class CoreContext {
       toTrail: () => this.currentSubjectTrail?.toString()
     })
 
-    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines })
+    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines, silent })
 
     this.silent = silent
     this.#logsPhaseLines = !silent && LogLevels[logLevel] <= LogLevels.INFO
@@ -340,7 +343,7 @@ export class CoreContext {
    * `log.getLogger`, which replace or share process-global state, so a
    * host's loggers and other runs' loggers are left alone.
    */
-  #setupLogger({ spanId, logsPath, logLines }: SetupLoggerArgs): Logger {
+  #setupLogger({ spanId, logsPath, logLines, silent }: SetupLoggerArgs): Logger {
     const fileHandlers = logsPath
       ? [
           new log.FileHandler('DEBUG', {
@@ -354,12 +357,18 @@ export class CoreContext {
 
     fileHandlers.forEach(handler => handler.setup())
 
+    const stderrHandlers = silent
+      ? []
+      : [
+          new StderrConsoleHandler('DEBUG', {
+            formatter: logRecord => skmtcFormatter({ logRecord, stackTrail: this.#toLogTrail() }),
+            useColors: true
+          })
+        ]
+
     return new log.Logger(spanId, 'DEBUG', {
       handlers: [
-        new StderrConsoleHandler('DEBUG', {
-          formatter: logRecord => skmtcFormatter({ logRecord, stackTrail: this.#toLogTrail() }),
-          useColors: true
-        }),
+        ...stderrHandlers,
         ...fileHandlers,
         logLines,
         new ResultsHandler('WARN', {
@@ -665,8 +674,6 @@ export class CoreContext {
         logs: [...this.#logLines.lines]
       }
     } catch (error) {
-      console.error(error)
-
       this.logger.error(toSerializedError(error).message, error)
 
       // Surface the fatal error as a synthesized parse-issue so
@@ -830,7 +837,7 @@ export class CoreContext {
       )
       this.#logParseLine(parsedDocument, phase.context.issues, runStartedAt)
 
-      const enrichmentDefaults = stackTrail.trace('generate', () => {
+      const { enrichmentDefaults, issues } = stackTrail.trace('generate', () => {
         this.#phaseName = 'generate'
         // Seeding never renders, so it has no capture channel.
         const generatePhase = this.#setupGeneratePhase({
@@ -841,15 +848,18 @@ export class CoreContext {
         })
         this.#phase = generatePhase
 
-        return generatePhase.context.toEnrichmentDefaults()
+        return {
+          enrichmentDefaults: generatePhase.context.toEnrichmentDefaults(),
+          issues: [...phase.context.issues, ...generatePhase.context.issues]
+        }
       })
 
       this.#logInfo(
         `toEnrichmentDefaults: ${toCountPhrase(Object.keys(enrichmentDefaults).length, 'generator')} with defaults, ` +
-          `${toIssueCounts(phase.context.issues)}, ${toElapsedMs(runStartedAt)} ms`
+          `${toIssueCounts(issues)}, ${toElapsedMs(runStartedAt)} ms`
       )
 
-      return { enrichmentDefaults, parseIssues: phase.context.issues }
+      return { enrichmentDefaults, parseIssues: issues }
     } catch (error) {
       this.logger.error(toSerializedError(error).message, error)
 
@@ -906,12 +916,13 @@ export class CoreContext {
   /**
    * The issue for a run that failed outside the per-item catches. Its
    * `location` names the entry and the phase, for example
-   * `toArtifacts:render`.
+   * `toArtifacts:render`, and the generator when its enrichments do not match.
    */
   #toRunFailedIssue({ entry, error }: ToRunFailedIssueArgs): ParseIssue {
     const phaseName = this.#phaseName
     const cause = toSerializedError(error)
-    const location = new StackTrail([entry, phaseName]).toString()
+    const generatorId = error instanceof EnrichmentMismatchError ? error.generatorId : undefined
+    const location = new StackTrail([entry, phaseName, ...(generatorId ? [generatorId] : [])]).toString()
     const message = `${phaseName} phase failed: ${cause.message}`
 
     return { protocol: 'oas', level: 'error', type: 'RUN_FAILED', location, message, cause }

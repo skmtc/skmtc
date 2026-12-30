@@ -17,6 +17,8 @@ import type * as v from 'valibot'
  * The runtime shape of a Valibot schema node. `wrapped` carries the inner
  * schema of `optional` / `nullable` / `nullish` wrappers; `entries` the
  * member schemas of an `object`; `item` an `array`'s element schema;
+ * `items` the element schemas of a tuple;
+ * `rest` the schema of the other keys of an `objectWithRest`;
  * `key` / `value` a `record`'s key and value schemas; `options` a
  * `picklist` / union's choices; `pipe` a `v.pipe(...)`'s action chain
  * (whose first element is the base schema).
@@ -26,6 +28,8 @@ export type ValibotSchemaShape = {
   readonly wrapped?: unknown
   readonly entries?: unknown
   readonly item?: unknown
+  readonly items?: unknown
+  readonly rest?: unknown
   readonly key?: unknown
   readonly value?: unknown
   readonly options?: unknown
@@ -40,6 +44,9 @@ export const isValibotSchema = (input: unknown): input is ValibotSchemaShape =>
 
 export const isEntriesRecord = (input: unknown): input is Record<string, v.GenericSchema> =>
   typeof input === 'object' && input !== null
+
+export const isSchemaList = (input: unknown): input is v.GenericSchema[] =>
+  Array.isArray(input) && input.every(isValibotSchema)
 
 const WRAPPER_TYPES = new Set(['optional', 'nullable', 'nullish'])
 

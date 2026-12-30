@@ -66,7 +66,12 @@ export class ClientJson {
   }
 
   updateContents(contents: Partial<SkmtcClientConfig>) {
-    this.contents = { settings: {}, ...this.contents, ...contents }
+    // The contents come first, so that the keys of the file keep their order.
+    this.contents = {
+      ...this.contents,
+      ...contents,
+      settings: contents.settings ?? this.contents?.settings ?? {}
+    }
   }
 
   static async open({ path, manager }: OpenArgs): Promise<ClientJson> {

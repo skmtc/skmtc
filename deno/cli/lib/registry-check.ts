@@ -30,6 +30,8 @@ export const COMMANDS_THAT_SKIP_REGISTRY_CHECK: ReadonlySet<string> = new Set<st
   // --debug is covered by 'generate' above — it runs the local worker.ts
   // source.)
   'describe',
+  // config-schema builds and runs the bundle as describe does.
+  'config-schema',
   // login/logout/whoami talk to the hub (or just the local filesystem),
   // not the JSR registry.
   'login',

@@ -388,6 +388,30 @@ After the worker returns, the CLI writes:
 The manifest is overwritten on every run. See
 [manifest-format](../manifest-format.md).
 
+### The JSON Schema of the config
+
+After the run, `generate` makes the JSON Schema of the project's config
+again, from the bundle and the API document of the run. This is one more
+read-only pass in a Worker. The CLI writes
+`.settings/config.schema.json` only when the content of the schema changed.
+The run then says so in one line. The first time, it also adds
+`$schema` to the config.
+
+The run does not read the schema. A schema that the CLI cannot make
+does not stop the run: the line says why. With `--json`, the result is
+in `configSchema`.
+
+The schema is for the document that the config names. These runs leave
+it as it is:
+
+- a run on a deployed stack (`serverUrl`)
+- a run with a `[schema]` argument that is not the config's `source`. With
+  `--save` it becomes the `source`, so the CLI makes the schema.
+- a run with `--overlay`
+- a run in the interactive view
+
+See [config-schema](config-schema.md).
+
 ### Where warnings go
 
 The engine writes its log lines to stderr in every mode. A parse
@@ -497,6 +521,11 @@ prints this object, prints the reason on stderr too, and exits 1:
   `manifest.parseIssues`. Each issue has `protocol`, `level`,
   `type`, `location`, `message`, optional `cause`. An `error` issue in
   an operation that no generator takes also has `leftOut: true`.
+- **`configSchema`**: what the run did with the JSON Schema of the
+  config. Its `type` is `created`, `updated`, `current` or
+  `unavailable`. It also has `path` or `reason`. A run that
+  leaves the schema as it is has no `configSchema`. See
+  [config-schema](config-schema.md#output).
 - **`typecheck`**: present only with `--typecheck`. See subsection.
 
 ### `--typecheck` output shape

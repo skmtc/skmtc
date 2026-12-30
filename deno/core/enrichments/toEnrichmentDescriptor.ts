@@ -146,7 +146,7 @@ const titleOf = (schema: ValibotSchemaShape): string | undefined => {
  * rule is structural — it names no scope, so it composes with the generic
  * object walk rather than special-casing `subject` / `generator` / `stack`.
  */
-const isOmittedMember = (rawSchema: unknown): boolean =>
+export const isOmittedMember = (rawSchema: unknown): boolean =>
   isValibotSchema(rawSchema) && unwrap(rawSchema).inner.type === 'undefined'
 
 const toLabel = (key: string): string => {

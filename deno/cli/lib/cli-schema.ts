@@ -368,9 +368,23 @@ export const COMMAND_DESCRIPTORS: CommandDescriptor[] = [
   {
     name: 'describe',
     description:
-      "Report a project's preview metadata by building and running its bundle without writing to the project: supported subjects (operations / models) per generator, the form-renderable enrichment descriptors, and the schema-derived enrichment defaults.",
+      "Report a project's preview metadata by building and running its bundle without writing to the project: supported subjects (operations / models) per generator, the form-renderable enrichment descriptors, the enrichments of each generator as JSON Schemas, and the schema-derived enrichment defaults.",
     args: ['<project>', '[schema]'],
     flags: [{ flag: '--json', description: 'Emit structured JSON output.' }],
+    agentMode: 'json-only'
+  },
+  {
+    name: 'config-schema',
+    description:
+      "Write the JSON Schema of a project's config to `.settings/config.schema.json`, beside `skmtc.config.json`, and point the config's `$schema` at it. The schema is made from the project's bundle and its API document: it names the generators of the stack, the operations and models that each supports, and the enrichments that each takes, so an editor completes and checks `settings.enrichments`, `settings.include` and `settings.skip`. The file is written only when it changed. `generate` does the same before each run on the config's own document; use this command after a change to a generator or to the API document, or in CI with --check. Exits 1 when the schema cannot be made.",
+    args: ['<project>', '[schema]'],
+    flags: [
+      {
+        flag: '--check',
+        description: 'Write nothing. Exit 1 when the schema file is missing or out of date.'
+      },
+      { flag: '--json', description: 'Emit structured JSON output.' }
+    ],
     agentMode: 'json-only'
   },
   {

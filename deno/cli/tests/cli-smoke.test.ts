@@ -204,24 +204,10 @@ const teardown = async (fixtureRoot: string): Promise<void> => {
 
 type CliOutput = { code: number; stdout: string; stderr: string }
 
-/** Runs `generate` on the fixture project and returns its exit code, stdout and stderr. */
-const runGenerateCommand = async (
-  fixtureRoot: string,
-  schemaPath: string,
-  extraArgs: string[] = []
-): Promise<CliOutput> => {
+/** Runs a command of the CLI in the fixture and returns its exit code, stdout and stderr. */
+const runCli = async (fixtureRoot: string, args: string[]): Promise<CliOutput> => {
   const output = await new Deno.Command(Deno.execPath(), {
-    args: [
-      'run',
-      '--allow-all',
-      '--config',
-      CLI_DENO_JSON,
-      CLI_MOD,
-      'generate',
-      PROJECT_NAME,
-      schemaPath,
-      ...extraArgs
-    ],
+    args: ['run', '--allow-all', '--config', CLI_DENO_JSON, CLI_MOD, ...args],
     cwd: fixtureRoot,
     stdout: 'piped',
     stderr: 'piped'
@@ -233,6 +219,13 @@ const runGenerateCommand = async (
     stderr: new TextDecoder().decode(output.stderr)
   }
 }
+
+/** Runs `generate` on the fixture project, and does not throw when it fails. */
+const runGenerateCommand = (
+  fixtureRoot: string,
+  schemaPath: string,
+  extraArgs: string[] = []
+): Promise<CliOutput> => runCli(fixtureRoot, ['generate', PROJECT_NAME, schemaPath, ...extraArgs])
 
 /** Runs `generate` on the fixture project; throws when it fails. */
 const runGenerate = async (
@@ -295,6 +288,55 @@ Deno.test({
       const counted = await runGenerate(fixtureRoot, schemaPath, ['--count-tokens'])
 
       assertMatch(counted.stdout, /Generated \d[\d,]* tokens, /)
+    } finally {
+      await teardown(fixtureRoot)
+    }
+  }
+})
+
+const configFile = v.object({ $schema: v.string(), source: v.string() })
+
+/** The parts of a config schema that say which generator takes which models. */
+const configSchemaFile = v.object({
+  properties: v.object({
+    settings: v.object({
+      properties: v.object({
+        enrichments: v.object({ properties: v.record(v.string(), v.unknown()) }),
+        include: v.object({ items: v.unknown() })
+      })
+    })
+  })
+})
+
+Deno.test({
+  name: 'CLI smoke - the first generate --save gives the project a config schema that --check accepts',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    const { fixtureRoot, configPath } = await setup('save-config-schema')
+    const readJson = async (path: string): Promise<unknown> => JSON.parse(await Deno.readTextFile(path))
+
+    try {
+      // The config has no `source`, as `init` leaves it.
+      const { stdout } = await runGenerate(fixtureRoot, 'schema.json', ['--save'])
+
+      assertStringIncludes(stdout, 'Config schema written: ')
+      assertEquals(v.parse(configFile, await readJson(configPath)), {
+        $schema: './config.schema.json',
+        source: 'schema.json'
+      })
+
+      const schemaPath = join(dirname(configPath), 'config.schema.json')
+      const { settings } = v.parse(configSchemaFile, await readJson(schemaPath)).properties
+
+      assertEquals(Object.keys(settings.properties.enrichments.properties), ['@fake/gen-minimal'])
+      // The model of the document that was saved.
+      assertStringIncludes(JSON.stringify(settings.properties.include), '"User"')
+
+      const check = await runCli(fixtureRoot, ['config-schema', PROJECT_NAME, '--check', '--json'])
+
+      assertEquals(check.code, 0)
+      assertEquals(JSON.parse(check.stdout).type, 'current')
     } finally {
       await teardown(fixtureRoot)
     }

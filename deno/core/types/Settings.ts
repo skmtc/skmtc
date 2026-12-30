@@ -759,6 +759,8 @@ export const toRunSettings = (settings: ClientSettings | undefined): RunSettings
  * environments or organizational contexts.
  */
 export type SkmtcClientConfig = {
+  /** Where an editor finds the JSON Schema of this file. A run does not read it. */
+  $schema?: string
   /** Url of the server when running locally */
   serverUrl?: string
   /** Optional project identifier for organizational contexts */
@@ -790,6 +792,7 @@ export type SkmtcClientConfig = {
  * and client settings structure.
  */
 export const skmtcClientConfig: v.GenericSchema<SkmtcClientConfig> = v.object({
+  $schema: v.optional(v.string()),
   serverUrl: v.optional(v.string()),
   projectKey: v.optional(v.string()),
   project: v.optional(v.string()),

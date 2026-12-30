@@ -276,3 +276,27 @@ Deno.test('toArtifacts - a silent run logs no INFO lines', () => {
     consoleStubs.forEach(consoleStub => consoleStub.restore())
   }
 })
+
+Deno.test('toArtifacts - a silent run that fails prints nothing, and reports the failure', () => {
+  const consoleStubs = [stub(console, 'log'), stub(console, 'error')]
+
+  try {
+    const { parseIssues } = new CoreContext({ spanId: 's', silent: true }).toArtifacts({
+      document: { type: 'oas', value: cleanDocument },
+      settings: undefined,
+      toGeneratorConfigMap: () => {
+        throw new Error('boom')
+      },
+      stackTrail: new StackTrail(['TEST']),
+      silent: true
+    })
+
+    assertEquals(parseIssues.map(({ type }) => type), ['RUN_FAILED'])
+    assertEquals(
+      consoleStubs.map(consoleStub => consoleStub.calls.length),
+      [0, 0]
+    )
+  } finally {
+    consoleStubs.forEach(consoleStub => consoleStub.restore())
+  }
+})

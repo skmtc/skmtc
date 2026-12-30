@@ -142,6 +142,17 @@ generator accepts extra variants under the subject key.
 editor to persist. `v.title('Label')` on a field names it in a form.
 See [entry factories](../../reference/api/entry-factories.md).
 
+Add `v.description('…')` to each setting, in a `v.pipe` on its schema:
+
+```ts
+name: setting(v.pipe(v.string(), v.description('The name of the model.')))
+```
+
+The CLI makes a JSON Schema of each project's config from your schema
+(see [config-schema](../../reference/cli/config-schema.md)). An editor
+shows the description where the consumer writes the value. A comment
+in `enrichments.ts` does not reach the consumer.
+
 ### Document for users
 
 Add the schema fields to your generator's README. If this is an
@@ -381,9 +392,11 @@ as `nothing`.
 
 `this.settings.enrichments` only exists where there's a `ContentSettings` — i.e.
 inside a Projection. The `generator` and `stack` scopes are run-constants, so
-they're often needed elsewhere: in `transform`, in `isSupported`, in an
-accumulator snippet. From those contexts (anywhere holding a `context`), read
-them with the helper readers from `@skmtc/core`:
+they're often needed elsewhere: in `transform` or in an accumulator
+snippet. Do not read them in `isSupported`
+([the reason](#enrichments-arent-a-filter--dont-gate-issupported-on-them)).
+From those contexts (anywhere holding a `context`), read them with the
+helper readers from `@skmtc/core`:
 
 ```ts fragment
 import { toGeneratorEnrichment, toStackEnrichment } from "@skmtc/core";

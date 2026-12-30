@@ -129,6 +129,32 @@ Deno.test('printDescribeResult - text prints a parse-issue line only when issues
   assertStringIncludes(logs.join('\n'), '(1 parse issue(s))')
 })
 
+Deno.test('printDescribeResult - text says why a pass failed, one time, on stderr', () => {
+  const errors: string[] = []
+  const originalError = console.error
+  console.error = (msg?: unknown) => errors.push(String(msg ?? ''))
+
+  try {
+    const failure = {
+      protocol: 'oas' as const,
+      level: 'error' as const,
+      type: 'RUN_FAILED' as const,
+      location: '',
+      message: 'isSupported of @acme/gen-form: boom'
+    }
+
+    // The trap: the engine is silent here, so a failure that this command
+    // does not print is lost. Both passes of the engine report it.
+    captureLogs(() =>
+      printDescribeResult({ ...baseResult, parseIssues: [failure, failure] }, { format: 'text' })
+    )
+
+    assertEquals(errors, ['Error: isSupported of @acme/gen-form: boom'])
+  } finally {
+    console.error = originalError
+  }
+})
+
 Deno.test('printDescribeResult - json emits one object carrying all four sections', () => {
   const logs = captureLogs(() => printDescribeResult(baseResult, { format: 'json' }))
   assertEquals(logs.length, 1)

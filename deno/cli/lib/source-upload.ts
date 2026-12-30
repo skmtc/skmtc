@@ -62,6 +62,10 @@ const DEFAULT_IGNORE = [
   '.settings/logs.ndjson',
   // The local bundle's record of its inputs: it describes this machine's bundle.js.
   '.settings/bundle-inputs.json',
+  // The JSON Schema of the config, for an editor. The CLI makes it again from
+  // the bundle and the API document. It lists each path and model of the
+  // document, and for a large API it is over the hub's limit for one file.
+  '.settings/config.schema.json',
   // Temporary files and folders, which stay when `install` or `clone` is
   // stopped. A restore puts its copy beside its target, at any depth.
   `${STACK_CONFIG_PREFIX}*`,

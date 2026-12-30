@@ -30,7 +30,7 @@ on the line between the generator and the host.
 | 1 | Only the first `skip` or `include` entry for a generator applies, with no warning | friction | open (skmtc#330) |
 | 2 | The rule "filters hold intent, not `isSupported`" does not say that document flags are intent too | friction | open |
 | 3 | Enrichment defaults are a seed, and only the hub folds them into the project | friction | open |
-| 4 | `silent: true` still prints error log lines with stacks | polish | open |
+| 4 | `silent: true` still prints error log lines with stacks | polish | resolved 2026-12-30 |
 | 5 | A run over a large real document found three bugs that the fixtures did not | win | open |
 
 ---
@@ -147,7 +147,7 @@ level goes to the console whatever `silent` is.
 
 **Version anchor:** `@skmtc/core@0.37.0`
 
-**Status:** open
+**Status:** resolved 2026-12-30, in `@skmtc/core@0.85.1`
 
 ### 5. A run over a large real document found three bugs that the fixtures did not [win]
 

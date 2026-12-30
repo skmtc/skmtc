@@ -12,6 +12,7 @@ import { createBundle } from '@/lib/create-bundle.ts'
 import { openBundleProject } from '@/lib/bundle-project.ts'
 import { Manager } from '@/lib/manager.ts'
 import type { generateLocal } from '@/lib/generate-local.ts'
+import type { syncRunConfigSchema } from '@/lib/config-schema.ts'
 import type { generateWatch } from '@/lib/generate-watch.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
@@ -52,6 +53,8 @@ type GenerateSwitchArgs = {
   overlays?: string[]
   /** Override for the generation run — tests stub this to skip the worker. */
   generateLocalFn?: typeof generateLocal
+  /** Makes the JSON Schema of the config after the run. Tests pass their own. */
+  syncConfigSchemaFn?: typeof syncRunConfigSchema
   /** Override for the watch run — tests stub this: the real one does not return. */
   generateWatchFn?: typeof generateWatch
 }
@@ -120,7 +123,8 @@ export const generateSwitch = async ({
   countTokens,
   overlays,
   generateLocalFn,
-  generateWatchFn
+  generateWatchFn,
+  syncConfigSchemaFn
 }: GenerateSwitchArgs) => {
   // `--save` stores the schema argument, so it needs one. This is a wrong
   // use of a flag in a terminal too, so the error does not name a mode.
@@ -299,6 +303,17 @@ export const generateSwitch = async ({
           })
         : undefined
 
+    // After the save, which can make the document of this run the one that the
+    // config names. A run with `--overlay` flags still has another document.
+    const hasSavedDocument = savedSource?.type === 'saved' && !overlays?.length
+    const syncSchema =
+      syncConfigSchemaFn ?? (await import('@/lib/config-schema.ts')).syncRunConfigSchema
+    const configSchema = await syncSchema({
+      ...generateLocalArgs,
+      bundlePath,
+      isConfigDocument: generateLocalArgs.isConfigDocument || hasSavedDocument
+    })
+
     // Both `--json` and a non-TTY shell route to the structured path;
     // the Ink-free generate flow already wrote plain text, so for
     // strict-mode we just pick the format (text vs JSON) and reuse
@@ -307,6 +322,7 @@ export const generateSwitch = async ({
 
     printGenerateResult({
       result,
+      configSchema,
       projectName,
       basePath: generateLocalArgs.clientSettings?.basePath,
       manifestPath: toManifestPath(toProjectPath(projectName)),

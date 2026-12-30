@@ -1,3 +1,4 @@
+import type { ConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import type { EnrichmentDefaults } from '@skmtc/core/EnrichmentDefaults'
 import type { EnrichmentDescriptor } from '@skmtc/core/EnrichmentDescriptor'
@@ -15,6 +16,11 @@ import type { FileType } from '@/lib/types.ts'
 export type DescribeResponse = {
   subjects: SupportedSubjects
   descriptors: EnrichmentDescriptor[]
+  /**
+   * The JSON Schema of the project's config (see `config-schema.ts`). Absent
+   * when the project's bundle has a core before 0.85.1.
+   */
+  configSchema?: ConfigJsonSchema
   enrichmentDefaults: EnrichmentDefaults
   parseIssues: ParseIssue[]
 }
@@ -83,8 +89,8 @@ export const describeWithWorker = ({
 
         case 'RESULT': {
           worker.terminate()
-          const { subjects, descriptors, enrichmentDefaults, parseIssues } = e.data
-          resolve({ subjects, descriptors, enrichmentDefaults, parseIssues })
+          const { subjects, descriptors, configSchema, enrichmentDefaults, parseIssues } = e.data
+          resolve({ subjects, descriptors, configSchema, enrichmentDefaults, parseIssues })
           break
         }
 
@@ -97,7 +103,11 @@ export const describeWithWorker = ({
     }
 
     worker.onerror = error => {
-      reject(error)
+      // Without `preventDefault`, the error goes on to this process as an
+      // unhandled error in a child worker, and ends it (see `generate-worker.ts`).
+      error.preventDefault()
+      worker.terminate()
+      reject(new Error(error.message || 'The worker failed to start'))
     }
   })
 }

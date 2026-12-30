@@ -4,6 +4,7 @@ import chokidar from 'chokidar'
 import { openBundleProject } from '@/lib/bundle-project.ts'
 import { createBundle } from '@/lib/create-bundle.ts'
 import { generateLocal } from '@/lib/generate-local.ts'
+import { syncRunConfigSchema, toConfigSchemaLine } from '@/lib/config-schema.ts'
 import { Manager } from '@/lib/manager.ts'
 import { STACK_CONFIG_PREFIX } from '@/lib/stack-config-name.ts'
 import { toClientJsonContents } from '@/lib/to-client-json-contents.ts'
@@ -180,6 +181,13 @@ class WatchRun {
       anchorsFlag,
       countTokens
     })
+
+    const configSchema = await syncRunConfigSchema({ ...generateLocalArgs, bundlePath })
+    const configSchemaLine = configSchema && toConfigSchemaLine(configSchema)
+
+    if (configSchemaLine) {
+      log(configSchemaLine)
+    }
 
     // The summary of a single run: a run that failed in the worker has its
     // cause in `parseIssues`, and no other line shows it.

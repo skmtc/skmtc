@@ -88,6 +88,8 @@ Deno.test('toWorker - DESCRIBE posts subjects, descriptors and defaults', () => 
     const result = posted.at(-1)
     assertEquals(result?.type, 'RESULT')
     assertEquals(result?.descriptors, [])
+    // Present even with no generators: a host reads its absence as an older core.
+    assert(isPosted(result?.configSchema), 'RESULT carries the config schema')
     assertEquals(result?.parseIssues, [])
   })
 })

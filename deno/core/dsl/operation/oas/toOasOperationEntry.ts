@@ -57,7 +57,8 @@ export type ToOasOperationConfigArgs<EnrichmentType = undefined> = {
  * The entry of an operation generator, which {@link toOasOperationEntry}
  * makes. It represents the generator to core, and a generator has one.
  *
- * When `isSupported` or `toPreviewModule` uses the result of `toEnrichments`
+ * `isSupported` must not read enrichments: a host can ask for the subjects
+ * without them. When `toPreviewModule` uses the result of `toEnrichments`
  * on its own entry, declare the type of the entry:
  * `const entry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry(...)`.
  * Without it, TypeScript reports TS7022.

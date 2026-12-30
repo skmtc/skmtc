@@ -1,6 +1,7 @@
 import { type GeneratorsMapContainer, toArtifacts } from '@/mod.ts'
 import {
   StackTrail,
+  toConfigJsonSchema,
   toEnrichmentDefaults,
   toEnrichmentDescriptor,
   toSupportedSubjects
@@ -214,11 +215,16 @@ const toWorker = (
           })
 
           const descriptors = Object.values(toGeneratorConfigMap()).map(toEnrichmentDescriptor)
+          const configSchema = toConfigJsonSchema({
+            generators: Object.values(toGeneratorConfigMap()),
+            subjects
+          })
 
           scope.postMessage({
             type: 'RESULT',
             subjects,
             descriptors,
+            configSchema,
             enrichmentDefaults,
             parseIssues: [...subjectIssues, ...defaultIssues]
           })

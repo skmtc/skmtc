@@ -58,6 +58,20 @@ Per generator:
 - **Enrichment defaults** — the schema-derived default enrichment
   values.
 
+For the project, with `--json`:
+
+- **Config schema** (`configSchema`): the JSON Schema of the project's
+  config, which [`config-schema`](config-schema.md) writes to a file. The
+  enrichments of each generator are in `$defs`, for example
+  `@acme/gen-form.subject`. They keep what the descriptors do not have:
+  - a `v.strictObject`
+  - a number
+  - a rule such as `v.regex`
+  - the text of `v.description(...)`
+
+  A project that pins an `@skmtc/core` before 0.85.1 has no
+  `configSchema`.
+
 ## See also
 
 - [generate](generate.md) — the write half of the same pipeline

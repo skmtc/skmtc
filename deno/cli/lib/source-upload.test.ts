@@ -34,6 +34,9 @@ Deno.test('collectSourceFiles - keeps authored source, drops derived/secret/bina
     // dropped — the run's log lines, whose stacks hold local paths
     await write(root, '.settings/logs.ndjson', '{}\n')
     await write(root, '.settings/manifest.json', '{}')
+    // dropped — the JSON Schema of the config: made again from the bundle and
+    // the document, and over the hub's limit for one file for a large API
+    await write(root, '.settings/config.schema.json', '{}')
     // dropped — secrets / OS cruft
     await write(root, '.env', 'SECRET=1')
     await write(root, '.DS_Store')

@@ -56,3 +56,31 @@ Deno.test('ClientJson - write and open cycle works', async () => {
     await Deno.remove(tempDir, { recursive: true })
   }
 })
+
+Deno.test('ClientJson - a write keeps `$schema`, first in the file', async () => {
+  const tempDir = await Deno.makeTempDir()
+  const configPath = join(tempDir, '.settings', 'skmtc.config.json')
+
+  try {
+    await ensureDir(join(tempDir, '.settings'))
+    await Deno.writeTextFile(
+      configPath,
+      JSON.stringify({ $schema: './config.schema.json', source: 'a.json', settings: {} })
+    )
+
+    const loaded = await ClientJson.open({ path: configPath, manager: createMockManager() })
+
+    // The trap: a key that the config schema of core does not have is dropped
+    // on read, and a write then removes it from the file.
+    loaded.updateContents({ source: 'b.json' })
+    await loaded.write()
+
+    const written = JSON.parse(await Deno.readTextFile(configPath))
+
+    assertEquals(Object.keys(written)[0], '$schema')
+    assertEquals(written.$schema, './config.schema.json')
+    assertEquals(written.source, 'b.json')
+  } finally {
+    await Deno.remove(tempDir, { recursive: true })
+  }
+})
