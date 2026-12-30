@@ -199,6 +199,15 @@ who does not use skmtc.dev needs nothing more:
 }
 ```
 
+The schema file is committed (decided on 2026-12-30, and open to change after
+the trial). Completion then works right after `git clone`, for a person and
+for an agent, and a change to the settings shows in review.
+
+The `$schema` key needs a change in core. `ClientJson` in the CLI reads the
+config through `skmtcClientConfig`, a `v.object` that drops unknown keys, and
+writes the parsed value back. A `$schema` key is thus lost at the first write
+by the CLI. Add `$schema` to `skmtcClientConfig` as an optional string.
+
 **Hosted on skmtc.dev.** A schema is for one stack and one API document. On
 the hub, the project joins the two, so there is one schema URL for each hub
 project. The config already names its project, in the `project` field that
@@ -255,18 +264,12 @@ small additions do more for it:
 
 ## Open questions
 
-- The config parser uses `v.object`, which ignores unknown keys, so a
-  `$schema` key does not stop a read. Does the key stay when the CLI or the
-  hub writes the file again (`skmtc push`, `skmtc pull`)?
 - Is a subject that the document does not have an error in the schema? An
   error finds a wrong path at once. But a schema that is out of date then
   marks a new, correct path as wrong until it is made again.
 - `settings.include` and `settings.skip` use the same generator ids and
   subjects as keys. The same schema can describe them. Is that in the first
   version?
-- Is the schema file committed, or ignored by git as the maps are? Committed
-  is the recommendation: completion then works right after `git clone`, and a
-  change to the settings shows in review.
 - One hosted URL for each project changes over time, so a config at an old
   commit gets the newest schema. Is a fixed URL, with the stack version and
   the API revision, needed as well?
