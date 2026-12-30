@@ -185,7 +185,7 @@ generator.
 Take `variant` in `transform({ context, operation, variant })` and pass
 it to the insert of your own projection:
 `context.insert({ projection, operation, variant })`. Without it, each
-variant gives the `main` definition, and the run reports no fault.
+variant gives the `main` definition, and the run reports success.
 
 Put the variant in the name, with `withVariant` in `toIdentifierName`.
 Without it, the second variant gets a counter (`Form2`). A name that you
@@ -225,7 +225,7 @@ read in this order:
 | Names change when the spec author edits `operationId` | Derive from method+path via `toEndpointName` |
 | Response/body/params rendered inline in your file | Section 3: insert into a model generator; only the name is in your tree |
 | Peer model duplicated per operation | A ref was resolved and inserted with `schema`. Insert the ref: `{ projection, ref }` |
-| A variant in `skmtc.config.json` has no output, and the run reports no fault | Pass `variant` to the insert of your projection |
+| A variant in `skmtc.config.json` has no output, and the run reports success | Pass `variant` to the insert of your projection |
 | The second variant has a counter (`Form2`) | Use `withVariant` in `toIdentifierName` |
 | `Cannot insert variant` | Insert the peer with no `variant` |
 | `Registered definition mismatch` naming `Cached options` | The peer's name ignores options its output depends on — fix the peer's `toIdentifierName`, not your call |

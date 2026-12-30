@@ -312,13 +312,13 @@ Where you get the variant:
 
 | Place | `variant` |
 |---|---|
-| `transform` and `toPreviewModule` of the entry | An argument |
+| `transform`, `isSupported` and `toPreviewModule` of the entry | An argument |
 | `toIdentifierName` and `toExportPath` of the base | An argument |
 | A projection | `this.settings.variant` |
 | `insert` of an operation, a model or a webhook | A key that you can leave out. The default is `'main'` |
 | `insert` with `params` or with `schema` | No key. Put the variant in the `params` or in the `name` |
 
-Your own definitions need two steps:
+Your own definitions need these steps:
 
 1. Take `variant` in `transform({ context, operation, variant })` and
    pass it to the `insert` of your projection.
@@ -326,17 +326,25 @@ Your own definitions need two steps:
    `toIdentifierName`. `'main'` gives the name as it is, and
    `'line-items'` adds `LineItems`. Build the export path from that
    name, so that each variant has its file.
+3. When a projection inserts another projection of your generator, pass
+   `variant: this.settings.variant` to that insert. Without it, that
+   definition has the settings of `main` in each variant.
+4. When the entry has `toPreviewModule`, put the variant in the name of
+   the preview too. Two previews with one name fail the run with
+   `Cannot override preview module`.
 
-A generator that leaves out a step does not always fail:
+A generator that leaves out step 1 or step 2 does not always fail:
 
 | Fault | Result |
 |---|---|
-| `transform` does not pass `variant` to `insert` | Each call inserts the `main` definition, and the later calls find it. The run reports success, with no error and no warning. The other variants have no output |
-| The `insert` gets `variant`, and the name does not | The second variant gets a counter (`Form2`) and a `DUPLICATE_NAME` warning. With `settings.generate.deduplicate` set to `none`, the run fails with `Registered definition mismatch` |
+| `transform` does not pass `variant` to `insert` | Each call inserts the `main` definition, and the later calls find it. The run reports success, and the other variants have no output |
+| The `insert` gets `variant`, and the name does not | The second variant of an operation or a model gets a counter (`Form2`) and a `DUPLICATE_NAME` warning. With `settings.generate.deduplicate` set to `none`, the run fails with `Registered definition mismatch`. A webhook gets no counter and always fails with that message |
 
-The skeleton and most stock generators have no settings for a subject,
-and they do neither step. When you add such settings to a clone, add
-both steps. `@skmtc/gen-shadcn-form` has both: `mod.ts` and `base.ts`.
+The skeleton does neither of the first two steps, and some stock
+generators that have settings for a subject do neither, such as
+`@skmtc/gen-zod`. A clone of one of them gives only the `main` variant
+until you add the steps. `@skmtc/gen-shadcn-form` has both, in `mod.ts`
+and `base.ts`, and `@skmtc/gen-hono` has step 3.
 
 A peer is different:
 
@@ -517,8 +525,8 @@ rules are in `typescript.md`.
 | An import is missing, or is in the middle of a file | Register it. A string held a producer |
 | A shared model has two definitions | Refer to the peer through `insert`, not by its name |
 | `Registered definition mismatch` | Two definitions claim one name and path, and the engine cannot give the second a counter ("The cache") |
-| A variant in `skmtc.config.json` has no output, and the run reports no fault | `transform` does not pass `variant` to `insert` ("Variants") |
-| The second variant of a subject has a counter (`Form2`) | The name does not have the variant. Use `withVariant` in `toIdentifierName` |
+| A variant in `skmtc.config.json` has no output, and the run reports success | `transform` does not pass `variant` to `insert` ("Variants") |
+| The second variant of a subject has a counter (`Form2`), or a webhook with variants fails with `Registered definition mismatch` | The name does not have the variant. Use `withVariant` in `toIdentifierName` |
 | `Cannot insert variant` | Insert the peer with no `variant`, or declare the variant under the id of the peer |
 | A model or an operation has a name with a counter (`AuditLog2`) | Two of them have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
 | A file does not have the name of its declaration (`Interval2` in `Interval.java`) | Build the path from the argument `name` of `toExportPath` |
