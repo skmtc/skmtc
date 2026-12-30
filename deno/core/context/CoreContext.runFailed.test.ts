@@ -349,12 +349,17 @@ Deno.test('toEnrichmentDefaults - a hook that throws is one issue that names its
     transform: () => {}
   })
 
+  // The hook throws two times, and gives one issue.
+  const twoOperations: OpenAPIV3.Document = {
+    ...oasDocument,
+    paths: { '/pets': { get: ok, post: ok } }
+  }
+
   const { enrichmentDefaults, parseIssues } = new CoreContext({
     spanId: 's',
     silent: true
   }).toEnrichmentDefaults({
-    // Two subjects: the hook throws two times.
-    document: { type: 'oas', value: { ...oasDocument, paths: { '/pets': { get: ok, post: ok } } } },
+    document: { type: 'oas', value: twoOperations },
     settings: undefined,
     // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
     toGeneratorConfigMap: () => ({ [failing.id]: failing }),

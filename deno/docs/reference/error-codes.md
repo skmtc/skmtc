@@ -160,7 +160,11 @@ that it failed. A wrong enrichment value names its place in
 
 **Example location:** `toArtifacts:render`. The location is the
 entry and the phase: `toArtifacts`, `toSupportedSubjects` or
-`toEnrichmentDefaults`, then `parse`, `generate` or `render`.
+`toEnrichmentDefaults`, then `parse`, `generate` or `render`. The id
+of a generator follows when the failure is of one generator: an
+enrichment value that does not match its schema, or a
+`toEnrichmentDefaults` that threw. After the second, the defaults of
+the other generators are still in the result.
 
 **Cause:** `cause` holds the error with its stack (see
 [manifest format](manifest-format.md#parseissues)). The `protocol`

@@ -109,6 +109,10 @@ and a run still applies it:
 - each rule after a transformation in a pipe, such as `v.trim`,
   `v.toLowerCase` or `v.transform`. The rule is about the changed value. A
   `v.description` after a transformation stays.
+- each rule on a whole union or a whole object, such as `v.maxLength` after
+  `v.union` or `v.maxEntries` after `v.object`. The run can change the value
+  before it applies the rule. The rules inside an option or a key stay.
+- each key of `v.metadata` other than `title`, `description` and `examples`
 - each `format`, such as that of `v.email`, `v.url` or `v.isoDate`. An editor
   reads a format in its own way, which can be stricter than the rule.
 

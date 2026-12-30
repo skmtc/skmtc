@@ -195,6 +195,10 @@ The function returns the parsed form, so a `setting` in the result is a
 `Maybe`. Core writes a `Present` as its value, and writes no key for
 `nothing`.
 
+When the function throws, that item has no default, and the other
+defaults stay. The result then has one `RUN_FAILED` issue for the
+generator.
+
 ### `toPreviewModule?: ({ context, <operation|ref> }) => PreviewModule` (optional)
 
 Generates an entry for the manifest's `previews` section, which the

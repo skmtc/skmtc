@@ -1,6 +1,6 @@
 # Proposal: a JSON Schema for each project's `skmtc.config.json`
 
-Status: the local part is built, in core 0.85.1 and CLI 0.25.1. The hosted
+Status: the local part is built, in core 0.85.1 and CLI 0.25.2. The hosted
 part is not built. The proposal was checked on core 0.82.0 and CLI 0.23.33, on
 2026-12-30.
 
