@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   coverage:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     # This job has taken up to 13 minutes; one that hangs must not hold a
     # runner for hours.
     timeout-minutes: 20
