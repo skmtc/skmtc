@@ -48,11 +48,16 @@ Different from the text below:
 
 Not built yet:
 
-- `skmtc install`, `skmtc clone`, `skmtc create` and `skmtc init` do not write
-  the schema. The first `generate` after them does.
+- `skmtc install` and `skmtc clone` write the schema in strict mode only, when
+  the config names a `source` and no `serverUrl`. Their interactive views
+  build no bundle, so they do not. `skmtc init` and `skmtc create` do not
+  either: a new project has no generator, and a new scaffold has no settings
+  and does not build with a frozen lockfile. The next `generate` writes it.
 - The hosted schema on skmtc.dev.
-- The stock generators still explain their settings in comments. They need
-  `v.description(...)` for an editor to show the text.
+- A description of the keys inside `moduleSelect` (`schemaPath`, `module`,
+  `exportName`, `exportPath`). Core declares them, so a generator cannot
+  describe them. Each other setting of the stock generators has a
+  `v.description(...)` (skmtc-generators #330).
 
 ## The problem
 

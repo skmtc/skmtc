@@ -1,3 +1,4 @@
+import { toConfigSchemaLines } from '@/lib/config-schema.ts'
 import { printJsonResult } from '@/lib/project-config.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
@@ -147,6 +148,7 @@ export const printCloneResult = (
         added: result.added,
         stillSkipped: result.stillSkipped,
         bundle: result.bundle,
+        configSchema: result.configSchema,
         verifyWith: `ls .skmtc/${result.projectName}/`
       }
       printJsonResult(payload)
@@ -163,6 +165,7 @@ export const printCloneResult = (
       // friction #4 reappears as "I cloned it but generate produces
       // nothing for it."
       console.log(`\nRebundled: ${result.bundle.bundlePath}`)
+      toConfigSchemaLines(result.configSchema).forEach(line => console.log(line))
       console.log(`Verify with: ls .skmtc/${result.projectName}/`)
       return
     }

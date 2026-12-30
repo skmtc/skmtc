@@ -7,6 +7,9 @@ import * as v from 'valibot'
 import { describeWithWorker } from '@/lib/describe-worker.ts'
 import { toConfigLocation } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
+import type { Project } from '@/lib/project.ts'
+import { readDescribeSchema } from '@/lib/describe-headless.ts'
+import { withOverlays } from '@/lib/to-schema-contents.ts'
 
 /**
  * The JSON Schema of a project's `skmtc.config.json`, kept beside it.
@@ -199,6 +202,79 @@ export const syncRunConfigSchema = async ({
 }
 
 /**
+ * The API document of the config, after the overlays. The project read the
+ * document when it opened, so a `source` that is a URL costs no second
+ * request.
+ */
+const readProjectDocument = (project: Project) => {
+  const { contents, fileType, schemaSource } = project.schemaFile
+
+  if (contents === null || fileType === null || schemaSource === null) {
+    return readDescribeSchema({ project, schemaSourceString: undefined })
+  }
+
+  return withOverlays({ contents, fileType, schemaSource }, project.clientJson.overlays)
+}
+
+type SyncProjectConfigSchemaArgs = {
+  project: Project
+  /** URL of the `bundle.js` that the command has just built. */
+  bundlePath: string
+  /** Makes the schema. Tests pass their own. */
+  syncFn?: typeof syncConfigSchema
+}
+
+const toErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+/**
+ * The step of a command that changes the stack (`install`, `clone`): the
+ * schema, and `$schema` in the config when the schema file is
+ * new. The consumer then has the settings of the new generator in the editor
+ * before the next `generate`.
+ *
+ * `undefined` when the config names no `source`: the schema needs the API
+ * document, and the first `generate` with a document makes it. `undefined`
+ * also for a project with `serverUrl`: its runs are on a deployed stack, and
+ * `generate` leaves the schema as it is there (`syncRunConfigSchema`). The
+ * step never throws, because the command has done its own work by then.
+ */
+export const syncProjectConfigSchema = async ({
+  project,
+  bundlePath,
+  syncFn = syncConfigSchema
+}: SyncProjectConfigSchemaArgs): Promise<ConfigSchemaSync | undefined> => {
+  const source = project.clientJson.contents?.source
+
+  if (typeof source !== 'string' || source.length === 0) return undefined
+  if (project.clientJson.contents?.serverUrl !== undefined) return undefined
+
+  try {
+    const schema = await readProjectDocument(project)
+    const projectPath = project.toPath()
+
+    const sync = await syncFn({
+      projectPath,
+      bundlePath,
+      schemaContents: schema.contents,
+      fileType: schema.fileType,
+      clientSettings: project.clientJson.contents?.settings
+    })
+
+    if (sync.type === 'created') {
+      await ensureConfigSchemaRef(projectPath)
+    }
+
+    return sync
+  } catch (error) {
+    return {
+      type: 'unavailable',
+      reason: `the API document could not be read: ${toErrorMessage(error)}`
+    }
+  }
+}
+
+/**
  * Puts `$schema` first in the project's config file, when the config has no
  * `$schema` yet. A config that names another schema (a hosted one) keeps it.
  * Returns whether the file was written.
@@ -229,6 +305,15 @@ export const ensureConfigSchemaRef = async (projectPath: string): Promise<boolea
   } catch {
     return false
   }
+}
+
+/** `toConfigSchemaLine` as a list, for a command that may have no schema step: empty when there is nothing to say. */
+export const toConfigSchemaLines = (sync: ConfigSchemaSync | undefined): string[] => {
+  if (sync === undefined) return []
+
+  const line = toConfigSchemaLine(sync)
+
+  return line === undefined ? [] : [line]
 }
 
 /** The one line that a command prints about the schema, or `undefined` when there is nothing to say. */

@@ -75,7 +75,9 @@ Deno.test('printInstallResult - text format reports installed ids + verify hint'
           type: 'bundled',
           projectName: 'my-api',
           bundlePath: '.skmtc/my-api/bundle.js'
-        }
+        },
+        // The install made the schema of the config for the first time.
+        configSchema: { type: 'created', path: '.skmtc/my-api/.settings/config.schema.json' }
       },
       { format: 'text' }
     )
@@ -87,6 +89,7 @@ Deno.test('printInstallResult - text format reports installed ids + verify hint'
     '  - @skmtc/gen-zod',
     '  - @skmtc/gen-tanstack-query',
     '\nRebundled: .skmtc/my-api/bundle.js',
+    'Config schema written: .skmtc/my-api/.settings/config.schema.json',
     'Verify with: cat .skmtc/my-api/deno.json'
   ])
 })
@@ -108,7 +111,8 @@ Deno.test('printInstallResult - text format reports rebundle when project has a 
           type: 'bundled',
           projectName: 'my-api',
           bundlePath: '.skmtc/my-api/bundle.js'
-        }
+        },
+        configSchema: undefined
       },
       { format: 'text' }
     )
@@ -141,7 +145,8 @@ Deno.test('printInstallResult - json format emits a parseable object with verify
           type: 'bundled',
           projectName: 'my-api',
           bundlePath: '.skmtc/my-api/bundle.js'
-        }
+        },
+        configSchema: undefined
       },
       { format: 'json' }
     )

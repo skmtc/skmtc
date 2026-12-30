@@ -916,8 +916,9 @@ Some workflows that touch `skmtc.config.json`:
 - **`skmtc migrate config`** renames `client.json` and moves
   `settings.system` to `settings.parse`
 - **`skmtc generate --save`** writes `source` from its schema argument
-- **`skmtc generate`** and **`skmtc config-schema`** add `$schema` the
-  first time they write `.settings/config.schema.json`
+- **`skmtc generate`**, **`skmtc config-schema`**, and in strict mode
+  **`skmtc install`** and **`skmtc clone`**, add `$schema` the first
+  time they write `.settings/config.schema.json`
 - **`skmtc install`** and **`skmtc clone`** add to `settings.skip` each
   generator that they add because another generator needs it. They
   never remove an entry. See the
