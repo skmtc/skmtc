@@ -182,14 +182,19 @@ generator.
 
 ## 5. Variants
 
-`transform({ context, operation, variant })` — pass `variant` through:
-`context.insert({ projection, operation, variant })`.
-Dropping it constructs every variant as `'main'` and dies on the
-second with `Registered definition mismatch`. Names fold the variant
-via `withVariant` in the base; anything you derive from
-`settings.identifier.name` (the `name` of an insert in section 3 too)
-inherits it. That is one reason to derive those names and not write
-them by hand.
+Take `variant` in `transform({ context, operation, variant })` and pass
+it to the insert of your own projection:
+`context.insert({ projection, operation, variant })`. Without it, each
+variant gives the `main` definition, and the run reports no fault.
+
+Put the variant in the name, with `withVariant` in `toIdentifierName`.
+Without it, the second variant gets a counter (`Form2`). A name that you
+build from `settings.identifier.name` has the variant already. This
+includes the `name` of an insert in section 3.
+
+Insert a peer with no `variant`. A peer has only the variants that the
+consumer declares under its id, and the run fails for one that it does
+not have. The full rules are in `engine.md`, "Variants".
 
 ## 6. Enrichments
 
@@ -220,7 +225,9 @@ read in this order:
 | Names change when the spec author edits `operationId` | Derive from method+path via `toEndpointName` |
 | Response/body/params rendered inline in your file | Section 3: insert into a model generator; only the name is in your tree |
 | Peer model duplicated per operation | A ref was resolved and inserted with `schema`. Insert the ref: `{ projection, ref }` |
-| `Registered definition mismatch` on the second variant | Pass `variant` to `insert` |
+| A variant in `skmtc.config.json` has no output, and the run reports no fault | Pass `variant` to the insert of your projection |
+| The second variant has a counter (`Form2`) | Use `withVariant` in `toIdentifierName` |
+| `Cannot insert variant` | Insert the peer with no `variant` |
 | `Registered definition mismatch` naming `Cached options` | The peer's name ignores options its output depends on — fix the peer's `toIdentifierName`, not your call |
 | Run fails on operations you never meant to handle | Missing/loose `isSupported` |
 | Path renders with wrong interpolation | Path template belongs to the lang layer, at render — never build it into a stored string |
