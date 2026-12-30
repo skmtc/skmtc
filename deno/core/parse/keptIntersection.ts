@@ -168,7 +168,7 @@ export const toSiteIntersection = ({ own, members }: Intersection): Intersection
 
 const OBJECT_KEYWORDS = ['required', 'minProperties', 'maxProperties', 'additionalProperties']
 const ARRAY_KEYWORDS = ['minItems', 'maxItems', 'uniqueItems']
-const STRING_KEYWORDS = ['minLength', 'maxLength', 'pattern']
+const STRING_KEYWORDS = ['minLength', 'maxLength', 'pattern', 'contentMediaType', 'contentSchema']
 const NUMBER_KEYWORDS = ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf']
 
 /**

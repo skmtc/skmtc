@@ -3,6 +3,7 @@ import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
+import { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
@@ -160,18 +161,66 @@ for (const version of ['3.1.0', '3.2.0']) {
     }
   })
 
-  Deno.test(`${version}: members of an allOf that disagree about the content follow parse.allOf`, () => {
-    const other = { ...JSON_TEXT, contentSchema: { $ref: '#/components/schemas/Other' } }
-    const schemas = { Other: { type: 'object', properties: { name: { type: 'string' } } } }
-    const data = { allOf: [JSON_TEXT, other] }
+  Deno.test(`${version}: the content schemas of two members merge, as items do`, () => {
+    const Other = { type: 'object', properties: { name: { type: 'string' } } }
+    const other = { $ref: '#/components/schemas/Other' }
 
-    const strict = read({ version, data, schemas })
-    assertEquals(strict.issues.some(({ message }) => message.includes('conflicting contentSchema')), true)
+    for (const allOf of ['strict', 'latestWins'] as const) {
+      const { data, issues } = read({
+        version,
+        // The second member leaves out the media type: it is lost if a merge takes the two keywords as one.
+        data: { allOf: [JSON_TEXT, { type: 'string', contentSchema: other }] },
+        schemas: { Other },
+        system: { allOf }
+      })
 
-    const latest = read({ version, data, schemas, system: { allOf: 'latestWins' } })
+      assertEquals(issues, [])
+      assert(data instanceof OasString)
+      assertEquals(data.contentMediaType, new Present('application/json'))
+      const value = data.contentSchema?.resolve()
+      assert(value instanceof OasObject)
+      assertEquals(Object.keys(value.properties), ['id', 'name'])
+    }
+  })
+
+  // Only the words differ, so nothing contradicts.
+  Deno.test(`${version}: a description on one of two equal content schemas is not a conflict`, () => {
+    const described = { ...JSON_TEXT, contentSchema: { ...CHUNK, description: 'One chunk.' } }
+    const { data, issues } = read({ version, data: { allOf: [JSON_TEXT, described] } })
+
+    assertEquals(issues, [])
+    assert(data instanceof OasString)
+    assert(data.contentSchema?.isRef())
+    assertEquals(data.contentSchema.refName, 'Chunk')
+  })
+
+  Deno.test(`${version}: members of an allOf with two kinds of text follow parse.allOf`, () => {
+    const data = { allOf: [JSON_TEXT, { type: 'string', contentMediaType: 'text/plain' }] }
+
+    const strict = read({ version, data })
+    assertEquals(strict.issues.some(({ message }) => message.includes('conflicting contentMediaType')), true)
+
+    // The schema describes the JSON of the earlier member, so it goes with the media type.
+    const latest = read({ version, data, system: { allOf: 'latestWins' } })
     assert(latest.data instanceof OasString)
-    assert(latest.data.contentSchema?.isRef())
-    assertEquals(latest.data.contentSchema.refName, 'Other')
+    assertEquals(latest.data.contentMediaType, new Present('text/plain'))
+    assertEquals(latest.data.contentSchema, undefined)
+  })
+
+  Deno.test(`${version}: a member of a kept intersection with only the content keywords is a string`, () => {
+    const { type: _type, ...content } = JSON_TEXT
+    const { data, issues } = read({
+      version,
+      data: { allOf: [{ $ref: '#/components/schemas/Text' }, content] },
+      schemas: { Text: { type: 'string' } },
+      system: { intersections: 'all' }
+    })
+
+    assertEquals(issues, [])
+    const intersection = data?.type === 'custom' ? undefined : data?.resolve()
+    assert(intersection instanceof OasIntersection)
+    const contents = intersection.members.map(member => member.resolve()).filter(member => member instanceof OasString && member.contentSchema?.isRef())
+    assertEquals(contents.length, 1)
   })
 
   // `clone` copies field by field, so a field that it leaves out is lost at each `$ref` with a keyword next to it.
