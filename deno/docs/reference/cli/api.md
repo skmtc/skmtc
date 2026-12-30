@@ -60,17 +60,30 @@ the hub fetch the API from a URL and refresh it, give the URL without
 
 ### Create or add
 
-For a file, or a URL with `--no-refetch`:
+For a file, or a URL with `--no-refetch`, the command sends the document
+to the hub through an upload URL, in three requests:
 
-- **Without a flag**, the command adds the revision with
-  `POST /v1/apis/{account}/{api}/revisions`. The visibility of the API
-  does not change. When the hub answers `404`, the command makes the API
-  private with `POST /v1/apis/publish`. The hub also answers `404` when
-  you cannot see the API.
+1. `POST /v1/apis/publish/uploads` makes an upload: an ID and a URL.
+2. The command sends the document to that URL.
+3. `POST /v1/apis/publish/from-upload` publishes the upload.
+
+The command sends the document one time. When it publishes two times, as
+in the first case below, the second publish uses the same upload.
+
+A linked repository token cannot use an upload URL. In GitHub Actions the
+command sends the document in the publish request: to
+`POST /v1/apis/{account}/{api}/revisions`, or with a flag to
+`POST /v1/apis/publish`.
+
+- **Without a flag**, the command publishes the upload in `revision`
+  mode. The visibility of the API does not change. When the hub answers
+  `404`, the command publishes the upload in `publish` mode, which makes
+  the API private. The hub also answers `404` when you cannot see the
+  API.
 - **With `--public` or `--private`**, the command first reads the API
   with `GET /v1/apis/{account}/{api}`:
-  - When the API does not exist, the command makes it with
-    `POST /v1/apis/publish` and that visibility.
+  - When the API does not exist, the command makes it in `publish` mode
+    with that visibility.
   - When the API has a different visibility, the command changes it
     with `PATCH /v1/apis/{account}/{api}`, then adds the revision. The
     hub lets only the owner of the API change it. When the hub refuses
@@ -112,7 +125,7 @@ For a URL without `--no-refetch`, see
 | `--no-refetch`          | With a URL: the command downloads the URL and uploads the bytes, as for a file, with the URL as `--origin-url` and `originRefetch=false`. The hub records the URL on the API, and does not refetch it. When the API already follows this URL, the hub stops refetching it. With a file, the command exits `2`: the hub never fetches an upload again. |
 | `--public`              | Makes a missing API public, or changes the API to public before the publish.                                                                                                         |
 | `--private`             | Makes a missing API private, or changes the API to private before the publish. Without a flag, a missing API is private too.                                                         |
-| `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it on both routes. The revisions route records it as the revision source. The create route records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
+| `--origin-url <url>`    | For a file: the URL where these bytes are available. The command sends it with the publish, in both modes. In `revision` mode the hub records it as the revision source. In `publish` mode the hub records it once the hub accepts it. It needs `--token`, `$SKMTC_HUB_TOKEN` or `skmtc login`, not a linked repository token. With a URL, the command exits `2`: the URL is the origin. |
 | `--token <pat>`         | A personal access token. Without it, the command uses `$SKMTC_HUB_TOKEN`, then the token from `skmtc login`, then, in GitHub Actions, a linked repository token. See [Sign in from GitHub Actions](#sign-in-from-github-actions). |
 | `--env <env>`           | As for [`pull`](pull.md).                                                                                                                                                            |
 

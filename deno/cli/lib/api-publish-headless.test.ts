@@ -3,7 +3,8 @@ import { join } from '@std/path/join'
 import {
   apiPublishHeadless,
   type ApiPublishResult,
-  readPublishFile
+  readPublishFile,
+  toUploadPublishBody
 } from '@/lib/api-publish-headless.ts'
 import { printApiPublishResult, runApiPublish } from '@/commands/api.ts'
 import { withEnv } from '@/tests/mocks/env.mock.ts'
@@ -23,6 +24,20 @@ const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const DOCUMENT = 'openapi: 3.1.0\n'
+
+const UPLOAD_URL = 'https://hub.test/v1/apis/publish/uploads/token-1'
+
+/** The answer of step 1 or step 2 of a schema upload. Nothing for any other call. */
+const uploadResponse = (url: string): Response | undefined => {
+  if (url === UPLOAD_URL) return json({ uploadId: 'upload-1', message: 'stored' }, 201)
+  if (new URL(url).pathname === '/v1/apis/publish/uploads') {
+    return json(
+      { uploadId: 'upload-1', uploadUrl: UPLOAD_URL, expiresAt: '2027-01-01T00:00:00Z' },
+      201
+    )
+  }
+  return undefined
+}
 
 /** An `ImportApiResult` for `@acme/pets`. */
 const imported = ({ deduped = false, isNewApi = false } = {}): unknown => ({
@@ -404,6 +419,59 @@ Deno.test('apiPublishHeadless - waits 120 s by default', async () => {
   }
 })
 
+// --- toUploadPublishBody ------------------------------------------------------
+
+/** The body as the hub gets it: an unset member is not in the JSON. */
+const toSentBody = (args: Parameters<typeof toUploadPublishBody>[0]): unknown =>
+  JSON.parse(JSON.stringify(toUploadPublishBody(args)))
+
+const UPLOAD = { uploadId: 'upload-1', api: { account: 'acme', slug: 'pets' } }
+
+Deno.test('toUploadPublishBody - with a visibility the mode is publish', () => {
+  assertEquals(toSentBody({ ...UPLOAD, visibility: 'private' }), {
+    uploadId: 'upload-1',
+    owner: 'acme',
+    slug: 'pets',
+    mode: 'publish',
+    visibility: 'private'
+  })
+})
+
+Deno.test('toUploadPublishBody - without a visibility the mode is revision and no visibility is sent', () => {
+  // Publish mode here would let a typo in the name create an API.
+  assertEquals(toSentBody(UPLOAD), {
+    uploadId: 'upload-1',
+    owner: 'acme',
+    slug: 'pets',
+    mode: 'revision'
+  })
+})
+
+Deno.test('toUploadPublishBody - originRefetch false is sent only with an originUrl', () => {
+  // The hub refuses `originRefetch` without an `originUrl`.
+  assertEquals(toSentBody({ ...UPLOAD, originRefetch: false }), {
+    uploadId: 'upload-1',
+    owner: 'acme',
+    slug: 'pets',
+    mode: 'revision'
+  })
+  assertEquals(
+    toSentBody({
+      ...UPLOAD,
+      originUrl: 'https://example.test/openapi.yaml',
+      originRefetch: false
+    }),
+    {
+      uploadId: 'upload-1',
+      owner: 'acme',
+      slug: 'pets',
+      mode: 'revision',
+      originUrl: 'https://example.test/openapi.yaml',
+      originRefetch: false
+    }
+  )
+})
+
 // --- readPublishFile ----------------------------------------------------------
 
 Deno.test('readPublishFile - an unreadable file is file-unreadable with the file and its path', async () => {
@@ -653,7 +721,16 @@ Deno.test('runApiPublish - a stored staging login sends the publish to staging a
         env: 'staging'
       }
     )
-    assertStringIncludes(calls[0].url, 'https://api.skmtc.net/')
+    // Only the upload URL is the hub's to choose. The two calls the CLI
+    // builds go to staging.
+    assertEquals(
+      calls.map(call => call.url),
+      [
+        'https://api.skmtc.net/v1/apis/publish/uploads?filename=openapi.yaml',
+        UPLOAD_URL,
+        'https://api.skmtc.net/v1/apis/publish/from-upload'
+      ]
+    )
     const { out } = capture(() => printApiPublishResult(result, { format: 'text' }))
     assertEquals(out.at(-1), '  hub: https://api.skmtc.net (staging)')
   })
@@ -682,7 +759,8 @@ const isGithubCall = (url: string): boolean =>
 /**
  * Run `run` in a folder holding `schemas/openapi.yaml`, with a home folder of
  * its own (so no real `auth.json` is read), every token variable set (or
- * deleted) explicitly, and `fetch` stubbed for the three routes.
+ * deleted) explicitly, and `fetch` stubbed for the three routes. The two
+ * steps of a schema upload are answered too; `publish` answers the rest.
  */
 const withOidcRun = async (
   {
@@ -741,6 +819,8 @@ const withOidcRun = async (
               json({ accessToken: LINKED_TOKEN, expiresAt: '2026-10-29T12:15:00Z' }, 201)
           )
         }
+        const upload = uploadResponse(url)
+        if (upload) return Promise.resolve(upload)
         return Promise.resolve(routes.publish?.() ?? json(imported(), 201))
       }
       try {
@@ -815,9 +895,11 @@ Deno.test('runApiPublish - --token skips OIDC', async () => {
       calls.filter(call => isGithubCall(call.url) || call.url === EXCHANGE_URL),
       []
     )
+    // The upload request, the file, the publish. The upload URL is the
+    // credential of the file, so the file carries no token.
     assertEquals(
       calls.map(call => call.authorization),
-      ['Bearer pat-flag']
+      ['Bearer pat-flag', undefined, 'Bearer pat-flag']
     )
   })
 })
@@ -827,9 +909,11 @@ Deno.test('runApiPublish - $SKMTC_HUB_TOKEN skips OIDC', async () => {
     const result = await runApiPublish(RUN)
 
     assertEquals(result.type, 'published')
+    // The upload request, the file, the publish. The upload URL is the
+    // credential of the file, so the file carries no token.
     assertEquals(
       calls.map(call => call.authorization),
-      ['Bearer pat-env']
+      ['Bearer pat-env', undefined, 'Bearer pat-env']
     )
   })
 })
@@ -839,9 +923,11 @@ Deno.test('runApiPublish - a stored login skips OIDC', async () => {
     const result = await runApiPublish(RUN)
 
     assertEquals(result.type, 'published')
+    // The upload request, the file, the publish. The upload URL is the
+    // credential of the file, so the file carries no token.
     assertEquals(
       calls.map(call => call.authorization),
-      ['Bearer stored-token']
+      ['Bearer stored-token', undefined, 'Bearer stored-token']
     )
   })
 })
@@ -903,9 +989,58 @@ Deno.test('runApiPublish - --origin-url with an explicit token is still sent', a
     })
 
     assertEquals(result.type, 'published')
-    assertEquals(calls.length, 1)
-    assertStringIncludes(calls[0].url, '&originUrl=https%3A%2F%2Fexample.test%2Fopenapi.yaml')
+    assertEquals(toHubCalls(calls), [
+      ['POST', '/v1/apis/publish/uploads?filename=openapi.yaml'],
+      ['POST', '/v1/apis/publish/uploads/token-1'],
+      ['POST', '/v1/apis/publish/from-upload']
+    ])
+    assertEquals(JSON.parse(calls[2].body ?? '{}'), {
+      uploadId: 'upload-1',
+      owner: 'acme',
+      slug: 'pets',
+      mode: 'revision',
+      originUrl: 'https://example.test/openapi.yaml'
+    })
   })
+})
+
+Deno.test('runApiPublish - a missing API is created private from the same upload: the file is sent once', async () => {
+  const publishes = [json({ code: 'not_found', message: 'API not found' }, 404)]
+
+  await withOidcRun(
+    {
+      routes: { publish: () => publishes.shift() ?? json(imported({ isNewApi: true }), 201) }
+    },
+    async calls => {
+      const result = await runApiPublish({ ...RUN, tokenFlag: 'pat-flag' })
+
+      if (result.type !== 'published') throw new Error('expected a published result')
+      assertEquals(result.visibility, { type: 'created', to: 'private' })
+      // A second upload request or a second file would send the document
+      // again for a refusal that had nothing to do with its bytes.
+      assertEquals(toHubCalls(calls), [
+        ['POST', '/v1/apis/publish/uploads?filename=openapi.yaml'],
+        ['POST', '/v1/apis/publish/uploads/token-1'],
+        ['POST', '/v1/apis/publish/from-upload'],
+        ['POST', '/v1/apis/publish/from-upload']
+      ])
+      // Revision mode first: it creates nothing, so an API that exists keeps
+      // its visibility. Only the 404 makes the private create.
+      assertEquals(
+        calls.slice(2).map(call => JSON.parse(call.body ?? '{}')),
+        [
+          { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision' },
+          {
+            uploadId: 'upload-1',
+            owner: 'acme',
+            slug: 'pets',
+            mode: 'publish',
+            visibility: 'private'
+          }
+        ]
+      )
+    }
+  )
 })
 
 Deno.test('runApiPublish - a missing file under GitHub Actions makes no call', async () => {
@@ -1020,6 +1155,26 @@ Deno.test('runApiPublish - under OIDC a flag goes to the create route: no GET, n
         ['filename', 'openapi.yaml']
       ])
       assertEquals(toHubCalls(calls), [['POST', `/v1/apis/publish?${query}`]])
+    })
+  }
+})
+
+Deno.test('runApiPublish - under OIDC no upload URL is asked for, with or without --visibility', async () => {
+  // The hub keeps a linked repository token off the upload routes: a call
+  // there would fail every publish from GitHub Actions.
+  for (const visibility of [undefined, 'private' as const]) {
+    await withOidcRun({}, async calls => {
+      const result = await runApiPublish({ ...RUN, visibility })
+
+      assertEquals(result.type, 'published')
+      assertEquals(
+        calls.filter(call => call.url.includes('/v1/apis/publish/uploads')),
+        []
+      )
+      assertEquals(
+        calls.filter(call => call.url.includes('/v1/apis/publish/from-upload')),
+        []
+      )
     })
   }
 })

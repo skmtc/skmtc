@@ -6,10 +6,9 @@
  * `push`, which confirms before overwriting). It composes existing hub endpoints:
  *   1. Stack  — `deno.json#name` (must already be deployed via `skmtc deploy`).
  *   2. API    — `skmtc.config.json#api` if set, adding a file `skmtc.config.json#source` to it
- *               as a revision (`/v1/apis/{account}/{api}/revisions`, a no-op when
- *               unchanged; a URL source is not uploaded); else register
- *               `skmtc.config.json#source` (`/v1/apis/upload` for a file,
- *               `/v1/apis/import` for a URL) and write the resulting
+ *               as a revision (a no-op when unchanged; a URL source is not
+ *               uploaded); else register `skmtc.config.json#source` (a file as
+ *               a new API, a URL through `/v1/apis/import`) and write the resulting
  *               `@account/slug` back into `skmtc.config.json#api`. The result's
  *               `schemaStep` names which branch ran.
  *   3. Project — `POST /v1/projects` binding the two. A 409 means it already
@@ -17,6 +16,9 @@
  *   4. Seed    — `PUT …/client-config` (+ `…/preview/base-files` with --base-files).
  *
  * `rm <name>` deletes the project (`admin:resource` scope).
+ *
+ * A schema file goes to the hub through an upload URL, and
+ * `/v1/apis/publish/from-upload` publishes it (`@/lib/schema-upload.ts`).
  */
 
 import { join } from '@std/path/join'
@@ -24,6 +26,11 @@ import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { parseScopedName, toScopedPath } from '@/lib/scoped-name.ts'
 import { toAbsoluteRootPath } from '@/lib/to-root-path.ts'
 import { toClientConfigBody } from '@/lib/push-headless.ts'
+import {
+  publishSchemaUpload,
+  type PublishSchemaUploadBody,
+  storeSchemaUpload
+} from '@/lib/schema-upload.ts'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -130,6 +137,40 @@ async function readSchemaFile(
   return { bytes, filename }
 }
 
+type SchemaFile = {
+  bytes: Uint8Array<ArrayBuffer>
+  filename: string
+}
+
+type SendSchemaFileArgs = {
+  file: SchemaFile
+  origin: string
+  token: string
+  /** The publish of the upload, without its ID. */
+  destination: Omit<PublishSchemaUploadBody, 'uploadId'>
+}
+
+/**
+ * Send a schema file through an upload URL and publish the upload. The
+ * answer is that of the step the hub refused, or that of the publish.
+ */
+const sendSchemaFile = async ({
+  file,
+  origin,
+  token,
+  destination
+}: SendSchemaFileArgs): Promise<Response> => {
+  const stored = await storeSchemaUpload({ origin, token, ...file })
+
+  if (stored.type === 'refused') return stored.response
+
+  return await publishSchemaUpload({
+    origin,
+    token,
+    body: { uploadId: stored.uploadId, ...destination }
+  })
+}
+
 /** Register `skmtc.config.json#source` as a hub API; returns its `@account/slug`. */
 async function registerSchema(
   source: string,
@@ -142,14 +183,14 @@ async function registerSchema(
   if (file && 'error' in file) return file
   try {
     const res = file
-      ? await fetch(
-          `${origin}/v1/apis/upload?owner=${encodeURIComponent(owner)}&filename=${encodeURIComponent(file.filename)}`,
-          {
-            method: 'POST',
-            headers: { ...headers, 'content-type': 'application/octet-stream' },
-            body: file.bytes
-          }
-        )
+      ? // No slug: the hub makes one from the title of the document. Public,
+        // as the route that took the file itself made a new API.
+        await sendSchemaFile({
+          file,
+          origin,
+          token,
+          destination: { owner, visibility: 'public', mode: 'publish' }
+        })
       : await fetch(`${origin}/v1/apis/import`, {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
@@ -194,14 +235,12 @@ async function uploadSchemaRevision(
   const file = await readSchemaFile(source)
   if ('error' in file) return file
   try {
-    const res = await fetch(
-      `${origin}/v1/apis/${toScopedPath(api)}/revisions?filename=${encodeURIComponent(file.filename)}`,
-      {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
-        body: file.bytes
-      }
-    )
+    const res = await sendSchemaFile({
+      file,
+      origin,
+      token,
+      destination: { owner: api.account, slug: api.slug, mode: 'revision' }
+    })
     if (!res.ok) {
       const text = await res.text()
       return { error: `schema revision upload failed (${res.status}): ${text.slice(0, 300)}` }

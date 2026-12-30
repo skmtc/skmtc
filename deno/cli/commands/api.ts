@@ -8,6 +8,7 @@ import {
   apiImportHeadless,
   type ApiPublishFailed,
   apiPublishHeadless,
+  sendApiUpload,
   type ApiPublishResult,
   type ApiPublishTarget,
   type ApiPublishTokenSource,
@@ -251,11 +252,20 @@ const runApiUpload = async ({
   if (auth.type !== 'token') return auth
   const target = { origin: auth.origin, env: auth.env }
 
+  const file = { bytes: read.bytes, filename: read.filename }
+  const caller = { api, token: auth.token, tokenSource: auth.tokenSource, ...target }
+  // The file goes to the hub once, through an upload URL. A linked repository
+  // token cannot use one: the hub keeps it off the upload routes, so its
+  // publish sends the bytes itself.
+  const sent = auth.tokenSource === 'oidc' ? undefined : await sendApiUpload({ ...file, ...caller })
+  if (sent?.type === 'failed') return sent
+
   const publish = (createWith: ApiVisibility | undefined) =>
     apiPublishHeadless({
       bytes: read.bytes,
       filename: read.filename,
       api,
+      uploadId: sent?.uploadId,
       visibility: createWith,
       originUrl,
       originRefetch,

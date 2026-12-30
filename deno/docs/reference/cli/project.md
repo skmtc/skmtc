@@ -21,7 +21,7 @@ What it does:
 1. Stack    deno.json#name — the local stack, which must already be deployed
             (skmtc deploy). Pinned to `latest`, or --stack-version <v>.
 2. API      skmtc.config.json#api if set. A file skmtc.config.json#source is then added
-            to that API as a revision (POST /v1/apis/{account}/{api}/revisions)
+            to that API as a revision, through an upload URL (as api publish)
             — schemaStep "revision-added"; an unchanged file adds nothing —
             "unchanged". A URL source is not uploaded — "url-not-uploaded" —
             and the project binds the hub's latest revision of the API, which
@@ -29,7 +29,7 @@ What it does:
             nothing is sent and the project binds that latest revision —
             "no-source".
             Without skmtc.config.json#api, register skmtc.config.json#source —
-            /v1/apis/upload (a file) or /v1/apis/import (a URL) — and write the
+            an upload URL (a file) or /v1/apis/import (a URL) — and write the
             resulting @account/slug back into skmtc.config.json#api — "registered".
 3. Project  POST /v1/projects binding the two. A 409 (already exists) STOPS the
             command — nothing is overwritten.
