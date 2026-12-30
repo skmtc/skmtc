@@ -285,9 +285,9 @@ sibling generator swaps annotation construction there only.
 
 ## 8b. A type position has a name
 
-A type position never has an object, an enum or a union. The parser
-makes each of them a component, and the position has a `$ref`. Render
-the name of that model, as for each `$ref`.
+A type position never has an object, an enum or a union: it has a
+`$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+of that model.
 
 - A generator does not declare a sibling for an inline schema. It does
   not derive a name from the `stackTrail`, and it keeps no registry of

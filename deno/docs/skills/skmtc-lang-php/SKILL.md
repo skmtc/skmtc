@@ -394,9 +394,9 @@ the schema reads them:
 - **Read a list with `array_values(array_map(…))`.** PHPStan reads
   `array_map` as `array<T>`, and `array_values` makes it `list<T>`. A map
   keeps `array_map` alone, because it needs its keys.
-- **A type position never has an object, an enum or a union.** The
-  parser makes each of them a component, and the position has a `$ref`.
-  Render the name of that model, as for each `$ref`.
+- **A type position never has an object, an enum or a union.** It has
+  a `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the
+  name of that model.
 
 ## 12. Pitfalls
 

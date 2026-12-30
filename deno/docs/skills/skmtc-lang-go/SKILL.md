@@ -302,9 +302,9 @@ the position. `gen-go-json` solves this as follows:
 
 - `toGoJsonDeclaration(typeName)` returns the router for the declaration
   of a type. `toGoJsonType` is the router for a type position.
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives the schema under it to `toGoJsonType`.
 - `toIdentifierType` gives the kind of the definition: `type` or

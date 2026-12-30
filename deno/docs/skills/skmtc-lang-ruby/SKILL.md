@@ -400,9 +400,9 @@ place of a value, and `toString()` can render one of them:
 - A component can be an array or a map of itself. Its type has no end, so
   the `$ref` back to it is `Object`. The YARD type is `Array<Object>`, and
   the values inside stay as `JSON.parse` read them (`RubyDataRef`).
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - A generator can write values of its own: the parameters, the body and
   the response of a method. It calls the exported `toRubyDataValue`.
 

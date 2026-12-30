@@ -355,9 +355,9 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   (`@skmtc/gen-csharp-stj/CsStj`), and then it loads the router first.
   A cycle of imports through the entry then fails with
   `Cannot access … before initialization`.
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - A generator that writes types of its own (the parameters of a method)
   calls `toCsStjType`. It imports that router by its own path:
   `@skmtc/gen-csharp-stj/CsStj`.

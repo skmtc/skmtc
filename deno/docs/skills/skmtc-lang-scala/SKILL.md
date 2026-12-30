@@ -331,9 +331,9 @@ name in a type position. A string with values is an enum in its
 declaration, and only a name in a type position. A union with a
 discriminator is an enum of the same two forms. These rules apply:
 
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives the schema under it to the router.
 - Thus only the schema of a model is a declaration. The router of the

@@ -390,9 +390,9 @@ this.declareAs(own.kind)
   the type in its own `base.ts`. It gives the name and the schema to a
   producer of the model generator: `SwiftCodableType` in
   `gen-swift-codable`. The model generator declares the type.
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives `SwiftCodableType` the schema under it.
 - A member of an intersection can still be an object with no `$ref`.

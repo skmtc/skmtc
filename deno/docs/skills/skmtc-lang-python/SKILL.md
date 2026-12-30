@@ -289,9 +289,9 @@ the position. `gen-pydantic` solves this as follows:
 - `toPydanticValue(position)` returns the router for a position.
   `toPydanticType` is the router for a type. The projection uses the
   router for a declaration.
-- A type position never has an object, an enum or a union. The parser
-  makes each of them a component, and the position has a `$ref`. Render
-  the name of that model, as for each `$ref`.
+- A type position never has an object, an enum or a union: it has a
+  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
+  of that model.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
