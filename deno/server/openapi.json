@@ -362,6 +362,72 @@
         }
       }
     },
+    "/config-schema": {
+      "post": {
+        "operationId": "configSchema",
+        "summary": "The JSON Schema of skmtc.config.json for this stack and schema",
+        "description": "Parse + each generator’s `isSupported`, then the settings of each generator as JSON Schema, at the subjects that the generator supports. No transform, no render.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchemaInputRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The JSON Schema of the config + parse issues.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "configSchema",
+                    "parseIssues"
+                  ],
+                  "properties": {
+                    "configSchema": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "A JSON Schema (draft-07) of `skmtc.config.json`, for the config's `$schema` key."
+                    },
+                    "parseIssues": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ParseIssue"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request — invalid JSON body or failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable — the `source` could not be fetched, or the document could not be read as a schema.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/enrichment-defaults": {
       "post": {
         "operationId": "enrichmentDefaults",

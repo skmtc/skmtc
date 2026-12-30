@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import {
   toArtifacts,
   toArtifactsSteps,
+  toConfigJsonSchema,
   toEnrichmentDefaults,
   toEnrichmentDescriptor,
   toSupportedSubjects,
@@ -484,6 +485,40 @@ export const createServer = (
     });
 
     return c.json({ subjects, parseIssues }, 200);
+  });
+
+  // The JSON Schema of `skmtc.config.json` for this stack and this schema: the
+  // settings of each generator, at the subjects that the generator supports.
+  // Runs Parse + each generator's `isSupported`, as `/subjects` does, then
+  // converts. Same request body as `/subjects`. A host keeps the result for
+  // an editor to read through the config's `$schema` key.
+  app.post("/config-schema", async (c) => {
+    const body = v.parse(schemaInputBody, await readJsonBody(c));
+    const resolved = await resolveSchemaInput(body);
+
+    const startAt = Date.now();
+    const traceId = `trace-${startAt}`;
+    const spanId = `span-${startAt}`;
+    const stackTrail = new StackTrail([traceId, spanId]);
+
+    const document = await toDocumentInput(resolved);
+
+    const { subjects, parseIssues } = toSupportedSubjects({
+      traceId,
+      spanId,
+      document,
+      settings: body.clientSettings,
+      toGeneratorConfigMap,
+      stackTrail,
+      silent: true,
+    });
+
+    const configSchema = toConfigJsonSchema({
+      generators: Object.values(toGeneratorConfigMap()),
+      subjects,
+    });
+
+    return c.json({ configSchema, parseIssues }, 200);
   });
 
   // Seed-values introspection: the DEFAULT enrichment values each configured
