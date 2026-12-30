@@ -93,7 +93,8 @@ when the project has each generator that its entries declare.
 
 ### What changes in `skmtc.config.json`
 
-`install` changes one key. It adds each generator from the section
+`install` changes `settings.skip`, and it can add `$schema` (see
+[Config schema](#config-schema)). It adds each generator from the section
 above to `settings.skip`. The run then writes only what another
 generator inserts from it.
 
@@ -140,10 +141,12 @@ always includes the new generator.
 
 ### Config schema
 
-When the config names a `source`, the CLI then makes the JSON Schema of the
-config again. An editor thus shows the settings of the new generator. See
+In strict mode, the CLI then makes the JSON Schema of the config again. An
+editor thus shows the settings of the new generator. The config must name a
+`source` and have no `serverUrl`. See
 [`config-schema`](config-schema.md#when-the-schema-is-made-again). If the CLI
-cannot make the schema, the install still succeeds.
+cannot make the schema, the install still succeeds. The first time the CLI
+writes the schema file, it also adds `$schema` to `skmtc.config.json`.
 
 ### Verification
 
@@ -191,7 +194,7 @@ command fails. To see the imports after an install, use the
 - **`configSchema`**: what the command did to the JSON Schema of the
   config. Its `type` is `created`, `updated`, `current` or
   `unavailable`, with a `path` or a `reason`. The key is absent when
-  the config names no `source`.
+  the config names no `source`, or has a `serverUrl`.
 - **`verifyWith`**: a follow-up command the agent can run to confirm
   the install landed.
 

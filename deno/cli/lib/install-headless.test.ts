@@ -526,3 +526,24 @@ Deno.test('install - a failed build puts back every file, and what the process h
     )
   })
 })
+
+Deno.test('installHeadless - the schema step gets the project and the bundle that the install built', async () => {
+  const project = createFakeProject('my-api')
+  const root = createFakeRoot([project])
+  const steps: string[] = []
+
+  const result = await installHeadless({
+    // deno-lint-ignore no-explicit-any
+    skmtcRoot: root as any,
+    projectName: 'my-api',
+    generators: ['@skmtc/gen-zod'],
+    bundleFn: stubBundleFn,
+    syncConfigSchemaFn: args => {
+      steps.push(`${args.project.name} ${args.bundlePath}`)
+      return Promise.resolve({ type: 'updated', path: '/p/config.schema.json' })
+    }
+  })
+
+  assertEquals(steps, [`my-api ${result.bundle.bundlePath}`])
+  assertEquals(result.configSchema, { type: 'updated', path: '/p/config.schema.json' })
+})

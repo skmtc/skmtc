@@ -2,18 +2,17 @@ import { assertEquals } from '@std/assert'
 import { join } from '@std/path/join'
 import {
   type ConfigSchemaSync,
-  syncConfigSchemaAfterScaffold,
   syncProjectConfigSchema,
   toConfigSchemaLines
 } from '@/lib/config-schema.ts'
 import { createMockManager } from '@/tests/mocks/manager.mock.ts'
 import { createMockProject } from '@/tests/mocks/project.mock.ts'
 import { mockClientJsonContents } from '@/tests/fixtures/client-json.fixture.ts'
-import { toStubBundle } from '@/tests/mocks/read-only-bundle.mock.ts'
+import { SchemaFile } from '@/lib/schema-file.ts'
 
 /**
  * These tests are the specification of the schema step of a command that
- * changes the stack (`install`, `clone`, `create`): when it runs, and that
+ * changes the stack (`install`, `clone`): when it runs, and that
  * it never fails the command.
  */
 
@@ -44,6 +43,8 @@ const toProject = async ({ source }: ProjectArgs) => {
 
   const project = createMockProject(createMockManager(), { name: 'my-api' })
   project.toPath = () => projectPath
+  // No document read yet: the step then reads the `source` itself.
+  project.schemaFile = SchemaFile.create()
   project.clientJson.contents = {
     settings: mockClientJsonContents.settings,
     ...(source === undefined ? {} : { source: documentPath })
@@ -130,53 +131,53 @@ Deno.test('a schema that is up to date gives no line', () => {
   ])
 })
 
-Deno.test('after `create`: the step builds a bundle for the schema and deletes it', async () => {
+Deno.test('a project on a deployed stack (`serverUrl`) keeps its schema as it is, as in a run', async () => {
   const { project, projectPath } = await toProject({ source: 'file' })
-  const bundle = toStubBundle()
+  const calls: string[] = []
 
-  const sync = await syncConfigSchemaAfterScaffold({
+  project.clientJson.contents = {
+    ...project.clientJson.contents,
+    settings: mockClientJsonContents.settings,
+    serverUrl: 'https://stack.example/x'
+  }
+
+  const sync = await syncProjectConfigSchema({
     project,
-    buildBundleFn: () => Promise.resolve(bundle),
-    syncFn: args => {
-      assertEquals(args.bundlePath, bundle.bundlePath)
+    bundlePath: 'file:///bundle.js',
+    syncFn: () => {
+      calls.push('sync')
       return Promise.resolve(created(projectPath))
     }
   })
 
-  assertEquals(sync, created(projectPath))
-  assertEquals(bundle.disposed(), true)
+  assertEquals(sync, undefined)
+  assertEquals(calls, [])
+  assertEquals(await readConfig(projectPath), configText)
 
   await Deno.remove(projectPath, { recursive: true })
 })
 
-Deno.test('after `create`: a stack that does not build yet gives a reason, and no build without an API document', async () => {
-  const withDocument = await toProject({ source: 'file' })
+Deno.test('the step uses the document that the project read when it opened, and reads no second time', async () => {
+  const { project, projectPath } = await toProject({ source: 'file' })
+  const documentPath = join(projectPath, 'openapi.json')
+  const documents: string[] = []
 
-  const refused = await syncConfigSchemaAfterScaffold({
-    project: withDocument.project,
-    buildBundleFn: () => Promise.reject(new Error('Module not found')),
-    syncFn: () => Promise.resolve(created(withDocument.projectPath))
-  })
+  // The project reads the document, and the file then goes away: a second
+  // read would give `unavailable`.
+  project.schemaFile = await SchemaFile.openFromSource(documentPath)
+  await Deno.remove(documentPath)
 
-  assertEquals(refused, {
-    type: 'unavailable',
-    reason: 'the stack does not build yet: Module not found'
-  })
-
-  const noDocument = await toProject({ source: undefined })
-  const builds: string[] = []
-
-  const skipped = await syncConfigSchemaAfterScaffold({
-    project: noDocument.project,
-    buildBundleFn: () => {
-      builds.push('build')
-      return Promise.reject(new Error('not reached'))
+  const sync = await syncProjectConfigSchema({
+    project,
+    bundlePath: 'file:///bundle.js',
+    syncFn: args => {
+      documents.push(args.schemaContents)
+      return Promise.resolve({ type: 'current', path: '/p/config.schema.json' })
     }
   })
 
-  assertEquals(skipped, undefined)
-  assertEquals(builds, [])
+  assertEquals(sync?.type, 'current')
+  assertEquals(documents, [documentText])
 
-  await Deno.remove(withDocument.projectPath, { recursive: true })
-  await Deno.remove(noDocument.projectPath, { recursive: true })
+  await Deno.remove(projectPath, { recursive: true })
 })

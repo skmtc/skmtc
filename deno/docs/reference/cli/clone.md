@@ -430,8 +430,8 @@ so your edits to the cloned source apply on the next
 - **`bundle`**: the post-clone rebundle result.
 - **`configSchema`**: what the command did to the JSON Schema of the
   config, as in the [install reference](install.md#field-reference).
-  The CLI makes the schema again after a clone when the config names a
-  `source`.
+  In strict mode, the CLI makes the schema again after a clone. See
+  [`config-schema`](config-schema.md#when-the-schema-is-made-again).
 - **`verifyWith`**: a follow-up command to confirm the clone landed.
 
 ## Examples

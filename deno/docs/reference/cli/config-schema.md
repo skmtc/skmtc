@@ -136,20 +136,28 @@ content changed, and the run then says so in one line:
 Config schema updated: .skmtc/my-api/.settings/config.schema.json
 ```
 
-`skmtc install`, `skmtc clone` and `skmtc create` make the schema too, after
-they change the stack. The editor thus shows the settings of a new generator
-before the next run. They need the API document, so they do this only when
-the config names a `source`. A project with no `source` gets its schema from
-the first `skmtc generate <project> <schema> --save`. `skmtc init` makes no
-schema: the project has no generator yet.
+In strict mode, `skmtc install` and `skmtc clone` make the schema too, after
+they build the bundle. The editor thus shows the settings of a new generator
+before the next run. Two conditions apply:
 
-If one of these three commands cannot make the schema, it prints the reason
-and still succeeds. In strict mode, `create` builds a bundle only for this
-step and deletes it:
+- The config names a `source`, because the schema needs the API document. A
+  project with no `source` gets its schema from the first
+  `skmtc generate <project> <schema> --save`.
+- The config has no `serverUrl`. As in a run, the schema of a project on a
+  deployed stack stays as it is.
+
+If one of these two commands cannot make the schema, it prints the reason and
+still succeeds:
 
 ```
-Config schema not updated: the API document could not be read: …
+Config schema not updated: <reason>
 ```
+
+These commands do not make the schema. The next `skmtc generate` does:
+
+- `install` and `clone` in the interactive view. They build no bundle.
+- `skmtc create`. A generator that you have not written yet has no settings.
+- `skmtc init`. The project has no generator yet.
 
 Run `config-schema` yourself when you changed the source of a generator or the
 API document and want the editor to know before the next run.

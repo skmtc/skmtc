@@ -9,7 +9,7 @@ import { toConfigLocation } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
 import type { Project } from '@/lib/project.ts'
 import { readDescribeSchema } from '@/lib/describe-headless.ts'
-import { createReadOnlyBundle } from '@/lib/create-bundle.ts'
+import { withOverlays } from '@/lib/to-schema-contents.ts'
 
 /**
  * The JSON Schema of a project's `skmtc.config.json`, kept beside it.
@@ -201,6 +201,21 @@ export const syncRunConfigSchema = async ({
   return sync
 }
 
+/**
+ * The API document of the config, after the overlays. The project read the
+ * document when it opened, so a `source` that is a URL costs no second
+ * request.
+ */
+const readProjectDocument = (project: Project) => {
+  const { contents, fileType, schemaSource } = project.schemaFile
+
+  if (contents === null || fileType === null || schemaSource === null) {
+    return readDescribeSchema({ project, schemaSourceString: undefined })
+  }
+
+  return withOverlays({ contents, fileType, schemaSource }, project.clientJson.overlays)
+}
+
 type SyncProjectConfigSchemaArgs = {
   project: Project
   /** URL of the `bundle.js` that the command has just built. */
@@ -213,14 +228,16 @@ const toErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /**
- * The step of a command that changes the stack (`install`, `clone`,
- * `create`): the schema, and `$schema` in the config when the schema file is
+ * The step of a command that changes the stack (`install`, `clone`): the
+ * schema, and `$schema` in the config when the schema file is
  * new. The consumer then has the settings of the new generator in the editor
  * before the next `generate`.
  *
  * `undefined` when the config names no `source`: the schema needs the API
- * document, and the first `generate` with a document makes it. The step
- * never throws, because the command has done its own work by then.
+ * document, and the first `generate` with a document makes it. `undefined`
+ * also for a project with `serverUrl`: its runs are on a deployed stack, and
+ * `generate` leaves the schema as it is there (`syncRunConfigSchema`). The
+ * step never throws, because the command has done its own work by then.
  */
 export const syncProjectConfigSchema = async ({
   project,
@@ -230,9 +247,10 @@ export const syncProjectConfigSchema = async ({
   const source = project.clientJson.contents?.source
 
   if (typeof source !== 'string' || source.length === 0) return undefined
+  if (project.clientJson.contents?.serverUrl !== undefined) return undefined
 
   try {
-    const schema = await readDescribeSchema({ project, schemaSourceString: undefined })
+    const schema = await readProjectDocument(project)
     const projectPath = project.toPath()
 
     const sync = await syncFn({
@@ -252,43 +270,6 @@ export const syncProjectConfigSchema = async ({
     return {
       type: 'unavailable',
       reason: `the API document could not be read: ${toErrorMessage(error)}`
-    }
-  }
-}
-
-type SyncAfterScaffoldArgs = {
-  project: Project
-  /** Builds a bundle that the step deletes after it. Tests pass their own. */
-  buildBundleFn?: typeof createReadOnlyBundle
-  syncFn?: typeof syncConfigSchema
-}
-
-/**
- * `syncProjectConfigSchema` for a command that builds no bundle of its own
- * (`create`). The build is only for the schema, so a stack that does not
- * build yet is a reason, not a failure of the command.
- */
-export const syncConfigSchemaAfterScaffold = async ({
-  project,
-  buildBundleFn = createReadOnlyBundle,
-  syncFn
-}: SyncAfterScaffoldArgs): Promise<ConfigSchemaSync | undefined> => {
-  const source = project.clientJson.contents?.source
-
-  if (typeof source !== 'string' || source.length === 0) return undefined
-
-  try {
-    const bundle = await buildBundleFn({ projectName: project.name, projectPath: project.toPath() })
-
-    return await syncProjectConfigSchema({
-      project,
-      bundlePath: bundle.bundlePath,
-      syncFn
-    }).finally(() => bundle[Symbol.asyncDispose]())
-  } catch (error) {
-    return {
-      type: 'unavailable',
-      reason: `the stack does not build yet: ${toErrorMessage(error)}`
     }
   }
 }

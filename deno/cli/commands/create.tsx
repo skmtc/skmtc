@@ -1,4 +1,3 @@
-import { syncConfigSchemaAfterScaffold, toConfigSchemaLines } from '@/lib/config-schema.ts'
 import { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { Manager } from '@/lib/manager.ts'
 import { render } from 'ink'
@@ -19,7 +18,6 @@ type RenderCreateArgs = {
   type: 'operation' | 'model'
   language?: 'typescript' | 'kotlin'
   // Optional dependencies for testing
-  syncConfigSchemaFn?: typeof syncConfigSchemaAfterScaffold
   renderFn?: InkRenderFn
   AppComponent?: typeof App
 }
@@ -31,8 +29,7 @@ export const renderCreate = async ({
   type,
   language,
   renderFn = render,
-  AppComponent = App,
-  syncConfigSchemaFn = syncConfigSchemaAfterScaffold
+  AppComponent = App
 }: RenderCreateArgs) => {
   // Instantiate Manager and SkmtcRoot if not provided (for testing)
   const skmtcRoot = providedSkmtcRoot ?? (await SkmtcRoot.open(new Manager()))
@@ -57,9 +54,6 @@ export const renderCreate = async ({
     }
 
     console.log(`"${generator}" (${type}, ${language ?? 'typescript'}) generator added to ${projectName}`)
-
-    const configSchema = await syncConfigSchemaFn({ project })
-    toConfigSchemaLines(configSchema).forEach(line => console.log(line))
 
     Deno.exit(0)
   }
