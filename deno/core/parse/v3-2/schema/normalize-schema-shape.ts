@@ -153,6 +153,9 @@ const normalizeExclusiveBounds = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.Sch
  * string schemas only, and a pre-existing (conflicting) `format` wins — the
  * content keyword is dropped, not overwritten. Without this, retiring
  * down-convert would silently lose the `format` signal on 3.1 binary uploads.
+ *
+ * Only the keyword that gave the format is dropped. Base64 text can hold JSON,
+ * so its `contentMediaType` and `contentSchema` stay for the string parser.
  */
 const normalizeContentFormat = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.SchemaObject => {
   if (schema.type !== 'string') {
@@ -177,7 +180,9 @@ const normalizeContentFormat = (schema: OpenAPIV3.SchemaObject): OpenAPIV3.Schem
     return schema
   }
 
-  const { contentMediaType: _contentMediaType, contentEncoding: _contentEncoding, ...rest } = view
+  const { contentEncoding: _contentEncoding, ...decoded } = view
+  const { contentMediaType: _contentMediaType, ...untyped } = decoded
+  const rest = derivedFormat === 'binary' ? untyped : decoded
 
   return 'format' in rest ? rest : { ...rest, format: derivedFormat }
 }

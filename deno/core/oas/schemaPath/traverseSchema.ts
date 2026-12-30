@@ -19,6 +19,8 @@ import { toRefParts, toRefPointer } from '@/helpers/refFns.ts'
  *   `properties[segment]`.
  * - **array** → the segment must be the literal `'items'`; descends into the
  *   element schema.
+ * - **string** → the segment must be the literal `'contentSchema'`; descends
+ *   into the schema of the value that the text holds.
  * - **union** → the segment selects a member ({@link selectUnionMember}):
  *   `'$Circle'` by refName, `'{type:circle}'` by discriminator, `'[0]'` by index.
  * - **intersection** → the segment is read as for a member, references followed:
@@ -76,6 +78,16 @@ export const traverseSchema = (
       return traverseSchema(schema.items, rest)
     }
 
+    case 'string': {
+      if (segment !== 'contentSchema' || schema.contentSchema === undefined) {
+        throw new Error(
+          `Schema path segment "${segment}" cannot traverse a "string" schema; only "contentSchema" can, when the string has one`
+        )
+      }
+
+      return traverseSchema(schema.contentSchema, rest)
+    }
+
     case 'union': {
       return traverseSchema(selectUnionMember(schema, segment), rest)
     }
@@ -122,6 +134,8 @@ const takesSegment = (schema: OasSchema, segment: string): boolean => {
       return schema.properties[segment] !== undefined
     case 'array':
       return segment === 'items'
+    case 'string':
+      return segment === 'contentSchema' && schema.contentSchema !== undefined
     case 'union':
       return /^(\$|\[\d+\]$|\{)/.test(segment)
     default:

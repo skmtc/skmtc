@@ -6,7 +6,7 @@ import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema } from '../schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
@@ -32,6 +32,10 @@ export type StringFields<Nullable extends boolean | undefined> = {
   maxLength: Maybe<number>
   /** Minimum length constraint */
   minLength: Maybe<number>
+  /** What the text of the string is, such as `application/json` (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
+  contentMediaType?: Maybe<string>
+  /** The schema of the value that the text holds. Left out, the string has none. */
+  contentSchema?: OasFlatSchema | OasRef<'schema'>
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
@@ -54,6 +58,11 @@ export type StringFields<Nullable extends boolean | undefined> = {
  *
  * `format` can be any text, because the parser keeps what the document has.
  * `nullable` does not add `null` to `enums`.
+ *
+ * A string can hold a value of its own, such as JSON in the `data` of a
+ * server-sent event. `contentMediaType` says what the text is, and
+ * `contentSchema` is the schema of the value in it. The string is still a
+ * string: a generator decides whether to parse it.
  */
 export class OasString<Nullable extends boolean | undefined = boolean | undefined> extends OasBase {
   /**
@@ -89,6 +98,18 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    * The minimum length of the string.
    */
   minLength: Maybe<number>
+  /**
+   * What the text of the string is, such as `application/json`. OpenAPI 3.1
+   * and 3.2 only. The parser reads `application/octet-stream` as
+   * `format: 'binary'`, and gives `nothing` here.
+   */
+  contentMediaType: Maybe<string>
+  /**
+   * The schema of the value that the text of the string holds, or
+   * `undefined`. It says nothing without `contentMediaType`, so the parser
+   * reads it only next to that.
+   */
+  contentSchema: OasFlatSchema | OasRef<'schema'> | undefined
   /**
    * Indicates whether value can be null.
    */
@@ -136,6 +157,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.description = fields.description
     this.format = fields.format
     this.enums = fields.enums
+    this.contentMediaType = fields.contentMediaType ?? nothing
+    this.contentSchema = fields.contentSchema
     this.nullable = fields.nullable
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
@@ -180,6 +203,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
       examples: site?.examples ?? this.examples,
       format: Maybe.fromUndefined(ref?.format).or(this.format),
       enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
+      contentMediaType: this.contentMediaType,
+      contentSchema: this.contentSchema,
       nullable,
       maxLength: Maybe.fromUndefined(ref?.maxLength).or(this.maxLength),
       minLength: Maybe.fromUndefined(ref?.minLength).or(this.minLength),
