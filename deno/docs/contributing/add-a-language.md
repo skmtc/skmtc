@@ -133,6 +133,11 @@ language package owns.
    An argument for a part that can be absent is a required `Maybe<T>`,
    such as `description: Maybe<string>`. Do not make it optional. A
    generator then passes the `Maybe` of core as it is.
+
+   The definition class reads the doc comment from the `description` of
+   the value that it holds. Read it with `toValueDescription` from
+   `@skmtc/core/Documented`. Use the name `description`, as each language
+   package does. A value with a plain string there is an error.
 7. In `mod.ts`, export `langId`, `fileExtensions` and each module.
 8. In `deno.json`, give each module its own export path, as `lang-java`
    does.

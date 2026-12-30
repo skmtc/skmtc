@@ -50,9 +50,7 @@ export {
 } from '@/src/SwiftIdentifier.ts'
 export {
   SwiftDefinition,
-  isSwiftDocumented,
-  type SwiftDefinitionArgs,
-  type SwiftDocumented
+  type SwiftDefinitionArgs
 } from '@/src/SwiftDefinition.ts'
 export {
   createClass,

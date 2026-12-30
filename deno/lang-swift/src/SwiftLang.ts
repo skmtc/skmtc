@@ -18,8 +18,8 @@ export const MODULE_SCOPE = 'module'
  * reaches Swift only through these factories.
  *
  * A `description` is the comment above the declaration. With none, the
- * comment comes from the value
- * ({@link import('@/src/SwiftDefinition.ts').SwiftDocumented}).
+ * comment is the `description` of the value
+ * ({@link import('@skmtc/core/Documented').Documented}).
  */
 export const swift: Lang = {
   createFile: ({ path }) => new SwiftFile({ path }),

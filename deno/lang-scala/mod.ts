@@ -49,10 +49,8 @@ export {
   type ScalaIdentifierType,
 } from '@/src/ScalaIdentifier.ts'
 export {
-  isScalaDocumented,
   ScalaDefinition,
   type ScalaDefinitionArgs,
-  type ScalaDocumented,
 } from '@/src/ScalaDefinition.ts'
 export {
   createCaseClass,
@@ -82,9 +80,10 @@ export type { ScalaIndexBaseClass, ScalaIndexInstance } from '@/src/toScalaIndex
 export { ScalaIndented, type ScalaIndentedOptions } from '@/src/ScalaIndented.ts'
 export {
   ScalaDoc,
-  type ScalaDocArgs,
   ScalaDocParam,
   type ScalaDocParamArgs,
+  ScalaDocText,
+  type ScalaDocTextArgs,
 } from '@/src/ScalaDoc.ts'
 export { ScalaOption, type ScalaOptionArgs } from '@/src/ScalaOption.ts'
 export { ScalaGeneric, type ScalaGenericArgs } from '@/src/ScalaGeneric.ts'

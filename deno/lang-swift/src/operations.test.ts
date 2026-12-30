@@ -13,7 +13,6 @@ import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { SwiftArgument, SwiftCall, SwiftChain } from '@/src/SwiftCall.ts'
 import { SwiftFunctionValue } from '@/src/SwiftFunctionValue.ts'
 import { SwiftParameter } from '@/src/SwiftParameter.ts'
-import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftMemberSet } from '@/src/SwiftMemberSet.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
 import { SwiftTypeBody } from '@/src/SwiftTypeBody.ts'
@@ -33,7 +32,7 @@ const ServiceBase = toSwiftIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  comment = new SwiftComment(new Present('The pets of the store.'))
+  description = new Present('The pets of the store.')
   value: SwiftTypeBody
 
   constructor(args: IndexConstructorArgs) {
@@ -59,13 +58,13 @@ const MethodBase = toSwiftOasOperationProjectionBase<EmptyEnrichments>({
 })
 
 class ServiceMethod extends MethodBase {
-  comment: SwiftComment
+  description: Present<string>
   value: SwiftFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.comment = new SwiftComment(new Present(`${this.operation.method} ${this.operation.path}`))
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
 
     this.value = new SwiftFunctionValue({
       parameters: [new SwiftParameter({ name: 'limit', type: 'Int?', optional: true })],

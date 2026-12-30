@@ -14,7 +14,6 @@ import type { OpenAPIV3 } from 'openapi-types'
 import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { scala } from '@/src/ScalaLang.ts'
@@ -34,7 +33,7 @@ const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
 type Args = ModelProjectionConstructorArgs<EmptyEnrichments>
 
 class PetModel extends ModelBase {
-  doc = new ScalaDoc({ description: new Present('A pet.') })
+  description = new Present('A pet.')
   value: ScalaCaseClass
 
   constructor(args: Args) {

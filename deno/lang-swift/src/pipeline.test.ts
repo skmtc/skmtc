@@ -1,4 +1,4 @@
-import { nothing, Present } from '@skmtc/core/Nothing'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
@@ -14,7 +14,6 @@ import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { createEnum } from '@/src/createIdentifier.ts'
 import { SwiftAttributes, SwiftDeprecated } from '@/src/SwiftAttributes.ts'
-import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftEnumCase } from '@/src/SwiftEnumCase.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
 import { SwiftFileTypes } from '@/src/SwiftTypeScope.ts'
@@ -62,7 +61,7 @@ class PetKind extends SwiftSnippet {
 
 /** An object schema: a struct. */
 class StructModel extends ModelBase {
-  comment: SwiftComment
+  description: Maybe<string>
   value: SwiftTypeBody
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -70,7 +69,7 @@ class StructModel extends ModelBase {
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.comment = new SwiftComment('description' in schema ? schema.description : nothing)
+    this.description = 'description' in schema ? schema.description : nothing
 
     this.value = new SwiftTypeBody({
       inherits: ['Codable'],
@@ -94,7 +93,7 @@ class AliasModel extends ModelBase {
   // The base states the usual kind. This class overrides it.
   static override toIdentifierType = (): SwiftIdentifierType => ({ type: 'typealias' })
 
-  comment: SwiftComment
+  description: Maybe<string>
   value = 'Date'
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -102,7 +101,7 @@ class AliasModel extends ModelBase {
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.comment = new SwiftComment('description' in schema ? schema.description : nothing)
+    this.description = 'description' in schema ? schema.description : nothing
 
     this.register({ imports: ['Foundation'] })
   }
@@ -218,7 +217,7 @@ public enum PetKind: String, Codable {
   )
 })
 
-Deno.test('a description argument comes before the comment of the value', () => {
+Deno.test('a description argument comes before the description of the value', () => {
   const identifier = swift.toIdentifier({ name: 'Pet', type: 'typealias' })
   // A definition reads one field of the context when it is made.
   const context = { capturesRender: false } as never
@@ -228,7 +227,7 @@ Deno.test('a description argument comes before the comment of the value', () => 
     '/// A pet.\npublic typealias Pet = String'
   )
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment(new Present('From the value.')), toString: () => 'Int' }, description: nothing })}`,
+    `${swift.toDefinition({ context, identifier, value: { description: new Present('From the value.'), toString: () => 'Int' }, description: nothing })}`,
     '/// From the value.\npublic typealias Pet = Int'
   )
 })
@@ -239,7 +238,7 @@ Deno.test('a definition writes the attributes of its value between the comment a
   const context = { capturesRender: false } as never
 
   const value = {
-    comment: new SwiftComment(new Present('List the pets.')),
+    description: new Present('List the pets.'),
     attributes: new SwiftAttributes([new SwiftDeprecated(nothing), nothing]),
     toString: () => '() {}'
   }

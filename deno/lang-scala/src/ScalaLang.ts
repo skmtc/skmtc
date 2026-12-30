@@ -14,8 +14,8 @@ import { toScalaEntityType } from '@/src/createIdentifier.ts'
  * reaches Scala only through these factories.
  *
  * A `description` is the comment above the declaration. With none, the
- * comment comes from the value
- * ({@link import('@/src/ScalaDefinition.ts').ScalaDocumented}). An
+ * comment is the `description` of the value
+ * ({@link import('@skmtc/core/Documented').Documented}). An
  * identifier has no `typeName` in Scala: the value writes each type.
  */
 export const scala: Lang = {

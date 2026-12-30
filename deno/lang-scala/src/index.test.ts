@@ -12,7 +12,6 @@ import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaClass } from '@/src/ScalaClass.ts'
 import type { OasOperation } from '@skmtc/core/OasOperation'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaMethod } from '@/src/ScalaMethod.ts'
 import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaName } from '@/src/ScalaName.ts'
@@ -32,7 +31,7 @@ const ServiceBase = toScalaIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  doc = new ScalaDoc({ description: new Present('The pets of the store.') })
+  description = new Present('The pets of the store.')
   value: ScalaClass
 
   constructor(args: IndexConstructorArgs) {
@@ -79,13 +78,13 @@ class Route {
 }
 
 class ServiceMethod extends MethodBase {
-  doc: ScalaDoc
+  description: Present<Route>
   value: ScalaMethod
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.doc = new ScalaDoc({ description: new Present(new Route(this.operation)) })
+    this.description = new Present(new Route(this.operation))
 
     this.value = new ScalaMethod({
       parameters: [new ScalaParameter({ name: 'at', type: 'Instant', defaultValue: nothing })],

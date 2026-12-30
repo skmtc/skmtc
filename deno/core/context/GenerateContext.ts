@@ -643,6 +643,9 @@ export class GenerateContext implements GenerateContextType {
    */
   #enrichmentAudit: EnrichmentAudit
 
+  /** Whether the settings of the run have enrichments. They do not change in a run, so the constructor reads them once. */
+  #hasEnrichments: boolean
+
   /** See {@link currentSubjectTrail}. */
   #currentSubjectTrail: StackTrail | undefined
 
@@ -667,6 +670,7 @@ export class GenerateContext implements GenerateContextType {
     this.#previews = {}
     this.document = document
     this.settings = toRunSettings(settings)
+    this.#hasEnrichments = !isEmpty(this.settings.enrichments)
     this.captureCurrentResult = captureCurrentResult
     this.toGeneratorConfigMap = toGeneratorConfigMap
     this.#captureChannel = captureChannel
@@ -685,7 +689,7 @@ export class GenerateContext implements GenerateContextType {
     // Recording only matters when there is config to audit — on the common
     // no-enrichment run, skip the bookkeeping entirely (finalize would
     // early-return anyway, so the consumed sets would be pure waste).
-    if (!isEmpty(this.settings.enrichments)) {
+    if (this.#hasEnrichments) {
       this.#enrichmentAudit.consume(segments)
     }
     return getPath(this.settings, ['enrichments', ...segments])

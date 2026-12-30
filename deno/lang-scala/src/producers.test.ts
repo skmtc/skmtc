@@ -1,7 +1,7 @@
 import { type Nothing, nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
+import { ScalaDoc, ScalaDocText } from '@/src/ScalaDoc.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
 import { ScalaObject } from '@/src/ScalaObject.ts'
@@ -23,17 +23,17 @@ Deno.test('ScalaIndented puts two spaces before each line and leaves an empty li
 })
 
 Deno.test('ScalaDoc renders one line, several lines, and nothing for no text', () => {
-  assertEquals(`${new ScalaDoc({ description: new Present('A pet.') })}`, '/** A pet. */\n')
+  assertEquals(`${new ScalaDoc(new Present('A pet.'))}`, '/** A pet. */\n')
   assertEquals(
-    `${new ScalaDoc({ description: new Present('A pet.  \n\nIt has an owner. ') })}`,
+    `${new ScalaDoc(new Present('A pet.  \n\nIt has an owner. '))}`,
     '/** A pet.\n  *\n  * It has an owner.\n  */\n',
   )
-  assertEquals(`${new ScalaDoc({ description: nothing })}`, '')
-  assertEquals(`${new ScalaDoc({ description: new Present('  ') })}`, '')
+  assertEquals(`${new ScalaDoc(nothing)}`, '')
+  assertEquals(`${new ScalaDoc(new Present('  '))}`, '')
 })
 
-Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no description', () => {
-  const doc = new ScalaDoc({
+Deno.test('ScalaDocText writes a field as a @param line, and leaves out one with no description', () => {
+  const text = new ScalaDocText({
     description: new Present('A pet.'),
     params: [
       { name: 'id', description: new Present('The id.\nIt never changes.') },
@@ -43,7 +43,7 @@ Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no 
   })
 
   assertEquals(
-    `${doc}`,
+    `${new ScalaDoc(new Present(text))}`,
     `/** A pet.
   *
   * @param id
@@ -55,8 +55,13 @@ Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no 
 `,
   )
   // With no description of the declaration, the comment starts with the first field.
+  const fieldsOnly = new ScalaDocText({
+    description: nothing,
+    params: [{ name: 'id', description: new Present('The id.') }],
+  })
+
   assertEquals(
-    `${new ScalaDoc({ description: nothing, params: [{ name: 'id', description: new Present('The id.') }] })}`,
+    `${new ScalaDoc(new Present(fieldsOnly))}`,
     '/** @param id\n  *   The id.\n  */\n',
   )
 })
@@ -64,7 +69,7 @@ Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no 
 Deno.test('ScalaDoc keeps the text from the end of the comment and from a comment of its own', () => {
   // The trap: a comment of Scala can hold another one, so `/*` opens one that nothing closes.
   assertEquals(
-    `${new ScalaDoc({ description: new Present('Use */ or /* here.') })}`,
+    `${new ScalaDoc(new Present('Use */ or /* here.'))}`,
     '/** Use *&#47; or &#47;* here. */\n',
   )
 })

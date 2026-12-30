@@ -51,12 +51,12 @@ import { toSwiftModelProjectionBase } from '@skmtc/lang-swift/toSwiftModelProjec
   - `SwiftFileTypes` declares it in the file of a function or a type
     alias.
   - `SwiftOwnType` makes it the declaration of a model.
-- **A comment and an attribute are above their declaration.** A value
-  with a `comment` field that holds a `SwiftComment` gives it to its
-  definition. The definition writes it as a documentation comment
-  (`///`). A value with an `attributes` field that holds a
-  `SwiftAttributes` gives its attributes in the same way
-  (`@available(*, deprecated)`).
+- **A comment and an attribute are above their declaration.** A
+  definition reads the `description` field of its value and writes it
+  as a documentation comment (`///`). The field is a `Maybe`:
+  `new Present('A pet.')`, or `nothing`. A value with an `attributes`
+  field that holds a `SwiftAttributes` gives its attributes to its
+  definition too (`@available(*, deprecated)`).
 - **Only a `toString()` method writes Swift code.** Each piece of syntax
   is a producer. A generator stores producers and names, and writes no
   Swift text in a constructor.

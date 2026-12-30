@@ -124,27 +124,35 @@ its companion, and the value of a `def` is a `ScalaMethod`. A projection
 holds one and renders it.
 
 **A comment is above its declaration**, where the value cannot write
-it. A definition reads the `doc` field of its value, which is a
-`ScalaDoc`:
+it. A definition reads the `description` field of its value, and writes
+it as a `ScalaDoc`:
 
 ```ts fragment
 export class ServiceMethod extends ServiceMethodBase {
-  doc: ScalaDoc
+  description: Present<ScalaDocText>
   value: ScalaMethod
   …
-  this.doc = new ScalaDoc({ description: new Present(new MethodSummary(operation)), params: inputs })
+  this.description = new Present(
+    new ScalaDocText({ description: new Present(new MethodSummary(operation)), params: inputs }),
+  )
 }
 ```
 
-- `description` is a required `Maybe` of a string or a producer. A producer
-  renders with the file, so no constructor renders text.
+- The field is a `Maybe` of a string or a producer. Pass
+  `schema.description` as it is, or write `new Present('A pet.')`. A
+  plain string does not compile at `context.insert`. With no type check,
+  the run throws `The 'description' of 'Cake' is not a Maybe`.
+- A producer renders with the file, so no constructor renders text.
+- `ScalaDocText` is the text of a comment with `@param` lines. Its
+  `description` is a required `Maybe` of a string or a producer.
 - `params` is one `{ name, description }` for each field or parameter, and
   each `description` is a `Maybe` too.
   Each is a `@param` line of the comment of the declaration, where
   Scaladoc reads it. The comment has no line for one with no
   description. A comment with no text renders nothing.
-- `ScalaDoc` writes `/*` and `*/` of a description with the HTML code of
-  the slash. A comment of Scala can hold another comment.
+- `ScalaDoc` writes the comment marks. It also writes `/*` and `*/` of the
+  text with the HTML code of the slash. A comment of Scala can hold
+  another comment.
 
 ## 6. A method is a member of a class
 
@@ -235,7 +243,8 @@ generation.
 | `ScalaGeneric({ name, arguments })` | `List[Pet]`, `Map[String, Json]` |
 | `ScalaQualified({ qualifier, name })` | `Pet.Cat` |
 | `ScalaOption({ type, optional })` | `Option[String]`, or `String` |
-| `ScalaDoc({ description, params? })` | A comment with `@param` lines, or nothing |
+| `ScalaDoc(text)` | `/** text */`, or a block for more than one line, or nothing |
+| `ScalaDocText({ description, params })` | The text of a comment: the description, and a `@param` line for each parameter that has a description |
 
 A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
@@ -248,8 +257,8 @@ An item that is `nothing` is absent. Do not pass `undefined`: write
 `ScalaMembers` read their array when they render.
 
 An argument for a part that can be absent is a required `Maybe`.
-These are each `description`, the `defaultValue` of a parameter and the
-`selfType` of a trait. Pass the `Maybe` that core gives as it is. Pass `nothing` for no part,
+These are each `description`, the text of a `ScalaDoc`, the
+`defaultValue` of a parameter and the `selfType` of a trait. Pass the `Maybe` that core gives as it is. Pass `nothing` for no part,
 and `new Present(value)` for a plain value.
 
 ## 10. Names and literals
@@ -312,7 +321,7 @@ discriminator is an enum of the same two forms. These rules apply:
 | `type Cat is not a member of <root>` | The files are in no package, and a case of a union cannot name its model there. Add a folder below `scala` to `basePath` |
 | A class renders with no methods | `ScalaClass` got a copy of `definitions`. Give it the array itself |
 | A body is one level too shallow, and the compiler reads it as another block | The template wrote the indentation. Wrap the nested producer in `ScalaIndented` |
-| A comment before a field does not show in the documentation | Scaladoc reads `@param` in the comment of the class. Pass `params` to `ScalaDoc` |
+| A comment before a field does not show in the documentation | Scaladoc reads `@param` in the comment of the class. Pass `params` to the `ScalaDocText` in the `description` field of the value (section 5) |
 | A generated file has no `.generated` in its name | Its `toExportPath` passes `{ suffix: false }` to `toWorkspacePath`, or the project sets `settings.generatedSuffix` to `""` |
 
 ## The reference SDK
