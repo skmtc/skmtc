@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-erlang
-version: 0.1.0
+version: 0.1.1
 description: >
   The Erlang target-language layer for Skmtc generators
   (@skmtc/lang-erlang). It covers the projection base factories,
@@ -46,8 +46,11 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files.
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options". The layer has
+no form for `noExport` on an insert: the `exported` field of an
+identifier says if the module exports it.
 
 The factories are `toErlangModelProjectionBase`,
 `toErlangOasOperationProjectionBase` and `toErlangParamsProjectionBase`.
@@ -166,7 +169,10 @@ attribute. Erlang needs no Index for a module of functions:
   file of its service. The entry inserts it:
   `context.insert({ projection: ServiceFunction, operation, variant })`.
   Each function registers a `module` definition for the `-moduledoc` of
-  the service (`ServiceFunction`, `ServiceModule`).
+  the service (`ServiceFunction`, `ServiceModule`). The name of the
+  function has the variant. Apply `withVariant` before `ErlangName`, so
+  that the rules of `ErlangName` apply to the whole name:
+  `new ErlangName(withVariant(toEndpointName(operation), variant)).toAtom()`.
 
 A `module` definition whose name is not the name of its file stops the
 run.
@@ -231,15 +237,13 @@ stands between two items:
 | `new List(clauses, ';\n')` | A semicolon and a line break: the clauses of a `case` |
 | `new List(items, '\n')`, `new List(items, '\n\n')` | One item on each line, and a blank line between items |
 
-An item is a value or a `Maybe` of one, here and in the producers above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `ErlangFunction` needs one parameter or
-more, and each one is an `ErlangParameter`.
+An item of each producer above is a value or a `Maybe` of one.
+`ErlangFunction` needs one parameter or more, and each one is an
+`ErlangParameter`.
 
-The `description` of an `ErlangFunction`, and the text of an `ErlangDoc` and
-an `ErlangComment`, is a required `Maybe`. Pass the `Maybe` that core gives
-as it is. Pass `nothing` for no text, and `new Present(text)` for a plain
-string.
+The `description` of an `ErlangFunction`, and the text of an `ErlangDoc`
+and an `ErlangComment`, is a required `Maybe` (`skmtc-generator`, "Rules
+that the output needs").
 
 **A variable at each depth.** A `fun` and a comprehension bind variables
 of their own. Erlang warns about an inner variable that has the name of
@@ -302,20 +306,16 @@ JSON. `gen-erlang-json` solves this as follows:
   `fun pet_model:from_json/1`, or `fun get_pets_response_from_json/1` for
   a schema with no name. The function is beside the type, and the module
   does not export it.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
-  the two classes above the schema under such a ref:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the two classes above the schema under it.
 
 ## 12. Pitfalls
 
 | Symptom | Fix |
 |---|---|
 | `cannot be an Erlang module … 'pet.generated'` | Set `settings.generatedSuffix` to `""` in `skmtc.config.json` |
-| `The module 'segment_model2' cannot be in '@/segment_model.erl'` | Two schemas give one module name (`Segment` and `SEGMENT`), and the run gave the second a counter. The generator builds its path from `toIdentifierName`, so the counter is in the name and not in the path, and no file can hold the module. Build the path from the `name` argument of `toExportPath`. With a generator that you do not change, give one schema another name in the document or with an overlay. The `DUPLICATE_NAME` warning of the run names both schemas |
-| `Registered definition mismatch: 'create_api_orders'` | Two paths give one function name. Core's `toEndpointName` gives `/orders` and `/orders.` one name. `ErlangName` also gives `/application.changeStage` and `/application.change_stage` one name, and `{envelope_id}` and `{envelopeID}` one name. Change one path with an overlay, or the name in `base.ts` of a clone |
+| `The module 'segment_model2' cannot be in '@/segment_model.erl'` | Two schemas give one module name (`Segment` and `SEGMENT`), and the run gave the second a counter. A generator of your own builds its path from `toIdentifierName`, so the counter is in the name and not in the path, and no file can hold the module. Build the path from the `name` argument of `toExportPath`. With a generator that you do not change, give one schema another name in the document or with an overlay. The `DUPLICATE_NAME` warning of the run names both schemas |
+| A function has a counter (`create_api_orders2`) | Two paths give one function name, and the run gave the second a counter and a `DUPLICATE_NAME` warning. Core's `toEndpointName` gives `/orders` and `/orders.` one name. `ErlangName` also gives `/application.changeStage` and `/application.change_stage` one name, and `{envelope_id}` and `{envelopeID}` one name. Change one path with an overlay, or the name in `base.ts` of a clone |
 | `illegal atom` from `erlc`, or `cannot be an Erlang atom: an atom holds at most 255 characters` | A key or an enum value is too long for an atom. Keep an enum value as a binary. A key of this length needs another document |
 | An enum value `"true"` is sent as the JSON boolean | The value was made an atom. Keep `true`, `false` and `null` as binaries (section 10) |
 | `variable 'Value' shadowed in 'fun'` | A nested producer got the depth of its parent. Give it `depth + 1` (section 9) |
@@ -326,73 +326,7 @@ JSON. `gen-erlang-json` solves this as follows:
 
 ## 13. The reference SDK
 
-The style of the output follows `erlef/oidcc`
-(https://github.com/erlef/oidcc), read at commit
-`720f82666ee4470344eb79e85f20c82510ad8fc7`. It is hand-written, the Erlang
-Ecosystem Foundation maintains it, and it uses the same libraries: the
-`json` module and `httpc` of OTP 27.
-
-What the generators take from it:
-
-1. **Layout.** All modules are flat in `src/`, and a prefix or a suffix
-   of the name is the namespace.
-2. **One module for each resource.** A module holds the types of one
-   thing and the functions that work on it.
-3. **Module order.** `-module`, `-moduledoc`, `-export`, `-export_type`,
-   types, then functions.
-4. **Names.** Modules, functions and types are `snake_case` atoms.
-   Variables are `CamelCase`. The main type of a module is `t()`.
-5. **Types field by field.** Each field of a model has a name and a
-   type. A known shape is never `map()` or `any()`.
-6. **Required and optional.** `:=` is a key that the map must have, and
-   `=>` is one that it can have.
-7. **Enums are atoms, read by clauses.** Each known binary gives its
-   atom. No code calls `binary_to_atom/1` on data from a response.
-8. **Strings, lists and maps.** A JSON string is `binary()`, an array is
-   `[T]`, and a free-form object is a map with binary keys.
-9. **Dates stay the value on the wire.** A `date-time` is `binary()`.
-10. **Documentation.** `-moduledoc` and `-doc` attributes of OTP 27,
-    above the type or the `-spec`.
-11. **No client process.** No process holds the state of a client, and
-    a call takes what it needs as arguments.
-12. **The spec of a function** names each argument as the clause does,
-    and gives the types in its `when` part.
-13. **Results.** A function returns `{ok, Value}` or `{error, Reason}`,
-    and does not raise for an answer of the server. An answer with a
-    status of an error is `{http_error, Status, Body}`. `Body` is the
-    decoded JSON when it is JSON, and the bytes when it is not.
-14. **The client decodes JSON inside `try … catch`**, so a bad body is
-    an error value and not a crash. Erlang deprecates a bare `catch`.
-15. **Runtime apart from the code of one API.** The request function,
-    the status check and the JSON decode are hand-written
-    (`base-files/api_client.erl`). The generated code is the types and
-    one function for each operation.
-
-Where the generators differ from it, and why:
-
-- **Typed maps, not records.** A model is a map type in its own module,
-  with no `.hrl` file.
-- **Nullable is `T | null`.** oidcc has no nullable field. The map does
-  not have an absent key, and the key is not `undefined`.
-- **An enum keeps a value that it does not have, as a binary**
-  (`active | inactive | binary()`). oidcc refuses it. An API can add a
-  value, and a client from an earlier run still reads the
-  response.
-- **Keys are the names of the document** (`petId`, and not `pet_id`).
-  Thus `json:encode/1` writes a value of the type as it is.
-- **A client value.** oidcc has no client: it has no base URL and no
-  API key to keep. The client of the generators is a plain map, and it
-  is the first argument of each function.
-- **The transport error has a tag**: `{transport_error, Reason}`. In
-  oidcc it is a term with no tag (`httpc_error() :: term()`). That term
-  takes the place of every other member of the error type.
-- **The arguments of an operation.** oidcc has no path parameter. A
-  function takes one argument for each path parameter, and then the
-  body. The last argument is one map with the query parameters and the
-  headers. When each key
-  of that map is optional, a second function with one argument less
-  passes `#{}`. The pair of arities is the form of `aws-beam/aws-erlang`.
-- **The schema of an error reads its body**, when the operation
-  documents one. oidcc has one shape for the body of each error.
-- **The client calls `httpc` directly**, with no adapter behavior, no telemetry,
-  no retry and no cache.
+The style of the output follows a hand-written SDK, `erlef/oidcc`. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists what the generators take from
+it, and where they differ on purpose.

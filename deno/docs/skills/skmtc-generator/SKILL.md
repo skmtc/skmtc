@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.18.3
+version: 0.18.4
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use

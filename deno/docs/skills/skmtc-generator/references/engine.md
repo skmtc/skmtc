@@ -75,7 +75,15 @@ an order, a priority or a pass before generation.
   counter. For models it is the order of `components.schemas`. For
   operations it is the order of `paths`, then of the methods. An
   operation that your entry does not take claims no name (`isSupported`,
-  `include`, `skip`). Read a
+  `include`, `skip`). The language package sets the scope of a name
+  (`toNameScope` of its `Lang`): the file (TypeScript, Python), the
+  folder (Go, Java, Rust), or the whole run (Swift, Erlang). Two
+  models, operations or Indexes with one name get a counter only when
+  the name is in one scope. In a language with one declaration in each
+  file (`oneDeclarationPerFile` of its `Lang`: Java), two definitions
+  with one file get a counter too, also when the two paths differ only
+  in case.
+  Read a
   peer's name from the insert, or call
   the static `toIdentifierName` on the peer's class in the run: both
   give the name with the counter. The static only reads the name. It
@@ -146,7 +154,10 @@ goes beside `projection`:
 | A schema that you build, such as `operation.toParametersObject()` | `{ projection, schema, name }` |
 
 - The operation, model and webhook forms also take `variant`,
-  `noExport`, and the `options` of a peer that declares them.
+  `noExport`, and the `options` of a peer that declares them. The
+  language package decides what `noExport` does. TypeScript leaves out
+  `export`, and some packages do not read it: the skill of the language
+  says which.
 - `this.insert` on a model, operation or webhook projection writes for
   the projection's own file. From a snippet, call `context.insert` and
   give `destinationPath`: the file that the snippet renders into.
@@ -156,7 +167,8 @@ goes beside `projection`:
 - Each form returns an **`Inserted`**: `toName()`, `toIdentifier()`,
   `toExportPath()`, `toValue()`, `settings` and `definition`.
 - To know a peer's name and path and build nothing, call
-  `context.toModelContentSettings`.
+  `context.toModelContentSettings`. For a projection with params or an
+  Index, call `context.toParamsContentSettings({ projection, params })`.
 - Import a peer's projection through its package name
   (`@skmtc/gen-zod`), never through a relative path.
 - The engine writes the import for what you insert. You write no import
@@ -207,6 +219,13 @@ form of the declaration. When it is not what you want:
 - **Projection with params.** One definition for each set of params, and
   no subject. Its base comes from core's `toParamsProjectionBase`, or
   from the form of it in your lang package (`toTsParamsProjectionBase`).
+  For a language package with no form of its own, give core's the
+  snippet base of the language as its first argument:
+  `toParamsProjectionBase(JavaSnippet, config)`, from
+  `@skmtc/core/toParamsProjectionBase`. A class from core's factory has
+  no `this.register` and no `this.registerInto`. Call the `register`
+  function of the language package:
+  `register(this.context, { …args, destinationPath: this.settings.exportPath })`.
   The statics get `params`. Two inserts with the same params give the
   same definition. Build the name or the path from the params. Two sets
   of params with one name in one file fail the run.
@@ -259,6 +278,12 @@ form of the declaration. When it is not what you want:
     variant.
   - List each member projection in the entry's `projections`. An Index
     has no subject, so it is not in that list.
+  - An Index that writes a part for each member that it holds, such as
+    the accessor of a service in a client, overrides `addDefinition`.
+    Call `super.addDefinition(definition)` first. For a member with a
+    file of its own, the engine calls it again for each insert of that
+    member. So add the part only when `this.definitions.length` is
+    larger after that call.
 
   Clone `@skmtc/gen-go-http`: `Services` is an Index of the services,
   `Service` is an Index of methods, and `ServiceMethod` is the member. In
@@ -332,7 +357,10 @@ Your own definitions need these steps:
 2. Put it in the name, with `withVariant(name, variant)` in
    `toIdentifierName`. `'main'` gives the name as it is, and
    `'line-items'` adds `LineItems`. Build the export path from that
-   name, so that each variant has its file.
+   name, so that each variant has its file. When the language has a
+   name class, apply `withVariant` first, so that the rules of the class
+   apply to the whole name:
+   `new GoName(withVariant(toEndpointName(operation), variant)).toExported()`.
 3. When a projection inserts another projection of your generator, pass
    `variant: this.settings.variant` to that insert. Without it, that
    definition has the settings of `main` in each variant.
@@ -545,6 +573,12 @@ is.
   `ref.origin === 'root' ? ref.resolve() : ref`. A model generator of
   such a language takes no root schema:
   `isSupported({ ref }) { return ref.origin !== 'root' }`.
+- A type position does not have an inline object, a union, or an enum
+  of two values or more. The parser makes each of them a model with the
+  origin `'structure'`, a map too, and the position has a `$ref`. Render
+  the name of that model, as for each `$ref`. A position can still hold
+  a scalar or an array, and a string or a number with an `enum` of one
+  value. A member of an `OasIntersection` can be an inline object.
 - Every model API takes the whole `ref`: `insert({ projection, ref })`,
   `toModelRef({ …, ref })`, `context.resolveSchemaRefOnce(ref)`,
   `toIdentifierType(ref, context)`, and the `ref` key of the statics,
