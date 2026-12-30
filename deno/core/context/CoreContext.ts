@@ -837,7 +837,7 @@ export class CoreContext {
       )
       this.#logParseLine(parsedDocument, phase.context.issues, runStartedAt)
 
-      const enrichmentDefaults = stackTrail.trace('generate', () => {
+      const { enrichmentDefaults, issues } = stackTrail.trace('generate', () => {
         this.#phaseName = 'generate'
         // Seeding never renders, so it has no capture channel.
         const generatePhase = this.#setupGeneratePhase({
@@ -848,15 +848,18 @@ export class CoreContext {
         })
         this.#phase = generatePhase
 
-        return generatePhase.context.toEnrichmentDefaults()
+        return {
+          enrichmentDefaults: generatePhase.context.toEnrichmentDefaults(),
+          issues: [...phase.context.issues, ...generatePhase.context.issues]
+        }
       })
 
       this.#logInfo(
         `toEnrichmentDefaults: ${toCountPhrase(Object.keys(enrichmentDefaults).length, 'generator')} with defaults, ` +
-          `${toIssueCounts(phase.context.issues)}, ${toElapsedMs(runStartedAt)} ms`
+          `${toIssueCounts(issues)}, ${toElapsedMs(runStartedAt)} ms`
       )
 
-      return { enrichmentDefaults, parseIssues: phase.context.issues }
+      return { enrichmentDefaults, parseIssues: issues }
     } catch (error) {
       this.logger.error(toSerializedError(error).message, error)
 

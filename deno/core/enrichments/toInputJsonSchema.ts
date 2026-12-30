@@ -14,8 +14,8 @@ import {
   type OverrideActionContext,
   type OverrideSchemaContext
 } from '@valibot/to-json-schema'
-import type * as v from 'valibot'
-import { isEntriesRecord, type ValibotSchemaShape } from '@/enrichments/valibotShape.ts'
+import * as v from 'valibot'
+import { isEntriesRecord, isSchemaList, type ValibotSchemaShape } from '@/enrichments/valibotShape.ts'
 
 /** The flags that a JSON Schema `pattern` has too: none, or `u`. */
 const PATTERN_FLAGS = new Set(['', 'u'])
@@ -45,56 +45,15 @@ const hasUnsafePattern = (action: OverrideActionContext['valibotAction']): boole
   return !PATTERN_FLAGS.has(requirement.flags) || !isUnicodePattern(requirement.source)
 }
 
-/** Puts `schema` back as `snapshot` has it. The converter keeps the object, so it is changed in place. */
-const restore = (schema: JsonSchema, snapshot: JsonSchema): void => {
-  Object.keys(schema).forEach(key => Reflect.deleteProperty(schema, key))
-  Object.assign(schema, structuredClone(snapshot))
-}
-
 /**
- * The `overrideAction` of one conversion. The converter calls it after each
- * action of a pipe, in order, with the JSON Schema so far. It takes back an
- * unsafe `pattern`, each `format`, which every editor reads in its own way,
- * and each validation after a transformation (`v.trim`, `v.transform`, ...):
- * that rule is about the changed value, not the value as written.
- *
- * It returns nothing, so the converter goes on with the object that this
- * function changed in place.
- */
-const toActionOverride = (): ((context: OverrideActionContext) => undefined) => {
-  /** The schema of each pipe that has had a transformation, as it was after its last kept action. */
-  const transformed = new WeakMap<JsonSchema, JsonSchema>()
-
-  return ({ valibotAction, jsonSchema }) => {
-    const snapshot = transformed.get(jsonSchema)
-
-    if (snapshot !== undefined && valibotAction.kind === 'validation') {
-      restore(jsonSchema, snapshot)
-      return undefined
-    }
-
-    if (hasUnsafePattern(valibotAction)) {
-      Reflect.deleteProperty(jsonSchema, 'pattern')
-    }
-
-    Reflect.deleteProperty(jsonSchema, 'format')
-
-    if (snapshot !== undefined || valibotAction.kind === 'transformation') {
-      transformed.set(jsonSchema, structuredClone(jsonSchema))
-    }
-
-    return undefined
-  }
-}
-
-/**
- * Changes, in place, two things that the converter makes stricter than a run:
+ * Changes, in place, three things that the converter makes stricter than a run:
  *
  *  - `oneOf` for a `v.variant`: a run takes the first option that fits.
  *  - `required` for a key with a `v.fallback`: a run fills it in.
+ *  - `minItems` of a tuple: a run accepts one without its last optional items.
  */
 const loosenSchema = ({ valibotSchema, jsonSchema }: OverrideSchemaContext): void => {
-  const { entries }: ValibotSchemaShape = valibotSchema
+  const { entries, items }: ValibotSchemaShape = valibotSchema
 
   if (jsonSchema.oneOf !== undefined) {
     jsonSchema.anyOf = jsonSchema.oneOf
@@ -103,6 +62,80 @@ const loosenSchema = ({ valibotSchema, jsonSchema }: OverrideSchemaContext): voi
 
   if (jsonSchema.required !== undefined && isEntriesRecord(entries)) {
     jsonSchema.required = jsonSchema.required.filter(key => !('fallback' in entries[key]))
+  }
+
+  if (isSchemaList(items)) {
+    jsonSchema.minItems = items.findLastIndex(item => !v.is(item, undefined)) + 1
+  }
+}
+
+/** What a `v.description`, `v.title` or `v.metadata` can add. Another key of `v.metadata` can be a JSON Schema keyword. */
+const toMetadata = ({ title, description, examples }: JsonSchema): JsonSchema => ({
+  ...(title === undefined ? {} : { title }),
+  ...(description === undefined ? {} : { description }),
+  ...(examples === undefined ? {} : { examples })
+})
+
+/**
+ * The two overrides of one conversion. The converter calls `overrideSchema`
+ * after each schema, and `overrideAction` after each action of a pipe, in
+ * order. Both change the JSON Schema in place, which the converter goes on with.
+ *
+ * An action keeps what it added only when the rule reads the value as it is
+ * written. So these are taken back:
+ *
+ *  - a rule after a transformation (`v.trim`, `v.transform`, ...)
+ *  - a rule on a schema with no `type`, such as a union: an option can have a
+ *    transformation of its own
+ *  - a rule on the keys of an object: a run drops unknown keys and adds defaults
+ *    before it counts them
+ *  - an unsafe `pattern`, and each `format`: every editor reads one in its own way
+ */
+const toOverrides = (
+  overrideSchema: ConversionConfig['overrideSchema']
+): Pick<ConversionConfig, 'overrideAction' | 'overrideSchema'> => {
+  /** Each JSON Schema as it was before the next action. */
+  const kept = new WeakMap<JsonSchema, JsonSchema>()
+  const transformed = new WeakSet<JsonSchema>()
+
+  const toKept = ({ valibotAction, jsonSchema }: OverrideActionContext): JsonSchema => {
+    const before = kept.get(jsonSchema) ?? {}
+
+    if (valibotAction.kind === 'metadata') return { ...before, ...toMetadata(jsonSchema) }
+
+    const isRuleOfInput =
+      valibotAction.kind === 'validation' &&
+      before.type !== undefined &&
+      before.type !== 'object' &&
+      !transformed.has(jsonSchema) &&
+      !hasUnsafePattern(valibotAction)
+
+    if (!isRuleOfInput) return before
+
+    const { format: _format, ...rules } = jsonSchema
+
+    return rules
+  }
+
+  return {
+    overrideAction: context => {
+      const { valibotAction, jsonSchema } = context
+      const next = toKept(context)
+
+      Object.keys(jsonSchema).forEach(key => Reflect.deleteProperty(jsonSchema, key))
+      Object.assign(jsonSchema, next)
+      kept.set(jsonSchema, next)
+
+      if (valibotAction.kind === 'transformation') transformed.add(jsonSchema)
+
+      return undefined
+    },
+    overrideSchema: context => {
+      loosenSchema(context)
+      kept.set(context.jsonSchema, { ...context.jsonSchema })
+
+      return overrideSchema?.(context)
+    }
   }
 }
 
@@ -120,12 +153,7 @@ export const toInputJsonSchema = (
     errorMode: 'ignore',
     // What the consumer writes, not what the generator gets.
     typeMode: 'input',
-    overrideAction: toActionOverride(),
-    overrideSchema: context => {
-      loosenSchema(context)
-
-      return config.overrideSchema?.(context)
-    }
+    ...toOverrides(config.overrideSchema)
   })
 
   return JSON.parse(JSON.stringify(converted))

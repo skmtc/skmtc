@@ -338,3 +338,37 @@ Deno.test('toSupportedSubjects - an `isSupported` that reads enrichments which d
     [{ location: 'toSupportedSubjects:generate:@acme/gen-reader', name: 'EnrichmentMismatchError' }]
   )
 })
+
+Deno.test('toEnrichmentDefaults - a hook that throws is one issue that names its generator', () => {
+  const failing = toOasOperationEntry({
+    id: '@acme/gen-failing',
+    toEnrichmentSchema: () => emptyEnrichmentSchema,
+    toEnrichmentDefaults: () => {
+      throw new Error('boom in defaults')
+    },
+    transform: () => {}
+  })
+
+  const { enrichmentDefaults, parseIssues } = new CoreContext({
+    spanId: 's',
+    silent: true
+  }).toEnrichmentDefaults({
+    // Two subjects: the hook throws two times.
+    document: { type: 'oas', value: { ...oasDocument, paths: { '/pets': { get: ok, post: ok } } } },
+    settings: undefined,
+    // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+    toGeneratorConfigMap: () => ({ [failing.id]: failing }),
+    stackTrail: new StackTrail(['TEST'])
+  })
+
+  assertEquals(enrichmentDefaults, {})
+  assertEquals(
+    runFailedIssues(parseIssues).map(({ location, message }) => ({ location, message })),
+    [
+      {
+        location: 'toEnrichmentDefaults:generate:@acme/gen-failing',
+        message: '@acme/gen-failing could not give its enrichment defaults: boom in defaults'
+      }
+    ]
+  )
+})

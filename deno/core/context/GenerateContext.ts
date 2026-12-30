@@ -1465,8 +1465,8 @@ export class GenerateContext implements GenerateContextType {
    * no defaults (or whose every subject returns `undefined`) is omitted.
    *
    * Like {@link toSupportedSubjects} it neither transforms nor renders, and is
-   * defensive: a generator whose hook throws contributes nothing rather than
-   * failing the whole pass.
+   * defensive: a hook that throws contributes nothing rather than failing the
+   * whole pass, and {@link issues} names its generator.
    */
   toEnrichmentDefaults(): EnrichmentDefaults {
     const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
@@ -1486,7 +1486,7 @@ export class GenerateContext implements GenerateContextType {
               return
             }
 
-            const leaf = this.#subjectDefaults(() =>
+            const leaf = this.#subjectDefaults(entry.id, () =>
               toDefaults({ operation, context: this, variant: DEFAULT_VARIANT })
             )
             if (leaf === undefined) return
@@ -1513,7 +1513,7 @@ export class GenerateContext implements GenerateContextType {
               return
             }
 
-            const leaf = this.#subjectDefaults(() =>
+            const leaf = this.#subjectDefaults(entry.id, () =>
               toDefaults({ webhook, context: this, variant: DEFAULT_VARIANT })
             )
             if (leaf === undefined) return
@@ -1548,7 +1548,7 @@ export class GenerateContext implements GenerateContextType {
               continue
             }
 
-            const leaf = this.#subjectDefaults(() =>
+            const leaf = this.#subjectDefaults(entry.id, () =>
               toDefaults({
                 ref: this.#toSubjectRef(refName),
                 context: this,
@@ -1577,13 +1577,14 @@ export class GenerateContext implements GenerateContextType {
 
   /**
    * Run a generator's `toEnrichmentDefaults` defensively and extract its
-   * subject-scope leaf. A throwing hook contributes nothing; an umbrella with no
+   * subject-scope leaf. A throwing hook contributes nothing, and the first throw
+   * of a generator is an issue; an umbrella with no
    * `subject` (or a non-object `subject`) is treated as "no default for this
    * subject". The run-constant `generator` / `stack` scopes are intentionally
    * ignored — seeding is subject-scope only. The leaf is what the settings file
    * would hold, so a `Maybe` in it (see `setting`) is its value, or no key.
    */
-  #subjectDefaults(produce: () => unknown): EnrichmentDefaultsLeaf | undefined {
+  #subjectDefaults(generatorId: string, produce: () => unknown): EnrichmentDefaultsLeaf | undefined {
     try {
       const umbrella = produce()
       if (typeof umbrella !== 'object' || umbrella === null || !('subject' in umbrella)) {
@@ -1593,6 +1594,7 @@ export class GenerateContext implements GenerateContextType {
       return isEnrichmentLeaf(subject) ? subject : undefined
     } catch (error) {
       this.#logError(error)
+      this.#reportFailedDefaults(generatorId, error)
       return undefined
     }
   }
@@ -3023,6 +3025,20 @@ export class GenerateContext implements GenerateContextType {
     const operations = tryOrUndefined(() => this.document.value.operations) ?? []
 
     operations.forEach(fn)
+  }
+
+  /** Reports a `toEnrichmentDefaults` that threw, one time for each generator: it can throw for every subject. */
+  #reportFailedDefaults(generatorId: string, error: unknown): void {
+    const location = `toEnrichmentDefaults:generate:${generatorId}`
+
+    if (this.issues.some(issue => issue.location === location)) {
+      return
+    }
+
+    const cause = toSerializedError(error)
+    const message = `${generatorId} could not give its enrichment defaults: ${cause.message}`
+
+    this.issues.push({ protocol: 'oas', level: 'error', type: 'RUN_FAILED', location, message, cause })
   }
 
   /** Reports a name with a counter, the first time the run uses the definition. */

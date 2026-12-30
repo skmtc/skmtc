@@ -181,7 +181,7 @@ const toPlainSchema = (setting: v.GenericSchema) => {
 
 /** Whether the JSON Schema of one setting accepts `value`, in a validator. */
 const settingAccepts = (setting: v.GenericSchema, value: unknown): boolean =>
-  new Ajv({ strict: true }).compile(toInputJsonSchema(setting))(value) === true
+  new Ajv({ strict: true, strictTuples: false }).compile(toInputJsonSchema(setting))(value) === true
 
 Deno.test('a rule after a transformation is about the changed value, so the schema leaves it out', async t => {
   // Each value passes the Valibot schema. The trap: the rule, applied to the
@@ -242,6 +242,17 @@ Deno.test('the schema accepts what a run accepts, for a rule that JSON Schema ma
     ['rfcEmail', v.pipe(v.string(), v.rfcEmail()), 'root@localhost'],
     ['hexadecimal', v.pipe(v.string(), v.hexadecimal()), 'ABCDEF'],
     ['variant with two options that fit', overlapping, { type: 'date' }],
+    ['optional last item of a tuple', v.tuple([v.string(), v.optional(v.string())]), ['a']],
+    ['metadata with a key of JSON Schema', v.pipe(v.string(), v.metadata({ type: 'textarea' })), 'a'],
+    ['maxEntries after a key is dropped', v.pipe(v.object({ a: v.string() }), v.maxEntries(1)), { a: 'a', b: 'b' }],
+    [
+      'maxLength after a transformation in an option',
+      v.pipe(
+        v.union([v.array(v.string()), v.pipe(v.string(), v.transform(text => text.split(',')))]),
+        v.maxLength(3)
+      ),
+      'name,email'
+    ],
     ['fallback', v.object({ a: v.fallback(v.string(), 'x') }), {}],
     ['fallback of a pipe', v.object({ a: v.fallback(v.pipe(v.string(), v.minLength(2)), 'xy') }), {}]
   ]
