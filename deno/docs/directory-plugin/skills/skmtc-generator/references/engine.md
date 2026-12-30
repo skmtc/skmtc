@@ -161,10 +161,11 @@ goes beside `projection`:
   (`@skmtc/gen-zod`), never through a relative path.
 - The engine writes the import for what you insert. You write no import
   for a peer.
-- An insert does not ask the peer if it can render the subject. Only an
-  entry has `isSupported`, and it says which subjects that generator
-  takes in a run. In the `isSupported` of your entry, take only the
-  subjects that your peers can render.
+- An insert asks the `isSupported` of the projection's entry, and it
+  throws for a subject that the entry rejects (core 0.87.0). This holds
+  for your own projections too. So `isSupported` names each subject
+  that the generator can render. In the `isSupported` of your entry,
+  take only the subjects that your peers can render.
 - A peer must be in the stack, because its entry tells core how to parse
   its enrichments. An insert of a generator that is not in the stack
   fails, and the message names the generator to add. List each projection you insert in the entry's `projections`:
