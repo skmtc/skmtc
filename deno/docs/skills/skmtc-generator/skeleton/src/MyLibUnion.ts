@@ -1,12 +1,13 @@
-import { TsSnippet } from '@skmtc/lang-typescript'
+import { List, SnippetBase } from '@skmtc/core'
+import { toStringLiteral, TsSnippet } from '@skmtc/lang-typescript'
 import type {
   GenerateContextType,
   GeneratorKey,
+  Maybe,
   Modifiers,
-  OasDiscriminator,
-  OasRef,
-  OasSchema,
+  OasUnion,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
@@ -14,11 +15,8 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibUnionArgs = {
   context: GenerateContextType
-  destinationPath: string
-  members: (OasSchema | OasRef<'schema'>)[]
-  /** The originating union schema node — for fine-grained attribution. */
-  schema?: OasSchema | OasRef<'schema'>
-  discriminator?: OasDiscriminator
+  destinationPath: WorkspacePath
+  schema: OasUnion
   modifiers: Modifiers
   generatorKey: GeneratorKey
 }
@@ -26,7 +24,11 @@ type MyLibUnionArgs = {
 export class MyLibUnion extends TsSnippet {
   type = 'union' as const
   members: TypeSystemValue[]
-  discriminator: string | undefined
+  // Part of the TypeSystemUnion contract peers rely on: `nothing` for a
+  // union with no discriminator.
+  discriminator: Maybe<string>
+  /** The form that renders: with a discriminator, or without one. */
+  content: MyLibDiscriminatedUnion | MyLibPlainUnion
   modifiers: Modifiers
 
   constructor(
@@ -34,15 +36,13 @@ export class MyLibUnion extends TsSnippet {
       context,
       generatorKey,
       destinationPath,
-      members,
-      discriminator,
       modifiers,
       schema,
     }: MyLibUnionArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
-    this.members = members.map((member) =>
+    this.members = schema.members.map((member) =>
       toMyLibValue({
         destinationPath,
         schema: member,
@@ -51,21 +51,71 @@ export class MyLibUnion extends TsSnippet {
       })
     )
 
-    this.discriminator = discriminator?.propertyName
+    this.discriminator = schema.discriminator.map(({ propertyName }) =>
+      propertyName
+    )
+
+    const members = new List(this.members)
+
+    // The form is chosen here, so `toString()` tests nothing.
+    this.content = this.discriminator
+      .map((key) => new MyLibDiscriminatedUnion({ context, key, members }))
+      .valueOrElse(() => new MyLibPlainUnion({ context, members }))
+
     this.modifiers = modifiers
 
     this.register({ imports: { [LIB_MODULE]: [LIB] }, destinationPath })
   }
 
   override toString(): string {
-    const members = this.members.map((member) => `${member}`).join(', ')
+    return applyModifiers(`${this.content}`, this.modifiers)
+  }
+}
 
-    // SLOT(union): oneOf/anyOf syntax; use the discriminator when the
-    // target has a dedicated discriminated-union form.
-    const content = this.discriminator
-      ? `${LIB}.discriminatedUnion('${this.discriminator}', [${members}])`
-      : `${LIB}.union([${members}])`
+type MyLibDiscriminatedUnionArgs = {
+  context: GenerateContextType
+  /** The property that says which member a value is. */
+  key: string
+  members: List<TypeSystemValue>
+}
 
-    return applyModifiers(content, this.modifiers)
+/** A union that reads the member from a key: `m.discriminatedUnion('type', [cat, dog])`. */
+class MyLibDiscriminatedUnion extends SnippetBase {
+  key: string
+  members: List<TypeSystemValue>
+
+  constructor({ context, key, members }: MyLibDiscriminatedUnionArgs) {
+    super({ context })
+
+    this.key = key
+    this.members = members
+  }
+
+  override toString(): string {
+    // SLOT(union): the target's dedicated discriminated-union form.
+    return `${LIB}.discriminatedUnion(${
+      toStringLiteral(this.key)
+    }, [${this.members}])`
+  }
+}
+
+type MyLibPlainUnionArgs = {
+  context: GenerateContextType
+  members: List<TypeSystemValue>
+}
+
+/** A union that tries each member: `m.union([m.string(), m.number()])`. */
+class MyLibPlainUnion extends SnippetBase {
+  members: List<TypeSystemValue>
+
+  constructor({ context, members }: MyLibPlainUnionArgs) {
+    super({ context })
+
+    this.members = members
+  }
+
+  override toString(): string {
+    // SLOT(union): oneOf/anyOf syntax with no discriminator.
+    return `${LIB}.union([${this.members}])`
   }
 }

@@ -10,6 +10,7 @@ import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
+import { Present } from '@/dsl/Nothing.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { markPlannedParse } from '@/oas/document/documentSource.ts'
@@ -77,9 +78,9 @@ const toPassOne = (document: OpenAPIV3.Document, planned: boolean) => {
 /** What of an operation's body pass 1 kept. */
 const toKept = ({ path, method, pathItem, parameters, requestBody, responses }: OasOperation) => ({
   place: `${method} ${path}`,
-  pathItem: pathItem !== undefined,
+  pathItem: Present.is(pathItem),
   parameters: parameters.length > 0,
-  requestBody: requestBody !== undefined,
+  requestBody: Present.is(requestBody),
   responses: Object.keys(responses)
 })
 

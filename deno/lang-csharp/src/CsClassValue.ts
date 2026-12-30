@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsBlock } from '@/src/CsBlock.ts'
-import { CsList, type CsListItem } from '@/src/CsList.ts'
 
 /** Constructor arguments for {@link CsClassValue}. */
 export type CsClassValueArgs = {
   /** The parameters of the primary constructor. Each is a field that every member reads. */
-  parameters: CsListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** The members of the class: the `definitions` of its Index. */
-  members: CsListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -26,11 +27,11 @@ export type CsClassValueArgs = {
  * the members arrive after the constructor.
  */
 export class CsClassValue {
-  parameters: CsList
+  parameters: List
   body: CsBlock
 
   constructor({ parameters, members }: CsClassValueArgs) {
-    this.parameters = CsList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.body = new CsBlock(members)
   }
 

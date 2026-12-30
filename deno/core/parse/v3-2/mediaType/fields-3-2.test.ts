@@ -1,3 +1,4 @@
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assert, assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -51,9 +52,9 @@ Deno.test('v3-2 media type - itemSchema is parsed as a schema or a ref', () => {
   })
 
   assertEquals(issues, [])
-  assertEquals(result['text/event-stream'].itemSchema?.type, 'string')
-  assertEquals(result['text/event-stream'].schema, undefined)
-  const itemSchema = result['application/jsonl'].itemSchema
+  assertEquals(result['text/event-stream'].itemSchema.map(({ type }) => type).valueOr(undefined), 'string')
+  assertEquals(result['text/event-stream'].schema, nothing)
+  const itemSchema = result['application/jsonl'].itemSchema.valueOr(undefined)
   assert(itemSchema?.isRef())
   assertEquals(itemSchema.$ref, '#/components/schemas/Event')
 })
@@ -66,10 +67,10 @@ Deno.test('v3-2 media type - a content $ref is replaced by its components.mediaT
 
   assertEquals(issues, [])
   assertEquals(result['text/event-stream'].mediaType, 'text/event-stream')
-  const itemSchema = result['text/event-stream'].itemSchema
+  const itemSchema = result['text/event-stream'].itemSchema.valueOr(undefined)
   assert(itemSchema?.isRef())
   assertEquals(itemSchema.$ref, '#/components/schemas/Event')
-  assertEquals(result['application/jsonl'].itemSchema?.type, 'string')
+  assertEquals(result['application/jsonl'].itemSchema.map(({ type }) => type).valueOr(undefined), 'string')
 })
 
 Deno.test('v3-2 media type - a components.mediaTypes entry that is a $ref is followed', () => {
@@ -80,7 +81,7 @@ Deno.test('v3-2 media type - a components.mediaTypes entry that is a $ref is fol
 
   assertEquals(issues, [])
   for (const mediaType of ['text/event-stream', 'application/jsonl']) {
-    const itemSchema = result[mediaType]?.itemSchema
+    const itemSchema = result[mediaType]?.itemSchema.valueOr(undefined)
     assert(itemSchema?.isRef())
     assertEquals(itemSchema.$ref, '#/components/schemas/Event')
   }
@@ -127,7 +128,7 @@ Deno.test('v3-2 media type - prefixEncoding and itemEncoding are stored as given
 
   assertEquals(issues, [])
   assertEquals(result['multipart/mixed'].prefixEncoding, [{ contentType: 'text/plain' }])
-  assertEquals(result['multipart/mixed'].itemEncoding, { contentType: 'application/octet-stream' })
+  assertEquals(result['multipart/mixed'].itemEncoding, new Present({ contentType: 'application/octet-stream' }))
 })
 
 Deno.test('v3-2 media type - encoding with prefixEncoding or itemEncoding warns', () => {

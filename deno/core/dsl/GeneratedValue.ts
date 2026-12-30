@@ -1,4 +1,5 @@
 import type { DefinitionBase } from '@/dsl/Definition.ts'
+import type { Documented } from '@/dsl/Documented.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 
@@ -7,9 +8,10 @@ import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
  *
  * Combines the Stringable interface with optional generator key metadata,
  * allowing generated content to be associated with specific generators for
- * tracking and organization purposes.
+ * tracking and organization purposes. Its optional `description` is a
+ * `Maybe`: the text of the comment above the declaration (see {@link Documented}).
  */
-export type GeneratedValue = Stringable & {
+export type GeneratedValue = Stringable & Documented & {
   generatorKey?: GeneratorKey
 }
 

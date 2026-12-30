@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDocumentFieldsV3 } from './toDocumentFieldsV3.ts'
@@ -134,6 +135,6 @@ Deno.test('toDocumentFieldsV3 - reads the 3.2 $self', () => {
     context
   })
 
-  assertEquals(documentFields.$self, 'https://example.com/openapi.json')
+  assertEquals(documentFields.$self, new Present('https://example.com/openapi.json'))
   assertEquals(context.issues, [])
 })

@@ -49,27 +49,20 @@ skmtc generate my-frontend
 ### Generate MSW handlers
 
 The `gen-msw` generator produces one `http.get` / `http.post` /
-etc. handler per operation, plus a shared `toRoutesList(deps)`
+etc. handler per operation, plus a shared `toRoutesList()`
 factory that returns the array MSW's `setupWorker` expects.
 
 Default response bodies come from the spec's `example` field (if
-present) or are synthesized from the schema. For
-mutation-and-list patterns, you'll typically supply a mock data
-store via the `deps` argument.
+present) or are synthesized from the schema.
 
 ### Wire MSW in the dev server
 
 ```ts
 // src/setupMsw.ts
 import { setupWorker } from 'msw/browser'
-import { toRoutesList } from '@/generated/mocks.generated.ts'
+import { toRoutesList } from '@/generated/mocks/handlers.generated.ts'
 
-const mockStore = {
-  pets: [{ id: 1, name: 'Fluffy' }, { id: 2, name: 'Rex' }],
-  users: []
-}
-
-export const worker = setupWorker(...toRoutesList({ store: mockStore }))
+export const worker = setupWorker(...toRoutesList())
 ```
 
 Start MSW conditionally in development:
@@ -93,10 +86,9 @@ skmtc generate my-frontend
 The MSW handlers update automatically. The hooks update. The Zod
 schemas update. Your dev server reloads with the new shapes.
 
-The Zod schemas validate the mock responses against the spec —
-if you accidentally diverge (e.g., a mock store entry missing a
-required field), the validation throws a clear error in the
-browser console.
+The Zod schemas validate the mock responses against the spec. If a
+mock response does not have a required field, the validation throws a
+clear error in the browser console.
 
 ## Result
 
@@ -112,10 +104,9 @@ ready, swap MSW out by gating the import on
   examples; for richer mock data, clone `gen-msw` and have it
   produce `@faker-js/faker` calls based on schema shapes (string
   format `email` → `faker.internet.email()`, etc.).
-- **Stateful mocks.** The stock `toRoutesList(deps)` factory
-  accepts a `deps` object — pass an in-memory data store with
-  `add`/`update`/`remove` methods to make POST/PUT/PATCH
-  handlers actually mutate state, not just echo responses.
+- **Stateful mocks.** The stock handlers return fixed responses. Clone
+  `gen-msw` and give `toRoutesList` a parameter for an in-memory data
+  store. The POST/PUT/PATCH handlers can then change its state.
 - **Per-operation overrides.** Need specific operations to
   return errors (testing error paths)? Override per-route in your
   `setupWorker` call rather than touching the generator.

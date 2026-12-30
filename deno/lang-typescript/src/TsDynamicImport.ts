@@ -1,6 +1,7 @@
 import type { GenerateContextType } from '@skmtc/core'
 import { TsSnippet } from './TsSnippet.ts'
 import { toRenderedModule } from './toImportModule.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Arguments for {@link TsDynamicImport}. */
 export type TsDynamicImportArgs = {
@@ -8,7 +9,7 @@ export type TsDynamicImportArgs = {
   /** The module to import: an export path (`@/…`) or a module specifier. */
   module: string
   /** The file the expression is written in. */
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
@@ -28,7 +29,7 @@ export class TsDynamicImport extends TsSnippet {
   constructor({ context, module, destinationPath }: TsDynamicImportArgs) {
     super({ context })
 
-    this.module = toRenderedModule({ destinationPath, module, packages: context.settings?.packages })
+    this.module = toRenderedModule({ destinationPath, module, packages: context.settings.packages })
   }
 
   override toString(): string {

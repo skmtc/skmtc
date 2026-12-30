@@ -7,7 +7,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 Deno.test('toExamplesV3 - no examples', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -33,7 +33,7 @@ Deno.test('toExamplesV3 - singular example is a literal value', () => {
   })
 
   assertEquals(result, {
-    _default: new OasExample({ ...fillers.OasExample, value: 'test' })
+    _default: new OasExample({ ...fillers.OasExample, value: new Present('test') })
   })
 })
 
@@ -50,7 +50,7 @@ Deno.test('toExamplesV3 - singular example keeps an object value whole', () => {
   })
 
   assertEquals(result, {
-    _default: new OasExample({ ...fillers.OasExample, value: { id: 1, value: 'inner' } })
+    _default: new OasExample({ ...fillers.OasExample, value: new Present({ id: 1, value: 'inner' }) })
   })
 })
 
@@ -66,7 +66,7 @@ Deno.test('toExamplesV3 - singular example keeps falsy values', () => {
       context: mockParseContext
     })
 
-    assertEquals(result, { _default: new OasExample({ ...fillers.OasExample, value }) })
+    assertEquals(result, { _default: new OasExample({ ...fillers.OasExample, value: new Present(value) }) })
   }
 })
 
@@ -86,7 +86,7 @@ Deno.test('toExamplesV3 - a named example keeps its externalValue', () => {
     large: new OasExample({
       ...fillers.OasExample,
       summary: new Present('Too big to inline'),
-      externalValue: 'https://example.com/big.json'
+      externalValue: new Present('https://example.com/big.json')
     })
   })
 })
@@ -107,8 +107,8 @@ Deno.test('toExamplesV3 - examples wins when a document declares both', () => {
   })
 
   assertEquals(result, {
-    empty: new OasExample({ ...fillers.OasExample, summary: new Present('No body'), value: null }),
-    full: new OasExample({ ...fillers.OasExample, summary: new Present('Populated'), value: { id: 1 } })
+    empty: new OasExample({ ...fillers.OasExample, summary: new Present('No body'), value: new Present(null) }),
+    full: new OasExample({ ...fillers.OasExample, summary: new Present('Populated'), value: new Present({ id: 1 }) })
   })
 })
 
@@ -125,7 +125,7 @@ Deno.test('toExamplesV3 - an empty examples map does not discard the singular', 
   })
 
   assertEquals(result, {
-    _default: new OasExample({ ...fillers.OasExample, value: { id: 1 } })
+    _default: new OasExample({ ...fillers.OasExample, value: new Present({ id: 1 }) })
   })
 })
 
@@ -190,7 +190,7 @@ Deno.test('toExamplesV3 - examples collection', () => {
   })
 
   assertEquals(result, {
-    basic: new OasExample({ ...fillers.OasExample, value: 'testings' })
+    basic: new OasExample({ ...fillers.OasExample, value: new Present('testings') })
   })
 })
 
@@ -224,10 +224,10 @@ Deno.test('toExampleV3 - reads the 3.2 dataValue and serializedValue', () => {
   })
 
   assertEquals(toValueFields(result), {
-    value: undefined,
-    dataValue: { id: 1 },
-    serializedValue: '{"id":1}',
-    externalValue: undefined
+    value: nothing,
+    dataValue: new Present({ id: 1 }),
+    serializedValue: new Present('{"id":1}'),
+    externalValue: nothing
   })
   assertEquals(context.issues, [])
 })
@@ -241,10 +241,10 @@ Deno.test('toExampleV3 - dataValue may sit next to externalValue', () => {
   })
 
   assertEquals(toValueFields(result), {
-    value: undefined,
-    dataValue: 'a',
-    serializedValue: undefined,
-    externalValue: 'https://example.com/a.txt'
+    value: nothing,
+    dataValue: new Present('a'),
+    serializedValue: nothing,
+    externalValue: new Present('https://example.com/a.txt')
   })
   assertEquals(context.issues, [])
 })
@@ -258,10 +258,10 @@ Deno.test('toExampleV3 - dataValue and value log INVALID_EXAMPLE and keep dataVa
   })
 
   assertEquals(toValueFields(result), {
-    value: undefined,
-    dataValue: 'data',
-    serializedValue: undefined,
-    externalValue: undefined
+    value: nothing,
+    dataValue: new Present('data'),
+    serializedValue: nothing,
+    externalValue: nothing
   })
   assertEquals(toInvalidExampleIssues(context), [
     {
@@ -287,16 +287,16 @@ Deno.test('toExampleV3 - externalValue next to value or serializedValue is dropp
   })
 
   assertEquals(toValueFields(withValue), {
-    value: 'value',
-    dataValue: undefined,
-    serializedValue: undefined,
-    externalValue: undefined
+    value: new Present('value'),
+    dataValue: nothing,
+    serializedValue: nothing,
+    externalValue: nothing
   })
   assertEquals(toValueFields(withSerializedValue), {
-    value: undefined,
-    dataValue: undefined,
-    serializedValue: 'a',
-    externalValue: undefined
+    value: nothing,
+    dataValue: nothing,
+    serializedValue: new Present('a'),
+    externalValue: nothing
   })
   assertEquals(
     toInvalidExampleIssues(context).map(({ location }) => location),
@@ -313,10 +313,10 @@ Deno.test('toExampleV3 - serializedValue next to value is dropped', () => {
   })
 
   assertEquals(toValueFields(result), {
-    value: 'value',
-    dataValue: undefined,
-    serializedValue: undefined,
-    externalValue: undefined
+    value: new Present('value'),
+    dataValue: nothing,
+    serializedValue: nothing,
+    externalValue: nothing
   })
   assertEquals(
     toInvalidExampleIssues(context).map(({ location }) => location),
@@ -335,10 +335,10 @@ Deno.test('toExampleV3 - a dropped value does not block the fields it conflicts 
   })
 
   assertEquals(toValueFields(result), {
-    value: undefined,
-    dataValue: 'a',
-    serializedValue: '"a"',
-    externalValue: undefined
+    value: nothing,
+    dataValue: new Present('a'),
+    serializedValue: new Present('"a"'),
+    externalValue: nothing
   })
   assertEquals(
     toInvalidExampleIssues(context).map(({ location }) => location),

@@ -80,16 +80,17 @@ output. Computed by the Projection's static `toExportPath()` method,
 typically:
 
 ```ts
-static toExportPath({ operation }): string {
-  return `${basePath}/forms/${toEndpointName(operation)}.tsx`
+toExportPath({ operation, toWorkspacePath }): WorkspacePath {
+  return toWorkspacePath(`@/forms/${toEndpointName(operation)}.tsx`)
 }
 ```
 
-`toExportPath` can return a path in any form. When the engine makes the
-settings, it does two things to that path. It normalizes the path. It
+The engine gives `toWorkspacePath` to `toExportPath`. The function takes a
+path in any form, and does two things to it. It normalizes the path. It
 inserts the generated suffix (`.generated`, or
 `settings.generatedSuffix`). Thus for `@/forms/CreateUser.tsx`, `exportPath`
-is `@/forms/CreateUser.generated.tsx`.
+is `@/forms/CreateUser.generated.tsx`. With `{ suffix: false }` it inserts
+no suffix, for a file with a fixed name.
 
 `exportPath` is a `WorkspacePath`, so the Drivers find its file by that
 key and do not normalize it again. A plain string is not a
@@ -116,14 +117,14 @@ The [enrichments-shape reference](../settings/enrichments-shape.md)
 shows the three routing structures.
 
 The result is type-narrowed to `E`, the schema declared by the
-generator's `toEnrichmentSchema` factory. May be `undefined` when:
+generator's `toEnrichmentSchema` factory. It is `undefined` for a
+Projection with no enrichments (`E = undefined`).
 
-- The generator declared no enrichments (`E = undefined`)
-- The user didn't supply enrichments for this operation
-- The enrichments are optional and absent
-
-The Projection's `toString()` reads `this.settings.enrichments?.X` to
-access user-supplied overrides.
+For all others it is the `{ subject, generator, stack }` umbrella. The
+schema wraps a part that the user can leave out in
+[`setting`](../settings/enrichments-shape.md#where-the-shape-comes-from).
+Such a part is a `Maybe`: `nothing` when the user leaves it out. The
+Projection's constructor reads it with `map` and `valueOr`.
 
 ## Factory
 
@@ -164,11 +165,8 @@ const settings = new ContentSettings({
     name: projection.toIdentifierName({ operation, enrichments, variant }),
     ...projection.toIdentifierType(operation, context)
   }),
-  // normalized, then suffixed
-  exportPath: applyGeneratedSuffixToWorkspacePath(
-    normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
-    generatedSuffix
-  ),
+  // `toWorkspacePath` normalizes the path and adds the suffix
+  exportPath: projection.toExportPath({ operation, enrichments, variant, toWorkspacePath }),
   enrichments,
   variant
 })
@@ -186,14 +184,25 @@ Inside the Projection, the settings are available as `this.settings`:
 // ShadcnFormBase = toTsOasOperationProjectionBase({...}) in base.ts
 
 class ShadcnForm extends ShadcnFormBase {
-  override toString(): string {
-    const { title, submitLabel } = this.settings.enrichments.subject ?? {}
+  title: Maybe<FormTitle>
+  submitLabel: string
 
+  constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
+    super({ context, operation, settings })
+
+    const { subject } = this.settings.enrichments
+
+    // FormTitle writes `<h2>…</h2>`
+    this.title = subject.map(({ title }) => title).map(text => new FormTitle({ context, text }))
+    this.submitLabel = subject.map(({ submitLabel }) => submitLabel).valueOr('Submit')
+  }
+
+  override toString(): string {
     return `
       <Form>
-        ${title ? `<h2>${title}</h2>` : ''}
+        ${this.title}
         ${this.fields}
-        <Button>${submitLabel ?? 'Submit'}</Button>
+        <Button>${this.submitLabel}</Button>
       </Form>
     `
   }
@@ -218,11 +227,8 @@ const identifier = lang.toIdentifier({
   name,
   ...projection.toIdentifierType(operation, context)
 })
-// normalized, then suffixed
-const exportPath = applyGeneratedSuffixToWorkspacePath(
-  normalizeWorkspacePath(projection.toExportPath({ operation, enrichments, variant })),
-  generatedSuffix
-)
+// `toWorkspacePath` normalizes the path and adds the suffix
+const exportPath = projection.toExportPath({ operation, enrichments, variant, toWorkspacePath })
 
 const settings = new ContentSettings({ identifier, exportPath, enrichments, variant })
 
@@ -275,26 +281,34 @@ class UserBody extends UserBodyBase {
 ### With enrichments
 
 ```ts
-type EnrichmentSchema = {
-  title?: string
-  submitLabel?: string
-}
+const enrichmentSchema = v.object({
+  subject: setting(v.object({
+    title: setting(v.string()),
+    submitLabel: setting(v.string())
+  })),
+  generator: v.undefined(),
+  stack: v.undefined()
+})
+
+type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>
 
 const settings = new ContentSettings<EnrichmentSchema>({
   identifier: createVariable('createUserForm'),
   exportPath: normalizeWorkspacePath('/forms/CreateUser.generated.tsx'),
-  enrichments: { title: 'Create User', submitLabel: 'Create' }
+  // `subject` and each setting in it is a `Maybe`
+  enrichments: v.parse(enrichmentSchema, {
+    subject: { title: 'Create User', submitLabel: 'Create' },
+    generator: undefined,
+    stack: undefined
+  })
 })
 
-// ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({...}) in base.ts
-
-class ShadcnForm extends ShadcnFormBase {
-  override toString(): string {
-    const { title, submitLabel } = this.settings.enrichments.subject ?? {}
-    return `<Form><h2>${title}</h2>...<Button>${submitLabel}</Button></Form>`
-  }
-}
+settings.enrichments.subject.map(({ title }) => title).valueOr('')
+// → 'Create User'
 ```
+
+[In Projection constructors](#in-projection-constructors-via-thissettings)
+shows how a Projection reads them.
 
 ## Common questions
 
@@ -306,7 +320,8 @@ Projection constructor to accept three args instead of one — and
 would make it harder for projection-base classes to forward them.
 
 The single `settings` object is the consistent interface across
-operation and model projection bases.
+the projection bases. An Index and a projection with params have it too,
+with no enrichments.
 
 ### Why does `ContentSettings.empty` exist if I can just pass `enrichments: undefined`?
 

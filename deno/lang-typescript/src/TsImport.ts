@@ -1,5 +1,6 @@
 import { ImportBase } from '@skmtc/core'
-import { List } from './List.ts'
+import { List } from '@skmtc/core/List'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
 import type { TsIdentifier } from './TsIdentifier.ts'
 import { isTypeOnly, type TsEntityType } from './createIdentifier.ts'
 
@@ -57,6 +58,48 @@ const toSpecifier = (argument: ImportNameArg): TsImportSpecifier => {
   return { name: entry[0], alias: entry[1], typeOnly: false }
 }
 
+/** Constructor arguments for {@link NamespaceImport}. */
+type NamespaceImportArgs = {
+  specifier: TsImportSpecifier
+}
+
+/** A whole module under one name: `* as v`. */
+class NamespaceImport {
+  specifier: TsImportSpecifier
+
+  constructor({ specifier }: NamespaceImportArgs) {
+    this.specifier = specifier
+  }
+
+  toString(): string {
+    return `* as ${this.specifier.alias}`
+  }
+}
+
+/** Constructor arguments for {@link NamedImports}. */
+type NamedImportsArgs = {
+  specifiers: TsImportSpecifier[]
+  /** Every name is a type, so `type` is written once, before the braces. */
+  typeOnly: boolean
+}
+
+/** The names imported from a module: `{z, type ZodType}`, or `type {User}`. */
+class NamedImports {
+  names: List<string>
+  typeOnly: boolean
+
+  constructor({ specifiers, typeOnly }: NamedImportsArgs) {
+    this.names = new List(
+      specifiers.map(specifier => renderSpecifier(typeOnly ? { ...specifier, typeOnly: false } : specifier))
+    )
+    this.typeOnly = typeOnly
+  }
+
+  toString(): string {
+    return this.typeOnly ? `type {${this.names}}` : `{${this.names}}`
+  }
+}
+
 /**
  * TypeScript's concrete {@link ImportBase}: one module's worth of imported
  * symbols. Owns the TS import rendering (per-name `type` tags, the
@@ -67,11 +110,29 @@ const toSpecifier = (argument: ImportNameArg): TsImportSpecifier => {
 export class TsImport extends ImportBase {
   module: string
   specifiers: TsImportSpecifier[]
+  /** What the statement imports: a namespace, names, or both. */
+  clause: List<NamespaceImport | NamedImports>
 
   constructor(module: string, specifiers: TsImportSpecifier[]) {
     super()
     this.module = module
     this.specifiers = specifiers
+
+    const namespace = Maybe.fromUndefined(specifiers.find(({ name }) => name === '*'))
+    const named = specifiers.filter(({ name }) => name !== '*')
+
+    this.clause = new List<NamespaceImport | NamedImports>([
+      namespace.map(specifier => new NamespaceImport({ specifier })),
+      named.length > 0 || namespace.isNothing()
+        ? new NamedImports({
+            specifiers: named,
+            // Statement-level `import type { … }` when there's no namespace and
+            // every named import is type-only. The per-name `type` form is
+            // equally valid; this is purely the more readable output.
+            typeOnly: named.length > 0 && namespace.isNothing() && named.every(({ typeOnly }) => typeOnly)
+          })
+        : nothing
+    ])
   }
 
   /** Build from the concise `{ module: ImportNameArg[] }` form a generator passes. */
@@ -109,33 +170,6 @@ export class TsImport extends ImportBase {
   }
 
   override toString(): string {
-    const namespace = this.specifiers.find(specifier => specifier.name === '*')
-    const named = this.specifiers.filter(specifier => specifier.name !== '*')
-
-    // Statement-level `import type { … }` when there's no namespace and
-    // every named import is type-only. The per-name `type` form is equally
-    // valid; this is purely the more readable output the engine emits.
-    if (
-      named.length > 0 &&
-      namespace === undefined &&
-      named.every(specifier => specifier.typeOnly)
-    ) {
-      const names = named.map(specifier =>
-        specifier.alias ? `${specifier.name} as ${specifier.alias}` : specifier.name
-      )
-      return `import type {${names.join(', ')}} from '${this.module}'`
-    }
-
-    const importObject =
-      named.length > 0 || namespace === undefined
-        ? List.toObject(named.map(renderSpecifier))
-        : undefined
-    const namespaceRender = namespace ? `* as ${namespace.alias}` : undefined
-    const importItems = new List([namespaceRender, importObject], {
-      separator: ', ',
-      skipEmpty: true
-    })
-
-    return `import ${importItems} from '${this.module}'`
+    return `import ${this.clause} from '${this.module}'`
   }
 }

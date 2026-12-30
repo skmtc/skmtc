@@ -10,7 +10,9 @@
  * Neutral doubles only (MockFile, MockDefinition): core tests stay
  * language-agnostic.
  */
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { toIndexBase } from '@/dsl/toIndexBase.ts'
+import { toParamsProjectionBase } from '@/dsl/toParamsProjectionBase.ts'
+import { assert, assertEquals, assertStrictEquals, assertStringIncludes } from '@std/assert'
 import { toArtifacts } from '@/run/toArtifacts.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
@@ -51,6 +53,9 @@ const post = () => ({
     responses: { '204': { description: 'Done' } }
   }
 })
+
+/** An operation with no body: the test is about the name of the operation, and a body is a model with a name. */
+const bare = () => ({ post: { responses: { '204': { description: 'Done' } } } })
 
 const fileLang: Lang = {
   createFile: ({ path }) => new MockFile({ path }),
@@ -107,7 +112,7 @@ type ModelNaming = {
   /** The path, from the model and from the name the run gave it. */
   toPath: (refName: string, name: string) => string
   /** How the definition of an inline object property gets its name. */
-  inline?: 'insertNormalizedModel' | 'claimInlineName'
+  inline?: 'insert' | 'claimInlineName'
 }
 
 /**
@@ -120,7 +125,7 @@ const toModel = ({ base, toName = name => name, toPath, inline }: ModelNaming) =
     id: 'models',
     toIdentifierName: ({ ref }) => toName(ref.refName),
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref, name }) => toPath(ref.refName, name)
+    toExportPath: ({ ref, name, toWorkspacePath }) => toWorkspacePath(toPath(ref.refName, name))
   })
 
   return class Model extends Base {
@@ -145,14 +150,15 @@ const toModel = ({ base, toName = name => name, toPath, inline }: ModelNaming) =
 
         const asked = `${toName(ref.refName)}${capitalize(key)}`
 
-        if (inline === 'insertNormalizedModel') {
-          const definition = context.insertNormalizedModel(Model, {
+        if (inline === 'insert') {
+          const inserted = context.insert({
+            projection: Model,
             schema: property,
-            fallbackName: asked,
+            name: asked,
             destinationPath: settings.exportPath
           })
 
-          return [definition.identifier.name]
+          return [inserted.toName()]
         }
 
         // What a generator does when it names an inline schema itself.
@@ -213,7 +219,7 @@ const toOperationProjection = ({
     id,
     toIdentifierName: ({ operation }) => toName(operation),
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ name }) => toPath(name)
+    toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(toPath(name))
   })
 
   return class Operation extends Base {
@@ -222,19 +228,22 @@ const toOperationProjection = ({
     constructor(args: OasOperationProjectionConstructorArgs<Enrichments>) {
       super(args)
 
-      const schema = args.operation.toRequestBody(({ schema }) => schema)
+      // The body is a component, so its position has a ref. The test names an
+      // inline schema, as a generator names a schema that it builds itself.
+      const schema = args.operation.toRequestBodySchema().valueOr(undefined)?.resolve()
 
       this.bodyName =
         body === undefined || schema === undefined
           ? undefined
-          : this.insertNormalizedModel(body, {
+          : this.insert({
+              projection: body,
               schema,
               // From the path, two operations ask for one name. From the name of the run, none do.
-              fallbackName:
+              name:
                 bodyFrom === 'path'
                   ? `${toPathName(args.operation.path)}Body`
                   : `${args.settings.identifier.name}Body`
-            }).identifier.name
+            }).toName()
     }
 
     override toString(): string {
@@ -267,7 +276,7 @@ const run = ({ input, model, operation, generate, onFirstOperation, onArtifact }
             toEnrichmentSchema: () => emptyEnrichmentSchema,
             projections: [model],
             transform: ({ context, ref }) => {
-              context.insertModel(model, ref)
+              context.insert({ projection: model, ref })
             }
           })
         }),
@@ -284,7 +293,7 @@ const run = ({ input, model, operation, generate, onFirstOperation, onArtifact }
                 onFirstOperation?.(context, context.document.value.operations)
               }
 
-              context.insertOperation({ projection: operation, operation: subject })
+              context.insert({ projection: operation, operation: subject })
             }
           })
         })
@@ -362,7 +371,7 @@ Deno.test('generate.deduplicate - an operation keeps its name when a run gets to
     // The trap: the last operation of the name is inserted first. A name
     // from the order of arrival would give it `postorders`.
     onFirstOperation: (context, operations) => {
-      context.insertOperation({ projection: operation, operation: operations[2] })
+      context.insert({ projection: operation, operation: operations[2] })
     }
   })
 
@@ -422,7 +431,7 @@ Deno.test('generate.deduplicate - the scope of an operation name is the language
       id: 'operations',
       toIdentifierName: ({ operation }) => `${operation.method}${toPathName(operation.path)}`,
       toIdentifierType: () => ({ type: 'entity' }),
-      toExportPath: ({ operation }) => `@/operations/${encodeURIComponent(operation.path)}.txt`
+      toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/operations/${encodeURIComponent(operation.path)}.txt`)
     })
 
     return class Operation extends Base {
@@ -594,8 +603,8 @@ const inlineInPackage = {
   'src/models/TransferAmount.generated.txt': 'def TransferAmount = TransferAmount()'
 }
 
-Deno.test('generate.deduplicate - a component always has its name: an inline definition of insertNormalizedModel that asks for it gets a counter', () => {
-  const result = runBothWays({ input: inlineClash, model: inPackage('insertNormalizedModel') })
+Deno.test('generate.deduplicate - a component always has its name: a schema that a generator inserts under it gets a counter', () => {
+  const result = runBothWays({ input: inlineClash, model: inPackage('insert') })
 
   assertEquals(result.artifacts, inlineInPackage)
 })
@@ -607,7 +616,7 @@ Deno.test('generate.deduplicate - a component always has its name: an inline def
 })
 
 Deno.test('generate.deduplicate - an inline definition that got a counter has one warning, which names the model that has its name', () => {
-  const result = run({ input: inlineClash, model: inPackage('insertNormalizedModel') })
+  const result = run({ input: inlineClash, model: inPackage('insert') })
   const issues = toIssues(result, 'DUPLICATE_NAME')
 
   assertEquals(issues.length, 1)
@@ -621,7 +630,7 @@ Deno.test('generate.deduplicate - an inline definition that got a counter has on
 Deno.test('generate.deduplicate - none: an inline definition that asks for the name of a component keeps that name, as before', () => {
   const result = run({
     input: inlineClash,
-    model: inPackage('insertNormalizedModel'),
+    model: inPackage('insert'),
     generate: { deduplicate: 'none' }
   })
 
@@ -641,7 +650,7 @@ Deno.test('generate.deduplicate - an inline definition of an operation with a co
     // The trap: the inline body of the last operation is made first. It asks
     // for `ordersBody`, as the first operation does.
     onFirstOperation: (context, operations) => {
-      context.insertOperation({
+      context.insert({
         projection: toOperationProjection({ base: FileSnippet, toPath: () => '@/operations/all.txt', body: model }),
         operation: operations[2]
       })
@@ -671,7 +680,7 @@ const toUniqueOperation = (toPath: (operation: OasOperation, name: string) => st
     id: 'operations',
     toIdentifierName: ({ operation }) => `${operation.method} ${operation.path}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ operation, name }) => toPath(operation, name)
+    toExportPath: ({ operation, name, toWorkspacePath }) => toWorkspacePath(toPath(operation, name))
   })
 
   return class Operation extends Base {
@@ -731,14 +740,14 @@ Deno.test('generate.deduplicate - a document with no clash gives the bytes of co
 
 /**
  * A generator that writes one definition for all the operations of a file,
- * as `@skmtc/gen-express` writes `app`: each operation gives the same name,
- * the first one inserts the definition, and each one adds a line to it.
+ * as `@skmtc/gen-express` writes `app`: the definition has no subject, the
+ * first operation inserts it, and each one adds a line to it.
  */
-const AccumulatorBase = toOasOperationProjectionBase<Enrichments>(FileSnippet, {
+const AccumulatorBase = toParamsProjectionBase(FileSnippet, {
   id: 'operations',
   toIdentifierName: () => 'app',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/routes.generated.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/routes.generated.txt')
 })
 
 class Accumulator extends AccumulatorBase {
@@ -760,16 +769,9 @@ const runAccumulator = ({ settings, isSupported = () => true, onArtifact }: Accu
     operations: toOasOperationEntry({
       id: 'operations',
       toEnrichmentSchema: () => emptyEnrichmentSchema,
-      projections: [Accumulator],
       isSupported: ({ operation }) => isSupported(operation),
       transform: ({ context, operation }) => {
-        const exportPath = Accumulator.toExportPath({ operation, enrichments: noEnrichments, variant: 'main' })
-        const app =
-          context.findDefinition({ name: 'app', exportPath }) ??
-          context.insertOperation({ projection: Accumulator, operation }).definition
-
-        assert(app.value instanceof Accumulator)
-        app.value.routes.push(`${operation.method} ${operation.path}`)
+        context.insert({ projection: Accumulator }).toValue().routes.push(`${operation.method} ${operation.path}`)
       }
     })
   }
@@ -826,7 +828,7 @@ Deno.test('generate.deduplicate - an operation that the generator does not take 
 
 // A component, and operations whose name is the name of the component, in one folder.
 const modelAndOperations = toDocument({
-  paths: { '/orders': post(), '/orders.': post() },
+  paths: { '/orders': bare(), '/orders.': bare() },
   schemas: { postorders: { type: 'string' } }
 })
 
@@ -846,7 +848,7 @@ Deno.test('generate.deduplicate - a model and an operation in one scope: the mod
 Deno.test('Lang.oneDeclarationPerFile - models and operations whose files differ only in case: the models keep their names in any run order', () => {
   const result = runBothWays({
     input: toDocument({
-      paths: { '/orders': post(), '/Orders': post() },
+      paths: { '/orders': bare(), '/Orders': bare() },
       schemas: { Postorders: { type: 'string' }, postorders: { type: 'string' } }
     }),
     model: toModel({ base: OneDeclarationSnippet, toPath: (_refName, name) => `@/api/${name}.java` }),
@@ -861,10 +863,41 @@ Deno.test('Lang.oneDeclarationPerFile - models and operations whose files differ
   ])
 })
 
+Deno.test('Lang.oneDeclarationPerFile - an Index that gets a counter gets the file of its name', () => {
+  class Service extends toIndexBase(OneDeclarationSnippet, {
+    id: 'operations',
+    toIdentifierName: () => 'PetsService',
+    toIdentifierType: () => ({ type: 'entity' }),
+    toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/api/${name}.java`)
+  }) {
+    override toString(): string {
+      return `service ${this.settings.identifier.name}`
+    }
+  }
+
+  const result = runBothWays({
+    input: toDocument({ paths: { '/pets': bare() }, schemas: { PetsService: { type: 'string' } } }),
+    model: toModel({ base: OneDeclarationSnippet, toPath: (_refName, name) => `@/api/${name}.java` }),
+    operation: toOperationProjection({ base: OneDeclarationSnippet, toPath: name => `@/api/${name}.java` }),
+    onFirstOperation: context => {
+      const inserted = context.insert({ projection: Service })
+
+      assertStrictEquals(context.insert({ projection: Service }).definition, inserted.definition)
+      assertEquals(inserted.toName(), 'PetsService2')
+    }
+  })
+
+  assertEquals(result.artifacts, {
+    'src/api/PetsService.generated.java': 'def PetsService = PetsService()',
+    'src/api/PetsService2.generated.java': 'def PetsService2 = service PetsService2',
+    'src/api/postpets.generated.java': 'def postpets = post /pets'
+  })
+})
+
 Deno.test('generate.deduplicate - an inline definition and an operation in one scope: the operation keeps its name in any run order', () => {
   const result = runBothWays({
     input: toDocument({
-      paths: { '/orders': post() },
+      paths: { '/orders': bare() },
       schemas: { Holder: { type: 'object', properties: { orders: inlineList } } }
     }),
     model: toModel({ base: FolderSnippet, toName: () => 'post', toPath: () => '@/api/models.txt', inline: 'claimInlineName' }),
@@ -909,7 +942,7 @@ Deno.test('generate.deduplicate - a generator that settings.skip removes claims 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [projection],
       transform: ({ context, operation }) => {
-        context.insertOperation({ projection, operation })
+        context.insert({ projection, operation })
       }
     })
 

@@ -1,6 +1,8 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { ErlangDoc } from '@/src/ErlangDoc.ts'
 import type { ErlangIdentifier } from '@/src/ErlangIdentifier.ts'
 
@@ -9,8 +11,8 @@ export type ErlangDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: ErlangIdentifier
   value: Value
-  /** The documentation of the declaration: a `-doc` attribute above it. */
-  description?: string
+  /** The documentation of the declaration, a `-doc` attribute above it, or `nothing`. */
+  description: Maybe<Stringable>
 }
 
 /**

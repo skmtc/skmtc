@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toExternalDocs } from './toExternalDocs.ts'
@@ -16,5 +17,8 @@ Deno.test('toExternalDocs - basic external docs', () => {
     context: mockParseContext
   })
 
-  assertEquals(oasExternalDocs, new OasExternalDocs({ ...fillers.OasExternalDocs, url: 'https://example.com/docs' }))
+  assertEquals(
+    oasExternalDocs,
+    new Present(new OasExternalDocs({ ...fillers.OasExternalDocs, url: 'https://example.com/docs' }))
+  )
 })

@@ -14,6 +14,7 @@ import type {
 } from '@/dsl/operation/oas/types.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /**
  * A model projection class as the run names its models: the statics the run
@@ -27,7 +28,7 @@ export type NamedModelProjection = {
   id: string
   lang: Lang
   toIdentifierName(args: ToModelIdentifierNameArgs<unknown, unknown>): string
-  toExportPath(args: ToModelExportPathArgs<unknown, unknown>): string
+  toExportPath(args: ToModelExportPathArgs<unknown, unknown>): WorkspacePath
 }
 
 /** Whether `value` is a class with the statics of {@link NamedModelProjection}: a naming static is called on its class, or away from it. */
@@ -60,7 +61,7 @@ export type NamedOperationProjection = {
   id: string
   lang: Lang
   toIdentifierName(args: ToOasOperationIdentifierNameArgs<unknown, unknown>): string
-  toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): string
+  toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): WorkspacePath
 }
 
 /** The operation a naming static asks the run about. */

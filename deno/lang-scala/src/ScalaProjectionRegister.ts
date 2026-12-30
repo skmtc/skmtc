@@ -1,4 +1,5 @@
 import type { ScalaRegisterArgs } from '@/src/register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** The methods of a Scala projection that add imports and definitions to a file. */
 export interface ScalaProjectionRegister {
@@ -12,5 +13,5 @@ export interface ScalaProjectionRegister {
    * Register imports and definitions in the file you name. {@link register}
    * always uses this projection's own export file.
    */
-  registerInto(destinationPath: string, args: ScalaRegisterArgs): void
+  registerInto(destinationPath: WorkspacePath, args: ScalaRegisterArgs): void
 }

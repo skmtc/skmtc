@@ -98,8 +98,9 @@ for (const { dialect, toParameterListV3, toHeadersV3 } of trees) {
       }) ?? []
 
     assertEquals(
-      parameters.map(parameter => parameter.resolve().toSchema() instanceof OasString),
-      [true, true]
+      // The schema of a media type is a ref: the parser makes it a component.
+      parameters.map(parameter => parameter.resolve().toSchema()?.isRef()),
+      [false, true]
     )
     assertEquals(toLogged(), [])
   })
@@ -191,8 +192,8 @@ for (const { dialect, toParameterListV3, toHeadersV3 } of trees) {
     })
 
     assertEquals(
-      Object.values(headers ?? {}).map(header => header.resolve().toSchema() instanceof OasString),
-      [true, true]
+      Object.values(headers ?? {}).map(header => header.resolve().toSchema()?.isRef()),
+      [false, true]
     )
     assertEquals(toLogged(), [])
   })

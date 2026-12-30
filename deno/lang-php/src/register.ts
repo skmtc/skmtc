@@ -1,6 +1,7 @@
 import invariant from 'tiny-invariant'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
@@ -8,6 +9,7 @@ import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport, type PhpImportArg } from '@/src/PhpImport.ts'
 import { PhpDefinition } from '@/src/PhpDefinition.ts'
 import type { PhpIdentifier } from '@/src/PhpIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a PHP generator can register in a file.
@@ -42,12 +44,12 @@ export type PhpRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: PhpRegisterArgs & { destinationPath: string },
+  args: PhpRegisterArgs & { destinationPath: WorkspacePath },
 ): void => {
   const file = context.getFile(args.destinationPath) ??
     context.addFile(
       new PhpFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings,
       }),
     )
@@ -65,7 +67,7 @@ export const register = (
       return new PhpImport({
         name,
         alias,
-        path: path === undefined ? undefined : normalizeWorkspacePath(path),
+        path: path.map((path) => normalizeWorkspacePath(path)),
       })
     }),
     definitions: args.definitions,
@@ -78,22 +80,22 @@ export const register = (
 export type PhpDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: PhpIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
  * Makes a {@link PhpDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: PhpDefineAndRegisterArgs<Value>,
 ): PhpDefinition<Value> => {
-  const definition = new PhpDefinition({ context, identifier, value })
+  const definition = new PhpDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

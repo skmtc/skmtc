@@ -1,42 +1,30 @@
+import { toProjectionInsert } from '@/dsl/toProjectionInsert.ts'
+import type { ProjectionInsert } from '@/dsl/toProjectionInsert.ts'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
-import type {
-  InsertNormalizedModelArgs,
-  InsertNormalizedModelOptions,
-  InsertNormalizedModelReturn
-} from '@/context/generateTypes.ts'
-import { readProjectionOptions, type ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
-import { toPeerInsertOptions, type PeerInsertOptions } from '@/types/InsertOptions.ts'
+import { readProjectionOptions } from '@/types/ProjectionOptions.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type {
-  ProjectionModelInserts,
-  ProjectionOperationInserts
+  ProjectionInserts
 } from '@/dsl/ProjectionInserts.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
-import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/types.ts'
-import type { RefParts } from '@/helpers/refFns.ts'
-import type { OasSchema } from '@/oas/schema/Schema.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { OasVoid } from '@/oas/void/Void.ts'
 import type {
-  OasOperationIndexProjection,
   ToGeneratorKeyArgs,
-  OasOperationProjection,
   OasOperationProjectionConstructorArgs,
   ToOasOperationEnrichmentsArgs,
-  ToOasOperationIndexArgs,
   ToOasOperationIdentifierNameArgs,
   ToOasOperationExportPathArgs,
   OasOperationExportPathConfigArgs
 } from '@/dsl/operation/oas/types.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { toNamingStatics } from '@/dsl/operation/oas/toNamingStatics.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * Configuration for {@link toOasOperationProjectionBase}.
@@ -73,7 +61,12 @@ export type OasOperationProjectionBaseConfig<
    * `undefined` (the generator advertises no defaults).
    */
   toEnrichmentDefaults?: (args: ToEnrichmentsArgs) => EnrichmentType | undefined
-} & OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
+  /**
+   * The file of the definition. Leave it out for a projection with no file
+   * of its own: it is inserted into an Index, and is written only there.
+   */
+  toExportPath?: ToExportPath<EnrichmentType, ProjectionOptions>
+}
 
 /**
  * A config's `toExportPath`. `name` is the name the run gave the definition,
@@ -82,71 +75,23 @@ export type OasOperationProjectionBaseConfig<
  */
 type ToExportPath<EnrichmentType, ProjectionOptions> = (
   args: OasOperationExportPathConfigArgs<EnrichmentType, ProjectionOptions>
-) => string
+) => WorkspacePath
 
 /**
- * The Index this projection's definition is inserted into, rather than the
- * file's Index. The engine finds the Index, or creates it from the same
- * operation, so the generator never looks it up.
- *
- * Shaped like its identity siblings, and run on the same cache-check path,
- * so it must be pure. It returns the Index class rather than naming one,
- * which also defers the reference to call time — a module-level reference
- * between a definition and its Index is one more way to build the load-order
- * cycles a leaf module exists to break. The Index is chosen from the
- * operation and its enrichments only: the file plan asks before any insert,
- * so it has no caller options to pass.
+ * The export path of a projection's config. Outside the class because it
+ * reads the config and never the class, so the static answers the same for
+ * every class that shares it (see `DeclaredProjection`).
  */
-type ToIndex<EnrichmentType, ProjectionOptions> = (
-  args: ToOasOperationIndexArgs<EnrichmentType>
-) => OasOperationIndexProjection
-
-/**
- * Where a projection's definition goes: a file of its own (`toExportPath`),
- * or an Index (`toIndex`), whose file is then its file. A projection in an
- * Index need not state a file; when it does, the Index's file still wins.
- */
-export type OasOperationFileOrIndex<EnrichmentType = undefined, ProjectionOptions = undefined> =
-  | {
-    toExportPath: ToExportPath<EnrichmentType, ProjectionOptions>
-    toIndex?: ToIndex<EnrichmentType, ProjectionOptions>
-  }
-  | {
-    toIndex: ToIndex<EnrichmentType, ProjectionOptions>
-    toExportPath?: undefined
-  }
-
-/**
- * The export path of a projection's config: its Index's file when it states
- * `toIndex`, else its own `toExportPath`. Outside the class because it
- * narrows the config once, when the class is built, and it reads the config
- * and never the class, so the static answers the same for every class that
- * shares it (see `DeclaredProjection`).
- *
- * The Index is asked with the projection's enrichments. An Index and its
- * entries belong to one generator and share its enrichment schema.
- */
-export const toExportPathOf = <EnrichmentType, ProjectionOptions>(
-  config: OasOperationFileOrIndex<EnrichmentType, ProjectionOptions>
+const toExportPathOf = <EnrichmentType, ProjectionOptions>(
+  config: OasOperationProjectionBaseConfig<EnrichmentType, IdentifierType, ProjectionOptions>
 ): ToExportPath<EnrichmentType, ProjectionOptions> => {
-  const { toIndex, toExportPath } = config
+  const { toExportPath } = config
 
-  // The Index decides the file: a projection that also states a path of its
-  // own is still placed in its Index's file, and the plan must say the same.
-  if (toIndex !== undefined) {
-    // An Index takes no caller options, so they are not passed on.
-    // Called as the Driver calls the static: bound to its config.
-    return args =>
-      toIndex.call(config, args).toExportPath({
-        operation: args.operation,
-        enrichments: args.enrichments,
-        variant: args.variant
-      })
-  }
-
-  // The config type gives one of the two; a hand-built config may not.
+  // A projection with no file of its own is asked for a path only by mistake.
   if (toExportPath === undefined) {
-    throw new Error('A projection states toExportPath, toIndex, or both.')
+    return () => {
+      throw new Error('The projection has no file of its own. Insert it into an Index.')
+    }
   }
 
   return toExportPath.bind(config)
@@ -169,7 +114,7 @@ type ToEnrichmentsArgs = {
 export interface OasOperationProjectionInstance<
   EnrichmentType = undefined,
   ProjectionOptions = undefined
-> extends SnippetBase, ProjectionModelInserts, ProjectionOperationInserts {
+> extends SnippetBase, ProjectionInserts {
   /** The projection's identifier, export path, variant and enrichments. */
   settings: ContentSettings<EnrichmentType>
   /** The operation this projection is built for. */
@@ -198,10 +143,10 @@ export interface OasOperationBaseStatics<
   ) => string
   /** The config's `toIdentifierType`. */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdType
-  /** The export path of the config's Index, or else the config's `toExportPath`. */
-  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
-  /** The config's `toIndex`; `undefined` when it has none. */
-  toIndex: ((args: ToOasOperationIndexArgs<EnrichmentType>) => OasOperationIndexProjection) | undefined
+  /** The config's `toExportPath`. It throws for a projection with no file of its own. */
+  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
+  /** `false` for a projection with no file of its own: it is written only in an Index. */
+  hasFile?: boolean
   /**
    * The key of the definition. An operation projection's key holds the
    * generator and the subject. An Index's key holds the generator, the file
@@ -286,7 +231,7 @@ export const toOasOperationProjectionBase = <
     static toIdentifierName = naming.toIdentifierName
     static toIdentifierType = config.toIdentifierType.bind(config)
     static toExportPath = naming.toExportPath
-    static toIndex = config.toIndex?.bind(config)
+    static hasFile = config.toExportPath !== undefined
 
     /**
      * Derive the seed enrichment values for an operation from its schema (the
@@ -316,66 +261,10 @@ export const toOasOperationProjectionBase = <
       this.options = readProjectionOptions<ProjectionOptions>(args)
     }
 
-    insertOperation<
-      V extends GeneratedValue,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: OasOperationProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      operation: OasOperation,
-      ...rest: ProjectionOptionsRest<
-        PeerInsertOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): Inserted<V, PeerEnrichmentType> {
-      return this.context.insertOperation({
-        projection,
-        operation,
-        destinationPath: this.settings.exportPath,
-        ...toPeerInsertOptions(rest)
-      })
-    }
-
-    insertModel<
-      V extends GeneratedValue,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: ModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      ref: RefParts,
-      ...rest: ProjectionOptionsRest<
-        PeerInsertOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): Inserted<V, PeerEnrichmentType> {
-      return this.context.insertModel(projection, ref, {
-        ...toPeerInsertOptions(rest),
-        destinationPath: this.settings.exportPath
-      })
-    }
-
-    insertNormalizedModel<
-      V extends GeneratedValue,
-      Schema extends OasSchema | OasRef<'schema'> | OasVoid,
-      PeerEnrichmentType = undefined,
-      PeerProjectionOptions = undefined
-    >(
-      projection: NormalizedModelProjection<V, PeerEnrichmentType, PeerProjectionOptions>,
-      { schema, fallbackName }: Omit<InsertNormalizedModelArgs<Schema>, 'destinationPath'>,
-      ...rest: ProjectionOptionsRest<
-        InsertNormalizedModelOptions<PeerProjectionOptions>,
-        PeerProjectionOptions
-      >
-    ): InsertNormalizedModelReturn<V, Schema> {
-      return this.context.insertNormalizedModel(
-        projection,
-        {
-          schema,
-          fallbackName,
-          destinationPath: this.settings.exportPath
-        },
-        ...rest
-      )
-    }
+    /**
+     * Inserts a projection of any kind, or a schema, for the file of this
+     * projection: `context.insert` with that file as `destinationPath`.
+     */
+    insert: ProjectionInsert = toProjectionInsert(this)
   }
 }

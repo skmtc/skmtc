@@ -15,6 +15,13 @@ import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 export type FindDefinitionsQuery = {
   type?: string
   name?: string
+  /**
+   * The declaration key of the identifier (`IdentifierBase.declarationKey`).
+   * It is the name for most identifiers. It is more than the name where a
+   * language declares one name more than once in a place, as an `impl` of
+   * one trait for two types.
+   */
+  key?: string
 }
 
 /**
@@ -34,15 +41,17 @@ export const matchDefinitions = (
 ): DefinitionBase[] | undefined => {
   const name = query?.name
   const type = query?.type
+  const key = query?.key
 
-  if (name === undefined && type === undefined) {
+  if (name === undefined && type === undefined && key === undefined) {
     return all
   }
 
   const matches = all.filter(definition => {
     const nameMatches = name === undefined || definition.identifier.name === name
     const typeMatches = type === undefined || typeOf(definition.identifier) === type
-    return nameMatches && typeMatches
+    const keyMatches = key === undefined || definition.identifier.declarationKey() === key
+    return nameMatches && typeMatches && keyMatches
   })
 
   return matches.length > 0 ? matches : undefined

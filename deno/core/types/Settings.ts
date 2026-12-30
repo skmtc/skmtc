@@ -56,6 +56,7 @@ import type { OasRefData } from '@/oas/ref/ref-types.ts'
 import { type Method, method } from './Method.ts'
 import { hasParentSegment, isAbsolutePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { toWorkspacePath } from '@/helpers/toWorkspacePath.ts'
+import { DEFAULT_GENERATED_SUFFIX } from '@/helpers/applyGeneratedSuffix.ts'
 
 /**
  * Valibot schema for {@link ModulePackage}.
@@ -612,7 +613,9 @@ export type ParseSettings = {
    * keyword beside it that merges into each member. The schema is then an
    * `OasIntersection` of the refs and one schema that the other members merge
    * into. `cycles` (the default): a `$ref` whose target leads back to the
-   * schema that holds it. `all`: each one. `merge`: none.
+   * schema that holds it. `all`: each one. `merge`: none. A property that
+   * `allOf`s the schema it is in is then a model that refers to itself, and
+   * a merge that needs its own result is an `INVALID_SCHEMA` error.
    */
   intersections?: 'merge' | 'cycles' | 'all'
 }
@@ -708,6 +711,46 @@ export type ClientSettings = {
    */
   format?: FormatterConfig[]
 }
+
+/** The client settings that a run always gives a value. */
+type DefaultedSettings = {
+  /** The folder that the paths of the generated files start at, as the settings write it. `''` for the SKMTC root. */
+  basePath: string
+  /** The packages of the generated files. Empty when the settings have none. */
+  packages: ModulePackage[]
+  /** The enrichments, by generator. Empty when the settings have none. */
+  enrichments: GeneratorEnrichments
+  /** The allow-list. Empty when the settings have none: then no filter applies. */
+  include: Include[]
+  /** The deny-list. Empty when the settings have none. */
+  skip: Skip[]
+  /** The suffix of each generated file, or `''` for none. */
+  generatedSuffix: string
+  /** How the run resolves a clash of two names or of two file paths. */
+  generate: Required<GenerateSettings>
+}
+
+/**
+ * The settings of a run, which `context.settings` holds and `Lang.createFile`
+ * gets: {@link ClientSettings} with the default of each setting that generation
+ * reads. A run with no settings has one too ({@link toRunSettings}).
+ */
+export type RunSettings = Omit<ClientSettings, keyof DefaultedSettings> & DefaultedSettings
+
+/** The settings of a run, from the settings that the host gives, if any. */
+export const toRunSettings = (settings: ClientSettings | undefined): RunSettings => ({
+  ...settings,
+  basePath: settings?.basePath ?? '',
+  packages: settings?.packages ?? [],
+  enrichments: settings?.enrichments ?? {},
+  include: settings?.include ?? [],
+  skip: settings?.skip ?? [],
+  generatedSuffix: settings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX,
+  generate: {
+    deduplicate: settings?.generate?.deduplicate ?? 'increment',
+    fileCase: settings?.generate?.fileCase ?? 'merge'
+  }
+})
 
 /**
  * Configuration for SKMTC client with optional project identification.

@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
 /**
  * The arguments of a call, one on each line:
@@ -15,14 +16,14 @@ import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
  * It renders from `(` to `)`, and `()` for no argument.
  */
 export class RubyArguments {
-  values: RubyList
+  values: List
 
-  constructor(values: RubyListItem<Stringable>[]) {
-    this.values = RubyList.toEntries(values)
+  constructor(values: (Stringable | Maybe<Stringable>)[]) {
+    this.values = new List(values, ',\n')
   }
 
   toString(): string {
-    return this.values.values.length === 0
+    return this.values.isNothing()
       ? '()'
       : `(
 ${new RubyIndented(this.values)}

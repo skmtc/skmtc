@@ -146,11 +146,12 @@ class OasObject {
   type: 'object'
   properties: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
   required: readonly string[]                                                           // [] when left out
-  nullable?: boolean
+  nullable: boolean                                                                 // false when left out
   title: Maybe<string>                                                              // nothing when left out or blank
   description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
   extensionFields: Readonly<Record<string, unknown>>                                // {} when left out
+  additionalProperties: Maybe<OasFlatSchema | OasRef<'schema'>>                     // nothing when left out or `false`
 
   isRef(): false
   resolve(): this
@@ -163,6 +164,40 @@ class OasObject {
 The `addProperty` builder method enables the
 `operation.toParametersObject().addProperty(...)` pattern that form
 generators use to augment OAS parameters with form-specific fields.
+
+#### The field `additionalProperties`
+
+An object can have keys that `properties` does not name. The field
+`additionalProperties` holds the schema of their values. It is a `Maybe`,
+as other keywords are:
+
+| The document has | `additionalProperties` |
+|---|---|
+| no `additionalProperties` | `nothing` |
+| `false` | `nothing` |
+| `true` or `{}` | a `Present` of an `OasUnknown` |
+| a schema or a `$ref` | a `Present` of it |
+
+`true` and `{}` mean the same: the object can have other keys, and the
+document says nothing about their values. A generator gives the same
+output for both.
+
+Thus `true` needs no case of its own. The value is a schema or a ref in
+each case, and it goes through the router of the generator:
+
+```ts
+const record = objectSchema.additionalProperties
+  .map(schema => new RecordValue({ context, schema, destinationPath }))
+```
+
+`false` reads as `nothing`, as an absent keyword does. A generator gives
+the same output for both. The JSON that `toJSON()` gives still has the
+keyword as the document has it.
+
+An `OasRef` has a field of the same name and type. It holds only the
+keyword next to the `$ref`, so read the field on the object that
+`resolve()` gives. `ref.siblings.additionalProperties` keeps the keyword
+as written: a `Maybe` of a boolean, a schema or a ref.
 
 ### `OasArray` — `type: 'array'`
 
@@ -191,7 +226,7 @@ class OasUnion {
   oasType: 'schema'
   type: 'union'
   members: (OasFlatSchema | OasRef<'schema'>)[]
-  discriminator?: OasDiscriminator     // from OAS discriminator object
+  discriminator: Maybe<OasDiscriminator>  // nothing when left out
   // ... other fields
 }
 ```
@@ -208,12 +243,12 @@ class OasIntersection {
   oasType: 'schema'
   type: 'intersection'
   members: (OasSchema | OasRef<'schema'>)[]
-  title?: string
-  description?: string
-  nullable?: boolean
-  readOnly?: boolean
-  writeOnly?: boolean
-  deprecated?: boolean
+  title: Maybe<string>          // nothing when left out or blank
+  description: Maybe<string>    // nothing when left out or blank
+  nullable: boolean             // false when left out, as each flag here
+  readOnly: boolean
+  writeOnly: boolean
+  deprecated: boolean
   // ... example, default, externalDocs, extensionFields
 
   isReadOnly(): boolean
@@ -261,7 +296,7 @@ class OasString {
   minLength: Maybe<number>     // nothing when left out; 0 is a limit
   maxLength: Maybe<number>     // nothing when left out
   contentMediaType: Maybe<string>   // what the text is, such as 'application/json'; nothing when left out
-  contentSchema: OasFlatSchema | OasRef<'schema'> | undefined   // the schema of the value in the text
+  contentSchema: Maybe<OasFlatSchema | OasRef<'schema'>>   // the schema of the value in the text; nothing when left out
 }
 ```
 
@@ -584,16 +619,17 @@ function process(s: OasSchema | OasRef<'schema'>) {
 
 ### Mixing variants in cross-generator coordination
 
-When a generator calls `insertNormalizedModel(SomeProjection, {
-schema, fallbackName })`, the schema parameter accepts either
-`OasSchema | OasRef<'schema'> | OasVoid`. The Driver branches:
+`insert` has one form for a ref and one for a schema:
 
-- `schema.isRef()` → routes through model cache (strict integrity)
-- Otherwise → uses `fallbackName` (loose integrity)
+- `insert({ projection, ref })` → routes through the model cache (strict
+  integrity)
+- `insert({ projection, schema, name })` → registers the definition as
+  `name` (loose integrity). `schema` is `OasSchema | OasVoid`, and never a
+  ref
 
-So a generator doesn't need to handle ref-vs-inline explicitly when
-delegating cross-generator work — `insertNormalizedModel` handles
-both.
+The schema of a request body or a response is always a ref, so a generator
+doesn't need to handle ref-vs-inline there. The schema form is for a schema
+that the generator builds itself, such as `operation.toParametersObject()`.
 
 ## Common questions
 
@@ -648,9 +684,8 @@ condition to handle (render `unknown`, `any`, or `z.unknown()`).
 ### Where does `OasRef<'schema'>` fit?
 
 It's not in the `OasSchema` union. The common parameter type for
-"schema-or-ref-to-schema" is `OasSchema | OasRef<'schema'>` (also
-sometimes typed as `OasVoid` for empty bodies, giving
-`OasSchema | OasRef<'schema'> | OasVoid`).
+"schema-or-ref-to-schema" is `OasSchema | OasRef<'schema'>`. The schema of a
+media type is only a ref: `Maybe<OasRef<'schema'>>`.
 
 The split lets generators handle refs explicitly without forcing
 them to handle the resolve step on every access. See
@@ -668,8 +703,8 @@ type OasSchema =
 // Used in generator-facing signatures
 type OasSchemaOrRef = OasSchema | OasRef<'schema'>
 
-// Used for request bodies (may be absent)
-type OasSchemaOrRefOrVoid = OasSchema | OasRef<'schema'> | OasVoid
+// The schema of a request body or a response (may be absent)
+type MediaTypeSchema = Maybe<OasRef<'schema'>>
 
 // The broader union including non-schema components
 type OasComponentType =

@@ -2,7 +2,9 @@ import { leaveAtPosition } from '@/test/mockParseContext.ts'
 import { assert, assertEquals } from '@std/assert'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { OasObject } from '@/oas/object/Object.ts'
+import { toWrittenAdditionalProperties } from '@/oas/object/writtenAdditionalProperties.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
@@ -98,7 +100,8 @@ Deno.test('dialect differential - 3.0 does not read unevaluatedProperties', () =
   const fromV30 = parse(parseV30, '{"type":"object","unevaluatedProperties":false}')
 
   assert(fromV30 instanceof OasObject)
-  assertEquals(fromV30.additionalProperties, undefined)
+  // The field gives `nothing` for `false` too, so read the keyword as written.
+  assertEquals(toWrittenAdditionalProperties(fromV30), nothing)
 })
 
 for (const pair of pairs) {
@@ -112,12 +115,12 @@ for (const pair of pairs) {
     assertEquals(snapshot(fromV31), snapshot(fromV30))
     assertEquals(snapshot(fromV32), snapshot(fromV31))
 
-    // The snapshot writes `additionalProperties: false` when the IR field is
-    // undefined, so compare the field itself.
+    // The snapshot writes `additionalProperties: false` when the document has
+    // no such keyword, so compare the keyword as written.
     if (fromV30 instanceof OasObject) {
       assert(fromV31 instanceof OasObject && fromV32 instanceof OasObject)
-      assertEquals(fromV31.additionalProperties, fromV30.additionalProperties)
-      assertEquals(fromV32.additionalProperties, fromV31.additionalProperties)
+      assertEquals(toWrittenAdditionalProperties(fromV31), toWrittenAdditionalProperties(fromV30))
+      assertEquals(toWrittenAdditionalProperties(fromV32), toWrittenAdditionalProperties(fromV31))
     }
   })
 }

@@ -17,12 +17,12 @@ import {
  * the generation model's first axiom, so the rule text below and the hint
  * are the whole statement of it; there is no doc page to follow.
  *
- * A schema node becomes output through exactly two doors: `insertModel` /
- * `insertNormalizedModel` for named schemas, the router for everything
- * else. A `schema.type` conditional anywhere else is a third door — a
- * projection reserving a type for itself, a value class switching on
- * schema type while rendering — and it forks the mapping, so the same
- * node takes different paths depending on who touches it.
+ * A schema node becomes output through exactly two doors: `insert` with a
+ * model projection for named schemas, the router for everything else. A
+ * `schema.type` conditional anywhere else is a third door — a projection
+ * reserving a type for itself, a value class switching on schema type
+ * while rendering — and it forks the mapping, so the same node takes
+ * different paths depending on who touches it.
  *
  * Dispatch sites are classified by the enclosing function, exactly as the
  * round-3 check does (NOT by module path — a router module's other

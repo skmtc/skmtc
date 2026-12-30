@@ -1,6 +1,8 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
+import { toValueDescription } from '@skmtc/core/Documented'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Maybe } from '@skmtc/core/Nothing'
 import { isSwiftAttributed, SwiftAttributes } from '@/src/SwiftAttributes.ts'
 import { SwiftComment } from '@/src/SwiftComment.ts'
 import type { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
@@ -10,36 +12,9 @@ export type SwiftDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: SwiftIdentifier
   value: Value
-  /** The comment above the declaration. With none, it is the `comment` of the value. */
-  description?: string
+  /** The comment above the declaration. With `nothing`, it is the `description` of the value. */
+  description: Maybe<string>
 }
-
-/**
- * A value that has a comment above its declaration. Swift writes the
- * documentation of a declaration above it, where the value cannot render
- * it. A value that implements this type gives its comment to its
- * definition: it has a field named `comment` that holds a
- * {@link SwiftComment}.
- *
- * ```ts
- * class Pet extends PetBase implements SwiftDocumented {
- *   comment: SwiftComment
- *
- *   constructor(args) {
- *     super(args)
- *     this.comment = new SwiftComment(schema.description)
- *   }
- * }
- * ```
- */
-export type SwiftDocumented = {
-  comment: SwiftComment
-}
-
-/** Whether a definition's value carries a comment for its declaration. */
-export const isSwiftDocumented = (value: unknown): value is SwiftDocumented =>
-  typeof value === 'object' && value !== null && 'comment' in value &&
-  value.comment instanceof SwiftComment
 
 /**
  * Swift's definition: the comment of the declaration, its attributes,
@@ -54,8 +29,8 @@ export const isSwiftDocumented = (value: unknown): value is SwiftDocumented =>
  * ```
  *
  * The engine passes no description for a projection, so the value
- * carries the comment: see {@link SwiftDocumented}. A `description`
- * argument comes first. The value carries the attributes too: see
+ * carries it: see {@link toValueDescription}. A `description` argument
+ * comes first. The value carries the attributes too: see
  * {@link import('@/src/SwiftAttributes.ts').SwiftAttributed}.
  */
 export class SwiftDefinition<
@@ -70,9 +45,7 @@ export class SwiftDefinition<
 
     this.attributes = isSwiftAttributed(value) ? value.attributes : new SwiftAttributes([])
 
-    this.comment = description === undefined && isSwiftDocumented(value)
-      ? value.comment
-      : new SwiftComment(description)
+    this.comment = new SwiftComment(description.or(toValueDescription(value)))
   }
 
   override toString(): string {

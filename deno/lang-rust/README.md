@@ -15,10 +15,10 @@ later.
 
 | Group | Exports |
 |---|---|
-| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsModulePath`, `RsIdentifier`, `RsDefinition`, `register`, `registerModule`, `defineAndRegister` |
-| Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsOasOperationIndexBase` |
+| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsModulePath`, `RsIdentifier`, `RsDefinition`, `register`, `defineAndRegister` |
+| Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsParamsProjectionBase`, `toRsIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction`, `createImpl` |
-| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsList`, `RsUse`, `RsDocComment`, `RsStringLiteral` |
+| Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsUse`, `RsDocComment`, `RsStringLiteral` |
 | Names and literals | `RsName`, `RsNameScope`, `toModuleName`, `toModuleFilePath`, `rustKeywords`, `rustReservedTypeNames` |
 
 Each module has an export path of its own. Import from that path, and
@@ -32,13 +32,14 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 ## What Rust changes
 
 - **A file is a module, and another file must declare it.** Rust
-  compiles a file only when a `mod` line names it. So each projection
-  with a file of its own adds a line to the `mod.rs` of its folder:
-  `pub mod order;`. A second line makes its name public from there:
-  `pub use order::Order;`. A folder is a module too, and the `mod.rs` of
-  the folder above declares it: `pub mod types;`. An Index declares its
-  file, and a member of an Index adds nothing. Your crate declares the
-  root folder once, by hand: `pub mod api;`.
+  compiles a file only when a `mod` line names it. So the `mod.rs` of a
+  folder has a line for each file of the folder: `pub mod order;`. A
+  second line makes its name public from there: `pub use order::Order;`.
+  A folder is a module too, and the `mod.rs` of the folder above
+  declares it: `pub mod types;`. The package writes no `mod.rs`: the
+  generator has a projection for it, and registers each line into it
+  with `modules`. Your crate declares the root folder once, by hand:
+  `pub mod api;`.
 - **A function of a type is in an `impl` block.** An Index is that
   block: its kind is `impl`, and its `typeName` is the type that gets
   the functions (`client::Client`). Give its `definitions` to an
@@ -67,9 +68,9 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
   its value. It writes them above the head: `/// A pet.`, then
-  `#[derive(…)]`. The description is a string, or a producer that the
-  comment reads when it renders. It reads the `implementations` field
-  too, and writes each one after the declaration:
+  `#[derive(…)]`. The description is a `Maybe` of a string, or of a
+  producer that the comment reads when it renders. It reads the
+  `implementations` field too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
 - **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
   block with no language as Rust. It also reads a block that has `rust`

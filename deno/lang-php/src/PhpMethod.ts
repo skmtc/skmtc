@@ -1,32 +1,34 @@
+import { List } from '@skmtc/core/List'
+import { type Maybe, Present } from '@skmtc/core/Nothing'
+import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
 import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** The words before a declaration, with a space after the last: `public static `. */
 class PhpModifiers {
-  words: PhpList<string>
+  words: List<string>
 
   constructor(words: string[]) {
-    this.words = new PhpList(words, { separator: ' ' })
+    this.words = new List(words, ' ')
   }
 
   toString(): string {
-    return this.words.values.length === 0 ? '' : `${this.words} `
+    return this.words.isNothing() ? '' : `${this.words} `
   }
 }
 
 /** The default of a parameter that the caller can leave out: ` = null`, ` = []`. */
 class PhpDefault {
-  value: Stringable | undefined
+  value: Stringable
 
-  constructor(value: Stringable | undefined) {
+  constructor(value: Stringable) {
     this.value = value
   }
 
   toString(): string {
-    return this.value === undefined ? '' : ` = ${this.value}`
+    return ` = ${this.value}`
   }
 }
 
@@ -42,12 +44,15 @@ export type PhpParameterArgs = {
   modifiers?: string[]
   /** Whether the caller can leave the parameter out. It then has the default `null`. */
   optional?: boolean
-  /** A default that is not `null`, as PHP code: `[]`. A parameter that is `optional` does not read it. */
-  defaultValue?: Stringable
-  /** The text of the doc comment above the parameter. */
-  description?: Stringable
+  /**
+   * A default that is not `null`, as PHP code: `[]`. With `nothing` there is none. A parameter that
+   * is `optional` does not read it.
+   */
+  defaultValue: Maybe<Stringable>
+  /** The text of the doc comment above the parameter, or `nothing` for none. */
+  description: Maybe<Stringable>
   /** The tags of the doc comment above the parameter: `@var list<Pet>`. */
-  tags?: PhpListItem<PhpDocTag>[]
+  tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
 
 /**
@@ -66,7 +71,8 @@ export class PhpParameter {
   name: string
   type: Stringable
   modifiers: PhpModifiers
-  defaultValue: PhpDefault
+  /** `nothing` for a parameter that the caller must give. */
+  defaultValue: Maybe<PhpDefault>
   doc: PhpDocBlock
 
   constructor(
@@ -76,7 +82,10 @@ export class PhpParameter {
     this.name = name
     this.type = type
     this.modifiers = new PhpModifiers(modifiers)
-    this.defaultValue = new PhpDefault(optional ? 'null' : defaultValue)
+
+    this.defaultValue = (optional ? new Present('null') : defaultValue)
+      .map((value) => new PhpDefault(value))
+
     this.doc = new PhpDocBlock({ description, tags })
   }
 
@@ -90,13 +99,13 @@ export type PhpMethodArgs = {
   name: string
   /** The words before `function`: `['public', 'static']`. */
   modifiers: string[]
-  parameters: PhpListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   returnType: Stringable
-  statements: PhpListItem<Stringable>[]
-  /** The text of the doc comment above the method. */
-  description?: Stringable
+  statements: (Stringable | Maybe<Stringable>)[]
+  /** The text of the doc comment above the method, or `nothing` for none. */
+  description: Maybe<Stringable>
   /** The tags of the doc comment above the method. */
-  tags?: PhpListItem<PhpDocTag>[]
+  tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
 
 /**
@@ -135,8 +144,8 @@ export class PhpMethod {
 /** Constructor arguments for {@link PhpConstructor}. */
 export type PhpConstructorArgs = {
   /** The parameters, one on each line. Give at least one. */
-  parameters: PhpListItem<Stringable>[]
-  statements?: PhpListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
+  statements?: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -156,16 +165,16 @@ export type PhpConstructorArgs = {
  * none. Give the parameters in that order.
  */
 export class PhpConstructor {
-  parameters: PhpList
-  statements: PhpList
+  parameters: PhpCommaLines
+  statements: List
 
   constructor({ parameters, statements = [] }: PhpConstructorArgs) {
-    this.parameters = PhpList.toCommaLines(parameters)
-    this.statements = PhpList.toLines(statements)
+    this.parameters = new PhpCommaLines(parameters)
+    this.statements = new List(statements, '\n')
   }
 
   toString(): string {
-    const body = this.statements.values.length === 0 ? '' : `${new PhpIndented(this.statements)}
+    const body = this.statements.isNothing() ? '' : `${new PhpIndented(this.statements)}
 `
 
     return `public function __construct(

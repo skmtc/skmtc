@@ -9,6 +9,7 @@ import {
   register,
 } from '@/src/register.ts'
 import type { PhpDefinition } from '@/src/PhpDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every PHP snippet, and the place where the PHP language
@@ -25,7 +26,7 @@ export class PhpSnippet extends SnippetBase {
   static lang: Lang = php
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: PhpRegisterArgs & { destinationPath: string }): void {
+  register(args: PhpRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

@@ -1,3 +1,4 @@
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { GoBlock } from '@/src/GoBlock.ts'
 import { GoComment } from '@/src/GoComment.ts'
@@ -5,24 +6,18 @@ import { GoConstBlock, GoConstant } from '@/src/GoConstBlock.ts'
 import { GoFunctionValue, GoParameter, GoResults } from '@/src/GoFunctionValue.ts'
 import { GoIf } from '@/src/GoIf.ts'
 import { GoIndented } from '@/src/GoIndented.ts'
-import { GoList } from '@/src/GoList.ts'
 import { GoMethodSet } from '@/src/GoMethodSet.ts'
 import { GoPathFormat } from '@/src/GoPathFormat.ts'
 import { GoPointer } from '@/src/GoPointer.ts'
 import { GoField, GoOmitTag, GoStruct, GoTag, GoTags, isJsonTagName } from '@/src/GoStruct.ts'
-
-Deno.test('GoList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${GoList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${GoList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
 
 Deno.test('GoIndented puts a tab before each line and leaves an empty line empty', () => {
   assertEquals(`${new GoIndented('a\n\nb')}`, '\ta\n\n\tb')
 })
 
 Deno.test('GoBlock renders braces, and {} for no statements', () => {
-  assertEquals(`${new GoBlock(['a := 1', undefined, 'return a'])}`, '{\n\ta := 1\n\n\treturn a\n}')
-  assertEquals(`${new GoBlock([undefined])}`, '{}')
+  assertEquals(`${new GoBlock(['a := 1', nothing, 'return a'])}`, '{\n\ta := 1\n\n\treturn a\n}')
+  assertEquals(`${new GoBlock([nothing])}`, '{}')
 })
 
 Deno.test('GoBlock reads its statements when it renders', () => {
@@ -37,15 +32,15 @@ Deno.test('GoBlock reads its statements when it renders', () => {
 })
 
 Deno.test('GoComment renders each line as a comment, and nothing for no text', () => {
-  assertEquals(`${new GoComment('A pet.\n\nIt has an owner. ')}`, '// A pet.\n//\n// It has an owner.\n')
-  assertEquals(`${new GoComment(undefined)}`, '')
-  assertEquals(`${new GoComment('  ')}`, '')
+  assertEquals(`${new GoComment(new Present('A pet.\n\nIt has an owner. '))}`, '// A pet.\n//\n// It has an owner.\n')
+  assertEquals(`${new GoComment(nothing)}`, '')
+  assertEquals(`${new GoComment(new Present('  '))}`, '')
 })
 
 Deno.test('GoComment leaves out the two characters that Go refuses in a file', () => {
-  assertEquals(`${new GoComment('A\uFEFF pet\0.')}`, '// A pet.\n')
+  assertEquals(`${new GoComment(new Present('A\uFEFF pet\0.'))}`, '// A pet.\n')
   // Text that is empty with those two left out renders nothing.
-  assertEquals(`${new GoComment('\0 \0')}`, '')
+  assertEquals(`${new GoComment(new Present('\0 \0'))}`, '')
 })
 
 Deno.test('GoPointer writes the star only for a pointer', () => {
@@ -55,17 +50,17 @@ Deno.test('GoPointer writes the star only for a pointer', () => {
 
 Deno.test('GoStruct renders its fields with their comments and tags', () => {
   const struct = new GoStruct([
-    new GoField({ name: 'ID', type: 'int64', tags: [new GoTag({ key: 'json', name: 'id' })] }),
+    new GoField({ name: 'ID', type: 'int64', tags: [new GoTag({ key: 'json', name: 'id' })], description: nothing }),
     new GoField({
       name: 'Name',
       type: '*string',
-      description: 'The name of the pet.',
+      description: new Present('The name of the pet.'),
       tags: [
         new GoTag({ key: 'json', name: 'name', options: ['omitzero'] }),
         new GoOmitTag({ key: 'url' })
       ]
     }),
-    new GoField({ name: 'Extra', type: 'any' })
+    new GoField({ name: 'Extra', type: 'any', description: nothing })
   ])
 
   assertEquals(
@@ -120,7 +115,7 @@ Deno.test('GoFunctionValue renders parameters, results and the body', () => {
   const value = new GoFunctionValue({
     parameters: [
       new GoParameter({ name: 'ctx', type: 'context.Context' }),
-      undefined,
+      nothing,
       new GoParameter({ name: 'petID', type: 'int64' })
     ],
     results: ['*Pet', 'error'],
@@ -144,7 +139,7 @@ Deno.test('GoIf renders the condition and its block', () => {
 
 Deno.test('GoConstBlock renders a comment and one constant on each line', () => {
   const block = new GoConstBlock({
-    description: 'The values of PetStatus.',
+    description: new Present('The values of PetStatus.'),
     constants: [
       new GoConstant({ name: 'PetStatusSold', type: 'PetStatus', value: '"sold"' }),
       new GoConstant({ name: 'PetStatusFree', type: 'PetStatus', value: '"free"' })

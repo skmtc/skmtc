@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasParameter } from '@/oas/parameter/Parameter.ts'
@@ -6,7 +7,7 @@ import type { OasRef } from '@/oas/ref/Ref.ts'
 
 export type WarnQuerystringConflictsV3Args = {
   parameters: (OasParameter | OasRef<'parameter'>)[] | undefined
-  pathItem: OasPathItem | undefined
+  pathItem: Maybe<OasPathItem>
   stackTrail: StackTrail
   context: ParseContextType
 }
@@ -27,7 +28,7 @@ export const warnQuerystringConflictsV3 = ({
   stackTrail,
   context
 }: WarnQuerystringConflictsV3Args): void => {
-  const inlineParameters = [...(pathItem?.parameters ?? []), ...(parameters ?? [])].filter(
+  const inlineParameters = [...pathItem.map(({ parameters }) => parameters).valueOr([]), ...(parameters ?? [])].filter(
     (parameter): parameter is OasParameter => !parameter.isRef()
   )
 

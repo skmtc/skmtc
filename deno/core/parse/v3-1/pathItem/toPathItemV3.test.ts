@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -9,7 +9,6 @@ import { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toPathItemV3 - basic path item', () => {
@@ -47,8 +46,11 @@ const parse = (document: Record<string, unknown>) => {
   return { issues: context.issues, document: result.value }
 }
 
-const toServerSummaries = (pathItem: OasPathItem | undefined) =>
-  omitNothing(pathItem?.servers)?.map(({ url, description }) => ({ url, description: omitNothing(description) }))
+const toServerSummaries = (pathItem: Maybe<OasPathItem>) =>
+  pathItem
+    .map(({ servers }) => servers)
+    .map(servers => servers.map(({ url, description }) => ({ url, description: omitNothing(description) })))
+    .valueOr(undefined)
 
 Deno.test('toPathItemV3 - an operation path item exposes its servers', () => {
   const { issues, document } = parse({ paths: { '/pets': { servers, get: ok } } })
@@ -64,12 +66,12 @@ Deno.test('toPathItemV3 - a webhook path item exposes its servers', () => {
   assertEquals(toServerSummaries(document.webhooks[0].pathItem), servers)
 })
 
-Deno.test('toPathItemV3 - a path item without servers leaves the field undefined', () => {
+Deno.test('toPathItemV3 - a path item without servers has nothing in the field', () => {
   const { issues, document } = parse({ paths: { '/pets': { summary: 'Pets', get: ok } } })
 
   assertEquals(issues, [])
-  assert(document.operations[0].pathItem instanceof OasPathItem)
-  assertEquals(document.operations[0].pathItem.servers, nothing)
+  assert(document.operations[0].pathItem.valueOr(undefined) instanceof OasPathItem)
+  assertEquals(document.operations[0].pathItem.map(({ servers }) => servers), nothing)
 })
 
 Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of throwing', () => {
@@ -82,10 +84,10 @@ Deno.test('toPathItemV3 - servers that is not an array logs an issue instead of 
     [{ level: 'error', type: 'INVALID_OPERATION', location: 'TEST:paths:/pets:servers' }]
   )
   assertEquals(
-    document.operations.map(({ path, pathItem }) => ({ path, servers: pathItem?.servers })),
+    document.operations.map(({ path, pathItem }) => ({ path, servers: pathItem.map(({ servers }) => servers) })),
     [
       { path: '/pets', servers: new Present([]) },
-      { path: '/owners', servers: undefined }
+      { path: '/owners', servers: nothing }
     ]
   )
 })

@@ -1,4 +1,7 @@
-import { ErlangList } from '@/src/ErlangList.ts'
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
+
 
 /**
  * One line of a comment: `%% The id of the order.`, or `%%` for a line
@@ -26,19 +29,19 @@ export class ErlangCommentLine {
  * %% It never changes.
  * ```
  *
- * Text that is `undefined` or empty renders nothing. The description of a
+ * Text that is `nothing` or empty renders nothing. The description of a
  * type or a function is not a comment: it is a `-doc` attribute
  * ({@link import('@/src/ErlangDoc.ts').ErlangDoc}).
  */
 export class ErlangComment {
   text: string
-  lines: ErlangList<ErlangCommentLine>
+  lines: List<ErlangCommentLine>
 
-  constructor(text: string | undefined) {
-    this.text = (text ?? '').trim()
+  constructor(text: Maybe<Stringable>) {
+    this.text = `${text}`.trim()
 
-    this.lines = ErlangList.toLines(
-      this.text.split(/\r?\n/).map((line) => new ErlangCommentLine(line)),
+    this.lines = new List(
+      this.text.split(/\r?\n/).map((line) => new ErlangCommentLine(line)), '\n',
     )
   }
 

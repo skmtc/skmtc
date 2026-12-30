@@ -1,14 +1,14 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
 import { SwiftInheritance } from '@/src/SwiftInheritance.ts'
-import type { SwiftListItem } from '@/src/SwiftList.ts'
 
 /** Constructor arguments for {@link SwiftTypeBody}. */
 export type SwiftTypeBodyArgs = {
   /** What the type inherits from: a raw type or a superclass, then protocols. */
-  inherits?: SwiftListItem<Stringable>[]
+  inherits?: (Stringable | Maybe<Stringable>)[]
   /** The members of the type, with a blank line between them. */
-  members: SwiftListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

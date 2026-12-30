@@ -74,6 +74,13 @@ Deno.test('a Present renders its value, and JSON.stringify writes the value', ()
   assertEquals(JSON.stringify({ description, summary: nothing }), '{"description":"A user"}')
 })
 
+Deno.test('JSON.stringify of a Present writes a value as its own toJSON does', () => {
+  const ref = { internal: 1, toJSON: () => ({ $ref: '#/components/schemas/User' }) }
+
+  assertEquals(JSON.stringify({ schema: new Present(ref) }), JSON.stringify({ schema: ref }))
+  assertEquals(JSON.stringify({ value: new Present(null) }), '{"value":null}')
+})
+
 Deno.test('Maybe.fromUndefined gives nothing for undefined only', () => {
   assertEquals(Maybe.fromUndefined(undefined), nothing)
 

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -24,7 +25,7 @@ Deno.test('schemas that leave a collection out share one empty collection', () =
 })
 
 Deno.test('an operation that leaves tags and parameters out shares the empty array', () => {
-  const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
+  const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: nothing, responses: {} })
 
   assertStrictEquals(operation.tags, emptyArray)
   assertStrictEquals(operation.parameters, emptyArray)

@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasDiscriminator } from '@/oas/discriminator/Discriminator.ts'
@@ -36,6 +37,6 @@ export const toDiscriminatorV3 = ({
   return new OasDiscriminator({
     propertyName,
     mapping,
-    defaultMapping
+    defaultMapping: Maybe.fromUndefined(defaultMapping)
   })
 }

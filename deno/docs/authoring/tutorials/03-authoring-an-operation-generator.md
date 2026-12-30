@@ -66,7 +66,7 @@ Or to mutations with bodies:
 isSupported({ operation }) {
   return (
     ['post', 'put', 'patch'].includes(operation.method) &&
-    Boolean(operation.toRequestBody(({ schema }) => schema))
+    !operation.toRequestBodySchema().isNothing()
   )
 }
 ```
@@ -86,6 +86,7 @@ config fields on that call — not free-standing exports:
 // src/base.ts
 import { toEndpointName } from '@skmtc/core'
 import type { EmptyEnrichments } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
@@ -98,9 +99,11 @@ export const CurlCmdBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
 
   toIdentifierType: (): TsIdentifierType => ({ type: 'variable' }),
 
-  toExportPath({ operation }): string {
+  toExportPath({ operation, toWorkspacePath }): WorkspacePath {
     const tag = operation.tags[0] ?? 'misc'
-    return `@/${tag}/${toEndpointName(operation)}.curl.ts`
+
+    // The file has its own suffix, so it does not take `.generated`
+    return toWorkspacePath(`@/${tag}/${toEndpointName(operation)}.curl.ts`, { suffix: false })
   }
 })
 ```
@@ -121,11 +124,15 @@ the abstract `OasOperationProjectionBase` directly:
 
 ```ts
 // src/CurlCmd.ts
-import type { OasOperationProjectionConstructorArgs, OasParameter } from '@skmtc/core'
+import type {
+  EmptyEnrichments,
+  OasOperationProjectionConstructorArgs,
+  OasParameter
+} from '@skmtc/core'
 import { CurlCmdBase } from './base.ts'
 
 export class CurlCmd extends CurlCmdBase {
-  constructor(args: OasOperationProjectionConstructorArgs) {
+  constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
   }
 
@@ -145,8 +152,7 @@ export class CurlCmd extends CurlCmdBase {
   }
 
   private tsTypeFor(p: OasParameter): string {
-    const s = p.toSchema()?.resolve()
-    if (!s || s.isRef()) return 'unknown'
+    const s = p.toSchema().resolve()
     if (s.type === 'integer' || s.type === 'number') return 'number'
     if (s.type === 'boolean') return 'boolean'
     return 'string'
@@ -211,11 +217,12 @@ scopes `v.undefined()` when unused:
 ```ts
 // src/enrichments.ts
 import * as v from 'valibot'
+import { setting } from '@skmtc/core/setting'
 
-// The per-operation leaf.
-export const curlSubject = v.optional(
+// The per-operation leaf. A consumer can leave out each `setting`.
+export const curlSubject = setting(
   v.object({
-    baseUrl: v.optional(v.string())
+    baseUrl: setting(v.string())
   })
 )
 
@@ -231,10 +238,14 @@ export const toEnrichmentSchema = () => enrichmentSchema
 
 Give `toEnrichmentSchema` to the entry config, and give `EnrichmentSchema`
 to the projection base as its type argument. Then read the `subject`
-scope in the Projection:
+scope in the Projection. A `setting` arrives as a
+[`Maybe`](../../reference/glossary.md#maybe), so read it with `map` and
+give the fallback with `valueOr`:
 
 ```ts
-const baseUrl = this.settings.enrichments.subject?.baseUrl ?? 'https://api.example.com'
+const baseUrl = this.settings.enrichments.subject
+  .map(({ baseUrl }) => baseUrl)
+  .valueOr('https://api.example.com')
 ```
 
 Users set `baseUrl` per operation in `skmtc.config.json` under the OAS

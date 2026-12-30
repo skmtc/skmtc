@@ -23,6 +23,7 @@
  * lives in `GenerateContext.parseEnrichments.test.ts`.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import { spy, type Spy } from '@std/testing/mock'
 import type * as log from '@std/log'
@@ -53,7 +54,7 @@ const makeOasDoc = (args: {
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: (args.operations ?? []).map(
-      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: nothing, responses: {} })
     ),
     components:
       args.schemaNames && args.schemaNames.length > 0

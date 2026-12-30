@@ -1,4 +1,6 @@
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
+import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 
 /**
  * The language-neutral coordination surface shared by the engine and
@@ -15,24 +17,24 @@ import type { Stringable } from '@/dsl/Stringable.ts'
  * its content in `toString()`, and never touches definitions. (See
  * notes/lang: "JSON is a degenerate language".)
  *
- * Lives in its own leaf module (only a type-only `Stringable` import) so
+ * Lives in its own leaf module (its one value import is `Nothing.ts`) so
  * that the file subclasses can import it without forming a value-level
  * import cycle.
  */
 export abstract class FileBase {
   /** The file path for this generated file */
-  path: string
+  path: WorkspacePath
 
   /**
-   * Optional free-form content. On a code file this is the leading banner
+   * Free-form content, or `nothing` when none was set. On a code file this is the leading banner
    * (e.g. a codegen header); on an ad-hoc non-code file (Markdown, plain
    * text) it can carry the body. Inert until a concrete subclass renders
    * it in `toString()`. Set through the neutral `register` vocabulary's
    * `custom` field (last write wins).
    */
-  custom: Stringable | undefined
+  custom: Maybe<Stringable> = nothing
 
-  constructor({ path }: { path: string }) {
+  constructor({ path }: { path: WorkspacePath }) {
     this.path = path
   }
 

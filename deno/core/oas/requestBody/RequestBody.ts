@@ -1,10 +1,9 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { Maybe } from '@/dsl/Nothing.ts'
-import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
 import type { OasRef } from '../ref/Ref.ts'
-import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toJsonContent } from '@/oas/mediaType/jsonMediaType.ts'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
@@ -46,7 +45,7 @@ export type RequestBodyFields = {
  *
  * @example Basic JSON request body
  * ```typescript
- * import { OasRequestBody, OasMediaType, Present } from '@skmtc/core';
+ * import { OasRequestBody, OasMediaType, Present, nothing } from '@skmtc/core';
  * import type { OasRef } from '@skmtc/core';
  *
  * // The parser makes an object schema a component schema, and the media
@@ -57,7 +56,7 @@ export type RequestBodyFields = {
  *   description: new Present('User data for creating a new user account'),
  *   required: true,
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: newUserRef })
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(newUserRef) })
  *   }
  * });
  * ```
@@ -74,11 +73,13 @@ export type RequestBodyFields = {
  *   description: new Present('Product data in multiple formats'),
  *   required: true,
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: productRef }),
- *     'application/xml': new OasMediaType({ mediaType: 'application/xml', schema: productRef }),
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(productRef) }),
+ *     'application/xml': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/xml', schema: new Present(productRef) }),
  *     'application/octet-stream': new OasMediaType({
+ *       itemSchema: nothing,
+ *       itemEncoding: nothing,
  *       mediaType: 'application/octet-stream',
- *       schema: new OasString({
+ *       schema: new Present(new OasString({
  *         title: nothing,
  *         description: new Present('Raw binary file content'),
  *         format: new Present('binary'),
@@ -88,7 +89,7 @@ export type RequestBodyFields = {
  *         maxLength: nothing,
  *         minLength: nothing,
  *         example: nothing
- *       })
+ *       }))
  *     })
  *   }
  * });
@@ -96,7 +97,7 @@ export type RequestBodyFields = {
  *
  * @example Optional request body for updates
  * ```typescript
- * import { OasRequestBody, OasMediaType, Present } from '@skmtc/core';
+ * import { OasRequestBody, OasMediaType, Present, nothing } from '@skmtc/core';
  * import type { OasRef } from '@skmtc/core';
  *
  * // A `$ref` to an object schema with no required properties
@@ -106,7 +107,7 @@ export type RequestBodyFields = {
  *   description: new Present('Partial user data for updates (all fields optional)'),
  *   required: false, // Request body itself is optional
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userPatchRef })
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(userPatchRef) })
  *   }
  * });
  * ```
@@ -126,19 +127,21 @@ export type RequestBodyFields = {
  *     summary: nothing,
  *     description: new Present(description),
  *     content: {
- *       'application/json': new OasMediaType({ mediaType: 'application/json', schema })
+ *       'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(schema) })
  *     }
  *   })
  *
  * const createProductOperation = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/products',
  *   method: 'post',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
  *   security: nothing,
  *   servers: nothing,
- *   requestBody: createProductRequest,
+ *   requestBody: new Present(createProductRequest),
  *   responses: {
  *     '201': toJsonResponse('Product created successfully', productRef),
  *     '400': toJsonResponse('Invalid request data', validationErrorRef)
@@ -150,14 +153,19 @@ export class OasRequestBody extends OasBase {
   oasType: 'requestBody' = 'requestBody'
   description: Maybe<string>
   content: Record<string, OasMediaType>
-  required: boolean | undefined
+  /** Whether a request needs the body. The default is `false`. */
+  required: boolean
   extensionFields: Readonly<Record<string, unknown>>
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
+
   constructor(fields: RequestBodyFields, context?: ParseContextType) {
     super(context)
     this.description = fields.description
     this.content = fields.content
-    this.required = fields.required
+    this.required = fields.required ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
+    this[leftOutFlags] = toLeftOutFlags(fields, ['required'])
   }
 
   isRef(): this is OasRef<'requestBody'> {
@@ -188,14 +196,22 @@ export class OasRequestBody extends OasBase {
    * picks: `application/json`, else the first JSON-like type such as
    * `application/json;v=1.0` or `application/vnd.api+json`, else `*\/*`
    * when its schema is an object, array, union, intersection or `$ref`.
-   * `undefined` when there is no such media type or it has no schema.
+   * `nothing` when there is no such media type or it has no schema.
    */
-  toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined {
+  toSchema(mediaType?: string): Maybe<OasRef<'schema'>> {
     return toContentSchema(this.content, mediaType)
   }
 
-  /** The media type this body is read from (JSON-like, or `*\/*`), and its schema. See {@link toJsonContent}. */
-  toJsonContent(): JsonContent | undefined {
+  /**
+   * The media type this body is read from (JSON-like, or `*\/*`), and its
+   * schema. `nothing` when it has no such media type. See {@link toJsonContent}.
+   */
+  toJsonContent(): Maybe<JsonContent> {
     return toJsonContent(this.content)
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
   }
 }

@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { toRefV31 } from '@/parse/v3-0/ref/toRefV31.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -36,6 +36,7 @@ import { isNullOnly } from '../_merge-all-of/nullable-merge.ts'
 import { tryParseAt } from '@/context/tryParseAt.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import { setOwn } from '@/helpers/ownKeys.ts'
+import { readOnce } from '@/parse/recursiveMerge.ts'
 /**
  * `schema` without the members of its `oneOf` or `anyOf` that are 3.0's way to
  * write null (`{ nullable: true, enum: [null] }`, which Cloudflare writes
@@ -225,11 +226,10 @@ const toUseSiteRef = ({
  * @throws {Error} When it cannot parse the schema. For example, a schema has
  * `not`, and `parse.not` is `strict`, which is the default.
  */
-export const toSchemaV3 = ({
-  schema,
-  stackTrail,
-  context
-}: ToSchemaV3Args): OasSchema | OasRef<'schema'> => {
+export const toSchemaV3 = ({ schema, stackTrail, context }: ToSchemaV3Args): OasSchema | OasRef<'schema'> =>
+  readOnce({ schema, stackTrail, context, read: () => readSchema({ schema, stackTrail, context }) })
+
+const readSchema = ({ schema, stackTrail, context }: ToSchemaV3Args): OasSchema | OasRef<'schema'> => {
   if (isRef(schema)) {
     return toRefV31({ ref: schema, refType: 'schema', stackTrail, context })
   }
@@ -260,7 +260,10 @@ export const toSchemaV3 = ({
     }
 
     parsed.not = stackTrail.trace('not', notTrail =>
-      context.withStackTrail(notTrail, () => new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
+      context.withStackTrail(
+        notTrail,
+        () => new Present(new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
+      )
     )
 
     return parsed

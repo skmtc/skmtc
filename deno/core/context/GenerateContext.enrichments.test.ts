@@ -8,6 +8,7 @@
  * IdentifierBase): core tests stay language-agnostic.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import * as v from 'valibot'
@@ -64,21 +65,21 @@ const Model = toModelProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: MODELS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/models/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/models/${toName(enrichments)}.ts`)
 })
 
 const Operation = toOasOperationProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: OPERATIONS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/operations/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/operations/${toName(enrichments)}.ts`)
 })
 
 const Webhook = toWebhookProjectionBase<LabelEnrichments>(NeutralSnippet, {
   id: WEBHOOKS,
   toIdentifierName: ({ enrichments }) => toName(enrichments),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ enrichments }) => `@/webhooks/${toName(enrichments)}.ts`
+  toExportPath: ({ enrichments, toWorkspacePath }) => toWorkspacePath(`@/webhooks/${toName(enrichments)}.ts`)
 })
 
 const modelEntry = toModelEntry({ id: MODELS, toEnrichmentSchema: () => schema, transform: () => {} })
@@ -89,8 +90,8 @@ const operationEntry = toOasOperationEntry({
 })
 const webhookEntry = toWebhookEntry({ id: WEBHOOKS, toEnrichmentSchema: () => schema, transform: () => {} })
 
-const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
-const webhook = new OasWebhook({ ...fillers.OasWebhook, name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
+const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: nothing, responses: {} })
+const webhook = new OasWebhook({ ...fillers.OasWebhook, name: 'petAdded', method: 'post', pathItem: nothing, responses: {} })
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 const toContext = (

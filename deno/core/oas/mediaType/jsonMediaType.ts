@@ -1,6 +1,7 @@
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasMediaType } from '@/oas/mediaType/MediaType.ts'
+import { Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { isScalarRef } from '@/oas/mediaType/scalarRefs.ts'
 
 /**
@@ -37,16 +38,14 @@ export const isAnyMediaType = (mediaType: string): boolean =>
 
 /**
  * True when a schema under `*\/*` can be read as one JSON value: an object,
- * array, union, intersection or `$ref`. A scalar is not: under `*\/*` a `string` is usually
- * a text body, and `string` with `format: binary` a file. An inline string or
- * number with an `enum` is a scalar too, though the parser makes it a
- * component and puts a ref in its place ({@link isScalarRef}).
+ * array, union, intersection or a `$ref` of the document. A string, a number
+ * or a boolean is not: under `*\/*` a `string` is usually a text body, and
+ * `string` with `format: binary` a file. A schema with no type (`{}`) is not
+ * either: it does not say that the body is JSON. The parser puts a ref in the
+ * place of each inline schema, and marks the ref of one that is not JSON
+ * ({@link isScalarRef}).
  */
-const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'> | undefined): boolean => {
-  if (schema === undefined) {
-    return false
-  }
-
+const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'>): boolean => {
   return schema.isRef() ? !isScalarRef(schema) : ['object', 'array', 'union', 'intersection'].includes(schema.type)
 }
 
@@ -59,7 +58,8 @@ export type JsonContent = {
    * JSON-like, `application/json` when the body is read from `*\/*`.
    */
   contentType: string
-  schema: OasFlatSchema | OasRef<'schema'> | undefined
+  /** The ref of the schema of the body. `nothing` when the media type has no schema. */
+  schema: Maybe<OasRef<'schema'>>
 }
 
 /**
@@ -68,16 +68,16 @@ export type JsonContent = {
  * {@link isJsonMediaType}), else the `*\/*` key when its schema is an object,
  * array, union, intersection or `$ref`. `*\/*` admits JSON, and documents use it for JSON
  * bodies (springdoc writes it for every response); the parser logs
- * `WILDCARD_MEDIA_TYPE` for every body read this way. `undefined` otherwise:
+ * `WILDCARD_MEDIA_TYPE` for every body read this way. `nothing` otherwise:
  * there is no fall back to a specific non-JSON type, to a narrower range such
  * as `application/*`, or to a scalar schema under `*\/*`, since a consumer
  * would read that body as JSON.
  */
 export const toJsonContent = (
   content: Record<string, OasMediaType> | undefined
-): JsonContent | undefined => {
+): Maybe<JsonContent> => {
   if (!content) {
-    return undefined
+    return nothing
   }
 
   const mediaTypes = Object.keys(content)
@@ -85,17 +85,20 @@ export const toJsonContent = (
     'application/json' in content ? 'application/json' : mediaTypes.find(isJsonMediaType)
 
   if (jsonMediaType !== undefined) {
-    return {
+    return new Present({
       mediaType: jsonMediaType,
       contentType: jsonMediaType,
-      schema: content[jsonMediaType]?.schema
-    }
+      schema: content[jsonMediaType]?.schema ?? nothing
+    })
   }
 
   const anyMediaType = mediaTypes.find(isAnyMediaType)
-  const schema = anyMediaType === undefined ? undefined : content[anyMediaType]?.schema
 
-  return anyMediaType !== undefined && isJsonShaped(schema)
-    ? { mediaType: anyMediaType, contentType: 'application/json', schema }
-    : undefined
+  return Maybe.fromUndefined(anyMediaType).map(mediaType => {
+    const schema = content[mediaType]?.schema ?? nothing
+
+    return schema.map(isJsonShaped).valueOr(false)
+      ? new Present({ mediaType, contentType: 'application/json', schema })
+      : nothing
+  })
 }

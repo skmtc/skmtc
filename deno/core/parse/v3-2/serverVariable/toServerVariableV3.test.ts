@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import {
@@ -9,7 +9,6 @@ import {
 import { assertEquals } from '@std/assert/equals'
 import type { OasServerVariable } from '@/oas/serverVariable/ServerVariable.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toServerVariableV3 - basic server variable with only default', () => {
   const stackTrail = new StackTrail(['TEST'])

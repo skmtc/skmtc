@@ -15,7 +15,7 @@ Deno.test('toMediaTypeItemsV3 - basic media type', () => {
   const oasMediaTypes = toMediaTypeItemsV3({ content, stackTrail, context: mockParseContext })
 
   assertEquals(oasMediaTypes, {
-    'application/json': new OasMediaType({ mediaType: 'application/json' })
+    'application/json': new OasMediaType({ ...fillers.OasMediaType, mediaType: 'application/json' })
   })
 })
 
@@ -29,7 +29,7 @@ Deno.test('toMediaTypeItemsV3 - threads the singular example through, keyed _def
   // The value reaches the media type whole — a media type's `example` is a
   // literal, so it must not be unwrapped as though it were an Example Object.
   assertEquals(oasMediaTypes['application/json'].examples, {
-    _default: new OasExample({ ...fillers.OasExample, value: { id: 1, name: 'Fido' } })
+    _default: new OasExample({ ...fillers.OasExample, value: new Present({ id: 1, name: 'Fido' }) })
   })
 })
 
@@ -46,7 +46,7 @@ Deno.test('toMediaTypeItemsV3 - threads named examples through under their own k
   const oasMediaTypes = toMediaTypeItemsV3({ content, stackTrail, context: mockParseContext })
 
   assertEquals(oasMediaTypes['application/json'].examples, {
-    one: new OasExample({ ...fillers.OasExample, summary: new Present('A pet'), value: { id: 1 } }),
-    remote: new OasExample({ ...fillers.OasExample, externalValue: 'https://example.com/big.json' })
+    one: new OasExample({ ...fillers.OasExample, summary: new Present('A pet'), value: new Present({ id: 1 }) }),
+    remote: new OasExample({ ...fillers.OasExample, externalValue: new Present('https://example.com/big.json') })
   })
 })

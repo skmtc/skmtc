@@ -19,7 +19,8 @@ const ShapeBase = toModelProjectionBase<Enrichments>(PlainSnippet, {
   id: "shapes",
   toIdentifierName: ({ ref }) => `${ref.refName}Shape`,
   toIdentifierType: () => ({ type: "entity" }),
-  toExportPath: ({ ref }) => `@/shapes/${ref.refName}.txt`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/shapes/${ref.refName}.txt`),
 });
 
 class Shape extends ShapeBase {
@@ -33,7 +34,7 @@ const shapes = toModelEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Shape],
   transform({ context, ref }: TransformModelArgs): void {
-    context.insertModel(Shape, ref);
+    context.insert({ projection: Shape, ref });
   },
 });
 

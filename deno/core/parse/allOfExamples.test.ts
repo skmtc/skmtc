@@ -237,9 +237,11 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         D: { allOf: [{ type: 'object', additionalProperties: first }, { type: 'object', additionalProperties: second }] }
       })
 
-      assert(map.type === 'object' && typeof map.additionalProperties === 'object')
+      assert(map.type === 'object')
+      const value = map.additionalProperties.valueOr(undefined)
+      assert(value !== undefined)
 
-      return toExamples(map.additionalProperties.resolve()).example
+      return toExamples(value.resolve()).example
     }
 
     assertEquals(toItems({ description: 'Only a description.' }), new Present('first'))
@@ -275,7 +277,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         // Each member is `Base` merged with `Card` or `Bank`: a new schema, with the example of neither.
         assertEquals(toMemberNames(union), ['inline', 'inline'])
         assertEquals(toMembers(union), [none, none])
-        assertEquals(toCollated(union), example)
+        assertEquals(toCollated(union), new Present(example))
       }
 
       const bare = parseSchema(openapi, { ...schemas, D: { allOf } })
@@ -337,7 +339,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       assertEquals(toMemberNames(bare), ['Card', 'Bank'])
       assertEquals(toExamples(bare).example, nothing)
       // A member that stays a `$ref` has the example of its target.
-      assertEquals(toCollated(bare), { card: 'c' })
+      assertEquals(toCollated(bare), new Present({ card: 'c' }))
     })
 
     // The trap: only a `$ref` member was compared with what the merge made of it.
@@ -501,14 +503,14 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(toParts({ allOf: [ref('Node'), ref('A')] }), {
       own: nothing,
       members: ['Node', new Present({ a: 'a' })],
-      collated: { id: 'node', a: 'a' }
+      collated: new Present({ id: 'node', a: 'a' })
     })
     // `A` and the third member merge into one member, which is neither of them.
     assertEquals(toParts({ allOf: [ref('Node'), ref('A'), toObject('b', { example: { b: 'b' } })] }).members, ['Node', nothing])
     assertEquals(toParts({ allOf: [ref('Node'), ref('A')], example: { id: 'own', a: 'own' } }), {
       own: new Present({ id: 'own', a: 'own' }),
       members: ['Node', new Present({ a: 'a' })],
-      collated: { id: 'own', a: 'own' }
+      collated: new Present({ id: 'own', a: 'own' })
     })
   })
 
@@ -536,21 +538,21 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const pet = new Present({ id: '1' })
 
     // `merge`: `Pet` merges with the other member, and the two limit the values. `all`: `Pet` stays apart, and both keep their examples.
-    assertEquals(toParts([ref('Pet'), breed], 'merge'), { type: 'object', own: nothing, members: [], collated: undefined })
+    assertEquals(toParts([ref('Pet'), breed], 'merge'), { type: 'object', own: nothing, members: [], collated: nothing })
     assertEquals(toParts([ref('Pet'), breed], 'all'), {
       type: 'intersection',
       own: nothing,
       members: [pet, new Present({ breed: 'lab' })],
-      collated: { id: '1', breed: 'lab' }
+      collated: new Present({ id: '1', breed: 'lab' })
     })
 
     // A member that only annotates: its example is that of the merged schema, or stays its own beside the kept `$ref`.
-    assertEquals(toParts([ref('Pet'), note], 'merge'), { type: 'object', own: new Present({ id: '2' }), members: [], collated: { id: '2' } })
+    assertEquals(toParts([ref('Pet'), note], 'merge'), { type: 'object', own: new Present({ id: '2' }), members: [], collated: new Present({ id: '2' }) })
     assertEquals(toParts([ref('Pet'), note], 'all'), {
       type: 'intersection',
       own: nothing,
       members: [pet, new Present({ id: '2' })],
-      collated: { id: '2' }
+      collated: new Present({ id: '2' })
     })
 
     // With `all`, the two inline members still merge with each other, so the rule still applies to them.
@@ -583,7 +585,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       p.members.map(member => (member.isRef() ? member.$ref.split('/').at(-1) : member.example)),
       ['Node', new Present({ x: 'second' })]
     )
-    assertEquals(toCollated(p), { id: 'node', x: 'second' })
+    assertEquals(toCollated(p), new Present({ id: 'node', x: 'second' }))
   })
 
   // The trap: `A` joins the kept `$ref` where the merge reads the target of a `$ref` itself.
@@ -638,7 +640,7 @@ Deno.test('3.0.3: a null example beside a nullable allOf is valid for the union 
   assertEquals([union.nullable, union.example], [true, new Present(null)])
   assertEquals(issues.filter(type => type === 'INVALID_EXAMPLE'), [])
   // An `allOf` that is not nullable gives a union that is not nullable.
-  assertEquals(parseSchema('3.0.3', { ...schemas, D: { allOf } }).nullable, undefined)
+  assertEquals(parseSchema('3.0.3', { ...schemas, D: { allOf } }).nullable, false)
 })
 
 for (const openapi of ['3.1.0', '3.2.0']) {

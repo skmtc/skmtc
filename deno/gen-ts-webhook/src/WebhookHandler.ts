@@ -1,5 +1,7 @@
+import type { EmptyEnrichments, Maybe, WebhookProjectionConstructorArgs } from '@skmtc/core'
 import { WebhookHandlerBase } from './base.ts'
 import { toPayloadType } from './toPayloadType.ts'
+import type { PayloadObject } from './toPayloadType.ts'
 
 /**
  * The webhook-handler projection. For each webhook, emits a typed handler
@@ -12,10 +14,18 @@ import { toPayloadType } from './toPayloadType.ts'
  *
  * Inverted semantics vs an operation generator: this is a *receiver*, not a
  * client call — `payload` is what the server delivers to the handler, not a
- * body the consumer sends. `toString()` is pure (reads `this.webhook`).
+ * body the consumer sends. A webhook with no object payload takes `unknown`.
  */
 export class WebhookHandler extends WebhookHandlerBase {
+  payloadType: Maybe<PayloadObject>
+
+  constructor(args: WebhookProjectionConstructorArgs<EmptyEnrichments>) {
+    super(args)
+
+    this.payloadType = toPayloadType(args)
+  }
+
   override toString(): string {
-    return `(payload: ${toPayloadType(this.webhook)}) => void | Promise<void>`
+    return `(payload: ${this.payloadType.valueOr('unknown')}) => void | Promise<void>`
   }
 }

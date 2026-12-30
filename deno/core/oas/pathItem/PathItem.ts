@@ -48,10 +48,11 @@ export type PathItemFields = {
  *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
+ *       style: nothing,
  *       name: 'userId',
  *       location: 'path',
  *       required: true,
- *       schema: new OasString({
+ *       schema: new Present(new OasString({
  *         title: nothing,
  *         description: nothing,
  *         format: new Present('uuid'),
@@ -61,7 +62,7 @@ export type PathItemFields = {
  *         maxLength: nothing,
  *         minLength: nothing,
  *         example: nothing
- *       }),
+ *       })),
  *       description: new Present('Unique identifier for the user')
  *     })
  *   ]
@@ -83,17 +84,19 @@ export type PathItemFields = {
  *   servers: nothing,
  *   parameters: [
  *     new OasParameter({
+ *       style: nothing,
  *       name: 'Authorization',
  *       location: 'header',
  *       required: true,
- *       schema: bearerSchema,
+ *       schema: new Present(bearerSchema),
  *       description: new Present('Bearer token for authentication')
  *     }),
  *     new OasParameter({
+ *       style: nothing,
  *       name: 'Accept-Version',
  *       location: 'header',
  *       required: false,
- *       schema: versionSchema,
+ *       schema: new Present(versionSchema),
  *       description: new Present('API version preference')
  *     })
  *   ]

@@ -17,6 +17,7 @@
  * formatter subprocess can run.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertInstanceOf } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -59,7 +60,7 @@ const HookBase = toTsOasOperationProjectionBase({
   id: '@test/hook-gen',
   toIdentifierName: () => 'usePatchQuote',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/hooks/usePatchQuote.generated.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/hooks/usePatchQuote.generated.ts')
 })
 
 class HookProjection extends HookBase {
@@ -76,7 +77,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form-gen',
   toIdentifierName: ({ variant }) => withVariant('PatchQuoteForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('PatchQuoteForm', variant)}.generated.tsx`
+  toExportPath: ({ variant, toWorkspacePath }) => toWorkspacePath(`@/forms/${withVariant('PatchQuoteForm', variant)}.generated.tsx`)
 })
 
 class FormProjection extends FormBase {
@@ -88,7 +89,7 @@ class FormProjection extends FormBase {
     settings: ConstructorParameters<typeof FormBase>[0]['settings']
   }) {
     super(args)
-    this.hookName = this.insertOperation(HookProjection, args.operation).toName()
+    this.hookName = this.insert({ projection: HookProjection, operation: args.operation }).toName()
   }
 
   override toString() {
@@ -117,7 +118,7 @@ const runFixture = (variants: Record<string, unknown>) => {
         ...fillers.OasOperation,
         path: '/quotes/{id}',
         method: 'patch',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]
@@ -127,7 +128,7 @@ const runFixture = (variants: Record<string, unknown>) => {
     id: '@test/form-gen',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection: FormProjection, operation, variant })
+      context.insert({ projection: FormProjection, operation, variant })
     }
   })
 

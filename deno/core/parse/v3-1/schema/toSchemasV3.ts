@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { toRefV31 } from '@/parse/v3-1/ref/toRefV31.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { isRef } from '@/helpers/refFns.ts'
@@ -43,6 +43,7 @@ import {
   normalizeExamples
 } from '@/parse/v3-1/schema/normalize-schema-shape.ts'
 import { setOwn } from '@/helpers/ownKeys.ts'
+import { readOnce } from '@/parse/recursiveMerge.ts'
 export type ToSchemasV3Args = {
   schemas: Record<string, OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject>
   stackTrail: StackTrail
@@ -278,11 +279,10 @@ const toUseSiteRef = ({
   })
 }
 
-export const toSchemaV3 = ({
-  schema,
-  stackTrail,
-  context
-}: ToSchemaV3Args): OasSchema | OasRef<'schema'> => {
+export const toSchemaV3 = ({ schema, stackTrail, context }: ToSchemaV3Args): OasSchema | OasRef<'schema'> =>
+  readOnce({ schema, stackTrail, context, read: () => readSchema({ schema, stackTrail, context }) })
+
+const readSchema = ({ schema, stackTrail, context }: ToSchemaV3Args): OasSchema | OasRef<'schema'> => {
   if (isRef(schema)) {
     // In 3.1, as in JSON Schema 2020-12, keywords beside `$ref` apply with
     // the target: the same as an `allOf` that starts with the reference.
@@ -333,7 +333,10 @@ export const toSchemaV3 = ({
     }
 
     parsed.not = stackTrail.trace('not', notTrail =>
-      context.withStackTrail(notTrail, () => new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
+      context.withStackTrail(
+        notTrail,
+        () => new Present(new OasUnknown({ title: nothing, description: nothing, example: nothing }, context))
+      )
     )
 
     return parsed

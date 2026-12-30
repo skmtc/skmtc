@@ -6,9 +6,10 @@ import type {
 import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import { RsSnippet } from '@/src/RsSnippet.ts'
-import { register, registerModule, type RsRegisterArgs } from '@/src/register.ts'
+import { register, type RsRegisterArgs } from '@/src/register.ts'
 import type { RsIdentifierType } from '@/src/RsIdentifier.ts'
 import type { RsProjectionRegister } from '@/src/RsProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Rust base class, on `this`. */
 export interface RsModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -34,34 +35,20 @@ export interface RsModelProjectionBaseClass<EnrichmentType = undefined, Projecti
  *   (`settings.exportPath`).
  * - `registerInto(destinationPath, args)` writes into the file you name.
  *
- * Rust compiles a file only when another file declares it as a module. So
- * each projection declares the module of its file in the `mod.rs` of the
- * same folder, and makes its name public from there:
- *
- * ```rust
- * pub mod order;
- *
- * pub use order::Order;
- * ```
+ * Rust compiles a file only when another file declares it as a module.
+ * This base declares nothing: the generator declares the module of each
+ * file in a `mod.rs`, whose path a projection gives (`registerInto` with
+ * `modules`).
  */
 export const toRsModelProjectionBase = <EnrichmentType = undefined, ProjectionOptions = undefined>(
   config: ModelProjectionBaseConfig<EnrichmentType, RsIdentifierType, ProjectionOptions>
 ): RsModelProjectionBaseClass<EnrichmentType, ProjectionOptions> => {
   return class extends toModelProjectionBase(RsSnippet, config) {
-    constructor(args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>) {
-      super(args)
-
-      registerModule(this.context, {
-        path: this.settings.exportPath,
-        names: [this.settings.identifier.name]
-      })
-    }
-
     register(args: RsRegisterArgs): void {
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: RsRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: RsRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

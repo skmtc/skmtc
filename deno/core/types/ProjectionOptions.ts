@@ -2,7 +2,7 @@
  * @fileoverview Caller options for projections.
  *
  * Options are typed data the CALLING generator passes when it inserts a
- * peer: `context.insertModel(Peer, ref, { options })`. Enrichments are
+ * peer: `context.insert({ projection: Peer, ref, options })`. Enrichments are
  * the user's per-subject configuration and a variant selects one of them;
  * options belong to the caller.
  *
@@ -30,15 +30,6 @@
 export type ProjectionOptionsArg<ProjectionOptions> = undefined extends ProjectionOptions
   ? { options?: ProjectionOptions }
   : { options: ProjectionOptions }
-
-/**
- * The trailing parameter of an insert call, optional only when the
- * projection's options are. Read it with `toInsertOptions` /
- * `toPeerInsertOptions`, which pick the known keys off it.
- */
-export type ProjectionOptionsRest<Args, ProjectionOptions> = undefined extends ProjectionOptions
-  ? [args?: Args]
-  : [args: Args]
 
 /**
  * Read the caller's options off an insert call inside generic code.

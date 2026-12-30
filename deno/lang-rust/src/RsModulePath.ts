@@ -1,6 +1,7 @@
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { dirname } from '@std/path/posix/dirname'
 import { relative } from '@std/path/posix/relative'
-import { RsList } from '@/src/RsList.ts'
 import { isModuleFile, toModuleName } from '@/src/toModuleName.ts'
 
 /** Constructor arguments for {@link RsModulePath}. */
@@ -31,24 +32,22 @@ export type RsModulePathArgs = {
 export class RsModulePath {
   /** The folders between the two files: `..` for a step up, and a name for a step down. */
   steps: string[]
-  /** The name of the module, or `undefined` for the `mod.rs` of a folder. */
-  module: string | undefined
+  /** The name of the module, or `nothing` for the `mod.rs` of a folder. */
+  module: Maybe<string>
+  segments: List
 
   constructor({ from, to }: RsModulePathArgs) {
     this.steps = relative(dirname(from), dirname(to)).split('/')
-    this.module = isModuleFile(to) ? undefined : toModuleName(to)
+    this.module = isModuleFile(to) ? nothing : new Present(toModuleName(to))
+
+    this.segments = new List([
+      'super',
+      ...this.steps.filter(step => step !== '').map(step => (step === '..' ? 'super' : step)),
+      this.module
+    ], '::')
   }
 
   toString(): string {
-    const segments = new RsList(
-      [
-        'super',
-        ...this.steps.filter(step => step !== '').map(step => (step === '..' ? 'super' : step)),
-        this.module
-      ],
-      { separator: '::' }
-    )
-
-    return `${segments}`
+    return `${this.segments}`
   }
 }

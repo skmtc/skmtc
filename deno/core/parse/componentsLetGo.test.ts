@@ -191,7 +191,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => `${ref.refName}Model`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class ModelDump extends ModelBase {
@@ -216,11 +216,7 @@ class ModelDump extends ModelBase {
 const readParameterSchemas = (operation: OasOperation): void => {
   operation.toEffectiveParameters().forEach(parameter => {
     try {
-      const { schema } = parameter.resolve()
-
-      if (schema !== undefined) {
-        toResolved(schema)
-      }
+      parameter.resolve().schema.map(toResolved)
     } catch (error) {
       if (!DanglingRefError.is(error)) {
         throw error
@@ -233,10 +229,10 @@ const OperationBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, 
   id: 'operations',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => {
+  toExportPath: ({ operation, toWorkspacePath }) => {
     readParameterSchemas(operation)
 
-    return `@/operations${operation.path}.${operation.method}.txt`
+    return toWorkspacePath(`@/operations${operation.path}.${operation.method}.txt`)
   }
 })
 
@@ -247,13 +243,13 @@ class OperationDump extends OperationBase {
     super(args)
 
     const { operation } = args
-    const response = operation.toSuccessResponse()?.resolve().toSchema()
+    const response = operation.toSuccessSchema().valueOr(undefined)
     // The schema of each parameter, which a parameter component holds.
     const parameters = operation.toEffectiveParameters().map(parameter => {
       try {
         const { name, schema } = parameter.resolve()
 
-        return schema === undefined ? name : `${name}: ${toResolved(schema)}`
+        return schema.map(present => `${name}: ${toResolved(present)}`).valueOr(name)
       } catch (error) {
         if (DanglingRefError.is(error)) {
           return `${parameter.isRef() ? parameter.$ref : parameter.name} (unresolved)`
@@ -291,7 +287,7 @@ const run = ({ document, settings, onArtifact, frames = ['TEST'] }: RunArgs) => 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [ModelDump],
       transform: ({ context, ref }) => {
-        context.insertModel(ModelDump, ref)
+        context.insert({ projection: ModelDump, ref })
       }
     }),
     // @ts-expect-error see above
@@ -300,7 +296,7 @@ const run = ({ document, settings, onArtifact, frames = ['TEST'] }: RunArgs) => 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [OperationDump],
       transform: ({ context, operation }) => {
-        context.insertOperation({ projection: OperationDump, operation })
+        context.insert({ projection: OperationDump, operation })
       }
     })
   })

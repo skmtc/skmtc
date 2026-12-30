@@ -1,11 +1,13 @@
 import type { Stringable } from '@skmtc/core'
+import type { Maybe } from '@skmtc/core/Nothing'
+import { KtAssignedValue, KtTypeAnnotation } from './KtClauses.ts'
 import { KtFunctionParameter, type KtFunctionParameterArgs } from './KtFunctionSignature.ts'
 
 /** Constructor arguments for {@link KtFunctionValue}. */
 export type KtFunctionValueArgs = {
   parameters: KtFunctionParameterArgs[]
-  returnType?: Stringable
-  body?: Stringable
+  returnType: Maybe<Stringable>
+  body: Maybe<Stringable>
 }
 
 /**
@@ -19,19 +21,18 @@ export type KtFunctionValueArgs = {
  */
 export class KtFunctionValue {
   parameters: KtFunctionParameter[]
-  returnType: Stringable | undefined
-  body: Stringable | undefined
+  /** What follows the parameters: `: Pet`. */
+  returnType: Maybe<KtTypeAnnotation>
+  /** The expression body: ` = service.getPet(id)`. */
+  body: Maybe<KtAssignedValue>
 
   constructor({ parameters, returnType, body }: KtFunctionValueArgs) {
     this.parameters = parameters.map(parameter => new KtFunctionParameter(parameter))
-    this.returnType = returnType
-    this.body = body
+    this.returnType = returnType.map(type => new KtTypeAnnotation(type))
+    this.body = body.map(value => new KtAssignedValue(value))
   }
 
   toString(): string {
-    const returns = this.returnType !== undefined ? `: ${this.returnType}` : ''
-    const body = this.body !== undefined ? ` = ${this.body}` : ''
-
-    return `(${this.parameters.join(', ')})${returns}${body}`
+    return `(${this.parameters.join(', ')})${this.returnType}${this.body}`
   }
 }

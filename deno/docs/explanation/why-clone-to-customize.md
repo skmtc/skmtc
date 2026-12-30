@@ -147,9 +147,9 @@ into something like:
 
 ```ts
 if (config.emitDocument) {
-  context.insertOperation({ projection: DocumentProjection, operation });
+  context.insert({ projection: DocumentProjection, operation });
 }
-context.insertOperation({ projection: ResultProjection, operation });
+context.insert({ projection: ResultProjection, operation });
 ```
 
 Whichever value any one consumer passes, the bundled generator code keeps both

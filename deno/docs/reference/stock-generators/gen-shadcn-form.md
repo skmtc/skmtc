@@ -39,8 +39,8 @@ Key files: `ShadcnForm.ts` (the main Projection), `schemaToField.ts`
 ## Key decisions
 
 - **`isSupported` filters to mutating methods with object request
-  bodies.** POST/PUT/PATCH where `operation.requestBody?.resolve()
-  .toSchema()?.resolve().type === 'object'`. Operations with array
+  bodies.** POST/PUT/PATCH where `operation.toRequestBodySchema()` is
+  present and resolves to an object schema. Operations with array
   or primitive bodies skip — there's no useful form shape for
   those.
 - **Hardcoded peer-generator imports.** `ShadcnForm.ts` imports

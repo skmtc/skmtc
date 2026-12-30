@@ -1,7 +1,7 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { FileIndex } from '@/dsl/FileIndex.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
-import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
@@ -73,7 +73,7 @@ export class MockFile extends CodeFileBase {
   imports: Map<string, ImportBase> = new Map()
   reExports: Map<string, ReExportBase> = new Map()
 
-  constructor({ path }: { path: string }) {
+  constructor({ path }: { path: WorkspacePath }) {
     super({ path })
   }
 

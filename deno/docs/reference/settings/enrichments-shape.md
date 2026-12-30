@@ -191,6 +191,20 @@ settings declares core's `emptyEnrichmentSchema`. How an author
 declares the umbrella and reads it inside a Projection is in
 [add enrichment options](../../authoring/how-to/add-enrichment-options.md).
 
+The wrapper of a key in that schema says if a consumer can leave the key
+out, and what the generator then gets:
+
+| Declared as | The consumer | The generator gets |
+|---|---|---|
+| `schema` | must write the key | the value |
+| `setting(schema)`, from `@skmtc/core/setting` | can leave the key out | a [`Maybe`](../glossary.md#maybe): a `Present` with the value, or `nothing` |
+| `v.optional(schema, value)` | can leave the key out | the value, or the default `value` |
+
+A `setting` refuses `null`, and `false`, `0` and `''` are values. A
+schema with a `setting` has an output type that is different from its
+input type. Its type is `v.GenericSchema<unknown, EnrichmentSchema>`.
+To convert it to JSON Schema, use the input type (`typeMode: 'input'`).
+
 ## Validation behavior
 
 For each Projection the engine builds:
@@ -210,14 +224,14 @@ Outcomes:
 
 - **Unknown keys**: dropped, and reported on
   `manifest.enrichmentWarnings` with a nearest-key suggestion.
-- **Missing optional keys**: arrive as `undefined`.
+- **Missing optional keys**: a `setting` arrives as `nothing`. A
+  `v.optional` with a default arrives as that default.
 - **Wrong-typed value**: the parse throws, and the run fails. The run
   writes no files, and the files and manifest of the last good run
   stay. The `RUN_FAILED` issue in the output of `skmtc generate` names
   each wrong value's place in `skmtc.config.json`.
 - **Whole payload missing**: most stock generators wrap their
-  subject schema in `v.optional(...)`, so the value arrives as
-  `undefined`.
+  subject schema in `setting(...)`, so the value arrives as `nothing`.
 - **A value at a scope declared `v.undefined()`**: the parse throws,
   and the run fails. The message says that the generator reads no
   enrichments there.
@@ -272,8 +286,11 @@ values via constructor arguments:
 new MyFieldSnippet({
   context,
   name,
-  label: parent.settings.enrichments.subject?.fields
-    ?.find(f => f.moduleSelect.schemaPath.at(-1) === name)?.label,
+  // A `Maybe<string>`: `nothing` when no field has this name or a label
+  label: parent.settings.enrichments.subject
+    .map(({ fields }) => fields)
+    .map(fields => Maybe.fromUndefined(fields.find(f => f.moduleSelect.schemaPath.at(-1) === name)))
+    .map(({ label }) => label),
   destinationPath
 })
 ```

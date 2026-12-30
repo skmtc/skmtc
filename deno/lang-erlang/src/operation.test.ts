@@ -3,6 +3,7 @@
  * operation is a function in the file of its tag, and the file is the
  * module.
  */
+import { nothing, Present } from '@skmtc/core/Nothing'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
@@ -34,7 +35,7 @@ const FunctionBase = toErlangOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => `${operation.method}_pets`,
   toIdentifierType: () => ({ type: 'function', typeName: '1' }),
-  toExportPath: () => '@/pets_api.erl',
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/pets_api.erl'),
 })
 
 /** A function for each operation. Each one registers the module, and the file keeps the first. */
@@ -46,6 +47,7 @@ class PetsFunction extends FunctionBase {
 
     this.value = new ErlangFunction({
       name: this.settings.identifier.name,
+      description: nothing,
       parameters: [new ErlangParameter({ name: 'Client', type: 'map()' })],
       result: 'ok',
       expressions: ['ok = maps:get(ok, Client)'],
@@ -56,7 +58,8 @@ class PetsFunction extends FunctionBase {
         new ErlangDefinition({
           context: args.context,
           identifier: createModule('pets_api'),
-          value: new ErlangDoc({ text: 'The pets.', attribute: 'moduledoc' }),
+          value: new ErlangDoc({ text: new Present('The pets.'), attribute: 'moduledoc' }),
+          description: nothing,
         }),
       ],
     })
@@ -77,7 +80,8 @@ class OrdersFunction extends FunctionBase {
         new ErlangDefinition({
           context: args.context,
           identifier: createModule('orders_api'),
-          value: new ErlangDoc({ text: 'The orders.', attribute: 'moduledoc' }),
+          value: new ErlangDoc({ text: new Present('The orders.'), attribute: 'moduledoc' }),
+          description: nothing,
         }),
       ],
     })
@@ -94,7 +98,7 @@ const run = (projection: typeof PetsFunction | typeof OrdersFunction) => {
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     projections: [projection],
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection, operation, variant })
+      context.insert({ projection, operation, variant })
     },
   })
 

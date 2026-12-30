@@ -1,5 +1,7 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { GenerateContext, OasDocument } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core'
+import { Present } from '@skmtc/core/Nothing'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
 import { assertInstanceOf } from '@std/assert/instance-of'
@@ -20,7 +22,7 @@ const banner = '// Generated file — do not edit.'
 
 Deno.test('custom registers leading content, rendered above the package directive', () => {
   const context = toGenerateContext()
-  const destinationPath = '@/com/example/api/User.generated.kt'
+  const destinationPath = normalizeWorkspacePath('@/com/example/api/User.generated.kt')
 
   register(context, {
     imports: { 'kotlinx.serialization': ['Serializable'] },
@@ -41,7 +43,7 @@ Deno.test('custom registers leading content, rendered above the package directiv
 
 Deno.test('custom follows the neutral slot semantics — last non-undefined write wins', () => {
   const context = toGenerateContext()
-  const destinationPath = '@/com/example/api/User.generated.kt'
+  const destinationPath = normalizeWorkspacePath('@/com/example/api/User.generated.kt')
 
   register(context, { custom: banner, destinationPath })
   register(context, { destinationPath })
@@ -49,5 +51,5 @@ Deno.test('custom follows the neutral slot semantics — last non-undefined writ
 
   const file = context.getFile(destinationPath)
   assertInstanceOf(file, KtFile)
-  assertEquals(file.custom, '// A later banner.')
+  assertEquals(file.custom, new Present('// A later banner.'))
 })

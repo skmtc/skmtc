@@ -1,4 +1,5 @@
 import type { TsRegisterArgs } from '@/src/register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** The methods of a TypeScript projection that add imports and definitions to a file. */
 export interface TsProjectionRegister {
@@ -12,5 +13,5 @@ export interface TsProjectionRegister {
    * Register imports and definitions in the file you name. {@link register}
    * always uses this projection's own export file.
    */
-  registerInto(destinationPath: string, args: TsRegisterArgs): void
+  registerInto(destinationPath: WorkspacePath, args: TsRegisterArgs): void
 }

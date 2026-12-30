@@ -1,3 +1,5 @@
+import { Present, nothing } from '@/dsl/Nothing.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
 import { createVariable, typescript } from '@skmtc/lang-typescript'
@@ -14,13 +16,13 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import { ContentSettings } from '@/dsl/ContentSettings.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
-import { TsDefinition } from '@skmtc/lang-typescript'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 import { fillers } from '@/testing/mod.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // ============================================================================
 // Test Helpers
@@ -56,6 +58,7 @@ const createMockContext = (options?: {
   const registerSpy = spy((_args: any) => {})
 
   const mockContext = {
+    settings: fillers.RunSettings,
     toOperationContentSettings: toOperationContentSettingsSpy,
     findDefinition: findDefinitionSpy,
     register: registerSpy,
@@ -64,7 +67,7 @@ const createMockContext = (options?: {
     getFile: spy(() => undefined),
     // Every file the Driver asks for by its normalized path exists, so
     // findDefinition is asked: what it answers is the test's.
-    getFileByWorkspacePath: spy((path: string) => new MockFile({ path })),
+    getFileByWorkspacePath: spy((path: WorkspacePath) => new MockFile({ path })),
     addFile: spy(<File>(file: File) => file),
     // The Driver builds the projection inside it.
     whileBuilding: <Result>(_settings: unknown, construct: () => Result) => construct(),
@@ -91,8 +94,8 @@ const createMockOperation = (options?: {
     ...fillers.OasOperation,
     path: options?.path ?? '/users',
     method: (options?.method ?? 'get') as Method,
-    pathItem: undefined,
-    operationId: options?.operationId ?? 'getUsers',
+    pathItem: nothing,
+    operationId: new Present(options?.operationId ?? 'getUsers'),
     responses: {}
   })
 }
@@ -114,7 +117,7 @@ const createMockProjection = (options?: {
     static isSupported = options?.isSupported
 
     static toIdentifierName({ operation }: ToOasOperationIdentifierNameArgs): string {
-      return operation.operationId ?? 'operation'
+      return operation.operationId.valueOr('operation')
     }
 
     static toIdentifierType(): IdentifierType {
@@ -195,12 +198,12 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './custom/path.ts',
+        destinationPath: normalizeWorkspacePath('./custom/path.ts'),
         noExport: true,
         variant: 'main'
       })
 
-      assertEquals(driver.destinationPath, './custom/path.ts')
+      assertEquals(driver.destinationPath, '@/custom/path.ts')
       assertEquals(driver.noExport, true)
     })
 
@@ -335,7 +338,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/users.ts',
+        destinationPath: normalizeWorkspacePath('./api/users.ts'),
         variant: 'main'
       })
 
@@ -364,7 +367,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './operations/getUsers.ts',
+        destinationPath: normalizeWorkspacePath('./operations/getUsers.ts'),
         variant: 'main'
       })
 
@@ -392,25 +395,6 @@ Deno.test('OasOperationDriver', async t => {
       assertEquals(registerSpy.calls[0].args[0].imports, undefined)
     })
 
-    await t.step('should normalize paths before comparison', () => {
-      const { context, registerSpy } = createMockContext()
-      const projection = createMockProjection({ exportPath: './operations//getUsers.ts' })
-      const operation = createMockOperation()
-
-      new OasOperationDriver({
-        context,
-        entry: mockEntry,
-        projection,
-        operation,
-        destinationPath: './operations/getUsers.ts',
-        variant: 'main'
-      })
-
-      // Paths are the same after normalization, so no import
-      assertSpyCalls(registerSpy, 1)
-      assertEquals(registerSpy.calls[0].args[0].imports, undefined)
-    })
-
     await t.step('rejects a Windows drive export path', () => {
       const { context } = createMockContext()
       const projection = createMockProjection({ exportPath: 'C:\\absolute\\operation.ts' })
@@ -423,7 +407,7 @@ Deno.test('OasOperationDriver', async t => {
             entry: mockEntry,
             projection,
             operation,
-            destinationPath: './relative/path/file.ts',
+            destinationPath: normalizeWorkspacePath('./relative/path/file.ts'),
             variant: 'main'
           }),
         Error,
@@ -441,7 +425,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/handlers.ts',
+        destinationPath: normalizeWorkspacePath('./api/handlers.ts'),
         variant: 'main'
       })
 
@@ -459,25 +443,6 @@ Deno.test('OasOperationDriver', async t => {
       assertEquals(importCall.args[0].destinationPath, '@/api/handlers.ts')
     })
 
-    await t.step('should normalize paths with redundant separators', () => {
-      const { context, registerSpy } = createMockContext()
-      const projection = createMockProjection({ exportPath: './operations/getUsers.ts' })
-      const operation = createMockOperation()
-
-      new OasOperationDriver({
-        context,
-        entry: mockEntry,
-        projection,
-        operation,
-        destinationPath: './operations//getUsers.ts', // Double slash, should normalize to single
-        variant: 'main'
-      })
-
-      // After normalization, should be same path (no import registration)
-      assertSpyCalls(registerSpy, 1)
-      assertEquals(registerSpy.calls[0].args[0].imports, undefined)
-    })
-
     await t.step('should register multiple imports correctly', () => {
       const { context, registerSpy } = createMockContext()
       const projection1 = createMockProjection({ exportPath: './ops/op1.ts' })
@@ -490,7 +455,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection: projection1,
         operation: operation1,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -499,7 +464,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection: projection2,
         operation: operation2,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -526,7 +491,8 @@ Deno.test('OasOperationDriver', async t => {
       assertSpyCall(findDefinitionSpy, 0, {
         args: [
           {
-            name: 'testOp',
+            // The declaration key: TypeScript puts the kind before the name.
+            key: 'const testOp',
             exportPath: '@/ops/test.ts'
           }
         ]
@@ -562,7 +528,7 @@ Deno.test('OasOperationDriver', async t => {
         static type = 'oasOperation' as const
         static lang = typescript
         static toIdentifierName = ({ operation }: ToOasOperationIdentifierNameArgs) =>
-          operation.operationId ?? 'op'
+          operation.operationId.valueOr('op')
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static createIdentifier = (name: string) => createVariable(name)
@@ -693,7 +659,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: mockContext,
         identifier: createVariable('cached'),
         value: cachedValue
@@ -722,7 +688,7 @@ Deno.test('OasOperationDriver', async t => {
         static type = 'oasOperation' as const
         static lang = typescript
         static toIdentifierName = ({ operation }: ToOasOperationIdentifierNameArgs) =>
-          operation.operationId ?? 'op'
+          operation.operationId.valueOr('op')
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static createIdentifier = (name: string) => createVariable(name)
@@ -764,7 +730,7 @@ Deno.test('OasOperationDriver', async t => {
       // Reset flag after creating cached value
       instantiated = false
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('cached'),
         value: tempValue
@@ -786,7 +752,7 @@ Deno.test('OasOperationDriver', async t => {
     })
 
     await t.step('should preserve settings when using cached definition', () => {
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('cached'),
         value: {
@@ -856,7 +822,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -897,7 +863,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -928,7 +894,7 @@ Deno.test('OasOperationDriver', async t => {
         path: '/test',
         method: 'get'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('testOperation'),
         value: {
@@ -968,7 +934,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1023,7 +989,7 @@ Deno.test('OasOperationDriver', async t => {
 
     await t.step('should handle edge case of wrong value type', () => {
       const operation = createMockOperation()
-      const wrongDef = new TsDefinition({
+      const wrongDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1093,7 +1059,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -1122,7 +1088,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1179,7 +1145,7 @@ Deno.test('OasOperationDriver', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         // operationId is undefined
         responses: {}
       })
@@ -1236,7 +1202,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -1290,7 +1256,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './api/index.ts',
+        destinationPath: normalizeWorkspacePath('./api/index.ts'),
         variant: 'main'
       })
 
@@ -1315,7 +1281,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './operations/users.ts',
+        destinationPath: normalizeWorkspacePath('./operations/users.ts'),
         variant: 'main'
       })
 
@@ -1395,7 +1361,7 @@ Deno.test('OasOperationDriver', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
 
@@ -1423,7 +1389,7 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './index.ts',
+        destinationPath: normalizeWorkspacePath('./index.ts'),
         variant: 'main'
       })
 
@@ -1462,7 +1428,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1551,6 +1517,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any — context settings is typed minimally here
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': {
@@ -1581,6 +1548,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': {
@@ -1620,7 +1588,7 @@ Deno.test('OasOperationDriver', async t => {
           operation,
           variant: 'main'
         })
-        const cachedDef = new TsDefinition({
+        const cachedDef = toTsDefinition({
           context: {} as any,
           identifier: createVariable('getQuotesForm'),
           value: {
@@ -1632,6 +1600,7 @@ Deno.test('OasOperationDriver', async t => {
         const { context } = createMockContext({ findDefinition: cachedDef })
         // deno-lint-ignore no-explicit-any
         ;(context as any).settings = {
+          ...fillers.RunSettings,
           enrichments: {
             'forgetful-form': {
               '/quotes/{id}': {
@@ -1674,6 +1643,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context, registerSpy } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': { patch: { main: {}, customer: {} } }
@@ -1686,11 +1656,11 @@ Deno.test('OasOperationDriver', async t => {
         entry: mockEntry,
         projection,
         operation,
-        destinationPath: './consumer/file.ts',
+        destinationPath: normalizeWorkspacePath('./consumer/file.ts'),
         variant: 'customer'
       })
 
-      assertEquals(driver.destinationPath, './consumer/file.ts')
+      assertEquals(driver.destinationPath, '@/consumer/file.ts')
       assertEquals(driver.variant, 'customer')
 
       // Driver registered an import into destinationPath because the
@@ -1708,6 +1678,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': { patch: { main: {}, customer: {} } }

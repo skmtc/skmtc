@@ -1,6 +1,7 @@
 import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
 import { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
 import type { PhpEntityType } from '@/src/createIdentifier.ts'
 
 /**
@@ -18,14 +19,14 @@ export type PhpIdentifierArgs = IdentifierBaseArgs & {
 
 /** The modifiers of a class or of a method, with a space after the last: `final readonly `. */
 class PhpHeadModifiers {
-  modifiers: string | undefined
+  modifiers: string
 
-  constructor(modifiers: string | undefined) {
+  constructor(modifiers: string) {
     this.modifiers = modifiers
   }
 
   toString(): string {
-    return this.modifiers === undefined || this.modifiers === '' ? '' : `${this.modifiers} `
+    return `${this.modifiers} `
   }
 }
 
@@ -50,19 +51,22 @@ class PhpHeadModifiers {
  * `method` (`public`), as the head writes them. No other kind reads it.
  *
  * A `method` is a member of a class: only an Index holds one
- * ({@link import('@/src/toPhpOasOperationIndexBase.ts').toPhpOasOperationIndexBase}).
+ * ({@link import('@/src/toPhpIndexBase.ts').toPhpIndexBase}).
  *
  * PHP has no class that is private to its file, so `exported` renders
  * nothing.
  */
 export class PhpIdentifier extends IdentifierBase {
   type: PhpEntityType
-  modifiers: PhpHeadModifiers
+  /** `nothing` for a declaration with no modifier. */
+  modifiers: Maybe<PhpHeadModifiers>
 
   constructor({ name, typeName, exported, type }: PhpIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
-    this.modifiers = new PhpHeadModifiers(typeName)
+
+    this.modifiers = this.typeName
+      .map((modifiers) => modifiers === '' ? nothing : new PhpHeadModifiers(modifiers))
   }
 
   override toString(): string {

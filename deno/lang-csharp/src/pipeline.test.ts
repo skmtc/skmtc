@@ -8,6 +8,7 @@ import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'
 import type { RefName } from '@skmtc/core/RefName'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
@@ -32,13 +33,13 @@ const ModelBase = toCsModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: ({ refName }) => MODELS[refName].kind,
-  toExportPath: ({ ref }) => `@/${MODELS[ref.refName].folder}${ref.refName}.cs`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${MODELS[ref.refName].folder}${ref.refName}.cs`)
 })
 
 type ModelArgs = ModelProjectionConstructorArgs<EmptyEnrichments>
 
 class PetStatusModel extends ModelBase {
-  description = 'The state of a pet.'
+  description = new Present('The state of a pet.')
   attributes: CsAttributes
   value: CsEnum
 
@@ -86,7 +87,7 @@ class TagsModel extends ModelBase {
 const toRef = (refName: string) => toSchemaComponentRef(refName as RefName)
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  description = new Present('A pet.')
   value: CsRecord
 
   constructor(args: ModelArgs) {
@@ -94,8 +95,8 @@ class PetModel extends ModelBase {
 
     // The engine registers the import of each model's file.
     const [status, tags] = [
-      this.insertModel(PetStatusModel, toRef('PetStatus')),
-      this.insertModel(TagsModel, toRef('Tags'))
+      this.insert({ projection: PetStatusModel, ref: toRef('PetStatus') }),
+      this.insert({ projection: TagsModel, ref: toRef('Tags') })
     ].map(inserted => inserted.toName())
 
     this.value = new CsRecord([
@@ -103,13 +104,13 @@ class PetModel extends ModelBase {
         name: 'Id',
         type: 'Guid',
         required: true,
-        description: 'The id of the pet.',
+        description: new Present('The id of the pet.'),
         attributes: [
           new CsAttribute({ name: 'JsonPropertyName', arguments: [new CsStringLiteral('id')] })
         ]
       }),
-      new CsProperty({ name: 'Status', type: `${status}?`, required: false }),
-      new CsProperty({ name: 'Tags', type: tags, required: true })
+      new CsProperty({ name: 'Status', type: `${status}?`, required: false, description: nothing }),
+      new CsProperty({ name: 'Tags', type: tags, required: true, description: nothing })
     ])
 
     this.register({ imports: ['System', 'System.Text.Json.Serialization'] })
@@ -128,7 +129,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   projections: PROJECTIONS,
   // The fixture has one component, so the transform runs once.
   transform({ context }) {
-    context.insertModel(PetModel, toRef('Pet'))
+    context.insert({ projection: PetModel, ref: toRef('Pet') })
   }
 })
 

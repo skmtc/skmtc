@@ -1,5 +1,3 @@
-import { CsList } from '@/src/CsList.ts'
-
 /** Constructor arguments for {@link CsUsings}. */
 export type CsUsingsArgs = {
   /** The namespaces that the file imports. The set can grow until the file renders. */
@@ -31,15 +29,13 @@ export class CsUsings {
   }
 
   toString(): string {
-    const lines = CsList.toLines(
-      Array.from(this.namespaces, namespace => new CsUsing(namespace))
-        .filter(using => using.namespace !== this.own)
-        .toSorted((first, second) => first.compare(second))
-    )
+    const lines = Array.from(this.namespaces, namespace => new CsUsing(namespace))
+      .filter(using => using.namespace !== this.own)
+      .toSorted((first, second) => first.compare(second))
 
-    return lines.values.length === 0
+    return lines.length === 0
       ? ''
-      : `${lines}
+      : `${lines.join('\n')}
 
 `
   }

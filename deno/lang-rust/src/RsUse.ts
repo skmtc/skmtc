@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList } from '@/src/RsList.ts'
 
 /** Constructor arguments for {@link RsUse}. */
 export type RsUseArgs = {
@@ -38,11 +38,11 @@ export class RsUse {
  */
 export class RsUseNames {
   names: string[]
-  list: RsList<string>
+  list: List<string>
 
   constructor(names: string[]) {
     this.names = Array.from(new Set(names)).toSorted()
-    this.list = RsList.toArguments(this.names)
+    this.list = new List(this.names)
   }
 
   toString(): string {

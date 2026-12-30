@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaAssignment}. */
 export type JavaAssignmentArgs = {
@@ -40,17 +41,17 @@ export class JavaReturn {
 /** Arguments for {@link JavaNew}. */
 export type JavaNewArgs = {
   type: Stringable
-  arguments?: JavaListItem<Stringable>[]
+  arguments?: (Stringable | Maybe<Stringable>)[]
 }
 
 /** A new object of a class: `new PetsService(client)`. */
 export class JavaNew {
   type: Stringable
-  arguments: JavaList
+  arguments: List
 
   constructor({ type, arguments: constructorArguments = [] }: JavaNewArgs) {
     this.type = type
-    this.arguments = JavaList.toArguments(constructorArguments)
+    this.arguments = new List(constructorArguments)
   }
 
   toString(): string {

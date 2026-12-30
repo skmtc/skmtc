@@ -8,6 +8,9 @@
  * `location` string. All of them funnel into {@link ParseContext.logIssueAt}.
  */
 
+import { toMarkedSchemaOrigins } from '@/extract/extractedMarker.ts'
+import type { ExtractedOrigin } from '@/helpers/refFns.ts'
+import { recordExtractedSchemas } from '@/oas/document/extractedSchemas.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDocumentFieldsV3 } from '@/parse/v3-0/document/toDocumentFieldsV3.ts'
 import { toDocumentFieldsV3 as toDocumentFieldsV31 } from '@/parse/v3-1/document/toDocumentFieldsV3.ts'
@@ -77,7 +80,7 @@ import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/do
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { emptyArray } from '@/helpers/empty.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { RefName } from '@/types/RefName.ts'
@@ -175,11 +178,30 @@ type ExtractSchemaArgs = {
   stackTrail: StackTrail
 }
 
-type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema }
+type ToExtractedRefArgs = Omit<ExtractSchemaArgs, 'value'> & { value: OasSchema; origin: ExtractedOrigin }
 
-type ToExtractedKeyAtArgs = Pick<Extracted, 'value' | 'schema' | 'pointer'> & {
+/** A position that a component schema is made for. */
+type ToKeyAtArgs = {
   /** The frames of the position, without those of the run. */
   segments: readonly string[]
+  pointer: string
+}
+
+type ToExtractedKeyAtArgs = ToKeyAtArgs & Pick<Extracted, 'value' | 'schema' | 'origin'>
+
+type ReadRecursiveArgs = Omit<ExtractSchemaArgs, 'value'> & {
+  /** Parses the schema. */
+  read: () => OasSchema | OasRef<'schema'>
+}
+
+/** A schema that {@link ParseContext.readRecursive} parses. */
+type OpenSchema = {
+  schema: RawSchema
+  /** The frames of its position, without those of the run. */
+  segments: readonly string[]
+  pointer: string
+  /** The `$ref` to it, once the parser has found it inside itself. */
+  $ref: Maybe<string>
 }
 
 /** An `enum` with one value is a constant, and not a name. */
@@ -187,14 +209,20 @@ const isEnum = (enums: Maybe<readonly unknown[]>): boolean =>
   enums.valueOr(emptyArray).filter(value => value !== null).length > 1
 
 /** A schema that {@link ParseContext.extractSchema} made a component. */
+/** An extracted schema that `extractInlineSchemas` moves, with the origin that the step writes on it. */
+export type MovableSchema = ExtractedSchema & { origin: ExtractedOrigin }
+
 type Extracted = ExtractedSchema & {
+  /** Why the parser made it a component. */
+  origin: ExtractedOrigin
   /** The schema as the document has it, to build it again in a run that gives files early. */
   schema: RawSchema
   value: OasSchema
 }
 
-/** A string or a number: under `*\/*` a body of one is not read as JSON. */
-const isScalar = (value: OasSchema): boolean => value.type === 'string' || value.type === 'integer' || value.type === 'number'
+/** A string, a number, a boolean or a schema with no type: under `*\/*` a body of one is not read as JSON. */
+const isScalar = (value: OasSchema): boolean =>
+  ['string', 'integer', 'number', 'boolean', 'unknown'].includes(value.type)
 
 /** True when `pointer` is the `schema` of a `*\/*` media type. */
 const isAnyMediaTypeSchema = (pointer: string): boolean => {
@@ -217,6 +245,18 @@ const toRefPointers = (refs: readonly RawRef[]): Set<string> =>
 /** The first three frames of a place: its component, operation or webhook. */
 const toHolderPointer = (segments: readonly string[]): string => toJsonPointer(segments.slice(0, 3))
 
+/**
+ * True when the schema at `segments` is what the parser reads in place of the
+ * one at `around`: that schema normalized, or with its `allOf`, `oneOf` or
+ * `anyOf` merged. A member of one has its index in its trail.
+ */
+const isStepOf = (segments: readonly string[], around: readonly string[]): boolean =>
+  around.every((segment, index) => segments[index] === segment) &&
+  segments.slice(around.length).every(segment => ['allOf', 'oneOf', 'anyOf'].includes(segment))
+
+/** A pointer as a `$ref` writes it. A `$ref` is a URI fragment, so a reader decodes a `%` in it. */
+const toWrittenPointer = (pointer: string): string => pointer.replaceAll('%', '%25')
+
 /** What `#removeConsumer` removed: the location of each item, and the ref key of each schema that was extracted from one. */
 type Removed = { locations: string[]; extracted: string[] }
 
@@ -229,11 +269,11 @@ type RemovedPathParameter = ReturnType<typeof toNameAndIn> & {
 
 /** Takes a removed path-level parameter out of `pathItem`, which its operations share. */
 const removePathParameter = (
-  pathItem: OasPathItem | undefined,
+  pathItem: Maybe<OasPathItem>,
   { entryRef, name, in: location }: RemovedPathParameter
 ): void => {
-  if (pathItem?.parameters) {
-    pathItem.parameters = pathItem.parameters.filter(parameter =>
+  if (!Nothing.is(pathItem)) {
+    pathItem.inner.parameters = pathItem.inner.parameters.filter(parameter =>
       parameter.isRef()
         ? parameter.$ref !== entryRef
         : entryRef !== undefined || parameter.name !== name || parameter.location !== location
@@ -372,6 +412,14 @@ export class ParseContext {
   #extractedByHolder: Map<string, Extracted[]> = new Map()
   /** The pointer of each extracted schema that was removed with what it was in. */
   #removedExtracted: Set<string> = new Set()
+  /** The schemas that {@link readRecursive} is inside, outermost first. */
+  #openSchemas: OpenSchema[] = []
+  /** Each schema that {@link readRecursive} found inside itself, by the pointer of what it is in ({@link toHolderPointer}). */
+  #recursiveSchemas: Map<string, OpenSchema[]> = new Map()
+  /** The key of each recursive schema that a ref names before the schema is parsed, by its pointer. */
+  #promisedKeys: Map<string, string> = new Map()
+  /** The pointer of the extracted schema that `#rebuildSchema` builds. */
+  #rebuiltPointer: string | undefined
   /** The key of each body, response and parameter that has an extracted schema, by its pointer. */
   #rootKeys: Map<string, string> = new Map()
   /** What `toInlineSchemaKey` read from the document, for its next call. The parser does not change the document. */
@@ -489,8 +537,11 @@ export class ParseContext {
       }
     }
     oasState.oasDocument.addSchemas(
-      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value]))
+      Object.fromEntries([...this.#extractedByKey].map(([key, { value }]) => [key, value])),
+      Object.fromEntries([...this.#extractedByKey].map(([key, { origin }]) => [key, origin]))
     )
+    // A document that `extractInlineSchemas` wrote has the schemas as components, with the marker.
+    recordExtractedSchemas(oasState.oasDocument, toMarkedSchemaOrigins(oasState.documentObject))
     this.#checkRefs()
     this.removeErroredItems()
 
@@ -567,18 +618,124 @@ export class ParseContext {
     const segments = extracted ? fromJsonPointer(extracted.pointer) ?? [] : ['components', 'schemas', name]
     const args = { schema, stackTrail: new StackTrail([...this.#rootFrames, ...segments]), context: this }
 
-    return this.#whileRebuilding(() => {
-      switch (this.#dialect) {
-        case '3.0':
-          return toSchemaV3(args)
-        case '3.1':
-          return toSchemaV31(args)
-        case '3.2':
-          return toSchemaV32(args)
-        default:
-          throw new Error('Cannot build a schema again before the document is parsed')
+    this.#rebuiltPointer = extracted?.pointer
+
+    try {
+      return this.#whileRebuilding(() => {
+        switch (this.#dialect) {
+          case '3.0':
+            return toSchemaV3(args)
+          case '3.1':
+            return toSchemaV31(args)
+          case '3.2':
+            return toSchemaV32(args)
+          default:
+            throw new Error('Cannot build a schema again before the document is parsed')
+        }
+      })
+    } finally {
+      this.#rebuiltPointer = undefined
+    }
+  }
+
+  /**
+   * Parses a schema with `read`, unless the parser is inside a schema with
+   * the same content: a merge that follows each `$ref`
+   * (`parse.intersections: 'merge'`) has led back to it. The position then
+   * gets a ref to that schema, which is the same schema, so nothing is lost
+   * and the parse ends.
+   *
+   * A schema that is found inside itself needs a name. One that is a
+   * component, or that a `$ref` of the document points at, has one. Any other
+   * becomes a component schema, as `extractSchema` makes one, and its own
+   * position gets the ref to it, whatever the kind of the schema.
+   *
+   * A later position in the same component, operation or webhook that has the
+   * content of a recursive schema gets a ref to it too. Without this, `n`
+   * properties that each `allOf` the schema they are in would parse once for
+   * each order of the `n`.
+   */
+  readRecursive({ schema, stackTrail, read }: ReadRecursiveArgs): OasSchema | OasRef<'schema'> {
+    const written = this.#toDocumentTrail(stackTrail).stackTrail
+    // A step of the schema that is read already, such as its merged `allOf`, has the position of that schema.
+    const innermost = this.#openSchemas.at(-1)
+    const around = innermost !== undefined && isStepOf(written, innermost.segments) ? innermost : undefined
+    const { segments, pointer } = around ?? { segments: written, pointer: toJsonPointer(written) }
+    const isSame = (other: OpenSchema): boolean => isDeepEqual(other.schema, schema)
+    const open = this.#openSchemas.find(isSame)
+
+    if (open !== undefined) {
+      return this.#toRecursiveRef(open, stackTrail)
+    }
+
+    const known = this.#recursiveSchemas.get(toHolderPointer(segments))?.find(isSame)
+
+    if (known !== undefined && known.pointer !== pointer) {
+      return this.#toRecursiveRef(known, stackTrail)
+    }
+
+    const reading: OpenSchema = known ?? { schema, segments, pointer, $ref: nothing }
+
+    this.#openSchemas.push(reading)
+
+    try {
+      const value = read()
+
+      if (around !== undefined) {
+        // The schema that this is a step of has the same value, so it is the one that gets the name.
+        around.$ref = Nothing.is(around.$ref) ? reading.$ref : around.$ref
+
+        return value
       }
-    })
+
+      return value.isRef() || Nothing.is(reading.$ref) || this.#hasOwnModel(pointer)
+        ? value
+        : this.#toExtractedRef({ value, schema, stackTrail, origin: 'structure' })
+    } catch (error) {
+      // A ref inside the schema names it, and it has failed: what holds the ref goes with it, as for a component.
+      reading.$ref.map($ref => this.registerRefError(error, toRefKey(toRefParts({ $ref })), stackTrail.toString()))
+
+      throw error
+    } finally {
+      this.#openSchemas.pop()
+    }
+  }
+
+  /** A ref, at `stackTrail`, to a schema that was found inside itself. */
+  #toRecursiveRef(target: OpenSchema, stackTrail: StackTrail): OasRef<'schema'> {
+    const $ref = target.$ref.valueOrElse(() => this.#toRecursiveName(target))
+    const ref = this.withStackTrail(stackTrail, () => new OasRef({ refType: 'schema', $ref }, this))
+
+    this.registerOasRef(stackTrail.clone(), ref)
+
+    return ref
+  }
+
+  /** Gives a schema that was found inside itself its `$ref`, and keeps the schema for the later positions with its content. */
+  #toRecursiveName(target: OpenSchema): string {
+    const { schema, segments, pointer } = target
+    const holder = toHolderPointer(segments)
+    const isNamed = this.#isSchemaComponent(pointer) || this.#refTarget === pointer || this.#isRefTarget({ pointer, schema })
+    const $ref = isNamed ? toWrittenPointer(pointer) : toWrittenSchemaRef(this.#toKeyAt({ segments, pointer }))
+
+    if (!isNamed) {
+      this.#promisedKeys.set(pointer, toRefParts({ $ref }).refName)
+    }
+
+    target.$ref = new Present($ref)
+    this.#recursiveSchemas.set(holder, [...(this.#recursiveSchemas.get(holder) ?? []), target])
+
+    return $ref
+  }
+
+  /** True when the parser gives the schema at `pointer` as a model, and not as a part of another one. */
+  #hasOwnModel(pointer: string): boolean {
+    return this.#isSchemaComponent(pointer) || this.#refTarget === pointer || this.#rebuiltPointer === pointer
+  }
+
+  /** True for the pointer of a component schema of the document. */
+  #isSchemaComponent(pointer: string): boolean {
+    return pointer.startsWith('#/components/schemas/') && fromJsonPointer(pointer)?.length === 3
   }
 
   /**
@@ -603,11 +760,11 @@ export class ParseContext {
       case 'object':
       case 'union':
       case 'intersection':
-        return this.#toExtractedRef({ value, schema, stackTrail })
+        return this.#toExtractedRef({ value, schema, stackTrail, origin: 'structure' })
       case 'string':
       case 'integer':
       case 'number':
-        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail }) : value
+        return isEnum(value.enums) ? this.#toExtractedRef({ value, schema, stackTrail, origin: 'structure' }) : value
       case 'array':
       case 'boolean':
       case 'unknown':
@@ -621,17 +778,27 @@ export class ParseContext {
   }
 
   /**
+   * What the `schema` of a media type gets: a ref, whatever the kind of the
+   * schema. `value` is what {@link extractSchema} gave for the position. A
+   * scalar and an array, which stay at any other position, become a
+   * component schema here. So a generator gets each body, each response and
+   * each `content` of a parameter or of a header as a model with a ref.
+   */
+  extractMediaTypeSchema({ value, schema, stackTrail }: ExtractSchemaArgs): OasRef<'schema'> {
+    return value.isRef() ? value : this.#toExtractedRef({ value, schema, stackTrail, origin: 'root' })
+  }
+
+  /**
    * Makes `value` a component schema, and gives a ref to it. A schema that a
    * `$ref` of the document points at gets that `$ref`: `#parseRefTargets`
    * parses its target.
    */
-  #toExtractedRef({ value, schema, stackTrail }: ToExtractedRefArgs): OasRef<'schema'> {
+  #toExtractedRef({ value, schema, stackTrail, origin }: ToExtractedRefArgs): OasRef<'schema'> {
     const segments = this.#toDocumentTrail(stackTrail).stackTrail
     const pointer = toJsonPointer(segments)
     const $ref = this.#isRefTarget({ pointer, schema })
-      ? // A `$ref` is a URI fragment, so a reader decodes a `%` in it.
-        pointer.replaceAll('%', '%25')
-      : toWrittenSchemaRef(this.#toExtractedKeyAt({ value, schema, segments, pointer }))
+      ? toWrittenPointer(pointer)
+      : toWrittenSchemaRef(this.#toExtractedKeyAt({ value, schema, segments, pointer, origin }))
     const ref = this.withStackTrail(stackTrail, () => new OasRef({ refType: 'schema', $ref }, this))
 
     if (isScalar(value)) {
@@ -662,29 +829,11 @@ export class ParseContext {
    * under it. The key is that of `toInlineSchemaKey`. A position that the
    * parser reads a second time has the key it got.
    */
-  #toExtractedKeyAt({ value, schema, segments, pointer }: ToExtractedKeyAtArgs): string {
-    const known = this.#extracted.get(pointer)
+  #toExtractedKeyAt({ value, schema, segments, pointer, origin }: ToExtractedKeyAtArgs): string {
+    const key = this.#toKeyAt({ segments, pointer })
 
-    // A part that is built again records nothing: pass 1 gave each of its positions a key.
-    if (known === undefined && this.#rebuilding) {
-      throw new Error(`Cannot build the schema at '${pointer}' again: pass 1 did not read it`)
-    }
-
-    const key =
-      known?.key ??
-      this.#toExtractedKey({
-        wanted: toInlineSchemaKey({
-          segments,
-          // A read for a name marks no kept refs, so it reads the input and not `documentObject`.
-          document: this.#input,
-          toRootKey: root => this.#toRootKey(root),
-          cache: this.#keyCache
-        }),
-        root: pointer
-      })
-
-    if (known === undefined) {
-      const extracted = { key, pointer, schema, value }
+    if (!this.#extracted.has(pointer)) {
+      const extracted = { key, pointer, schema, value, origin }
       const holder = toHolderPointer(segments)
       const within = this.#extractedByHolder.get(holder)
 
@@ -699,6 +848,31 @@ export class ParseContext {
     }
 
     return key
+  }
+
+  /** The key of the component schema for a position: the one that the position has, or a new one. */
+  #toKeyAt({ segments, pointer }: ToKeyAtArgs): string {
+    const known = this.#extracted.get(pointer)?.key ?? this.#promisedKeys.get(pointer)
+
+    if (known !== undefined) {
+      return known
+    }
+
+    // A part that is built again records nothing: pass 1 gave each of its positions a key.
+    if (this.#rebuilding) {
+      throw new Error(`Cannot build the schema at '${pointer}' again: pass 1 did not read it`)
+    }
+
+    return this.#toExtractedKey({
+      wanted: toInlineSchemaKey({
+        segments,
+        // A read for a name marks no kept refs, so it reads the input and not `documentObject`.
+        document: this.#input,
+        toRootKey: root => this.#toRootKey(root),
+        cache: this.#keyCache
+      }),
+      root: pointer
+    })
   }
 
   /**
@@ -724,10 +898,10 @@ export class ParseContext {
    * - A schema with a parse error at or below it. Under `paths` the parser
    *   removes only what fails. In a component it removes the component, and
    *   what uses that.
-   * - A string or a number with an `enum` that a `*\/*` body has. A `$ref`
-   *   there says that the body is JSON.
+   * - A string, a number, a boolean or a schema with no type that a `*\/*`
+   *   body has. A `$ref` there says that the body is JSON.
    */
-  toMovable(): ExtractedSchema[] {
+  toMovable(): MovableSchema[] {
     const failed = new Set(
       this.issues.flatMap(issue => {
         const pointer = issue.level === 'error' ? this.#toDocumentLocation(issue) : undefined
@@ -743,7 +917,7 @@ export class ParseContext {
           !failed.has(extracted.pointer) &&
           !(isScalar(extracted.value) && isAnyMediaTypeSchema(extracted.pointer))
       )
-      .map(({ key, pointer }) => ({ key, pointer }))
+      .map(({ key, pointer, origin }) => ({ key, pointer, origin }))
   }
 
   /** The extracted schemas that the parse did not remove. */
@@ -779,7 +953,7 @@ export class ParseContext {
   #isComponentKey(key: string): boolean {
     const schemas = this.documentObject.components?.schemas
 
-    return (isPlainObject(schemas) && Object.hasOwn(schemas, key)) || this.#extractedByKey.has(key)
+    return (isPlainObject(schemas) && Object.hasOwn(schemas, key)) || this.#extractedByKey.has(key) || [...this.#promisedKeys.values()].includes(key)
   }
 
   /**

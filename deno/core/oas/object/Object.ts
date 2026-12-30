@@ -1,16 +1,19 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { CustomValue } from '../../dsl/CustomValue.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields, toWrittenFlag } from '@/oas/writtenFlags.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
+import { type HasWrittenBoolean, toWrittenAdditionalProperties, writtenBoolean } from '@/oas/object/writtenAdditionalProperties.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 /**
@@ -24,15 +27,15 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   /** A description of the object */
   description: Maybe<string>
   /** External documentation for the object */
-  externalDocs?: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** Record mapping property names to their schemas */
   properties?: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>> | undefined
   /** Array of required property names */
   required?: readonly string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
   default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
-  /** Whether additional properties are allowed (true/false/schema) */
-  additionalProperties?: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  /** The schema of the keys that `properties` does not name. Left out, it is `nothing`. */
+  additionalProperties?: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
@@ -106,6 +109,7 @@ export type AddPropertyArgs = {
  *   })
  *
  * const userObject = new OasObject({
+ *   externalDocs: nothing,
  *   title: new Present('User'),
  *   description: new Present('A user in the system'),
  *   default: nothing,
@@ -119,7 +123,7 @@ export type AddPropertyArgs = {
  *     email: toString('Email', 'email')
  *   },
  *   required: ['id', 'name'],
- *   additionalProperties: false
+ *   additionalProperties: nothing
  * });
  * ```
  *
@@ -148,6 +152,7 @@ export type AddPropertyArgs = {
  * declare const valueSchema: OasString
  *
  * const recordObject = new OasObject({
+ *   externalDocs: nothing,
  *   title: new Present('StringMap'),
  *   description: new Present('A map of string keys to string values'),
  *   default: nothing,
@@ -155,7 +160,7 @@ export type AddPropertyArgs = {
  *   minProperties: new Present(1), // At least one property required
  *   enums: nothing,
  *   example: nothing,
- *   additionalProperties: valueSchema // Any string key -> string value
+ *   additionalProperties: new Present(valueSchema) // Any string key -> string value
  * });
  *
  * // This allows: { [key: string]: string }
@@ -169,6 +174,7 @@ export type AddPropertyArgs = {
  * declare const nameSchema: OasString
  *
  * const nullableUser = new OasObject<true>({
+ *   externalDocs: nothing,
  *   title: nothing,
  *   description: nothing,
  *   default: new Present(null), // Can have null default when nullable
@@ -206,11 +212,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /**
    * External documentation for the object.
    */
-  externalDocs: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /**
    * Indicates whether value can be null.
    */
-  nullable: Nullable | undefined
+  nullable: NonNullable<Nullable> | false
   /**
    * A record which maps property names of the object to their schemas.
    */
@@ -220,11 +226,21 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   required: readonly string[]
   /**
-   * Indicates whether additional properties are allowed.
+   * The schema of the values of the keys that `properties` does not name,
+   * which is a Record type in TypeScript. `nothing` when the document has no
+   * `additionalProperties`, or has `false`. For `true` it is an
+   * `OasUnknown`, as for an empty schema.
    *
-   * This is equivalent to a Record type in TypeScript.
+   * @example
+   * ```typescript
+   * import { OasObject } from '@skmtc/core';
+   *
+   * declare const schema: OasObject
+   *
+   * const valueType = schema.additionalProperties.map(value => value.type).valueOr('no other keys')
+   * ```
    */
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  additionalProperties: Maybe<OasFlatSchema | OasRef<'schema'>>
 
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>
@@ -247,11 +263,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /** Minimum number of properties required in the object */
   minProperties: Maybe<number>
   /** Whether the object is read-only */
-  readOnly?: boolean
+  readOnly: boolean
   /** Whether the object is write-only */
-  writeOnly?: boolean
+  writeOnly: boolean
   /** Whether the object schema is deprecated */
-  deprecated?: boolean
+  deprecated: boolean
   /** Array of valid enum values for the object */
   enums: Maybe<Nullable extends true ? (Record<string, unknown> | null)[] : Record<string, unknown>[]>
   /**
@@ -268,6 +284,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * declare const nameSchema: OasString
    *
    * const userSchema = new OasObject({
+   *   externalDocs: nothing,
    *   title: new Present('User'),
    *   description: nothing,
    *   default: nothing,
@@ -280,36 +297,44 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *     name: nameSchema
    *   },
    *   required: ['id'],
-   *   additionalProperties: false
+   *   additionalProperties: nothing
    * });
    * ```
    */
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
    * `parse.not: unknown`: the document says "not something", and core does
-   * not read what. `undefined` otherwise.
+   * not read what. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
 
-  constructor(fields: OasObjectFields<Nullable>, context?: ParseContextType) {
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
+
+  /** The boolean that the document wrote for `additionalProperties`, for `toJSON`: see {@link toWrittenAdditionalProperties}. */
+  readonly [writtenBoolean]: boolean | undefined
+
+  constructor(fields: OasObjectFields<Nullable> & Partial<HasWrittenBoolean>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
     this.properties = fields.properties ?? emptyRecord
     this.required = fields.required ?? emptyArray
-    this.additionalProperties = fields.additionalProperties
-    this.nullable = fields.nullable
+    this.additionalProperties = fields.additionalProperties ?? nothing
+    this[writtenBoolean] = fields[writtenBoolean]
+    this.nullable = fields.nullable ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
     this.default = fields.default
     this.maxProperties = fields.maxProperties
     this.minProperties = fields.minProperties
-    this.readOnly = fields.readOnly
-    this.writeOnly = fields.writeOnly
-    this.deprecated = fields.deprecated
+    this.readOnly = fields.readOnly ?? false
+    this.writeOnly = fields.writeOnly ?? false
+    this.deprecated = fields.deprecated ?? false
     this.enums = fields.enums
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable', 'readOnly', 'writeOnly', 'deprecated'])
   }
 
   /**
@@ -338,6 +363,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     return new OasObject({
       title: nothing,
       description: nothing,
+      externalDocs: nothing,
       default: nothing,
       enums: nothing,
       example: nothing,
@@ -409,9 +435,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       },
       required: required ? [...this.required, name] : this.required,
       additionalProperties: this.additionalProperties,
-      nullable: this.nullable,
+      [writtenBoolean]: this[writtenBoolean],
+      nullable: toWrittenFlag(this, 'nullable'),
       extensionFields: this.extensionFields,
-      // The limits, the default, the enum and the example describe the object as it was.
+      // The external documentation, the limits, the default, the enum and the example describe the object as it was.
+      externalDocs: nothing,
       default: nothing,
       enums: nothing,
       example: nothing,
@@ -438,6 +466,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * declare const stringSchema: OasString
    *
    * const userSchema = new OasObject({
+   *   externalDocs: nothing,
    *   title: nothing,
    *   description: nothing,
    *   default: nothing,
@@ -474,9 +503,11 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       properties,
       required: this.required.filter(n => n !== name),
       additionalProperties: this.additionalProperties,
-      nullable: this.nullable,
+      [writtenBoolean]: this[writtenBoolean],
+      nullable: toWrittenFlag(this, 'nullable'),
       extensionFields: this.extensionFields,
-      // The limits, the default, the enum and the example describe the object as it was.
+      // The external documentation, the limits, the default, the enum and the example describe the object as it was.
+      externalDocs: nothing,
       default: nothing,
       enums: nothing,
       example: nothing,
@@ -491,12 +522,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   /** Whether the value is `readOnly`: sent by the API only, never in a request. */
   isReadOnly(): boolean {
-    return this.readOnly === true
+    return this.readOnly
   }
 
   /** Whether the value is `writeOnly`: sent in a request only, never by the API. */
   isWriteOnly(): boolean {
-    return this.writeOnly === true
+    return this.writeOnly
   }
 
   /**
@@ -507,32 +538,39 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    * This schema does not change, and the copy shares its child schemas.
    */
   clone(ref?: OasRef<'schema'>): OasObject {
-    const nullable = this.nullable || ref?.nullable || undefined
+    const siblings = toSiblings(ref?.siblings)
+    const nullable = this.nullable || siblings.nullable || undefined
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isObjectValue, nullable })
+    const site = toSiteExamples({ siblings, check: isObjectValue, nullable })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasObject<boolean | undefined>({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
       externalDocs: this.externalDocs,
-      properties: ref?.properties === undefined ? this.properties : { ...this.properties, ...ref.properties },
-      required: ref?.required === undefined ? this.required : [...new Set([...this.required, ...ref.required])],
-      additionalProperties: ref?.additionalProperties ?? this.additionalProperties,
+      properties: { ...this.properties, ...siblings.properties.valueOr({}) },
+      required: siblings.required.map(names => [...new Set([...this.required, ...names])]).valueOr(this.required),
+      // `ref` does not keep the trail of the keyword, so the schema that `true` gives is at the reference.
+      ...siblings.additionalProperties
+        .map(written =>
+          toAdditionalProperties({ written: new Present(written), stackTrail: ref?.stackTrail ?? this.stackTrail })
+        )
+        .valueOr({ additionalProperties: this.additionalProperties, [writtenBoolean]: this[writtenBoolean] }),
       nullable,
-      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isObjectValue, nullable)).or(this.default),
-      maxProperties: Maybe.fromUndefined(ref?.maxProperties).or(this.maxProperties),
-      minProperties: Maybe.fromUndefined(ref?.minProperties).or(this.minProperties),
-      readOnly: this.readOnly || ref?.readOnly || undefined,
-      writeOnly: this.writeOnly || ref?.writeOnly || undefined,
-      deprecated: ref?.deprecated ?? this.deprecated,
-      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isObjectValue, nullable)).or(this.enums),
+      default: toSiblingValue(siblings.default, isObjectValue, nullable).or(this.default),
+      maxProperties: siblings.maxProperties.or(this.maxProperties),
+      minProperties: siblings.minProperties.or(this.minProperties),
+      readOnly: this.readOnly || siblings.readOnly || undefined,
+      writeOnly: this.writeOnly || siblings.writeOnly || undefined,
+      deprecated: siblings.deprecated ?? toWrittenFlag(this, 'deprecated'),
+      enums: toSiblingEnums(siblings.enums, isObjectValue, nullable).or(this.enums),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -548,5 +586,10 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
 
   resolveOnce(): OasObject {
     return this
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written, and `additionalProperties` is as the document wrote it. */
+  toJSON(): object {
+    return { ...toWrittenFields(this), additionalProperties: toWrittenAdditionalProperties(this) }
   }
 }

@@ -1,7 +1,9 @@
 import { DefinitionBase } from '@skmtc/core'
 import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
+import { toValueDescription } from '@skmtc/core/Documented'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { toKtAnnotations } from './KtAnnotation.ts'
-import { isKtDocumented } from './KtDocumented.ts'
 import type { KtIdentifier } from './KtIdentifier.ts'
 import { withDescription } from './withDescription.ts'
 
@@ -12,7 +14,8 @@ export type KtDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: KtIdentifier
   value: Value
-  description?: string
+  /** The text of the KDoc. With `nothing`, it is the one that the value carries. */
+  description: Maybe<string>
 }
 
 /**
@@ -42,7 +45,7 @@ export type KtDefinitionArgs<Value extends GeneratedValue> = {
  * ({@link import('./KtAnnotation.ts').KtAnnotated}, one per line above
  * the declaration — the neutral `Lang.toDefinition` signature has no
  * annotations slot) and KDoc
- * ({@link import('./KtDocumented.ts').KtDocumented}, above the
+ * ({@link import('@skmtc/core/Documented').Documented}, above the
  * annotations; an explicit constructor `description` wins).
  *
  * (A foreign identifier is refused earlier, at the `Lang.toDefinition`
@@ -62,22 +65,20 @@ export class KtDefinition<
    *  subclass (the constructor only accepts a {@link KtIdentifier}). */
   declare identifier: KtIdentifier
 
-  description: string | undefined
+  /** The text of the KDoc: the `description` argument, or the one that the value carries. */
+  description: Maybe<Stringable>
 
   constructor({ context, identifier, value, description }: KtDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    this.description = description
+    // The argument wins; else the value-carried protocol.
+    this.description = description.or(toValueDescription(value))
   }
 
   override toString(): string {
     const declaration = `${toKtAnnotations(this.value)}${this.toShell()}`
 
-    // Constructor description wins; else the value-carried protocol.
-    const description =
-      this.description ?? (isKtDocumented(this.value) ? this.value.description : undefined)
-
-    return withDescription(declaration, { description })
+    return withDescription(declaration, { description: this.description })
   }
 
   private toShell(): string {

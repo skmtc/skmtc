@@ -6,6 +6,7 @@ import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { ScalaProjectionRegister } from '@/src/ScalaProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Scala base class, on `this`. */
 export interface ScalaOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toScalaOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: ScalaRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: ScalaRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

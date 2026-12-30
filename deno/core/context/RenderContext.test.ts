@@ -1,3 +1,5 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { RenderContext } from './RenderContext.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
@@ -22,7 +24,7 @@ const mockLogger: log.Logger = {
 } as unknown as log.Logger
 
 // Helper to create a file with definitions
-const createFileWithDefinition = (path: string, name: string, content: string): MockFile => {
+const createFileWithDefinition = (path: WorkspacePath, name: string, content: string): MockFile => {
   const file = new MockFile({ path })
   const definition = new MockDefinition({
     context: toGenerateContext(),
@@ -77,7 +79,7 @@ Deno.test('RenderContext', async t => {
 
   await t.step('render() method', async t => {
     await t.step('should render single file', () => {
-      const file = createFileWithDefinition('test.ts', 'x', 'const x = 1;')
+      const file = createFileWithDefinition(normalizeWorkspacePath('test.ts'), 'x', 'const x = 1;')
 
       const files = new Map<string, FileBase>()
       files.set('@/test.ts', file)
@@ -135,7 +137,7 @@ Deno.test('RenderContext', async t => {
   await t.step('collate() method', async t => {
     await t.step('should collate single file with metadata', () => {
       const file = createFileWithDefinition(
-        'utils.ts',
+        normalizeWorkspacePath('utils.ts'),
         'helper',
         'const helper = () => {};\nconst another = 1;'
       )
@@ -163,8 +165,8 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should collate multiple files', () => {
-      const file1 = createFileWithDefinition('file1.ts', 'a', 'export const a = 1;')
-      const file2 = createFileWithDefinition('file2.ts', 'b', 'export const b = 2;')
+      const file1 = createFileWithDefinition(normalizeWorkspacePath('file1.ts'), 'a', 'export const a = 1;')
+      const file2 = createFileWithDefinition(normalizeWorkspacePath('file2.ts'), 'b', 'export const b = 2;')
 
       const files = new Map<string, FileBase>()
       files.set('@/file1.ts', file1)
@@ -210,7 +212,7 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should resolve paths with basePath', () => {
-      const file = createFileWithDefinition('models/User.ts', 'User', 'export interface User {}')
+      const file = createFileWithDefinition(normalizeWorkspacePath('models/User.ts'), 'User', 'export interface User {}')
 
       const files = new Map<string, FileBase>()
       files.set('@/models/User.ts', file)
@@ -236,7 +238,7 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should calculate line count correctly', () => {
-      const file = createFileWithDefinition('test.ts', 'test', 'line1\nline2\nline3')
+      const file = createFileWithDefinition(normalizeWorkspacePath('test.ts'), 'test', 'line1\nline2\nline3')
 
       const files = new Map<string, FileBase>()
       files.set('@/test.ts', file)
@@ -260,7 +262,7 @@ Deno.test('RenderContext', async t => {
 
     await t.step('should calculate character count correctly', () => {
       const content = 'const x = 1;'
-      const file = createFileWithDefinition('test.ts', 'x', content)
+      const file = createFileWithDefinition(normalizeWorkspacePath('test.ts'), 'x', content)
 
       const files = new Map<string, FileBase>()
       files.set('@/test.ts', file)
@@ -282,7 +284,7 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should call captureCurrentResult for each file', () => {
-      const file = createFileWithDefinition('test.ts', 'x', 'const x = 1;')
+      const file = createFileWithDefinition(normalizeWorkspacePath('test.ts'), 'x', 'const x = 1;')
 
       const files = new Map<string, FileBase>()
       files.set('@/test.ts', file)
@@ -306,7 +308,7 @@ Deno.test('RenderContext', async t => {
 
     await t.step('should handle JsonFile', () => {
       const jsonFile = new JsonFile({
-        path: 'config.json',
+        path: normalizeWorkspacePath('config.json'),
         content: { key: 'value', nested: { foo: 'bar' } }
       })
 
@@ -333,7 +335,7 @@ Deno.test('RenderContext', async t => {
 
   await t.step('getFile() method', async t => {
     await t.step('should retrieve existing file', () => {
-      const file = new MockFile({ path: 'test.ts' })
+      const file = new MockFile({ path: normalizeWorkspacePath('test.ts') })
 
       const files = new Map<string, FileBase>()
       files.set('@/test.ts', file)
@@ -353,7 +355,7 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should normalize paths', () => {
-      const file = new MockFile({ path: 'models/User.ts' })
+      const file = new MockFile({ path: normalizeWorkspacePath('models/User.ts') })
 
       const files = new Map<string, FileBase>()
       files.set('@/models/User.ts', file)
@@ -413,7 +415,7 @@ Deno.test('RenderContext', async t => {
 
   await t.step('pick() method', async t => {
     await t.step('should pick definition from File', () => {
-      const file = new MockFile({ path: 'types.ts' })
+      const file = new MockFile({ path: normalizeWorkspacePath('types.ts') })
 
       const userDefinition = new MockDefinition({
         context: toGenerateContext(),
@@ -441,14 +443,14 @@ Deno.test('RenderContext', async t => {
 
       const picked = context.pick({
         name: 'User',
-        exportPath: 'types.ts'
+        exportPath: normalizeWorkspacePath('types.ts')
       })
 
       assertEquals(picked, userDefinition)
     })
 
     await t.step('should return undefined when definition not found', () => {
-      const file = new MockFile({ path: 'types.ts' })
+      const file = new MockFile({ path: normalizeWorkspacePath('types.ts') })
 
       const files = new Map<string, FileBase>()
       files.set('@/types.ts', file)
@@ -465,7 +467,7 @@ Deno.test('RenderContext', async t => {
 
       const picked = context.pick({
         name: 'NonExistent',
-        exportPath: 'types.ts'
+        exportPath: normalizeWorkspacePath('types.ts')
       })
 
       assertEquals(picked, undefined)
@@ -487,7 +489,7 @@ Deno.test('RenderContext', async t => {
         () =>
           context.pick({
             name: 'User',
-            exportPath: 'nonexistent.ts'
+            exportPath: normalizeWorkspacePath('nonexistent.ts')
           }),
         Error,
         'File not found during render phase'
@@ -496,7 +498,7 @@ Deno.test('RenderContext', async t => {
 
     await t.step('should throw error when file is JsonFile', () => {
       const jsonFile = new JsonFile({
-        path: 'config.json',
+        path: normalizeWorkspacePath('config.json'),
         content: { key: 'value' }
       })
 
@@ -517,15 +519,15 @@ Deno.test('RenderContext', async t => {
         () =>
           context.pick({
             name: 'Something',
-            exportPath: 'config.json'
+            exportPath: normalizeWorkspacePath('config.json')
           }),
         Error,
-        'File at "config.json" is not a code file'
+        'File at "@/config.json" is not a code file'
       )
     })
 
     await t.step('should work with normalized paths', () => {
-      const file = new MockFile({ path: 'models/User.ts' })
+      const file = new MockFile({ path: normalizeWorkspacePath('models/User.ts') })
 
       const userDefinition = new MockDefinition({
         context: toGenerateContext(),
@@ -554,12 +556,12 @@ Deno.test('RenderContext', async t => {
       // Should work with both normalized and non-normalized paths
       const picked1 = context.pick({
         name: 'User',
-        exportPath: 'models/User.ts'
+        exportPath: normalizeWorkspacePath('models/User.ts')
       })
 
       const picked2 = context.pick({
         name: 'User',
-        exportPath: './models/User.ts'
+        exportPath: normalizeWorkspacePath('./models/User.ts')
       })
 
       assertEquals(picked1, userDefinition)
@@ -570,12 +572,12 @@ Deno.test('RenderContext', async t => {
   await t.step('integration tests', async t => {
     await t.step('should handle complete render pipeline', () => {
       const file1 = createFileWithDefinition(
-        'models/User.ts',
+        normalizeWorkspacePath('models/User.ts'),
         'User',
         'export interface User { id: string; name: string; }'
       )
       const file2 = createFileWithDefinition(
-        'models/Post.ts',
+        normalizeWorkspacePath('models/Post.ts'),
         'Post',
         'export interface Post { id: string; title: string; }'
       )
@@ -609,10 +611,10 @@ Deno.test('RenderContext', async t => {
     })
 
     await t.step('should handle mixed File and JsonFile types', () => {
-      const tsFile = createFileWithDefinition('index.ts', 'models', 'export * from "./models";')
+      const tsFile = createFileWithDefinition(normalizeWorkspacePath('index.ts'), 'models', 'export * from "./models";')
 
       const jsonFile = new JsonFile({
-        path: 'tsconfig.json',
+        path: normalizeWorkspacePath('tsconfig.json'),
         content: {
           compilerOptions: {
             target: 'ES2020',

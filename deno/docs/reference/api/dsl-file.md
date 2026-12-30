@@ -24,10 +24,10 @@ Markdown output; not documented here.)
 
 ```ts
 abstract class FileBase {
-  path: string
-  custom: Stringable | undefined
+  path: WorkspacePath
+  custom: Maybe<Stringable>   // nothing until a register sets it
 
-  constructor(args: { path: string })
+  constructor(args: { path: WorkspacePath })
   abstract toString(): string
 }
 ```
@@ -81,7 +81,7 @@ class TsFile extends CodeFileBase {
   imports: Map<string, TsImport>
   reExports: Map<string, TsReExport>
 
-  constructor(args: { path: string; settings: ClientSettings | undefined })
+  constructor(args: { path: string; settings: RunSettings | undefined })
 
   override addImports(incoming: TsImport[]): void
   override addReExports(incoming: TsReExport[]): void
@@ -130,7 +130,7 @@ re-exports (which require different statements under
 
 #### `packages: ModulePackage[] | undefined`
 
-Inherited from `ClientSettings.packages`. Drives
+Inherited from `RunSettings.packages`. Drives
 `toImportModule` at render time (see below).
 
 ### `toString()`
@@ -189,7 +189,7 @@ Populated via `GenerateContext.registerJson({ destinationPath, json })`
 ```ts
 // lang-typescript/src/toImportModule.ts (internal to the lang package)
 type ToImportModuleArgs = {
-  destinationPath: string
+  destinationPath: WorkspacePath
   module: string
   packages: ModulePackage[] | undefined
 }

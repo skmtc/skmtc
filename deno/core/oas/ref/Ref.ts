@@ -1,4 +1,8 @@
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
+import { toProse } from '@/helpers/toProse.ts'
+import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRefData } from './ref-types.ts'
 import {
@@ -9,7 +13,8 @@ import {
   toRefPathBucket,
   toRefPointer
 } from '@/helpers/refFns.ts'
-import type { OasSchema } from '../schema/Schema.ts'
+import type { OasFlatSchema, OasSchema } from '../schema/Schema.ts'
+import type { OasObject } from '../object/Object.ts'
 import type { OasResponse } from '../response/Response.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -23,13 +28,17 @@ import type { OpenAPIV3 } from 'openapi-types'
 import type { OasSecurityScheme } from '../securitySchemes/SecurityScheme.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
-import { isExtractedSchemaRef } from '@/oas/document/extractedSchemas.ts'
+import { toSchemaOrigin } from '@/oas/document/extractedSchemas.ts'
+import type { RefOrigin } from '@/helpers/refFns.ts'
 import {
   changesTarget,
   changesValues,
   hasSiblingKeywords,
   mergeSiblingKeywords,
+  type SiblingFields,
   type SiblingKeywords,
+  toPresentSiblings,
+  toSiblings,
   toSkippedSiblings
 } from '@/oas/schema/siblings.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -50,7 +59,7 @@ type RefContext = Pick<ParseContextType, 'parsedDocument' | 'currentStackTrail'>
  *
  * @template T - The type of component being referenced (e.g., 'schema', 'response')
  */
-export type RefFields<T extends OasRefData['refType']> = SiblingKeywords & {
+export type RefFields<T extends OasRefData['refType']> = SiblingFields & {
   refType: T
   $ref: string
 }
@@ -176,7 +185,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * keywords stay different, and an inspected reference shows them. Read
    * one keyword through its getter (`ref.nullable`).
    */
-  readonly siblings: Readonly<SiblingKeywords>
+  readonly siblings: Readonly<SiblingFields>
   #document: SkmtcParsedDocument
   /**
    * What {@link resolve} found, kept for every later call: the target, and
@@ -188,152 +197,172 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   #sites: Sites<T> | undefined
 
   /**
-   * Use-site nullability (see {@link SiblingKeywords.nullable}). A getter, so
-   * `'nullable' in ref` is always true, even when it is `undefined`, and the
-   * value-function nullable read picks it up uniformly.
+   * Whether this site takes `null` (see {@link SiblingKeywords.nullable}).
+   * `false` when the keyword is not next to the reference: the target can
+   * still be nullable. A getter, so `'nullable' in ref` is always true, and
+   * the value-function nullable read picks it up uniformly.
    */
-  get nullable(): SiblingKeywords['nullable'] {
-    return this.siblings.nullable
+  get nullable(): boolean {
+    return this.siblings.nullable ?? false
   }
 
-  /** Use-site `readOnly` (see {@link SiblingKeywords.readOnly}). */
-  get readOnly(): SiblingKeywords['readOnly'] {
-    return this.siblings.readOnly
+  /**
+   * Whether `readOnly: true` is next to this reference (see
+   * {@link SiblingKeywords.readOnly}). {@link isReadOnly} also reads the target.
+   */
+  get readOnly(): boolean {
+    return this.siblings.readOnly ?? false
   }
 
-  /** Use-site `writeOnly` (see {@link SiblingKeywords.writeOnly}). */
-  get writeOnly(): SiblingKeywords['writeOnly'] {
-    return this.siblings.writeOnly
+  /**
+   * Whether `writeOnly: true` is next to this reference (see
+   * {@link SiblingKeywords.writeOnly}). {@link isWriteOnly} also reads the target.
+   */
+  get writeOnly(): boolean {
+    return this.siblings.writeOnly ?? false
   }
 
-  /** The `type` written next to this reference (see {@link SiblingKeywords._type}). */
+  /** The `type` written next to this reference, or `nothing` (see {@link SiblingKeywords._type}). */
   get _type(): SiblingKeywords['_type'] {
-    return this.siblings._type
+    return this.siblings._type ?? nothing
   }
 
-  /** The `title` next to this reference (see {@link SiblingKeywords}). */
-  get title(): SiblingKeywords['title'] {
-    return this.siblings.title
+  /** The `title` next to this reference, or `nothing`. Read as {@link description} is. */
+  get title(): Maybe<string> {
+    return (this.siblings.title ?? nothing).map(toProse)
   }
 
-  /** The `description` next to this reference (see {@link SiblingKeywords}). */
-  get description(): SiblingKeywords['description'] {
-    return this.siblings.description
+  /**
+   * The `description` next to this reference, or `nothing`. As on a schema,
+   * one with no text is `nothing` (`toProse`). {@link siblings} keeps it as
+   * written, because `description: ''` removes the target's description from
+   * what {@link resolve} gives.
+   */
+  get description(): Maybe<string> {
+    return (this.siblings.description ?? nothing).map(toProse)
   }
 
-  /** The `deprecated` next to this reference (see {@link SiblingKeywords}). */
+  /** The `deprecated` next to this reference. `undefined` keeps the target's, `false` overrides it (see {@link SiblingKeywords}). */
   get deprecated(): SiblingKeywords['deprecated'] {
     return this.siblings.deprecated
   }
 
-  /** The `example` next to this reference (see {@link SiblingKeywords}). */
+  /** The `example` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get example(): SiblingKeywords['example'] {
-    return this.siblings.example
+    return this.siblings.example ?? nothing
   }
 
-  /** The `examples` array next to this reference (see {@link SiblingKeywords}). */
+  /** The `examples` array next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get examples(): SiblingKeywords['examples'] {
-    return this.siblings.examples
+    return this.siblings.examples ?? nothing
   }
 
-  /** The `default` next to this reference (see {@link SiblingKeywords}). */
+  /** The `default` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get default(): SiblingKeywords['default'] {
-    return this.siblings.default
+    return this.siblings.default ?? nothing
   }
 
-  /** The `enum` next to this reference (see {@link SiblingKeywords}). */
+  /** The `enum` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get enums(): SiblingKeywords['enums'] {
-    return this.siblings.enums
+    return this.siblings.enums ?? nothing
   }
 
-  /** The extensions (`x-*`) next to this reference (see {@link SiblingKeywords}). */
-  get extensionFields(): SiblingKeywords['extensionFields'] {
-    return this.siblings.extensionFields
+  /** The extensions (`x-*`) next to this reference, empty when there are none (see {@link SiblingKeywords}). */
+  get extensionFields(): Readonly<Record<string, unknown>> {
+    return this.siblings.extensionFields?.valueOr(emptyRecord) ?? emptyRecord
   }
 
-  /** The `format` next to this reference (see {@link SiblingKeywords}). */
+  /** The `format` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get format(): SiblingKeywords['format'] {
-    return this.siblings.format
+    return this.siblings.format ?? nothing
   }
 
-  /** The `minLength` next to this reference (see {@link SiblingKeywords}). */
+  /** The `minLength` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get minLength(): SiblingKeywords['minLength'] {
-    return this.siblings.minLength
+    return this.siblings.minLength ?? nothing
   }
 
-  /** The `maxLength` next to this reference (see {@link SiblingKeywords}). */
+  /** The `maxLength` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get maxLength(): SiblingKeywords['maxLength'] {
-    return this.siblings.maxLength
+    return this.siblings.maxLength ?? nothing
   }
 
-  /** The `pattern` next to this reference (see {@link SiblingKeywords}). */
+  /** The `pattern` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get pattern(): SiblingKeywords['pattern'] {
-    return this.siblings.pattern
+    return this.siblings.pattern ?? nothing
   }
 
-  /** The `multipleOf` next to this reference (see {@link SiblingKeywords}). */
+  /** The `multipleOf` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get multipleOf(): SiblingKeywords['multipleOf'] {
-    return this.siblings.multipleOf
+    return this.siblings.multipleOf ?? nothing
   }
 
-  /** The `minimum` next to this reference (see {@link SiblingKeywords}). */
+  /** The `minimum` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get minimum(): SiblingKeywords['minimum'] {
-    return this.siblings.minimum
+    return this.siblings.minimum ?? nothing
   }
 
-  /** The `maximum` next to this reference (see {@link SiblingKeywords}). */
+  /** The `maximum` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get maximum(): SiblingKeywords['maximum'] {
-    return this.siblings.maximum
+    return this.siblings.maximum ?? nothing
   }
 
-  /** The `exclusiveMinimum` next to this reference (see {@link SiblingKeywords}). */
+  /** The `exclusiveMinimum` next to this reference. `undefined` keeps the target's, `false` overrides it (see {@link SiblingKeywords}). */
   get exclusiveMinimum(): SiblingKeywords['exclusiveMinimum'] {
     return this.siblings.exclusiveMinimum
   }
 
-  /** The `exclusiveMaximum` next to this reference (see {@link SiblingKeywords}). */
+  /** The `exclusiveMaximum` next to this reference. `undefined` keeps the target's, `false` overrides it (see {@link SiblingKeywords}). */
   get exclusiveMaximum(): SiblingKeywords['exclusiveMaximum'] {
     return this.siblings.exclusiveMaximum
   }
 
-  /** The `minItems` next to this reference (see {@link SiblingKeywords}). */
+  /** The `minItems` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get minItems(): SiblingKeywords['minItems'] {
-    return this.siblings.minItems
+    return this.siblings.minItems ?? nothing
   }
 
-  /** The `maxItems` next to this reference (see {@link SiblingKeywords}). */
+  /** The `maxItems` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get maxItems(): SiblingKeywords['maxItems'] {
-    return this.siblings.maxItems
+    return this.siblings.maxItems ?? nothing
   }
 
-  /** The `uniqueItems` next to this reference (see {@link SiblingKeywords}). */
+  /** The `uniqueItems` next to this reference. `undefined` keeps the target's, `false` overrides it (see {@link SiblingKeywords}). */
   get uniqueItems(): SiblingKeywords['uniqueItems'] {
     return this.siblings.uniqueItems
   }
 
-  /** The `properties` next to this reference (see {@link SiblingKeywords}). */
-  get properties(): SiblingKeywords['properties'] {
-    return this.siblings.properties
+  /** The `properties` next to this reference, empty when there are none (see {@link SiblingKeywords}). */
+  get properties(): Readonly<Record<string, OasFlatSchema | OasRef<'schema'>>> {
+    return this.siblings.properties?.valueOr(emptyRecord) ?? emptyRecord
   }
 
-  /** The `required` next to this reference (see {@link SiblingKeywords}). */
-  get required(): SiblingKeywords['required'] {
-    return this.siblings.required
+  /** The `required` next to this reference, empty when there is none (see {@link SiblingKeywords}). */
+  get required(): readonly string[] {
+    return this.siblings.required?.valueOr(emptyArray) ?? emptyArray
   }
 
-  /** The `additionalProperties` next to this reference (see {@link SiblingKeywords}). */
-  get additionalProperties(): SiblingKeywords['additionalProperties'] {
-    return this.siblings.additionalProperties
+  /**
+   * The `additionalProperties` next to this reference, or `nothing`. As on
+   * an object, `false` is `nothing` and `true` is an `OasUnknown`.
+   * {@link siblings} keeps it as written, because `false` closes a target
+   * that is open in what {@link resolve} gives.
+   */
+  get additionalProperties(): OasObject['additionalProperties'] {
+    return toAdditionalProperties({
+      written: this.siblings.additionalProperties ?? nothing,
+      stackTrail: this.stackTrail
+    }).additionalProperties
   }
 
-  /** The `minProperties` next to this reference (see {@link SiblingKeywords}). */
+  /** The `minProperties` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get minProperties(): SiblingKeywords['minProperties'] {
-    return this.siblings.minProperties
+    return this.siblings.minProperties ?? nothing
   }
 
-  /** The `maxProperties` next to this reference (see {@link SiblingKeywords}). */
+  /** The `maxProperties` next to this reference, or `nothing` (see {@link SiblingKeywords}). */
   get maxProperties(): SiblingKeywords['maxProperties'] {
-    return this.siblings.maxProperties
+    return this.siblings.maxProperties ?? nothing
   }
 
   /**
@@ -447,7 +476,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
 
     // A schema's copy is a schema of the same class. TypeScript cannot relate
     // OasSchema to ResolvedRef<T> for a generic T, as in resolveOnce().
-    return changesTarget(copy, component, site) ? (copy as ResolvedRef<T>) : target
+    return changesTarget(copy, component, toSiblings(site.siblings)) ? (copy as ResolvedRef<T>) : target
   }
 
   /**
@@ -572,29 +601,32 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
   }
 
   /**
-   * Whether this reference points at a component schema that the parser
-   * extracted from an inline position, and not at one that the document's
-   * author named. From core 0.72 the parser makes each inline object, enum,
-   * union and intersection a component schema and puts a reference in its
-   * place, so the two look the same.
+   * Where the component schema that this reference points at comes from
+   * ({@link RefOrigin}): the document, or the parser, which makes a
+   * component of an inline schema and puts a reference in its place.
    *
-   * True for a schema that the parser extracted from a request body, a
-   * response, a parameter or a header, from inside a component
-   * (`Pet_properties_owner`), an enum, a union, an intersection, the items
-   * of an array, and a schema that the parser made from others (a property
-   * of a merged `allOf`, a union member merged with the keywords next to the
-   * union).
+   * `'structure'` for an object, a union, an intersection and an enum that
+   * the parser made a component, at any place of the document, and for a
+   * schema that the parser made from others (a property of a merged
+   * `allOf`). `'root'` for an array or a scalar that is the schema of a
+   * media type: of a body, of a response, or of the `content` of a
+   * parameter or of a header.
    *
-   * False for a reference to a component that the document has in
+   * `'document'` for a reference to a component that the document has in
    * `components.schemas`, to a place inside a schema
    * (`#/components/schemas/Pet/properties/owner`), to nothing, to a schema
    * that the parser removed, and for a reference that is not a schema
    * reference (`OasRef<'response'>`). A document that `extractInlineSchemas`
-   * wrote has the moved schemas as components, so the answer for them is
-   * false. It does not resolve the reference, so it does not throw.
+   * wrote has the moved schemas as components, each with the extension
+   * `x-skmtc-extracted`, so they keep their origin. It does not resolve the
+   * reference, so it does not throw.
    */
-  isExtracted(): boolean {
-    return this.isSchemaRef() && isExtractedSchemaRef(this.#document.value, this)
+  get origin(): RefOrigin {
+    // It is a property, so a comparison of two refs reads it. A ref that a
+    // test builds with no document has the origin of one that code builds.
+    const document = this.#document?.value
+
+    return document !== undefined && this.isSchemaRef() ? toSchemaOrigin(document, this) : 'document'
   }
 
   /**
@@ -627,7 +659,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    * them applied, not the shared target.
    */
   hasSiblings(): boolean {
-    return hasSiblingKeywords(this)
+    return hasSiblingKeywords(this.siblings)
   }
 
   /**
@@ -645,7 +677,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    */
   clone(ref?: OasRef<'schema'>): OasRef<T> {
     const copy = new OasRef<T>(
-      { refType: this.refType, $ref: this.$ref, ...mergeSiblingKeywords(this, ref) },
+      { refType: this.refType, $ref: this.$ref, ...mergeSiblingKeywords(toSiblings(this.siblings), toSiblings(ref?.siblings)) },
       { parsedDocument: this.#document, currentStackTrail: undefined }
     )
     copy.stackTrail = this.stackTrail
@@ -676,7 +708,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
       applied !== original &&
       applied.oasType === 'schema' &&
       original.oasType === 'schema' &&
-      changesValues(applied, original, this)
+      changesValues(applied, original, toSiblings(this.siblings))
     )
   }
 
@@ -695,7 +727,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     const component: OasComponentType = this.resolve()
 
     return component.oasType === 'schema'
-      ? toSkippedSiblings(component, this, component.nullable)
+      ? toSkippedSiblings(component, toSiblings(this.siblings), component.nullable)
       : []
   }
 
@@ -708,7 +740,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    */
   isReadOnly(): boolean {
     return this.#someOnChain({
-      onRef: ref => ref.readOnly === true,
+      onRef: ref => ref.readOnly,
       onTarget: target => target.isReadOnly()
     })
   }
@@ -719,7 +751,7 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
    */
   isWriteOnly(): boolean {
     return this.#someOnChain({
-      onRef: ref => ref.writeOnly === true,
+      onRef: ref => ref.writeOnly,
       onTarget: target => target.isWriteOnly()
     })
   }
@@ -822,60 +854,4 @@ type ChainCheck<T extends OasRefData['refType']> = {
   onRef: (ref: OasRef<T>) => boolean
   /** True for the component the chain reaches. */
   onTarget: (target: ResolvedRef<T>) => boolean
-}
-
-/** The siblings shared by every reference that has none. */
-const NO_SIBLINGS: SiblingKeywords = Object.freeze({})
-
-/**
- * Every keyword a reference keeps from its fields. Built from a record of
- * every key of {@link SiblingKeywords}, so a keyword added there and left out
- * here is a type error, not a keyword every reference drops.
- */
-const SIBLING_RECORD: Record<keyof SiblingKeywords, true> = {
-  nullable: true,
-  readOnly: true,
-  writeOnly: true,
-  _type: true,
-  title: true,
-  description: true,
-  deprecated: true,
-  example: true,
-  examples: true,
-  default: true,
-  enums: true,
-  extensionFields: true,
-  format: true,
-  minLength: true,
-  maxLength: true,
-  pattern: true,
-  multipleOf: true,
-  minimum: true,
-  maximum: true,
-  exclusiveMinimum: true,
-  exclusiveMaximum: true,
-  minItems: true,
-  maxItems: true,
-  uniqueItems: true,
-  properties: true,
-  required: true,
-  additionalProperties: true,
-  minProperties: true,
-  maxProperties: true
-}
-
-const isSiblingField = (key: string): key is keyof SiblingKeywords =>
-  Object.hasOwn(SIBLING_RECORD, key)
-
-const SIBLING_FIELDS: (keyof SiblingKeywords)[] = Object.keys(SIBLING_RECORD).filter(isSiblingField)
-
-/** The keywords of `fields` that are present, or {@link NO_SIBLINGS} when none is. */
-const toPresentSiblings = (fields: SiblingKeywords): SiblingKeywords => {
-  const present = Object.fromEntries(
-    SIBLING_FIELDS.flatMap(keyword =>
-      fields[keyword] === undefined ? [] : [[keyword, fields[keyword]]]
-    )
-  )
-
-  return Object.keys(present).length === 0 ? NO_SIBLINGS : present
 }

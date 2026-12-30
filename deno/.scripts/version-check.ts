@@ -7,6 +7,11 @@
  * The Publish workflow then finds that version already on JSR and publishes
  * nothing. This check fails such a branch before it merges.
  *
+ * It also fails a branch that moves a package's `@skmtc/*` range to a new
+ * breaking line (`^0.84.0` to `^0.85.0`) while the package itself stays on
+ * its own line. A caret range on that package would bring the breaking
+ * dependency to old users. `deno task bump` never writes such a version.
+ *
  * Usage:
  *   deno task version-check --base origin/main
  *
@@ -19,7 +24,16 @@
 
 import { dirname, fromFileUrl, join, relative, SEPARATOR } from '@std/path'
 import { lessThan, parse } from '@std/semver'
-import { discoverWorkspace, isPublished, toJsrUrl, type WorkspacePackage } from './release.ts'
+import {
+  discoverWorkspace,
+  isPublished,
+  toBreakingLevel,
+  toBreakingLine,
+  toDepRange,
+  toJsrUrl,
+  toWorkspaceDep,
+  type WorkspacePackage
+} from './release.ts'
 import { runGit } from './run-git.ts'
 
 export type VersionCheckPackage = Pick<WorkspacePackage, 'name' | 'version' | 'private'> & {
@@ -29,7 +43,7 @@ export type VersionCheckPackage = Pick<WorkspacePackage, 'name' | 'version' | 'p
 
 /**
  * Whether a changed file counts as a change to the package that ships.
- * `deno.json` is left out because a cascade patch bump changes only that;
+ * `deno.json` is left out because a cascade bump changes only that;
  * test files are left out because they do not change what users get.
  * Everything else counts, README and docs included, because JSR ships them.
  */
@@ -81,6 +95,74 @@ export const toVersionProblems = ({
     return []
   })
 
+/** The parts of a package's `deno.json` that decide its breaking line. */
+export type VersionedImports = Pick<WorkspacePackage, 'version' | 'imports'>
+
+/** A workspace package as {@link toRangeProblems} reads it. */
+export type RangeCheckPackage = VersionedImports & Pick<VersionCheckPackage, 'name' | 'directory'>
+
+/** What {@link toRangeProblems} compares. */
+export type RangeProblemsInput = {
+  packages: readonly RangeCheckPackage[]
+  /** Each package at the base; absent for a package the base does not have. */
+  basePackages: ReadonlyMap<string, VersionedImports>
+}
+
+/** A dependency whose range left the breaking line it had at the base. */
+type MovedRange = { dependency: string; from: string; to: string }
+
+/** The dependencies of a package that moved to a new breaking line, one entry each. */
+const toMovedRanges = (
+  imports: Record<string, string>,
+  baseImports: Record<string, string>,
+  names: ReadonlySet<string>
+): MovedRange[] => {
+  const moved = new Map<string, MovedRange>()
+  for (const value of Object.values(imports)) {
+    const dependency = toWorkspaceDep(value, names)
+    if (dependency === null) continue
+
+    const to = toDepRange(value)
+    const baseRanges = Object.values(baseImports)
+      .filter(baseValue => toWorkspaceDep(baseValue, names) === dependency)
+      .map(toDepRange)
+    const isMoved = baseRanges.every(from => toBreakingLine(from) !== toBreakingLine(to))
+    if (baseRanges.length > 0 && isMoved) {
+      moved.set(dependency, { dependency, from: baseRanges[0], to })
+    }
+  }
+  return [...moved.values()]
+}
+
+/**
+ * One line per `@skmtc/*` range that moved to a new breaking line while its
+ * package stayed on its own line. Private packages count too, because they
+ * follow the same cascade rule. All the packages that need the same level
+ * share one command: a command for each would bump a common dependent twice.
+ */
+export const toRangeProblems = ({ packages, basePackages }: RangeProblemsInput): string[] => {
+  const names = new Set(packages.map(pkg => pkg.name))
+  const failing = packages.flatMap(pkg => {
+    const base = basePackages.get(pkg.name)
+    if (!base || toBreakingLine(base.version) !== toBreakingLine(pkg.version)) return []
+    const moved = toMovedRanges(pkg.imports, base.imports, names)
+    return moved.length > 0 ? [{ pkg, base, moved, level: toBreakingLevel(pkg.version) }] : []
+  })
+
+  return failing.flatMap(({ pkg, base, moved, level }) => {
+    const directories = failing
+      .filter(other => other.level === level)
+      .map(other => other.pkg.directory)
+      .join(' ')
+    return moved.map(
+      ({ dependency, from, to }) =>
+        `${pkg.name}: range of ${dependency} moved from ${from} to ${to}, a breaking change, ` +
+        `but the version moved only from ${base.version} to ${pkg.version}; ` +
+        `run \`deno task bump ${directories} --${level}\``
+    )
+  })
+}
+
 export const parseVersionCheckArgs = (args: readonly string[]): { base: string } => {
   const index = args.indexOf('--base')
   const base = index === -1 ? undefined : args[index + 1]
@@ -90,19 +172,27 @@ export const parseVersionCheckArgs = (args: readonly string[]): { base: string }
   return { base }
 }
 
-/** The package's `deno.json` version at `ref`, or `undefined` when it has none there. */
-const readVersionAt = async (
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The package's version and imports at `ref`, or `undefined` when it has no version there. */
+const readPackageAt = async (
   rootDir: string,
   ref: string,
   directory: string
-): Promise<string | undefined> => {
+): Promise<VersionedImports | undefined> => {
   const path = `${directory}/deno.json`
   const listed = await runGit(rootDir, ['ls-tree', '--name-only', ref, '--', path])
   if (listed.trim() === '') return undefined
   const config: unknown = JSON.parse(await runGit(rootDir, ['show', `${ref}:./${path}`]))
-  return typeof config === 'object' && config !== null && 'version' in config
-    ? String(config.version)
-    : undefined
+  if (!isRecord(config) || config.version === undefined) return undefined
+  const imports = isRecord(config.imports) ? config.imports : {}
+  return {
+    version: String(config.version),
+    imports: Object.fromEntries(
+      Object.entries(imports).map(([key, value]): [string, string] => [key, String(value)])
+    )
+  }
 }
 
 export const versionCheck = async (): Promise<string[]> => {
@@ -110,10 +200,13 @@ export const versionCheck = async (): Promise<string[]> => {
   const rootDir = join(dirname(fromFileUrl(import.meta.url)), '..')
   const jsrUrl = toJsrUrl()
 
-  const packages: VersionCheckPackage[] = (await discoverWorkspace(rootDir)).map(pkg => ({
+  const packages: (VersionCheckPackage & RangeCheckPackage)[] = (
+    await discoverWorkspace(rootDir)
+  ).map(pkg => ({
     name: pkg.name,
     version: pkg.version,
     private: pkg.private,
+    imports: pkg.imports,
     directory: relative(rootDir, pkg.dir).split(SEPARATOR).join('/')
   }))
 
@@ -126,17 +219,21 @@ export const versionCheck = async (): Promise<string[]> => {
     .split('\n')
     .filter(line => line !== '')
 
-  const baseVersions = new Map<string, string>()
+  const basePackages = new Map<string, VersionedImports>()
   const published = new Set<string>()
   for (const pkg of packages) {
-    const baseVersion = await readVersionAt(rootDir, base, pkg.directory)
-    if (baseVersion !== undefined) baseVersions.set(pkg.name, baseVersion)
+    const basePackage = await readPackageAt(rootDir, base, pkg.directory)
+    if (basePackage) basePackages.set(pkg.name, basePackage)
     if (!pkg.private && (await isPublished(jsrUrl, pkg.name, pkg.version))) {
       published.add(`${pkg.name}@${pkg.version}`)
     }
   }
 
-  return toVersionProblems({ packages, changedFiles, baseVersions, published })
+  const baseVersions = new Map([...basePackages].map(([name, { version }]) => [name, version]))
+  return [
+    ...toVersionProblems({ packages, changedFiles, baseVersions, published }),
+    ...toRangeProblems({ packages, basePackages })
+  ]
 }
 
 if (import.meta.main) {
@@ -146,7 +243,10 @@ if (import.meta.main) {
       console.error(`Version check failed:\n${problems.map(line => `  ${line}`).join('\n')}`)
       Deno.exit(1)
     }
-    console.log('Version check passed: every changed package has a version that will publish.')
+    console.log(
+      'Version check passed: every changed package has a version that will publish, ' +
+        'and no version hides a breaking dependency.'
+    )
   } catch (error) {
     console.error(`Error: ${error instanceof Error ? error.message : String(error)}`)
     Deno.exit(1)

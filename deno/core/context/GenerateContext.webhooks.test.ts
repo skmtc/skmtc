@@ -17,6 +17,7 @@
  * GeneratorKeys.test.ts.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertThrows } from '@std/assert'
 import { spy, type Spy } from '@std/testing/mock'
 import type * as log from '@std/log'
@@ -49,10 +50,10 @@ const makeDoc = (args: {
     openapi: '3.1.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: (args.operations ?? []).map(
-      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: nothing, responses: {} })
     ),
     webhooks: (args.webhooks ?? []).map(
-      ({ name, method }) => new OasWebhook({ ...fillers.OasWebhook, name, method, pathItem: undefined, responses: {} })
+      ({ name, method }) => new OasWebhook({ ...fillers.OasWebhook, name, method, pathItem: nothing, responses: {} })
     )
   })
 

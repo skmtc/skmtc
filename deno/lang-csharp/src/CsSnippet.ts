@@ -9,6 +9,7 @@ import {
   type CsDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { CsDefinition } from '@/src/CsDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every C# snippet, and the place where the C# language
@@ -25,7 +26,7 @@ export class CsSnippet extends SnippetBase {
   static lang: Lang = csharp
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: CsRegisterArgs & { destinationPath: string }): void {
+  register(args: CsRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

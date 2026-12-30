@@ -3,7 +3,7 @@ import { lineTerminatorEscapes } from '@/src/lineTerminators.ts'
 import { toParameterVariable } from '@/src/toParameterVariable.ts'
 import type { TypeSystemObject, TypeSystemValue, TypeSystemVoid } from '@skmtc/core'
 import type { DefinitionBase } from '@skmtc/core'
-import { List, type SkipEmptyOption } from './List.ts'
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core'
 import { isEmpty } from '@skmtc/core'
 
@@ -158,8 +158,7 @@ export type RegularParameter = {
  *   console.log('Parameter includes email property');
  * }
  *
- * const propertyList = objectParam.toPropertyList();
- * console.log(propertyList.toString()); // '{name, email, age}'
+ * objectParam.toPropertyNames() // ['name', 'email', 'age']
  * ```
  *
  * @example API method generation with parameters
@@ -289,12 +288,17 @@ export class FunctionParameter {
       case 'regular': {
         const { typeDefinition } = this.properties
         const { value } = typeDefinition
-        return Boolean(value.type === 'object' && value.objectProperties?.properties[name])
+        return (
+          value.type === 'object' &&
+          value.objectProperties.map(({ properties }) => Object.hasOwn(properties, name)).valueOr(false)
+        )
       }
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        return Boolean(typeDefinition.value.objectProperties?.properties[name])
+        return typeDefinition.value.objectProperties
+          .map(({ properties }) => Object.hasOwn(properties, name))
+          .valueOr(false)
       }
 
       default: {
@@ -324,8 +328,7 @@ export class FunctionParameter {
    *   required: true
    * });
    *
-   * const propertyList = destructuredParam.toPropertyList();
-   * console.log(propertyList.toString()); // '{name, email, age}'
+   * destructuredParam.toPropertyNames() // ['name', 'email', 'age']
    *
    * const regularParam = new FunctionParameter({
    *   name: 'userData',
@@ -333,23 +336,24 @@ export class FunctionParameter {
    *   required: true
    * });
    *
-   * const regularList = regularParam.toPropertyList();
-   * console.log(regularList.toString()); // 'userData'
+   * regularParam.toPropertyNames() // ['userData']
    * ```
    */
-  toPropertyList(): List {
+  toPropertyNames(): string[] {
     switch (this.properties.type) {
       case 'void':
-        return List.toEmpty()
+        return []
 
       case 'regular': {
         const { name } = this.properties
-        return List.toSingle(name)
+        return [name]
       }
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        return List.fromKeys(typeDefinition.value.objectProperties?.properties).toObject(toVariable)
+        return typeDefinition.value.objectProperties
+          .map(({ properties }) => Object.keys(properties).map(toVariable))
+          .valueOr([])
       }
 
       default: {
@@ -400,7 +404,7 @@ export class FunctionParameter {
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        return toDestructured(typeDefinition, { skipEmpty: this.skipEmpty }).toString()
+        return `${new DestructuredProperties(typeDefinition, { skipEmpty: this.skipEmpty })}`
       }
 
       default: {
@@ -458,16 +462,15 @@ export class FunctionParameter {
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        if (this.skipEmpty) {
-          if (isEmpty(typeDefinition.value.objectProperties?.properties ?? {})) {
-            return ''
-          }
+        const isBare = typeDefinition.value.objectProperties
+          .map(({ properties }) => isEmpty(properties))
+          .valueOr(true)
+
+        if (this.skipEmpty && isBare) {
+          return ''
         }
 
-        return List.toKeyValue(
-          toDestructured(typeDefinition, { skipEmpty: this.skipEmpty }).toString(),
-          typeDefinition.identifier
-        ).toString()
+        return `${new DestructuredProperties(typeDefinition, { skipEmpty: this.skipEmpty })}: ${typeDefinition.identifier}`
       }
 
       default: {
@@ -478,55 +481,43 @@ export class FunctionParameter {
   }
 }
 
-/**
- * Generates destructured object parameter syntax from a type definition.
- *
- * This helper function creates the destructured parameter syntax for object types.
- * A property that cannot be a variable under its own name is renamed to the one
- * {@link toParameterVariable} gives. It integrates with the List system to produce properly
- * formatted destructured parameter lists.
- *
- * @param typeDefinition - The object type definition to destructure
- * @param options - Options for controlling the destructuring behavior
- * @param options.skipEmpty - Whether to skip empty properties
- * @returns List instance representing the destructured parameter structure
- *
- * @example
- * ```typescript
- * const objectDef = new Definition({
- *   context: generateContext,
- *   identifier: createType('ApiParams'),
- *   value: {
- *     type: 'object',
- *     objectProperties: {
- *       properties: {
- *         'user-id': { type: 'string' },
- *         'valid_name': { type: 'string' },
- *         'api-key': { type: 'string' }
- *       }
- *     }
- *   }
- * });
- *
- * const result = toDestructured(objectDef);
- * console.log(result.toString());
- * // "{'user-id': userId, valid_name, 'api-key': apiKey}"
- * ```
- */
-const toDestructured = (
-  typeDefinition: DefinitionBase<TypeSystemObject>,
-  { skipEmpty }: SkipEmptyOption = {}
-): List<Stringable[], ', ', '{}'> => {
-  return List.fromKeys(typeDefinition.value.objectProperties?.properties).toObject(
-    key => {
-      const variable = toVariable(key)
+/** Options of {@link DestructuredProperties}. */
+type DestructuredPropertiesOptions = {
+  /** When true, an object with no property renders nothing, and not `{}`. */
+  skipEmpty?: boolean
+}
 
-      return variable === key ? key : List.toKeyValue(toPropertyKey(key), variable)
-    },
-    {
-      skipEmpty
-    }
-  )
+/**
+ * The properties of an object as a destructuring pattern:
+ * `{'user-id': userId, valid_name, 'api-key': apiKey}`. A property that
+ * cannot be a variable under its own name is written with the variable
+ * that {@link toParameterVariable} gives, after it.
+ */
+class DestructuredProperties {
+  properties: List
+  skipEmpty: boolean
+
+  constructor(
+    typeDefinition: DefinitionBase<TypeSystemObject>,
+    { skipEmpty = false }: DestructuredPropertiesOptions = {}
+  ) {
+    const keys = typeDefinition.value.objectProperties
+      .map(({ properties }) => Object.keys(properties))
+      .valueOr([])
+
+    this.properties = new List(
+      keys.map(key => {
+        const variable = toVariable(key)
+
+        return variable === key ? key : new List([toPropertyKey(key), variable], ': ')
+      })
+    )
+    this.skipEmpty = skipEmpty
+  }
+
+  toString(): string {
+    return this.skipEmpty && this.properties.isNothing() ? '' : `{${this.properties}}`
+  }
 }
 
 /**

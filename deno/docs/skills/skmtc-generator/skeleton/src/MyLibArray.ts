@@ -3,9 +3,9 @@ import type {
   GenerateContextType,
   GeneratorKey,
   Modifiers,
-  OasRef,
-  OasSchema,
+  OasArray,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
@@ -13,10 +13,8 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibArrayArgs = {
   context: GenerateContextType
-  destinationPath: string
-  items: OasSchema | OasRef<'schema'>
-  /** The originating array schema node — for fine-grained attribution. */
-  schema?: OasSchema | OasRef<'schema'>
+  destinationPath: WorkspacePath
+  schema: OasArray
   modifiers: Modifiers
   generatorKey: GeneratorKey
 }
@@ -31,12 +29,11 @@ export class MyLibArray extends TsSnippet {
       context,
       generatorKey,
       destinationPath,
-      items,
       modifiers,
       schema,
     }: MyLibArrayArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
 
@@ -44,7 +41,7 @@ export class MyLibArray extends TsSnippet {
     // snippet, never a string. This is what keeps nested refs cached.
     this.items = toMyLibValue({
       destinationPath,
-      schema: items,
+      schema: schema.items,
       required: true,
       context,
     })

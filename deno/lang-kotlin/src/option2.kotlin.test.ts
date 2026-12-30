@@ -8,7 +8,7 @@
  *    class → generator subclass — so the Driver reads `projection.lang`
  *    pre-construction with NO config-map resolution (the config map here
  *    is EMPTY).
- * 2. End-to-end `insertModel` with an EMPTY config map: the destination
+ * 2. End-to-end `insert` with an EMPTY config map: the destination
  *    file is created caller-side through the language (`KtFile`), the
  *    Definition is the language's own (`KtDefinition`).
  * 3. A snippet with NO `generatorKey` can register (keyless registers).
@@ -16,6 +16,8 @@
  *    static read — and, Kotlin-specifically, that import is SUPPRESSED
  *    when the destination shares the peer's package.
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { GenerateContext, OasDocument, SnippetBase, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core'
 import type {
@@ -63,7 +65,7 @@ const toGenerateContext = (): GenerateContextType => {
 type SpikeFieldArgs = {
   context: GenerateContextType
   name: string
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
@@ -93,7 +95,7 @@ const SpikeModelBase = toKtModelProjectionBase<Enrichments>({
   id: '@spike/gen-kotlin-option2',
   toIdentifierName: ({ ref }) => `${ref.refName}Spike`,
   toIdentifierType: () => ({ type: 'val' }),
-  toExportPath: () => '@/spike/models/Models.generated.kt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/spike/models/Models.generated.kt')
 })
 
 class SpikeModel extends SpikeModelBase {
@@ -125,10 +127,10 @@ Deno.test('kotlin option2 port - static lang is inherited through the factory ch
   assertEquals(SpikeModel.lang, kotlin)
 })
 
-Deno.test('kotlin option2 port - insertModel end-to-end with an EMPTY config map; keyless snippet registers', () => {
+Deno.test('kotlin option2 port - insert end-to-end with an EMPTY config map; keyless snippet registers', () => {
   const context = toGenerateContext()
 
-  const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('User' as RefName))
+  const inserted = context.insert({ projection: SpikeModel, ref: toSchemaComponentRef('User' as RefName) })
 
   assertEquals(inserted.toName(), 'UserSpike')
 
@@ -139,7 +141,7 @@ Deno.test('kotlin option2 port - insertModel end-to-end with an EMPTY config map
 
   // The destination file was created caller-side through the language —
   // it is the language's own File class, not a core fallback.
-  const file = context.getFile('@/spike/models/Models.generated.kt')
+  const file = context.getFile(normalizeWorkspacePath('@/spike/models/Models.generated.kt'))
   assertInstanceOf(file, KtFile)
 
   // Both registrations landed: the KEYLESS snippet's import and the
@@ -158,13 +160,11 @@ Deno.test('kotlin option2 port - cross-file insertion registers the peer import 
   // Insert the model from a destination in a DIFFERENT package: the Driver
   // builds the cross-file import through projection.lang (static), and the
   // KtFile renders it as a package-resolved Kotlin import.
-  const inserted = context.insertModel(SpikeModel, toSchemaComponentRef('Order' as RefName), {
-    destinationPath: '@/consumers/Page.generated.kt'
-  })
+  const inserted = context.insert({ projection: SpikeModel, ref: toSchemaComponentRef('Order' as RefName), destinationPath: normalizeWorkspacePath('@/consumers/Page.generated.kt') })
 
   assertEquals(inserted.toName(), 'OrderSpike')
 
-  const consumerFile = context.getFile('@/consumers/Page.generated.kt')
+  const consumerFile = context.getFile(normalizeWorkspacePath('@/consumers/Page.generated.kt'))
   assertInstanceOf(consumerFile, KtFile)
 
   assertStringIncludes(consumerFile.toString(), 'import spike.models.OrderSpike')
@@ -176,11 +176,9 @@ Deno.test('kotlin option2 port - the peer import is suppressed when the destinat
   // Same package as the peer's export file (spike.models) — Kotlin needs
   // no import for same-package symbols, so the Driver-registered import
   // must vanish at render.
-  context.insertModel(SpikeModel, toSchemaComponentRef('Invoice' as RefName), {
-    destinationPath: '@/spike/models/Sibling.generated.kt'
-  })
+  context.insert({ projection: SpikeModel, ref: toSchemaComponentRef('Invoice' as RefName), destinationPath: normalizeWorkspacePath('@/spike/models/Sibling.generated.kt') })
 
-  const siblingFile = context.getFile('@/spike/models/Sibling.generated.kt')
+  const siblingFile = context.getFile(normalizeWorkspacePath('@/spike/models/Sibling.generated.kt'))
   assertInstanceOf(siblingFile, KtFile)
 
   const rendered = siblingFile.toString()

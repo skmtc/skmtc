@@ -2,10 +2,10 @@ import { assertEquals, assertThrows } from '@std/assert'
 import * as v from 'valibot'
 import { toGeneratorEnrichment, toStackEnrichment } from '@/enrichments/readEnrichments.ts'
 import { generatorEnrichments } from '@/types/Enrichments.ts'
-import type { ClientSettings } from '@/types/Settings.ts'
+import { type ClientSettings, type RunSettings, toRunSettings } from '@/types/Settings.ts'
 
-const settings = (enrichments: Record<string, unknown>): { settings: ClientSettings } => ({
-  settings: { enrichments } as ClientSettings
+const settings = (enrichments: Record<string, unknown>): { settings: RunSettings } => ({
+  settings: toRunSettings({ enrichments } as ClientSettings)
 })
 
 Deno.test('toGeneratorEnrichment — reads the _generator leaf, typed', () => {

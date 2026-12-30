@@ -6,6 +6,7 @@ import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { GoProjectionRegister } from '@/src/GoProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Go base class, on `this`. */
 export interface GoOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toGoOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: GoRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: GoRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

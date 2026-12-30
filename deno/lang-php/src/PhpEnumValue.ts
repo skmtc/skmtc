@@ -1,7 +1,7 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpBlock } from '@/src/PhpBlock.ts'
 import { PhpDocBlock } from '@/src/PhpDocBlock.ts'
-import type { PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpEnumCase}. */
 export type PhpEnumCaseArgs = {
@@ -9,8 +9,8 @@ export type PhpEnumCaseArgs = {
   name: string
   /** The value on the wire, as PHP code: a string literal or a number. */
   value: Stringable
-  /** The text of the doc comment above the case. */
-  description?: string
+  /** The text of the doc comment above the case, or `nothing` for none. */
+  description: Maybe<string>
 }
 
 /** One case of a backed enum: `case Pending = 'pending';`. */
@@ -34,7 +34,7 @@ export class PhpEnumCase {
 export type PhpEnumValueArgs = {
   /** The type of the value of each case. */
   backing: 'string' | 'int'
-  cases: PhpListItem<Stringable>[]
+  cases: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasMediaType } from '@/oas/mediaType/MediaType.ts'
+import { Nothing } from '@/dsl/Nothing.ts'
 import { isAnyMediaType, toJsonContent, toMediaTypeEssence } from '@/oas/mediaType/jsonMediaType.ts'
 
 export type LogBodyMediaTypesArgs = {
@@ -43,8 +44,8 @@ export const logBodyMediaTypes = ({
   const parent = { mediaTypes }
   const chosen = toJsonContent(content)
 
-  if (chosen !== undefined) {
-    if (isAnyMediaType(chosen.mediaType)) {
+  if (!Nothing.is(chosen)) {
+    if (isAnyMediaType(chosen.inner.mediaType)) {
       context.logIssue({
         key: 'content',
         level: 'warning',

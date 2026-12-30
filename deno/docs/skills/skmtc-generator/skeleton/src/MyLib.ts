@@ -31,8 +31,9 @@ export const toMyLibValue: SchemaToValueFn = (
   const schema: SchemaType = schemaNode
 
   const modifiers: Modifiers = {
-    required,
-    nullable: 'nullable' in schema ? schema.nullable : undefined,
+    // `undefined` is a caller that does not say it: the value can be absent.
+    required: required === true,
+    nullable: 'nullable' in schema && schema.nullable,
   }
 
   const generatorKey = toGeneratorOnlyKey({ generatorId: myLibEntry.id })
@@ -53,7 +54,6 @@ export const toMyLibValue: SchemaToValueFn = (
         context,
         destinationPath,
         modifiers,
-        items: schema.items,
         generatorKey,
         schema,
       })
@@ -69,8 +69,6 @@ export const toMyLibValue: SchemaToValueFn = (
       return new MyLibUnion({
         context,
         destinationPath,
-        members: schema.members,
-        discriminator: schema.discriminator,
         modifiers,
         generatorKey,
         schema,

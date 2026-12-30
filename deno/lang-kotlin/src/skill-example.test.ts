@@ -17,6 +17,8 @@
  *   projection wrapper (the Driver wraps the PROJECTION as the value)
  * - head+value: `data-class` identifier head + parameter-list value
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { GenerateContext, OasDocument, camelCase, capitalize, emptyEnrichmentSchema, toModelEntry, toSchemaComponentRef } from '@skmtc/core'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core'
 import type {
@@ -25,6 +27,7 @@ import type {
   ModelProjectionConstructorArgs,
   RefName
 } from '@skmtc/core'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
 import { KtAnnotation } from './KtAnnotation.ts'
@@ -69,13 +72,13 @@ const WIRE_PROPERTIES: ReadonlyArray<{ key: string; type: string; required: bool
 
 type ExampleValueArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /** The value object, built with the skill §8 per-property loop verbatim. */
 class ExampleDataClassValue extends KtSnippet {
   annotations: KtAnnotation[]
-  description: string | undefined = undefined
+  description: Maybe<string> = nothing
   parameterList: KtParameterList
 
   constructor({ context, destinationPath }: ExampleValueArgs) {
@@ -86,7 +89,8 @@ class ExampleDataClassValue extends KtSnippet {
         context,
         destinationPath,
         name: 'Serializable',
-        packageName: 'kotlinx.serialization'
+        target: nothing,
+        packageName: new Present('kotlinx.serialization')
       })
     ]
 
@@ -100,7 +104,8 @@ class ExampleDataClassValue extends KtSnippet {
             context,
             destinationPath,
             name: 'SerialName',
-            packageName: 'kotlinx.serialization',
+            target: nothing,
+            packageName: new Present('kotlinx.serialization'),
             args: [`"${key}"`]
           })
         )
@@ -109,7 +114,8 @@ class ExampleDataClassValue extends KtSnippet {
       return {
         name: propertyName.toString(),
         type,
-        defaultValue: required ? undefined : 'null',
+        defaultValue: required ? nothing : new Present('null'),
+        visibility: nothing,
         annotations
       }
     })
@@ -126,8 +132,8 @@ const ExampleBase = toKtModelProjectionBase<Enrichments>({
   id: '@skill/lang-kotlin-example',
   toIdentifierName: ({ ref }) => capitalize(camelCase(ref.refName)),
   toIdentifierType: () => ({ type: 'data-class' }),
-  toExportPath: ({ ref }) =>
-    `@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/com/example/api/${capitalize(camelCase(ref.refName))}.generated.kt`)
 })
 
 class ExampleProjection extends ExampleBase {
@@ -137,7 +143,7 @@ class ExampleProjection extends ExampleBase {
   // the KtDefinition's value, so KtDefinition reads them off the wrapper.
   // Canon is reference assignment — one array, two names; never copy.
   annotations: KtAnnotation[]
-  description: string | undefined
+  description: Maybe<string>
 
   constructor(args: ModelProjectionConstructorArgs<Enrichments<undefined, undefined, undefined>>) {
     super(args)
@@ -163,9 +169,9 @@ class ExampleProjection extends ExampleBase {
 Deno.test('skill-v3 worked example renders byte-for-byte as the skill promises', () => {
   const context = toGenerateContext()
 
-  context.insertModel(ExampleProjection, toSchemaComponentRef('User' as RefName))
+  context.insert({ projection: ExampleProjection, ref: toSchemaComponentRef('User' as RefName) })
 
-  const file = context.getFile('@/com/example/api/User.generated.kt')
+  const file = context.getFile(normalizeWorkspacePath('@/com/example/api/User.generated.kt'))
 
   assertEquals(
     file?.toString(),

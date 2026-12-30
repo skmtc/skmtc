@@ -5,6 +5,7 @@
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import { isPlannedParse } from '@/oas/document/documentSource.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { emptyArray } from '@/helpers/empty.ts'
 
 /**
@@ -19,9 +20,9 @@ import { emptyArray } from '@/helpers/empty.ts'
 export const toPassOneOperations = (operations: OasOperation[], context: ParseContextType): OasOperation[] => {
   if (isPlannedParse(context)) {
     operations.forEach(operation => {
-      operation.pathItem = undefined
+      operation.pathItem = nothing
       operation.parameters = emptyArray
-      operation.requestBody = undefined
+      operation.requestBody = nothing
       operation.responses = {}
     })
   }

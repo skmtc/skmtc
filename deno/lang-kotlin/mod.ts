@@ -14,7 +14,7 @@
  * `KtDefinition` (head + value rendering — the identifier renders its
  * declaration head, the value renders everything after it via
  * `KtParameterList` / `KtPrimaryConstructor` plus inline supertype
- * clauses and ` {\n…\n}` bodies; the `KtAnnotated` / `KtDocumented`
+ * clauses and ` {\n…\n}` bodies; the `KtAnnotated` / `Documented`
  * value protocols cover what renders above the declaration), the
  * function-signature grammar (`KtFunctionSignature` /
  * `KtFunctionParameter` — interface/class methods incl. KDoc,
@@ -36,7 +36,7 @@ export const fileExtensions = ['.kt'] as const
 
 export { KtFile, type KtFileArgs } from './src/KtFile.ts'
 export { KtDefinition, type KtDefinitionArgs } from './src/KtDefinition.ts'
-export { KtImport, type KtImportNameArg, type KtImportSpecifier } from './src/KtImport.ts'
+export { KtImport, KtImportAlias, type KtImportNameArg, type KtImportSpecifier } from './src/KtImport.ts'
 export {
   KtIdentifier,
   isKtIdentifier,
@@ -59,7 +59,6 @@ export {
   type KtAnnotationArgs,
   type KtAnnotationTarget
 } from './src/KtAnnotation.ts'
-export { isKtDocumented, type KtDocumented } from './src/KtDocumented.ts'
 export {
   KtPrimaryConstructor,
   type KtPrimaryConstructorArgs
@@ -103,5 +102,10 @@ export { toKtModelProjectionBase } from './src/toKtModelProjectionBase.ts'
 export type { KtModelProjectionInstance, KtModelProjectionBaseClass } from './src/toKtModelProjectionBase.ts'
 export { toKtOasOperationProjectionBase } from './src/toKtOasOperationProjectionBase.ts'
 export type { KtOasOperationProjectionInstance, KtOasOperationProjectionBaseClass } from './src/toKtOasOperationProjectionBase.ts'
-export { toKtOasOperationIndexBase } from './src/toKtOasOperationIndexBase.ts'
-export type { KtOasOperationIndexInstance, KtOasOperationIndexBaseClass } from './src/toKtOasOperationIndexBase.ts'
+export { toKtIndexBase } from './src/toKtIndexBase.ts'
+export { toKtParamsProjectionBase } from './src/toKtParamsProjectionBase.ts'
+export type {
+  KtParamsProjectionBaseClass,
+  KtParamsProjectionInstance
+} from './src/toKtParamsProjectionBase.ts'
+export type { KtIndexBaseClass, KtIndexInstance } from './src/toKtIndexBase.ts'

@@ -1,4 +1,7 @@
-import { DefinitionBase, Maybe } from '@skmtc/core'
+import { DefinitionBase } from '@skmtc/core'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
+import { TsTypeAnnotation } from './TsTypeAnnotation.ts'
 import { withDescription } from './withDescription.ts'
 import { toTsKeyword, isBlockType, isMemberType } from './createIdentifier.ts'
 import type { GeneratedValue, GenerateContextType } from '@skmtc/core'
@@ -11,14 +14,33 @@ export type TsDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: TsIdentifier
   value: Value
-  description?: string
+  /** The text of the JSDoc above the declaration. */
+  description: Maybe<Stringable>
   /**
    * A `//` line comment rendered verbatim on its own line directly above the
    * declaration (and above any JSDoc `description`). Each newline starts a
    * fresh `// ` line. Use for terse leading notes that aren't JSDoc.
    */
-  leadingComment?: string
+  leadingComment: Maybe<string>
   noExport?: boolean
+}
+
+/** Constructor arguments for {@link LineComment}. */
+type LineCommentArgs = {
+  text: string
+}
+
+/** A `//` comment, one for each line of the text, with the line break after it. */
+class LineComment {
+  lines: string[]
+
+  constructor({ text }: LineCommentArgs) {
+    this.lines = text.split('\n')
+  }
+
+  toString(): string {
+    return this.lines.map(line => `// ${line}\n`).join('')
+  }
 }
 
 /**
@@ -34,9 +56,9 @@ export class TsDefinition<
    *  (the constructor only accepts a {@link TsIdentifier}). */
   declare identifier: TsIdentifier
 
-  description: string | undefined
-  leadingComment: string | undefined
-  noExport: boolean | undefined
+  description: Maybe<Stringable>
+  leadingComment: Maybe<LineComment>
+  noExport: boolean
 
   constructor({
     context,
@@ -44,12 +66,12 @@ export class TsDefinition<
     value,
     description,
     leadingComment,
-    noExport
+    noExport = false
   }: TsDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
     this.description = description
-    this.leadingComment = leadingComment
+    this.leadingComment = leadingComment.map(text => new LineComment({ text }))
     this.noExport = noExport
   }
 
@@ -57,13 +79,9 @@ export class TsDefinition<
     const { type, name, typeName } = this.identifier
     const exportPrefix = this.noExport ? '' : 'export '
     const keyword = toTsKeyword(type)
-
-    const leadingComment = this.leadingComment
-      ? this.leadingComment
-          .split('\n')
-          .map(line => `// ${line}\n`)
-          .join('')
-      : ''
+    // Read here and not in the constructor: a projection of a recursive model
+    // sets the type name of its identifier after the definition is made.
+    const annotation = typeName.map(type => new TsTypeAnnotation({ type }))
 
     // A class member has no keyword and no export: a property is
     // `name: Type = value;`, a method `name` followed by its value. It
@@ -71,30 +89,22 @@ export class TsDefinition<
     if (isMemberType(type)) {
       const member = type === 'method'
         ? `${name}${this.value}`
-        : `${typeName ? `${name}: ${typeName}` : name} = ${this.value};`
+        : `${name}${annotation} = ${this.value};`
 
-      return leadingComment + withDescription(member, { description: Maybe.fromUndefined(this.description) })
+      return `${this.leadingComment}${withDescription(member, { description: this.description })}`
     }
 
     // Block-form declarations (class / interface / declare namespace) take no
     // `= value` and no trailing `;` — the value carries the heritage and the
     // braced body.
     if (isBlockType(type)) {
-      return (
-        leadingComment +
-        withDescription(`${exportPrefix}${keyword} ${name} ${this.value}\n`, {
-          description: Maybe.fromUndefined(this.description)
-        })
-      )
+      const block = `${exportPrefix}${keyword} ${name} ${this.value}\n`
+
+      return `${this.leadingComment}${withDescription(block, { description: this.description })}`
     }
 
-    const identifier = typeName ? `${name}: ${typeName}` : name
+    const declaration = `${exportPrefix}${keyword} ${name}${annotation} = ${this.value};\n`
 
-    return (
-      leadingComment +
-      withDescription(`${exportPrefix}${keyword} ${identifier} = ${this.value};\n`, {
-        description: Maybe.fromUndefined(this.description)
-      })
-    )
+    return `${this.leadingComment}${withDescription(declaration, { description: this.description })}`
   }
 }

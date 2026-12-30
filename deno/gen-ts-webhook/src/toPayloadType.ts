@@ -1,4 +1,14 @@
-import type { OasWebhook, OasSchema, OasRef, CustomValue } from '@skmtc/core'
+import { isEmpty, List, nothing } from '@skmtc/core'
+import type {
+  CustomValue,
+  GenerateContextType,
+  Maybe,
+  OasObject,
+  OasRef,
+  OasSchema,
+  OasWebhook
+} from '@skmtc/core'
+import { TsSnippet } from '@skmtc/lang-typescript'
 
 /**
  * Map a single object-property schema to a TypeScript type. Refs are
@@ -7,9 +17,7 @@ import type { OasWebhook, OasSchema, OasRef, CustomValue } from '@skmtc/core'
  * a deliberately simple first webhook generator.
  */
 const propToTs = (prop: OasSchema | OasRef<'schema'> | CustomValue): string => {
-  const resolved = prop.isRef() ? prop.resolve() : prop
-
-  switch (resolved.type) {
+  switch (prop.resolve().type) {
     case 'string':
       return 'string'
     case 'number':
@@ -22,35 +30,52 @@ const propToTs = (prop: OasSchema | OasRef<'schema'> | CustomValue): string => {
   }
 }
 
-/**
- * Build the inline TypeScript payload type for a webhook's request body —
- * the object delivered to the handler. A flat object of scalar properties
- * renders `{ prop: type; ... }` (optional via `?` when not required);
- * anything else (no body, a non-object schema, no properties) renders
- * `unknown`.
- */
-export const toPayloadType = (webhook: OasWebhook): string => {
-  const schemaOrRef = webhook.toPayloadSchema()
-  if (!schemaOrRef) {
-    return 'unknown'
-  }
-
-  const schema = schemaOrRef.isRef() ? schemaOrRef.resolve() : schemaOrRef
-  if (schema.type !== 'object') {
-    return 'unknown'
-  }
-
-  const properties = schema.properties ?? {}
-  const required = new Set(schema.required ?? [])
-  const entries = Object.entries(properties)
-  if (entries.length === 0) {
-    return 'unknown'
-  }
-
-  const fields = entries.map(([name, prop]) => {
-    const optional = required.has(name) ? '' : '?'
-    return `${name}${optional}: ${propToTs(prop)}`
-  })
-
-  return `{ ${fields.join('; ')} }`
+/** Constructor arguments for {@link PayloadObject}. */
+type PayloadObjectArgs = {
+  context: GenerateContextType
+  schema: OasObject
 }
+
+/**
+ * The payload as a flat object of scalar properties: `{ prop: type; ... }`,
+ * optional via `?` when not required.
+ */
+export class PayloadObject extends TsSnippet {
+  fields: List<string>
+
+  constructor({ context, schema }: PayloadObjectArgs) {
+    super({ context, stackTrail: schema.stackTrail })
+
+    this.fields = new List(
+      Object.entries(schema.properties).map(([name, prop]) => {
+        const optional = schema.required.includes(name) ? '' : '?'
+
+        return `${name}${optional}: ${propToTs(prop)}`
+      }),
+      '; '
+    )
+  }
+
+  override toString(): string {
+    return `{ ${this.fields} }`
+  }
+}
+
+/** Arguments for {@link toPayloadType}. */
+type ToPayloadTypeArgs = {
+  context: GenerateContextType
+  webhook: OasWebhook
+}
+
+/**
+ * The type of a webhook's request body, the object delivered to the
+ * handler. `nothing` for no body, a non-object schema or no properties.
+ */
+export const toPayloadType = ({ context, webhook }: ToPayloadTypeArgs): Maybe<PayloadObject> =>
+  webhook.toPayloadSchema().map(ref => {
+    const schema = ref.resolve()
+
+    return schema.type === 'object' && !isEmpty(schema.properties)
+      ? new PayloadObject({ context, schema })
+      : nothing
+  })

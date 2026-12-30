@@ -5,6 +5,7 @@ import { register, type ScalaRegisterArgs } from '@/src/register.ts'
 import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { ScalaProjectionRegister } from '@/src/ScalaProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Scala base class, on `this`. */
 export interface ScalaModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -41,7 +42,7 @@ export const toScalaModelProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: ScalaRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: ScalaRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

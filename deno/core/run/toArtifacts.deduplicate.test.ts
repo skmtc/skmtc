@@ -5,6 +5,7 @@
  * Neutral doubles only (MockFile, MockDefinition): core tests stay
  * language-agnostic.
  */
+import type { ToModelExportPathArgs } from '@/dsl/model/types.ts'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { toArtifacts } from '@/run/toArtifacts.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -113,7 +114,7 @@ const toModel = (base: typeof FileSnippet, { toName, toPath }: Naming, id = 'mod
     id,
     toIdentifierName: ({ ref }) => toName(ref.refName),
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => toPath(ref.refName)
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(toPath(ref.refName))
   })
 
   return class Model extends Base {
@@ -188,7 +189,7 @@ const run = ({
       toEnrichmentSchema: () => (withVariants === true ? variantEnrichmentSchema : emptyEnrichmentSchema),
       projections: [model],
       transform: ({ context, ref }) => {
-        context.insertModel(model, ref)
+        context.insert({ projection: model, ref })
         onTransform?.(ref.refName, context)
       }
     }),
@@ -200,7 +201,7 @@ const run = ({
             toEnrichmentSchema: () => emptyEnrichmentSchema,
             projections: [other],
             transform: ({ context, ref }) => {
-              context.insertModel(other, ref)
+              context.insert({ projection: other, ref })
             }
           })
         })
@@ -349,14 +350,14 @@ Deno.test('generate.deduplicate - a naming static reads the name of the run: the
       // The trap: a name that the caller's enrichments could change.
       `${lowerNames.toName(ref.refName)}${enrichments === undefined ? 'NoEnrichments' : ''}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref, enrichments }) => {
+    toExportPath: ({ ref, enrichments, toWorkspacePath }) => {
       pathCalls.push(enrichments)
 
       if (enrichments === undefined) {
         throw new Error('toExportPath needs its enrichments')
       }
 
-      return lowerNames.toPath(ref.refName)
+      return toWorkspacePath(lowerNames.toPath(ref.refName))
     }
   })
 
@@ -392,7 +393,8 @@ Deno.test('generate.deduplicate - a naming static of a subclass that has its own
   const base = toModel(FileSnippet, ownFiles)
 
   class Sub extends base {
-    static override toExportPath = ({ ref }: { ref: { refName: string } }) => lowerNames.toPath(ref.refName)
+    static override toExportPath = ({ ref, toWorkspacePath }: ToModelExportPathArgs<unknown, unknown>) =>
+      toWorkspacePath(lowerNames.toPath(ref.refName))
   }
 
   const named: string[] = []
@@ -659,9 +661,9 @@ Deno.test('generate.fileCase - merge is for export paths: two files that a gener
     input: toDocument({ Pet: { type: 'string' } }),
     model: toModel(FileSnippet, asWritten),
     onTransform: (_refName, context) => {
-      context.registerMarkdown({ destinationPath: '@/docs/Pets.md', markdown: 'first page' })
+      context.registerMarkdown({ destinationPath: normalizeWorkspacePath('@/docs/Pets.md'), markdown: 'first page' })
       // The trap: a lookup that ignores case would find the first page and replace it.
-      context.registerMarkdown({ destinationPath: '@/docs/pets.md', markdown: 'second page' })
+      context.registerMarkdown({ destinationPath: normalizeWorkspacePath('@/docs/pets.md'), markdown: 'second page' })
     }
   })
   const [failed] = toIssues(result, 'RUN_FAILED')

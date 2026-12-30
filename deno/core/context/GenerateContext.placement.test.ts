@@ -62,7 +62,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: '@test/placement',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/models.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/models.txt')
 })
 
 /**
@@ -74,7 +74,7 @@ class DependentModel extends ModelBase {
     super(args)
 
     if (args.ref.refName === 'Owner') {
-      args.context.insertModel(DependentModel, toSchemaComponentRef('Dep' as RefName))
+      args.context.insert({ projection: DependentModel, ref: toSchemaComponentRef('Dep' as RefName) })
     }
   }
 
@@ -97,7 +97,7 @@ const renderModelsFile = (schemaNames: string[]): string => {
     id: '@test/placement',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(DependentModel, ref)
+      context.insert({ projection: DependentModel, ref })
     }
   })
 

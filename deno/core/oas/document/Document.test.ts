@@ -18,7 +18,7 @@ import { OasRequestBody } from '@/oas/requestBody/RequestBody.ts'
 import { OasHeader } from '@/oas/header/Header.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // Helper to create minimal DocumentFields for testing
@@ -36,6 +36,7 @@ const createMinimalFields = (): DocumentFields => ({
 const createFullFields = (): DocumentFields => ({
   openapi: '3.1.0',
   info: new OasInfo({
+    ...fillers.OasInfo,
     title: 'Full Test API',
     version: '2.0.0',
     description: new Present('A complete test API')
@@ -51,21 +52,21 @@ const createFullFields = (): DocumentFields => ({
       ...fillers.OasOperation,
       path: '/users',
       method: 'get',
-      pathItem: undefined,
+      pathItem: nothing,
       responses: {}
     }),
     new OasOperation({
       ...fillers.OasOperation,
       path: '/users/{id}',
       method: 'get',
-      pathItem: undefined,
+      pathItem: nothing,
       responses: {}
     }),
     new OasOperation({
       ...fillers.OasOperation,
       path: '/users',
       method: 'post',
-      pathItem: undefined,
+      pathItem: nothing,
       responses: {}
     })
   ],
@@ -83,10 +84,12 @@ const createFullFields = (): DocumentFields => ({
     'x-custom': 'value',
     'x-internal': true
   },
-  externalDocs: new OasExternalDocs({
-    ...fillers.OasExternalDocs,
-    url: 'https://docs.example.com'
-  })
+  externalDocs: new Present(
+    new OasExternalDocs({
+      ...fillers.OasExternalDocs,
+      url: 'https://docs.example.com'
+    })
+  )
 })
 
 // Helper to create a document with security (security needs document reference)
@@ -251,6 +254,17 @@ Deno.test('OasDocument', async t => {
       assertEquals(docWithoutComponents.components.schemas, {})
     })
 
+    await t.step('toTag gives the tag with the name, the first of two, or nothing', () => {
+      const first = new OasTag({ ...fillers.OasTag, name: 'pets', description: new Present('Pets') })
+      const second = new OasTag({ ...fillers.OasTag, name: 'pets', description: new Present('Again') })
+      const document = new OasDocument({ ...createMinimalFields(), tags: [first, second] })
+
+      assertEquals(document.toTag('pets'), new Present(first))
+      assertEquals(document.toTag('Pets'), nothing)
+      assertEquals(new OasDocument(createMinimalFields()).toTag('pets'), nothing)
+      assertThrows(() => new OasDocument().toTag('pets'), Error, "Accessing 'tags' before fields are set")
+    })
+
     await t.step('tags returns the tags, or [] when the document has none', () => {
       const docWithTags = new OasDocument(createFullFields())
       const docWithoutTags = new OasDocument(createMinimalFields())
@@ -278,13 +292,12 @@ Deno.test('OasDocument', async t => {
       assertEquals(docWithoutExtensions.extensionFields, {})
     })
 
-    await t.step('externalDocs returns external docs or undefined', () => {
+    await t.step('externalDocs returns external docs or nothing', () => {
       const docWithDocs = new OasDocument(createFullFields())
       const docWithoutDocs = new OasDocument(createMinimalFields())
 
-      assertExists(docWithDocs.externalDocs)
-      assertEquals(docWithDocs.externalDocs?.url, 'https://docs.example.com')
-      assertEquals(docWithoutDocs.externalDocs, undefined)
+      assertEquals(docWithDocs.externalDocs.map(({ url }) => url), new Present('https://docs.example.com'))
+      assertEquals(docWithoutDocs.externalDocs, nothing)
     })
   })
 
@@ -409,11 +422,11 @@ Deno.test('OasDocument', async t => {
       schemas: new OasObject({ ...fillers.OasObject, title: new Present('User') }),
       responses: new OasResponse({ ...fillers.OasResponse, description: new Present('user response') }),
       parameters: new OasParameter({ ...fillers.OasParameter, name: 'user', location: 'query' }),
-      examples: new OasExample({ ...fillers.OasExample, value: 'user' }),
+      examples: new OasExample({ ...fillers.OasExample, value: new Present('user') }),
       requestBodies: new OasRequestBody({ ...fillers.OasRequestBody, content: {} }),
-      headers: new OasHeader({ description: new Present('user header') }),
+      headers: new OasHeader({ ...fillers.OasHeader, description: new Present('user header') }),
       securitySchemes: new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'bearer' }),
-      links: new OasLink({ ...fillers.OasLink, operationId: 'getUser' })
+      links: new OasLink({ ...fillers.OasLink, operationId: new Present('getUser') })
     })
     const toDocument = (entries: ReturnType<typeof toEntries>) =>
       new OasDocument({
@@ -520,7 +533,7 @@ Deno.test('OasDocument', async t => {
     await t.step('should emit the 3.2 $self only when set', () => {
       const withSelf = new OasDocument({
         ...createMinimalFields(),
-        $self: 'https://example.com/openapi.json'
+        $self: new Present('https://example.com/openapi.json')
       }).toJSON()
       const withoutSelf = new OasDocument(createMinimalFields()).toJSON()
 
@@ -601,7 +614,7 @@ Deno.test('OasDocument', async t => {
       assertEquals(document.tags?.length, 2)
       assertEquals(document.security?.length, 1)
       assertExists(document.extensionFields)
-      assertExists(document.externalDocs)
+      assertEquals(document.externalDocs.isNothing(), false)
     })
 
     await t.step('document with only required fields', () => {
@@ -615,7 +628,7 @@ Deno.test('OasDocument', async t => {
       assertEquals(document.tags, [])
       assertEquals(document.security, [])
       assertEquals(document.extensionFields, {})
-      assertEquals(document.externalDocs, undefined)
+      assertEquals(document.externalDocs, nothing)
     })
 
     await t.step('document with empty operations array', () => {

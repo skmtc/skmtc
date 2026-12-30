@@ -67,15 +67,15 @@ The one story every rule in this document falls out of. Hold this model and the 
 
 1. **Parse.** The engine parses the OpenAPI document into typesafe intermediate-representation objects — `OasOperation` and the `OasSchema` union. `allOf` is pre-merged. A `$ref` that closes a cycle is not: it stays a member of an `OasIntersection` (`parse.intersections`). `$ref`s are lazy (`OasRef`, resolved with `.resolve()`).
 
-2. **Loop.** The Generate phase walks `(generator × item × variant)` and calls each generator entry's `transform({ context, operation | ref, variant })` per item (a model's `ref` is `{ refName, refPath }`). `transform` returns `void` — everything a generator produces, it produces by side effect on `context`.
+2. **Loop.** The Generate phase walks `(generator × item × variant)` and calls each generator entry's `transform({ context, operation | ref, variant })` per item (a model's `ref` is `{ refName, refPath, origin }`). `transform` returns `void` — everything a generator produces, it produces by side effect on `context`.
 
-3. **Produce.** A generator converts each incoming IR object into a **producer** — a *Projection* or a *Snippet* — normally by calling `context.insertOperation` / `insertModel` from `transform`. Producers, not string manipulation, are the unit of work: output is built by constructing and composing producers.
+3. **Produce.** A generator converts each incoming IR object into a **producer**: a *Projection* or a *Snippet*. Its `transform` normally calls `context.insert({ projection, operation })` or `context.insert({ projection, ref })`. Producers, not string manipulation, are the unit of work: output is built by constructing and composing producers.
 
 4. **Definitions in Files.** A Projection's value is wrapped in a **Definition** — essentially a key and a value: the key is an identifier (a variable or type name), the value is whatever gets assigned to it. Definitions are written into **File** objects: keyed maps `{ imports, definitions, reExports }`, with `definitions` mapping identifier name → Definition.
 
-5. **Files have two roles.** *Render unit:* at the Render phase each File serializes to source text — imports header, then `export const <key> = <value>` (or the language's equivalent) per Definition; unformatted by design. *Cache:* during Generate, `insert*` checks `(identifier.name, exportPath)` first — a hit returns the already-registered Definition, a miss constructs the producer on the spot; `findDefinition` reads a Definition back without constructing anything.
+5. **Files have two roles.** *Render unit:* at the Render phase each File serializes to source text — imports header, then `export const <key> = <value>` (or the language's equivalent) per Definition; unformatted by design. *Cache:* during Generate, `insert` checks `(identifier.name, exportPath)` first — a hit returns the already-registered Definition, a miss constructs the producer on the spot; `findDefinition` reads a Definition back without constructing anything.
 
-6. **Producers self-provision.** Each producer's constructor creates-or-reuses everything it depends on — peer Definitions via `insert*`, library imports via `register`. `insert*` is `register` with more oomph: it computes the peer's settings, dedupes against the cache, wraps the value in a Definition, and registers the cross-file import. By the time a producer is itself registered, its dependencies are already in place.
+6. **Producers self-provision.** Each producer's constructor creates-or-reuses everything it depends on — peer Definitions via `insert`, library imports via `register`. `insert` does more than `register`. It computes the peer's settings and looks in the cache. On a miss it builds the value and wraps it in a Definition. It also registers the cross-file import. By the time a producer is itself registered, its dependencies are already in place.
 
 7. **Therefore order cannot matter.** Whatever order generators run in, each one creates or reuses its dependencies at the moment it needs them, so output is always complete and identical. The `generatorKey` recorded on each Definition distinguishes safe reuse (same provenance) from a real naming collision (different provenance → `"Registered definition mismatch"`).
 
@@ -91,7 +91,7 @@ The one story every rule in this document falls out of. Hold this model and the 
 
 The facts below pin the highest-drift corollaries of the model. These are the assertions you would most likely get wrong by extrapolating from other codegen tools (orval, openapi-generator, kubb).
 
-1. **No plugin registry, no dependency graph, no topological sort — generation is writing definition objects into file objects, and every producer creates its own dependencies.** A file is `{ imports, definitions }` (plus `reExports`), with `definitions` keyed by identifier, so the file map doubles as a cache: `insertOperation` / `insertModel` / `insertNormalizedModel` are create-or-reuse — a dependency already registered at `(name, exportPath)` is returned, not re-created; a miss constructs it on the spot, recursively. Cross-generator coordination is that `Map<(name, exportPath), Definition>` cache. Generator order does not affect output; never propose ordering, priorities, or a pre-generation pass.
+1. **No plugin registry, no dependency graph, no topological sort — generation is writing definition objects into file objects, and every producer creates its own dependencies.** A file is `{ imports, definitions }` (plus `reExports`), with `definitions` keyed by identifier. The file map is thus also a cache, and `insert` is create-or-reuse. It returns a dependency that the run already has at `(name, exportPath)`. On a miss it builds the dependency on the spot, recursively. Cross-generator coordination is that `Map<(name, exportPath), Definition>` cache. Generator order does not affect output; never propose ordering, priorities, or a pre-generation pass.
 
 2. **Render does not run Prettier or Biome.** No formatter runs inside `@skmtc/core`. Output is whatever generators produced. The format is a step after the run. With `settings.format`, the CLI formats TypeScript, Go and Python files. For other languages, consumers run their own formatter.
 
@@ -99,9 +99,9 @@ The facts below pin the highest-drift corollaries of the model. These are the as
 
 4. **`OasSchema` is a union type, not a class hierarchy.** `OasSchema = OasArray | OasBoolean | OasInteger | OasNumber | OasObject | OasString | OasUnknown | OasUnion | OasIntersection`. Every variant independently implements `.isRef()` returning `false`. `OasRef` is a *sibling*, not a parent, with `.isRef()` returning `true`.
 
-5. **The variant axis fans out at the engine, not the generator.** A single source item can produce N Definitions via named variants under `enrichments[id][path][method]` (OAS operation) or `[id][refName]` (model). `'main'` is always present — the engine throws at start if a consumer wrote variants without it. Variants flow through `ContentSettings.variant`, the `GeneratorKey`'s trailing segment, and the per-call `variant` arg in every projection static method and entry callback. Cross-generator `insertOperation` / `insertModel` defaults to `'main'`; passing a non-`'main'` variant the peer doesn't declare throws at the Driver (`assertPeerVariantExists`). See [concepts/variants.md](concepts/variants.md).
+5. **The variant axis fans out at the engine, not the generator.** A single source item can produce N Definitions via named variants under `enrichments[id][path][method]` (OAS operation) or `[id][refName]` (model). `'main'` is always present — the engine throws at start if a consumer wrote variants without it. Variants flow through `ContentSettings.variant`, the `GeneratorKey`'s trailing segment, and the per-call `variant` arg in every projection static method and entry callback. A cross-generator `insert` defaults to `'main'`; passing a non-`'main'` variant the peer doesn't declare throws at the Driver (`assertPeerVariantExists`). See [concepts/variants.md](concepts/variants.md).
 
-6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`List`, `FunctionParameter`, …), and `sanitizePropertyName` (moved from core under F5/F6 — note `17`); core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. Each output language has its own lang package. [reference/languages.md](reference/languages.md) gives each lang package and its release status. See [concepts/languages.md](concepts/languages.md).
+6. **The engine is language-blind; the import graph declares the language.** A generator imports its projection-base factories and snippet base from its language package (e.g. `toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — language enters the DSL class hierarchy at the lang package's snippet base, and the engine's Drivers read it off the projection class's inherited static (`projection.lang`) when creating files and building `Definition`s. Entries (`toOasOperationEntry` / `toModelEntry`) carry **no `lang` field**; `register` passes plain data (no `Lang`, no `createFile`, no `generatorId`). The lang package also owns the identifier factories (`createVariable` / `createType`), the TS syntax helpers (`FunctionParameter`, `TsClass`, …), and `sanitizePropertyName`. All languages use the one `List` of core (`@skmtc/core/List`), which writes no brackets. Core's `Identifier` is neutral data (`name`, opaque `kind`, `exported`, opaque `typeName`) and `EntityType` no longer exists. Each output language has its own lang package. [reference/languages.md](reference/languages.md) gives each lang package and its release status. See [concepts/languages.md](concepts/languages.md).
 
 ---
 
@@ -128,24 +128,24 @@ These overrides exist because well-intentioned TS conventions frequently break S
 | Concatenate strings to build output | Template-literal interpolation with `${...}` | Composes with any `Stringable`; preserves Snippet recursion |
 | Add defensive `if (!already-registered)` around `register` calls | Just call `register` | Already idempotent via Set / Map semantics |
 | Mutate `this` inside `toString()` | Set state in the constructor; `toString()` must be pure | May be called multiple times (previews, integrity checks) |
-| Read another generator's rendered source | Coordinate by *identifier name*, not source text | Use `insertOperation(Other, op).toName()` |
-| Return content from `transform({ context, operation })` | Use `register({ definitions, ... })` or `insertOperation` | `transform` returns `void` — the engine ignores any return; output flows through registration only |
+| Read another generator's rendered source | Coordinate by *identifier name*, not source text | Use `insert({ projection: Other, operation }).toName()` |
+| Return content from `transform({ context, operation })` | Use `insert({ projection, operation })` or `register({ definitions, ... })` | `transform` returns `void` — the engine ignores any return; output flows through registration only |
 | Write `import` statements inside template literals | Register imports via `this.register({ imports })` (own file) or `this.registerInto(path, { imports })` (cross-file) | Bypasses dedup; lands inside file body not header |
 | Declare the language via a `lang` config field (entry, base, or snippet) | Import your factories and snippet base from the lang package (`toTsModelProjectionBase` / `TsSnippet` from `@skmtc/lang-typescript`) — the import graph declares the language; entries carry no `lang` | Language enters the class hierarchy at the lang snippet base; Drivers read it off the projection class's inherited static |
-| Thread an `acc` accumulator through `transform` | Transforms return `void` — the `Acc` accumulator is removed (F11). Accumulate via the gen-msw definition pattern (`findDefinition` + the lang package's `defineAndRegister` function) or module-scope state | The engine no longer threads an accumulator; a fresh Worker per run makes module-scope state per-run-safe |
-| Give a Projection ad-hoc constructor args | Declare an options type on the base factory and pass `{ options }` on the insert; the Driver delivers it to the identity statics and the constructor, and the instance stores it as `this.options` | Options ride the insert call, so they are typed by the peer, part of the cache identity (fold them into `toIdentifierName`), and reach every construction path — re-resolve everything else inside the constructor |
+| Thread an `acc` accumulator through `transform` | Transforms return `void`. Insert one shared definition, and add to its value: `context.insert({ projection, params }).toValue()`. Use an Index (`toTsIndexBase`) when each part has a name of its own, and a projection with params (`toTsParamsProjectionBase`) when it has none | The engine passes no accumulator. `insert` builds the shared definition once and gives the same one to each later call |
+| Give a Projection ad-hoc constructor args | Declare an options type on the base factory and pass `options` on the insert; the Driver delivers it to the identity statics and the constructor, and the instance stores it as `this.options` | Options ride the insert call, so they are typed by the peer, part of the cache identity (fold them into `toIdentifierName`), and reach every construction path — re-resolve everything else inside the constructor |
 | Add a `BaseSchema` class to share schema behavior | Schema variants are sibling classes, not subclasses | Duck-typed `.isRef()` + discriminator narrowing is intentional |
 | Use `Deno.writeFileSync` from a generator constructor | Use `register({ definitions, ... })` | Direct writes bypass `context.#files`; invisible to coordination and persistence |
 | Mock a database in tests | Use real Supabase / real DB | Project convention — mocked tests previously masked production bugs |
 | Hardcode generator-internal identifier names | Derive from the operation or the model's `ref` via `toIdentifierName` | Hardcodes break the `(name, exportPath)` cache-key uniqueness |
-| Suggest "make generation order deterministic" | It already is; coordinate via `insertOperation` | Order is structurally irrelevant; deterministic by construction |
+| Suggest "make generation order deterministic" | It already is; coordinate via `insert` | Order is structurally irrelevant; deterministic by construction |
 | Add `@override` decorators or runtime type checks | Use TypeScript's structural typing + discriminated unions | Runtime overhead unnecessary; types catch this at compile time |
 | Reach into `OasOperation` properties directly without `.resolve()` | Call `.resolve()` unconditionally — it is identity (`return this`) on every concrete schema variant | The common parameter type is `OasSchema \| OasRef<'schema'>`; resolution is lazy. Guarding it (`schema.isRef() ? schema.resolve() : schema`) is redundant; reserve `.isRef()` for genuine branching (`refName`) |
-| Look up a peer's emitted name with `Producer.toIdentifierName(...)` | Call `insertOperation(Producer, op).toName()` instead | Static lookup returns the name but skips four framework side effects: Definition registration, cross-File import registration, insertion order, and refactor re-resolution. The static call's emitted reference can fail to resolve at consumer compile time, fail to import at consumer compile time, hit TDZ at consumer runtime, or stop following a producer rename — none of those failures appear at the generator's typecheck. See [cross-generator-coordination § Why call `insertOperation`](concepts/cross-generator-coordination.md#why-call-insertoperation-instead-of-producertoidentifiernameop) |
-| Emit a file-scope export by calling `defineAndRegister` with a Snippet value | Make it a Projection, dispatch via `insertOperation` | A `defineAndRegister`'d Snippet is keyed by the caller-chosen name string, not by `(Producer.toIdentifierName(...), Producer.toExportPath(...))`. Other generators cannot reach it via `insertOperation` (no class to pass); the identifier name lives at the caller, so a rename changes two sites instead of one |
+| Look up a peer's emitted name with `Producer.toIdentifierName(...)` | Call `insert({ projection: Producer, operation }).toName()` instead | Static lookup returns the name but skips four framework side effects: Definition registration, cross-File import registration, insertion order, and refactor re-resolution. The static call's emitted reference can fail to resolve at consumer compile time, fail to import at consumer compile time, hit TDZ at consumer runtime, or stop following a producer rename — none of those failures appear at the generator's typecheck. See [cross-generator-coordination § Why call `insert`](concepts/cross-generator-coordination.md#why-call-insert-instead-of-producertoidentifiernameop) |
+| Make a file-scope export by calling `defineAndRegister` with a Snippet value | Make it a Projection and `insert` it. When it has no operation and no model, make it a projection with params (`toTsParamsProjectionBase`) | A `defineAndRegister`'d Snippet is keyed by the caller-chosen name string, not by `(Producer.toIdentifierName(...), Producer.toExportPath(...))`. Other generators cannot reach it via `insert` (no class to pass); the identifier name lives at the caller, so a rename changes two sites instead of one |
 | Return a duck-typed `{ toString: () => '...' }` from a helper function in a render path | Make it a `SnippetBase` descendant class | The duck-typed object has no `context` (so `register({ imports, destinationPath })` is unavailable), no `generatorKey` (invisible to `affirmDefinition`), and isn't `instanceof SnippetBase` (rejected by generic code over the family) |
 | Expose a sole-caller-hardcoded value as a Snippet constructor parameter | Inline it in the Snippet's `toString()` template | Each parameter that all callers pass identically still adds call-site verbosity, typing surface, and an invitation for a mismatched-value bug — for zero gain |
-| Use casual codegen verbs like *emit*, *dispatch*, *dispatcher*, *stitch* | Name the Skmtc primitive: `register`, `insertOperation`, `insertModel`, `insertNormalizedModel`, `defineAndRegister`, `findDefinition` | These words map to no exported surface in `@skmtc/core`. Using them in code or prose fabricates a mental model that doesn't connect to the API. See [glossary § Skmtc vocabulary](reference/glossary.md#skmtc-vocabulary--load-bearing-terms) |
+| Use casual codegen verbs like *emit*, *dispatch*, *dispatcher*, *stitch* | Name the Skmtc primitive: `register`, `insert`, `defineAndRegister`, `findDefinition` | These words map to no exported surface in `@skmtc/core`. Using them in code or prose fabricates a mental model that doesn't connect to the API. See [glossary § Skmtc vocabulary](reference/glossary.md#skmtc-vocabulary--load-bearing-terms) |
 
 Full discussion: [`explanation/design-philosophy.md`](explanation/design-philosophy.md). Code-level failure modes for these violations: see **Anti-patterns** below.
 
@@ -166,9 +166,9 @@ Before stating any architectural claim from this document, verify against the ci
 |---|---|---|
 | "Render runs Prettier" | It doesn't — no formatter in the pipeline | `grep -r prettier core/` returns zero hits |
 | "OasSchema has a base class" | It's a union type | `core/oas/schema/Schema.ts` |
-| "insertNormalizedModel always integrity-checks" | Fallback-name path doesn't (`#SKM-47`) | `GenerateContext.ts:1247-1303` |
+| "`insert` always integrity-checks" | The `schema` form does not: it reuses the definition that has the `name` in the file | `GenerateContext.ts` (`#insertSchema`) |
 | "anyOf/oneOf discard sibling properties when length 1" | They don't — `collapseSingleMember` merges the wrapper's siblings into the member (`{ ...value, ...member }`); only a bare `$ref` member drops them (3.0 ref semantics) | `core/parse/v3-1/schema/toSchemasV3.ts` (`collapseSingleMember`) |
-| "Generators can run in any order safely" | True for Driver paths; not for the `insertNormalizedModel` fallback | Both `insertNormalizedModel` branches |
+| "Generators can run in any order safely" | True for the Driver paths. Not for two different schemas that the `schema` form of `insert` gives one `name` in one file: the first one wins | `GenerateContext.ts` (`#insertSchema`) |
 | "The worker is reused across runs" | One-shot per run; `terminate()` after each | `cli/lib/generate-worker.ts:75` |
 | "Workers can make network requests" | `net: false` by default | `cli/lib/generate-worker.ts:75` |
 
@@ -232,7 +232,7 @@ Both descend from `SnippetBase` (`core/dsl/SnippetBase.ts`). The differentiator:
 | Wrapped in `Definition` | Yes (by Driver) | No |
 | Cached by | `(identifier.name, exportPath)` | Not cached |
 | File-level export | Yes (`export const X = ...`) | No (embedded via `${...}`) |
-| Reachable by other generators | Yes (via `insertOperation(MyProjection, op)`) | No |
+| Reachable by other generators | Yes (via `insert({ projection: MyProjection, operation })`) | No |
 | Concrete examples | `ShadcnForm`, `TanstackQuery`, `ZodProjection`, `TsProjection` | `FormFields`, `StringInput`, `SelectInput`, `CustomValue`, `Identifier` |
 
 `Definition` extends `SnippetBase` — it's the wrapper that makes a Projection's value exportable. Drivers create `Definition`s automatically.
@@ -245,10 +245,22 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 
 **Mechanism:** memoization cache on `context.#files`. Each `File` holds its definitions in its `index`. The cache key is `(identifier.name, exportPath)`. Identifier and exportPath are pure functions of `(operation, enrichments)` computed by static methods on the Projection class. Same inputs → same key → cached value reused.
 
-**Code path** (for `ShadcnForm.constructor` calling `this.insertOperation(TanstackQuery, operation)`):
+**The forms of `insert`.** It takes one object. What says which definition it is goes beside `projection`:
 
-1. The projection base's `insertOperation` (built by the factory — `core/dsl/operation/oas/toOasOperationProjectionBase.ts`) auto-fills `destinationPath`, delegates to `context.insertOperation`.
-2. `GenerateContext.insertOperation` (`core/context/GenerateContext.ts`) instantiates `new OasOperationDriver(...)`.
+| The object | It inserts |
+|---|---|
+| `{ projection, operation, variant? }` | The definition of an operation |
+| `{ projection, ref, variant? }` | The definition of a model |
+| `{ projection, webhook, variant? }` | The definition of a webhook |
+| `{ projection, params? }` | A projection with params, or an Index |
+| `{ projection, schema, name }` | A schema that the generator builds, such as `operation.toParametersObject()` |
+
+Each form returns an `Inserted`, with `toName()`, `toIdentifier()`, `toExportPath()` and `toValue()`. An Index has `insert` too: `index.toValue().insert({ projection: Member, operation, variant })` puts a member into it.
+
+**Code path** (for `ShadcnForm.constructor` calling `this.insert({ projection: TanstackQuery, operation })`):
+
+1. The `insert` of the projection (`core/dsl/toProjectionInsert.ts`) gives its own file as `destinationPath` to `context.insert`.
+2. `GenerateContext.insert` (`core/context/GenerateContext.ts`) instantiates `new OasOperationDriver(...)`.
 3. Driver computes `settings = context.toOperationContentSettings({ projection, operation, variant, options })`.
 4. Driver calls `getDefinition({ identifier, exportPath })` (`OasOperationDriver.ts`):
    - Cache hit + `affirmDefinition` passes: return cached.
@@ -261,9 +273,9 @@ See [`concepts/projections-and-snippets.md`](concepts/projections-and-snippets.m
 
 | Path | Integrity check | Same-name from different generator |
 |---|---|---|
-| `insertOperation` / `insertModel` (Driver) | `affirmDefinition` checks `generatorKey` and `instanceof projection` | Throws loudly |
-| `insertNormalizedModel` ref branch (Driver via `insertModel`) | Same as above | Throws loudly |
-| `insertNormalizedModel` fallback-name path | Name-only (`#SKM-47` TODO) | Silent merge |
+| `insert` with `operation`, `ref` or `webhook` (Driver) | `affirmDefinition` checks `generatorKey` and `instanceof projection` | Throws loudly |
+| `insert` with `params` | The projection class, its generator key and its params | Throws loudly |
+| `insert` with `schema` and `name` | Name only | Silent merge |
 | Direct `register({ definitions })` | None (the file's Index keeps the first per key) | First wins silently |
 
 ---
@@ -324,7 +336,8 @@ Import (own file)?        → this.register({ imports: { module: [names] } })
 Import (another file)?    → this.registerInto(destinationPath, { imports }) — or, from a
                             Snippet, this.register({ imports, destinationPath })
 Identifier name?          → createVariable(name) or createType(name) (from @skmtc/lang-typescript)
-File path?                → `@/dir/${name}.generated.ts` — a template literal; '@/' is basePath, always forward slashes
+File path?                → toExportPath returns toWorkspacePath(`@/dir/${name}.generated.ts`)
+                            '@/' is basePath, always forward slashes
 TS fragment not in OAS?   → new CustomValue({ context, value: '...' })
 ```
 
@@ -427,6 +440,10 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 | Lang contract (`Lang`, `LangSnippetConstructor`) | `Lang.ts` |
 | ContentSettings | `ContentSettings.ts` |
 | CustomValue (escape hatch) | `CustomValue.ts` |
+| List of items and a separator, for every language | `List.ts` |
+| A value that can be absent (`Maybe`, `nothing`) | `Nothing.ts` |
+| Params projection-base factory | `toParamsProjectionBase.ts` |
+| Index base factory | `toIndexBase.ts` |
 | Operation projection-base factory (OAS) | `operation/oas/toOasOperationProjectionBase.ts` |
 | Operation driver (OAS) | `operation/oas/OasOperationDriver.ts` |
 | Model projection-base factory | `model/toModelProjectionBase.ts` |
@@ -481,7 +498,7 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | Returning content from `transform()` | `transform` returns `void` — the engine ignores any return value |
 | Raw `import` statements in template literals | Import lands in body not header; TS rejects; bypasses dedup |
 | Hardcoded identifier names | Breaks cache-key uniqueness |
-| Assuming generator order | Order isn't controllable; use `insertOperation` to declare dependencies |
+| Assuming generator order | Order isn't controllable; use `insert` to declare dependencies |
 | Suggesting "add a config option" to a stock generator | Customization is via cloning |
 | Assuming Prettier formatting | Not in pipeline; off by default in the CLI (`settings.format`) |
 | Mutating `this` in `toString()` | May be called multiple times; set state in constructor |
@@ -500,6 +517,11 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | Direct mutation of `context.#files` | Private for a reason; go through `register` |
 | Reading `OasSchema` params without `.resolve()` | The common parameter type is `OasSchema \| OasRef<'schema'>` |
 | Guarding resolution — `schema.isRef() ? schema.resolve() : schema` | `.resolve()` is identity on concrete schemas; call it unconditionally. `.isRef()` is for branches that genuinely differ |
+| Testing a value from the document with `if (x)`, `Boolean(x)`, `x !== undefined` or `x ?? y` | An absent value is `nothing`, and `nothing` is an object: the test compiles and is wrong. Use `map`, `or`, `valueOr` or `isNothing()` |
+| `v.optional(schema)` with no default in an enrichment schema, or `enrichments.subject?.x ?? y` | Declare an optional setting with `setting(schema)` from `@skmtc/core/setting`. It arrives as a `Maybe`: `enrichments.subject.map(({ x }) => x).valueOr(y)`. `v.optional(schema, value)` is correct for a default |
+| Testing `schema.additionalProperties` for `true`, `false` or `undefined` | Read the field: it is a `Maybe` of the schema of the values. `true` and `{}` mean the same, so give the same output for both. They arrive as an unknown schema, so send the value through the router with no test. `false` reads as `nothing`, as an absent keyword does |
+| `?? {}` or `?.` on `schema.properties`, `required`, `content` or `tags` | Core always gives the collection, empty when the document leaves it out |
+| A string of target code in a `Maybe`, or a test for the `Maybe` in `toString()` | Build a producer with `map` in the constructor. `toString()` then writes the field |
 | Calling `resolve()` without expecting `DanglingRefError` | It throws for a `$ref` that names nothing or a loop of `$ref`s, when `parse.danglingRefs` keeps one; test with `DanglingRefError.is` |
 
 ---
@@ -604,8 +626,8 @@ Self-contained playbooks. Read only the one you need.
 
 **Prerequisite:** Generator must be cloned.
 
-1. Edit `gen-x/src/enrichments.ts`. Add fields to the Valibot schema.
-2. Consume the enrichments in the Projection constructor via `this.settings.enrichments`.
+1. Edit `gen-x/src/enrichments.ts`. Add fields to the Valibot schema. Wrap each field that a consumer can leave out in `setting(schema)`, from `@skmtc/core/setting`.
+2. Consume the enrichments in the Projection constructor via `this.settings.enrichments`. A `setting` is a `Maybe`: read it with `map` and `valueOr`.
 3. Document the new keys for users.
 4. `skmtc generate <project>` (rebuilds the bundle, then regenerates).
 
@@ -622,8 +644,8 @@ If you see `Registered definition mismatch: 'X' in file 'Y'`:
 
 #### Debugging a generator producing wrong output
 
-1. Check insertOperation calls — right Projection instantiated?
-2. Check schema reads — `operation.toRequestBody`, `operation.toSuccessResponse`, `schema.resolve()`.
+1. Check the `insert` calls — right Projection instantiated?
+2. Check schema reads — `operation.toRequestBodySchema`, `operation.toSuccessSchema`, `schema.resolve()`.
 3. Check template literal interpolation — `${this.x}` calls `x.toString()`.
 4. Check constructor side effects — `register()` must be in constructor, not `toString()`.
 
@@ -668,12 +690,12 @@ In text about Skmtc, do not use these generic-codegen verbs. Each sounds like a 
 
 | Don't write | Write instead (context-dependent) |
 |---|---|
-| **emit** / **emission** / **emitted** | `register` / Definition registration / `insert`-family call / rendered output |
-| **dispatch** (as a Skmtc verb) | `insertOperation` / `insertModel` / `insertNormalizedModel` — name the method |
+| **emit** / **emission** / **emitted** | `register` / Definition registration / `insert` call / rendered output |
+| **dispatch** (as a Skmtc verb) | `insert` — name the method |
 | **dispatcher** (referring to the engine loop) | `GenerateContext`'s iteration over `(generator × item)` pairs — name the actual class and what it iterates |
 | **dispatch on `.type`** (TypeScript discriminator usage) | switch on `.type` / narrow on `.type` |
 | **field-type dispatch** (referring to `schemaToField`-style code) | field-type routing |
 | **stitch** / **stitched** / **stitching** (referring to import wiring) | `register({ imports, destinationPath })` — name the actual call |
-| **weave** / **graft** / **thread** (any cross-File composition) | `insertOperation` / `insertModel` — name the call and what it side-effects |
+| **weave** / **graft** / **thread** (any cross-File composition) | `insert` — name the call and what it side-effects |
 
-The mechanical reason: when a reader sees "the dispatcher emits a Definition," no clause of that sentence maps to an entry point in the code. When they see "`GenerateContext` iterates and a generator's `transform` calls `context.insertOperation`, which constructs an `OasOperationDriver` that registers a `Definition`," every noun and verb is greppable.
+The mechanical reason: when a reader sees "the dispatcher emits a Definition," no clause of that sentence maps to an entry point in the code. When they see "`GenerateContext` iterates and a generator's `transform` calls `context.insert`, which constructs an `OasOperationDriver` that registers a `Definition`," every noun and verb is greppable.

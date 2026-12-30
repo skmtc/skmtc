@@ -17,9 +17,9 @@ for a generator that writes C#.
 | Group | Exports |
 |---|---|
 | The language seam | `csharp`, `CsSnippet`, `CsFile`, `CsImport`, `CsIdentifier`, `CsDefinition`, `CsDeclared`, `register`, `defineAndRegister` |
-| Projection bases | `toCsModelProjectionBase`, `toCsOasOperationProjectionBase`, `toCsOasOperationIndexBase` |
+| Projection bases | `toCsModelProjectionBase`, `toCsOasOperationProjectionBase`, `toCsIndexBase` |
 | Identifier kinds | `createRecord`, `createEnum`, `createClass`, `createInterface`, `createMethod` |
-| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsGeneric`, `CsNullable`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsList`, `CsDocComment`, `CsStringLiteral`, `CsUsings` |
+| Producers | `CsRecord`, `CsProperty`, `CsEnum`, `CsEnumMember`, `CsAttribute`, `CsAttributes`, `CsGeneric`, `CsNullable`, `CsParameter`, `CsMethodValue`, `CsMethodHead`, `CsClassValue`, `CsCallChain`, `CsBlock`, `CsIndented`, `CsDocComment`, `CsStringLiteral`, `CsUsings` |
 | Names | `CsName`, `CsNameScope`, `toNamespaceName`, `csKeywords`, `csRecordMembers` |
 
 Each module has an export path of its own, and a generator imports from
@@ -54,12 +54,14 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   reads them from the fields `description`, `remarks`, `attributes` and
   `returnType` of its value. The type `CsDeclared` names the four fields,
   and a projection that has one implements it. `description` is the
-  `<summary>` of the comment, and `remarks` is its `<remarks>`.
+  `<summary>` of the comment, and `remarks` is its `<remarks>`. These two
+  and `returnType` are each a `Maybe`.
 - **A method is a member of a class.** C# declares a method inside its
-  class. An Index (`toCsOasOperationIndexBase`) is the class, and it
-  holds methods only. Give its `definitions` array to a `CsClassValue`,
-  which reads the array when it renders. A member projection states
-  `toIndex: () => TheIndex`, the kind `method`, and no `toExportPath`.
+  class. An Index (`toCsIndexBase`) is the class, and its members are
+  the methods. Give its `definitions` array to a `CsClassValue`, which
+  reads the array when it renders. A member projection states the kind
+  `method` and no `toExportPath`. The entry inserts each member into
+  the Index: `context.insert({ projection: TheIndex }).toValue().insert(…)`.
 - **A keyword can be a name.** `CsName` writes a name of the document in
   three forms. They are Pascal case (`PetId`), camel case (`petId`) and a
   private field (`_petId`). No keyword has a capital. In camel case a keyword gets

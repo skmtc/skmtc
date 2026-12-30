@@ -3,7 +3,7 @@ import { lint, messagesFrom } from '../test/lint.ts'
 
 const RULE = 'no-undefined-maybe'
 
-// Each of these type-checks against core 0.71 and gives the wrong answer:
+// Each of these type-checks and gives the wrong answer:
 // a Maybe field is `nothing`, an object, when the document leaves it out.
 Deno.test('no-undefined-maybe: flags a comparison with undefined, on either side', () => {
   const messages = messagesFrom(
@@ -45,6 +45,21 @@ Deno.test('no-undefined-maybe: flags the field read as a condition', () => {
   assertStringIncludes(messages[0] ?? '', 'always true')
 })
 
+Deno.test('no-undefined-maybe: flags the fields of an operation and of a type system value', () => {
+  const messages = messagesFrom(
+    RULE,
+    `const a = operation.requestBody !== undefined
+     const b = operation.operationId ?? 'unnamed'
+     const c = operation.externalDocs ? one : two
+     const d = operation.pathItem?.servers
+     const e = union.discriminator?.propertyName
+     const f = !object.objectProperties
+     const g = object.recordProperties && one
+     if (identifier.typeName) { run() }`
+  )
+  assertEquals(messages.length, 8)
+})
+
 Deno.test("no-undefined-maybe: flags a prose field compared with ''", () => {
   const messages = messagesFrom(RULE, `const a = operation.summary === ''`)
   assertEquals(messages.length, 1)
@@ -55,7 +70,7 @@ Deno.test('no-undefined-maybe: silent on the correct tests', () => {
   const source = `const a = Nothing.is(schema.description)
     const b = Array.isArray(schema.enums)
     const c = schema.default === null
-    const d = Maybe.fromUndefined(ref.description)
+    const d = Maybe.fromUndefined(modifiers.description)
     const e = schema?.description
     const f = \`\${schema.description}\``
   assertEquals(lint(RULE, source), [])
@@ -64,7 +79,7 @@ Deno.test('no-undefined-maybe: silent on the correct tests', () => {
 Deno.test('no-undefined-maybe: silent on ?? after an optional chain, where the object can be absent', () => {
   const source = `const a = document?.info.description ?? nothing
     const b = document?.servers ?? []
-    const c = operation.pathItem?.servers ?? nothing`
+    const c = webhook?.pathItem ?? nothing`
   assertEquals(lint(RULE, source), [])
 })
 

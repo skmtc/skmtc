@@ -1,3 +1,5 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { IdentifierBase } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core/generate'
@@ -19,16 +21,17 @@ import {
 
 // Construction only stores `context`; `toString()` never reads it (test-only cast).
 const context = {} as unknown as GenerateContextType
-const destinationPath = '@/test/Test.generated.kt'
+const destinationPath = normalizeWorkspacePath('@/test/Test.generated.kt')
 
 Deno.test('data-class renders the User DTO (KtParameterList owns its parens)', () => {
   const definition = new KtDefinition({
     context,
     identifier: createDataClass('User'),
+    description: nothing,
     value: new KtParameterList([
-      { name: 'id', type: 'String' },
-      { name: 'name', type: 'String' },
-      { name: 'email', type: 'String', nullable: true }
+      { name: 'id', type: 'String', defaultValue: nothing, visibility: nothing },
+      { name: 'name', type: 'String', defaultValue: nothing, visibility: nothing },
+      { name: 'email', type: 'String', nullable: true, defaultValue: nothing, visibility: nothing }
     ])
   })
 
@@ -46,6 +49,7 @@ Deno.test('enum-class renders its entries in a braced body', () => {
   const definition = new KtDefinition({
     context,
     identifier: createEnumClass('Status'),
+    description: nothing,
     value: ' {\n    ACTIVE,\n    INACTIVE\n}'
   })
 
@@ -54,11 +58,12 @@ Deno.test('enum-class renders its entries in a braced body', () => {
 
 Deno.test('class value composes primary constructor, body, and annotations', () => {
   const value = {
-    annotations: [new KtAnnotation({ context, destinationPath, name: 'RestController' })],
+    annotations: [new KtAnnotation({ context, destinationPath, name: 'RestController', target: nothing, packageName: nothing })],
     toString: () =>
       `${new KtPrimaryConstructor({
+        modifiers: nothing,
         parameters: new KtParameterList([
-          { name: 'service', type: 'UsersService', visibility: 'private' }
+          { name: 'service', type: 'UsersService', defaultValue: nothing, visibility: new Present('private') }
         ])
       })} {\n    fun getUsersId(id: String): User = service.getUsersId(id)\n}`
   }
@@ -66,6 +71,7 @@ Deno.test('class value composes primary constructor, body, and annotations', () 
   const definition = new KtDefinition({
     context,
     identifier: createClass('UsersController'),
+    description: nothing,
     value
   })
 
@@ -81,10 +87,16 @@ Deno.test('class value composes primary constructor, body, and annotations', () 
 })
 
 Deno.test('class value renders bare or body-only — the value decides its own form', () => {
-  const bare = new KtDefinition({ context, identifier: createClass('Marker'), value: '' })
+  const bare = new KtDefinition({
+    context,
+    identifier: createClass('Marker'),
+    value: '',
+    description: nothing
+  })
   const bodyOnly = new KtDefinition({
     context,
     identifier: createClass('Holder'),
+    description: nothing,
     value: ' {\n    val x: Int = 1\n}'
   })
 
@@ -96,11 +108,13 @@ Deno.test('interface renders a braced body, bodyless when the value renders noth
   const bodyless = new KtDefinition({
     context,
     identifier: createInterface('Marker'),
+    description: nothing,
     value: ''
   })
   const withBody = new KtDefinition({
     context,
     identifier: createInterface('UsersApi'),
+    description: nothing,
     value: ' {\n    fun getUsersId(id: String): User\n}'
   })
 
@@ -112,8 +126,9 @@ Deno.test('interface renders class-level annotations and private visibility', ()
   const definition = new KtDefinition({
     context,
     identifier: createInterface('UsersApi', { exported: false }),
+    description: nothing,
     value: {
-      annotations: [new KtAnnotation({ context, destinationPath, name: 'Suppress', args: ['"unused"'] })],
+      annotations: [new KtAnnotation({ context, destinationPath, name: 'Suppress', target: nothing, packageName: nothing, args: ['"unused"'] })],
       toString: () => ' {\n    fun getUsersId(id: String): User\n}'
     }
   })
@@ -128,11 +143,13 @@ Deno.test('sealed-interface renders bodyless when the value renders nothing (the
   const bodyless = new KtDefinition({
     context,
     identifier: createSealedInterface('Animal'),
+    description: nothing,
     value: ''
   })
   const withBody = new KtDefinition({
     context,
     identifier: createSealedInterface('Animal'),
+    description: nothing,
     value: ' {\n    val type: String\n}'
   })
 
@@ -144,6 +161,7 @@ Deno.test('typealias renders the assignment form', () => {
   const definition = new KtDefinition({
     context,
     identifier: createTypeAlias('UserList'),
+    description: nothing,
     value: 'List<User>'
   })
 
@@ -155,11 +173,13 @@ Deno.test('top-level val is a legal Kotlin declaration (distinctive: file-scope 
   const untyped = new KtDefinition({
     context,
     identifier: createValue('MAX_RETRIES'),
+    description: nothing,
     value: '3'
   })
   const typed = new KtDefinition({
     context,
     identifier: createValue('timeout', { typeName: 'Long' }),
+    description: nothing,
     value: '5000'
   })
 
@@ -178,7 +198,8 @@ Deno.test('a foreign identifier throws at the Lang boundary — no silent fallba
       kotlin.toDefinition({
         context,
         identifier: new IdentifierBase({ name: 'User' }),
-        value: 'x'
+        value: 'x',
+        description: nothing
       }),
     Error,
     "KtDefinition needs a KtIdentifier to render 'User', got a foreign identifier"
@@ -189,12 +210,14 @@ Deno.test('exported renders nothing (public default) vs `private` to restrict', 
   const exported = new KtDefinition({
     context,
     identifier: createDataClass('User'),
-    value: new KtParameterList([{ name: 'id', type: 'String' }])
+    description: nothing,
+    value: new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])
   })
   const restricted = new KtDefinition({
     context,
     identifier: createDataClass('User', { exported: false }),
-    value: new KtParameterList([{ name: 'id', type: 'String' }])
+    description: nothing,
+    value: new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])
   })
 
   assertEquals(exported.toString().startsWith('data class User('), true)
@@ -208,15 +231,16 @@ Deno.test('the Lang boundary folds the neutral noExport into a restricted identi
   const definition = kotlin.toDefinition({
     context,
     identifier: createDataClass('User'),
-    value: new KtParameterList([{ name: 'id', type: 'String' }]),
-    noExport: true
+    value: new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }]),
+    noExport: true,
+    description: nothing
   })
 
   assertEquals(definition.toString().startsWith('private data class User('), true)
 })
 
 Deno.test('toKtAnnotations collects the protocol field; empty renders the empty string', () => {
-  const annotated = { annotations: [new KtAnnotation({ context, destinationPath, name: 'Serializable' })], toString: () => 'x' }
+  const annotated = { annotations: [new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing })], toString: () => 'x' }
 
   assertEquals(`${toKtAnnotations(annotated)}`, '@Serializable\n')
   assertEquals(`${toKtAnnotations('plain string value')}`, '')
@@ -227,16 +251,17 @@ Deno.test('toKtAnnotations collects the protocol field; empty renders the empty 
 
 Deno.test('class-level annotations ride on the value via the KtAnnotated protocol', () => {
   class AnnotatedValue {
-    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable' })]
+    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing })]
 
     toString(): string {
-      return `${new KtParameterList([{ name: 'id', type: 'String' }])}`
+      return `${new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])}`
     }
   }
 
   const definition = new KtDefinition({
     context,
     identifier: createDataClass('User'),
+    description: nothing,
     value: new AnnotatedValue()
   })
 
@@ -249,8 +274,8 @@ Deno.test('a Driver-wrapped projection carries the protocol directly — no mirr
   // KtAnnotated protocol, read as `definition.value.annotations`. Nothing
   // is mirrored from the inner value (no getter, no copied field).
   class UserProjection extends KtSnippet {
-    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable' })]
-    value = new KtParameterList([{ name: 'id', type: 'String' }])
+    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing })]
+    value = new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])
 
     override toString(): string {
       return `${this.value}`
@@ -260,7 +285,8 @@ Deno.test('a Driver-wrapped projection carries the protocol directly — no mirr
   const definition = kotlin.toDefinition({
     context,
     identifier: createDataClass('User'),
-    value: new UserProjection({ context })
+    value: new UserProjection({ context }),
+    description: nothing
   })
 
   assertEquals(definition.toString(), '@Serializable\ndata class User(\n    val id: String\n)')
@@ -271,7 +297,7 @@ Deno.test('description renders as a KDoc block above annotations and declaration
     context,
     identifier: createTypeAlias('UserId'),
     value: 'String',
-    description: 'Opaque user identifier'
+    description: new Present('Opaque user identifier')
   })
 
   assertEquals(definition.toString(), '/** Opaque user identifier */\ntypealias UserId = String')
@@ -280,13 +306,14 @@ Deno.test('description renders as a KDoc block above annotations and declaration
 Deno.test('the value composes an inline supertype clause after its parameter list', () => {
   class MemberValue {
     toString(): string {
-      return `${new KtParameterList([{ name: 'name', type: 'String' }])} : Animal`
+      return `${new KtParameterList([{ name: 'name', type: 'String', defaultValue: nothing, visibility: nothing }])} : Animal`
     }
   }
 
   const definition = new KtDefinition({
     context,
     identifier: createDataClass('Dog'),
+    description: nothing,
     value: new MemberValue()
   })
 
@@ -295,16 +322,17 @@ Deno.test('the value composes an inline supertype clause after its parameter lis
 
 Deno.test('annotations and a supertype clause compose on one value', () => {
   class SealedMemberValue {
-    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable' }), new KtAnnotation({ context, destinationPath, name: 'SerialName', args: ['"dog"'] })]
+    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing }), new KtAnnotation({ context, destinationPath, name: 'SerialName', target: nothing, packageName: nothing, args: ['"dog"'] })]
 
     toString(): string {
-      return `${new KtParameterList([{ name: 'name', type: 'String' }])} : Animal`
+      return `${new KtParameterList([{ name: 'name', type: 'String', defaultValue: nothing, visibility: nothing }])} : Animal`
     }
   }
 
   const definition = new KtDefinition({
     context,
     identifier: createDataClass('Dog'),
+    description: nothing,
     value: new SealedMemberValue()
   })
 
@@ -327,18 +355,20 @@ Deno.test('a dynamic membership scan renders its clause inline — empty means n
     toString(): string {
       const clause = this.supertypes.length ? ` : ${this.supertypes.join(', ')}` : ''
 
-      return `${new KtParameterList([{ name: 'id', type: 'String' }])}${clause}`
+      return `${new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])}${clause}`
     }
   }
 
   const member = new KtDefinition({
     context,
     identifier: createDataClass('Dog'),
+    description: nothing,
     value: new ScannedValue(['Animal', 'Pet'])
   })
   const standalone = new KtDefinition({
     context,
     identifier: createDataClass('User'),
+    description: nothing,
     value: new ScannedValue([])
   })
 
@@ -346,19 +376,20 @@ Deno.test('a dynamic membership scan renders its clause inline — empty means n
   assertEquals(standalone.toString(), 'data class User(\n    val id: String\n)')
 })
 
-Deno.test('KtDocumented value supplies the KDoc; constructor description wins', () => {
-  const parameters = () => `${new KtParameterList([{ name: 'id', type: 'String' }])}`
+Deno.test('the description of a value supplies the KDoc; constructor description wins', () => {
+  const parameters = () => `${new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])}`
 
   const fromValue = new KtDefinition({
     context,
     identifier: createDataClass('User'),
-    value: { description: 'A user.', toString: parameters }
+    description: nothing,
+    value: { description: new Present('A user.'), toString: parameters }
   })
   const fromConstructor = new KtDefinition({
     context,
     identifier: createDataClass('User'),
-    description: 'Explicit.',
-    value: { description: 'A user.', toString: parameters }
+    description: new Present('Explicit.'),
+    value: { description: new Present('A user.'), toString: parameters }
   })
 
   assertEquals(fromValue.toString(), '/** A user. */\ndata class User(\n    val id: String\n)')
@@ -372,10 +403,11 @@ Deno.test('KtPrimaryConstructor renders modifiers with the explicit constructor 
   const definition = new KtDefinition({
     context,
     identifier: createClass('User'),
+    description: nothing,
     value: new KtPrimaryConstructor({
-      modifiers: '@JsonCreator(mode = JsonCreator.Mode.DISABLED) private',
+      modifiers: new Present('@JsonCreator(mode = JsonCreator.Mode.DISABLED) private'),
       parameters: new KtParameterList([
-        { name: 'id', type: 'JsonField<String>', visibility: 'private' }
+        { name: 'id', type: 'JsonField<String>', defaultValue: nothing, visibility: new Present('private') }
       ])
     })
   })
@@ -392,8 +424,9 @@ Deno.test('KtPrimaryConstructor without modifiers is the bare parameter list', (
   const value = {
     toString: () =>
       `${new KtPrimaryConstructor({
+        modifiers: nothing,
         parameters: new KtParameterList([
-          { name: 'service', type: 'UsersService', visibility: 'private' }
+          { name: 'service', type: 'UsersService', defaultValue: nothing, visibility: new Present('private') }
         ])
       })} {\n    fun list(): List<User> = service.list()\n}`
   }
@@ -401,6 +434,7 @@ Deno.test('KtPrimaryConstructor without modifiers is the bare parameter list', (
   const definition = new KtDefinition({
     context,
     identifier: createClass('UsersController'),
+    description: nothing,
     value
   })
 
@@ -418,9 +452,9 @@ Deno.test('a class value composes constructor, supertype clause, and body', () =
   const value = {
     toString: () =>
       `${new KtPrimaryConstructor({
-        modifiers: 'private',
+        modifiers: new Present('private'),
         parameters: new KtParameterList([
-          { name: 'stopId', type: 'String', nullable: true, visibility: 'private' }
+          { name: 'stopId', type: 'String', nullable: true, defaultValue: nothing, visibility: new Present('private') }
         ])
       })} : Params {\n    fun stopId(): String? = stopId\n}`
   }
@@ -428,6 +462,7 @@ Deno.test('a class value composes constructor, supertype clause, and body', () =
   const definition = new KtDefinition({
     context,
     identifier: createClass('StopRetrieveParams'),
+    description: nothing,
     value
   })
 

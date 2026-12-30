@@ -7,7 +7,7 @@ description: "The Python target-language layer for Skmtc generators (@skmtc/lang
 
 Read `skmtc-generator` first. The two worked examples are
 `@skmtc/gen-pydantic` (a model generator) and `@skmtc/gen-httpx-pydantic`
-(an SDK: an Index for each resource, and an accumulator for the client).
+(an SDK: an Index for each resource, and an Index for each client).
 Generated code targets Python 3.12 or later.
 
 ## 1. Declare the language
@@ -26,21 +26,48 @@ export const PydanticBase = toPyModelProjectionBase<EnrichmentSchema>({
   toIdentifierType(ref, context) {
     const schema = context.resolveSchemaRefOnce(ref)
 
-    return schema.type === 'object' && !isEmpty(schema.properties ?? {})
+    return schema.type === 'object' && !isEmpty(schema.properties)
       ? { type: 'class' }
       : { type: 'type-alias' }
   },
-  toExportPath({ ref, enrichments, variant }) {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/types/${sanitizeIdentifier(snakeCase(name))}.py`
+    return toWorkspacePath(`@/types/${sanitizeIdentifier(snakeCase(name))}.py`)
   },
 })
 ```
 
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. For a file with a fixed name, use
+`toWorkspacePath('@/client.py', { suffix: false })`.
+
 The factories are `toPyModelProjectionBase`,
-`toPyOasOperationProjectionBase` and `toPyOasOperationIndexBase`. An
-Index is a `class` whose body gets a `def` for each operation.
+`toPyOasOperationProjectionBase` and `toPyIndexBase`. An Index is a
+`class` that holds other definitions, such as a `def` for each operation.
+Its params say which Index it is:
+
+```ts fragment
+const ResourceBase = toPyIndexBase<ResourceMethod, ResourceParams>({
+  id: denoJson.name,
+  toIdentifierName: ({ params }) => params.resourceName,
+  toIdentifierType: () => ({ type: 'class' }),
+  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(toResourcePath(params)),
+})
+```
+
+The projection of a `def` in a class states no `toExportPath`, so the
+engine writes it only in the Index. The entry inserts the Index, and then
+the member into it. An Index can hold another Index:
+
+```ts fragment
+context
+  .insert({ projection: ClientClass, params: { flavor: SYNC } })
+  .toValue()
+  .insert({ projection: Resource, params: toResourceParams(operation) })
+  .toValue()
+  .insert({ projection: ResourceMethod, operation, variant })
+```
 
 ## 2. An export path is a module
 
@@ -133,7 +160,9 @@ override toString(): string {
 ```
 
 - The docstring is the first statement of a body. Pass `description`,
-  not a comment above the definition.
+  not a comment above the definition. It is a required `Maybe`, on a
+  `PyClassValue`, a `PyFunctionValue` and a `PyBody`: pass `nothing` for no
+  docstring.
 - A decorator renders above the head. The value carries them: give the
   class a `decorators` field (`decorators = ['cached_property']`).
 - A body with no statements renders `pass`.
@@ -153,16 +182,26 @@ constructor.
 
 | Producer | Renders |
 |---|---|
-| `PyList.toArguments(items)`, `.toLines`, `.toUnion` | `a, b`, one item on each line, `A \| B` |
 | `PySubscript({ value, items })` | `list[Pet]`, `Literal["a", "b"]` |
 | `PyCall({ callee, args })`, `PyKeywordArgument({ name, value })` | `Field(alias="petId")` |
 | `PyDict(entries)`, `PyDictEntry({ key, value })` | `{"petId": pet_id}` |
-| `PyParameter({ name, type?, defaultValue? })` | `limit: int \| None = None` |
+| `PyParameter({ name, type, defaultValue })` | `limit: int \| None = None` |
 | `PyParameters({ positional, keywordOnly })` | `self, pet_id: int, *, limit: int \| None = None` |
-| `PyDocstring(text)` | `"""text"""`, or nothing |
+| `PyDocstring(text)` | `"""text"""`. For a text that can be absent: `description.map(text => new PyDocstring(text))` |
 
-An item that is `undefined` or `null` is absent. `PyParameters` writes
-the `*` marker only when a keyword-only parameter follows it.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line.
+`new List(types, ' | ')` is a union: `A | B`.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `PyParameters` writes the `*` marker only
+when a keyword-only parameter follows it.
+
+The `type` and the `defaultValue` of a `PyParameter` are each a required
+`Maybe`. `self` has neither:
+`new PyParameter({ name: 'self', type: nothing, defaultValue: nothing })`.
+Pass `new Present('None')` for a plain value.
 
 ## 8. Names and literals
 
@@ -209,9 +248,15 @@ the position. `gen-pydantic` solves this as follows:
   a `$ref`. Render the name of that model, as for each `$ref`.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
+  the schema under such a ref, and gives it to `toPydanticType`:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 - A generator that writes annotations of its own (the parameters of a
-  method) calls the exported `toPydanticType`. It does not call
-  `insertNormalizedModel`, which gives a type alias.
+  method) calls the exported `toPydanticType`. It does not call `insert`
+  with a `schema`, which gives a type alias.
 
 ## 10. Pitfalls
 
@@ -225,5 +270,5 @@ the position. `gen-pydantic` solves this as follows:
 | `IndentationError` in the output | A template wrote leading spaces. Put the part in a `PyBody` |
 | A class of an Index renders `pass` | The body got a copy of `definitions`. Give it the array itself |
 | `SyntaxError` at a bare `*` | Build the list with `PyParameters` |
-| `Registered definition mismatch` on a member that many operations share | That member is not an operation projection. Use an accumulator (`ClientClass` in `gen-httpx-pydantic`) |
+| `Registered definition mismatch` on a member that many operations share | That member is not an operation projection. Make it in `addDefinition` of the Index, one time for each name (`ClientClass` in `gen-httpx-pydantic`) |
 | pydantic fails at import on `Field(discriminator=…)` | Render a plain union. A document does not promise a `Literal` discriminator on each member |

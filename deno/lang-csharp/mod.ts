@@ -15,7 +15,7 @@
  *   {@link CsGeneric}, {@link CsNullable}, {@link CsParameter},
  *   {@link CsMethodValue}, {@link CsMethodHead}, {@link CsClassValue},
  *   {@link CsCallChain}, {@link CsBlock}, {@link CsIndented},
- *   {@link CsList}, {@link CsDocComment}, {@link CsStringLiteral} and
+ *   {@link CsDocComment}, {@link CsStringLiteral} and
  *   {@link CsUsings}. Each is
  *   a class that stores its parts and renders them in `toString()`.
  * - Names and literals: {@link CsName}, {@link CsNameScope},
@@ -70,10 +70,9 @@ export { toCsModelProjectionBase } from '@/src/toCsModelProjectionBase.ts'
 export type { CsModelProjectionInstance, CsModelProjectionBaseClass } from '@/src/toCsModelProjectionBase.ts'
 export { toCsOasOperationProjectionBase } from '@/src/toCsOasOperationProjectionBase.ts'
 export type { CsOasOperationProjectionInstance, CsOasOperationProjectionBaseClass } from '@/src/toCsOasOperationProjectionBase.ts'
-export { toCsOasOperationIndexBase } from '@/src/toCsOasOperationIndexBase.ts'
-export type { CsOasOperationIndexInstance, CsOasOperationIndexBaseClass } from '@/src/toCsOasOperationIndexBase.ts'
+export { toCsIndexBase } from '@/src/toCsIndexBase.ts'
+export type { CsIndexBaseClass, CsIndexInstance } from '@/src/toCsIndexBase.ts'
 
-export { CsList, type CsListItem, type CsListOptions } from '@/src/CsList.ts'
 export { CsIndented } from '@/src/CsIndented.ts'
 export { CsBlock, type CsBlockOptions } from '@/src/CsBlock.ts'
 export { CsDocComment } from '@/src/CsDocComment.ts'

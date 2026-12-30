@@ -2,7 +2,7 @@
 
 > The fourth generator flavor, for OpenAPI 3.1 and 3.2 webhooks: `toWebhookEntry`,
 > `toWebhookProjectionBase` (via `toTsWebhookProjectionBase`), and
-> `context.insertWebhook`. Same shape as the operation flavor, with an
+> `context.insert` with a `webhook`. Same shape as the operation flavor, with an
 > `OasWebhook` in place of an `OasOperation`.
 
 Source:
@@ -37,11 +37,11 @@ Each mirrors its operation-flavor sibling; only the subject changes.
 | --- | --- | --- |
 | Entry factory | `toWebhookEntry({ id, transform, toEnrichmentSchema, … })` | [`toOasOperationEntry`](entry-factories.md) |
 | Projection base | `toTsWebhookProjectionBase<E>({ id, toIdentifierName, toIdentifierType, toExportPath, … })` | [`toTsOasOperationProjectionBase`](projection-bases.md) |
-| Insert method | `context.insertWebhook({ projection, webhook, variant? })` | [`insertOperation`](generate-context.md) |
+| Insert | `context.insert({ projection, webhook, variant? })` | [`context.insert({ projection, operation, variant? })`](generate-context.md#insertargs-inserted) |
 
 The entry's `transform` receives `{ context, webhook, variant }` and,
 as in every flavor, produces no output by returning — it calls
-`context.insertWebhook(...)`, which runs the `WebhookDriver`
+`context.insert(...)`, which runs the `WebhookDriver`
 (cache-keyed by identifier name + export path, deduplicated like any
 other Definition) and returns an `Inserted`.
 
@@ -68,7 +68,7 @@ enough to read in one sitting. Its entire entry:
 export const tsWebhookEntry = toWebhookEntry({
   id: denoJson.name,
   transform({ context, webhook, variant }) {
-    context.insertWebhook({ projection: WebhookHandler, webhook, variant })
+    context.insert({ projection: WebhookHandler, webhook, variant })
   },
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })
@@ -84,8 +84,8 @@ export const WebhookHandlerBase = toTsWebhookProjectionBase<EmptyEnrichments>({
     return `${toPascalCase(webhook.name)}WebhookHandler`
   },
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ webhook }) {
-    return `@/webhooks/${toPascalCase(webhook.name)}.generated.ts`
+  toExportPath({ webhook, toWorkspacePath }) {
+    return toWorkspacePath(`@/webhooks/${toPascalCase(webhook.name)}.generated.ts`)
   }
 })
 ```
@@ -100,15 +100,24 @@ not an error).
 
 ### Can a webhook projection insert models?
 
-Yes. The base class carries the same `insertModel` /
-`insertNormalizedModel` / `insertOperation` wrappers as the other
-flavors, so a handler type can pull in the payload schema as a normal
-model definition.
+Yes. The base class has the same `insert` as the other flavors. A
+handler type can thus pull in the payload schema as a normal model
+definition. A webhook can have no payload, so `toPayloadSchema()` gives a
+`Maybe`. Insert the model inside `map`:
+
+```ts
+this.payload = webhook
+  .toPayloadSchema()
+  .map(ref => this.insert({ projection: TsProjection, ref }).toName())
+```
+
+`toPayload()`, `toAckResponse()` and `toAckResponseCode()` give a `Maybe`
+too.
 
 ## See also
 
 - [Entry factories](entry-factories.md) — the shared entry shape
 - [Projection bases](projection-bases.md) — the shared base shape
-- [GenerateContext](generate-context.md) — the insert-method family
+- [GenerateContext](generate-context.md) — `insert` and its forms
 - [Enrichments](../../concepts/enrichments.md) — the routing structure the name/method
   pair plugs into

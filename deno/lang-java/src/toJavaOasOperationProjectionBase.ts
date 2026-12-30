@@ -6,6 +6,7 @@ import type { JavaIdentifierType } from '@/src/JavaIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { JavaProjectionRegister } from '@/src/JavaProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Java base class, on `this`. */
 export interface JavaOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toJavaOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: JavaRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: JavaRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

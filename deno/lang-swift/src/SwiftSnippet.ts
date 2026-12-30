@@ -9,6 +9,7 @@ import {
   type SwiftDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { SwiftDefinition } from '@/src/SwiftDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Swift snippet, and the place where the Swift language
@@ -25,7 +26,7 @@ export class SwiftSnippet extends SnippetBase {
   static lang: Lang = swift
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: SwiftRegisterArgs & { destinationPath: string }): void {
+  register(args: SwiftRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

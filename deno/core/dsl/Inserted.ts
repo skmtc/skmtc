@@ -45,10 +45,8 @@ type ConstructorArgs<V extends GeneratedValue, EnrichmentType> = {
  * class MyGenerator extends ModelProjectionBase {
  *   generate(): Definition {
  *     // Insert a related model with forced generation
- *     const userModel = this.insertModel(
- *       new UserModelGenerator({ ... }),
- *       'User'
- *     ); // Returns Inserted<UserModelValue, EnrichmentType>
+ *     const userModel = this.insert({ projection: UserModel, ref })
+ *     // Returns Inserted<UserModelValue, EnrichmentType>
  *
  *     // Access the generated value (guaranteed to be present)
  *     const userTypeName = userModel.toValue(); // UserModelValue (not undefined)
@@ -95,7 +93,7 @@ export class Inserted<V extends GeneratedValue, EnrichmentType> {
    *
    * @example
    * ```typescript
-   * const userModel = this.insertModel(generator, 'User');
+   * const userModel = this.insert({ projection: UserModel, ref });
    * const name = userModel.toName(); // 'User'
    *
    * // Use in generated code
@@ -117,7 +115,7 @@ export class Inserted<V extends GeneratedValue, EnrichmentType> {
    *
    * @example
    * ```typescript
-   * const model = this.insertModel(generator, 'User');
+   * const model = this.insert({ projection: UserModel, ref });
    * const identifier = model.toIdentifier();
    *
    * console.log(identifier.name);        // 'User'
@@ -140,7 +138,7 @@ export class Inserted<V extends GeneratedValue, EnrichmentType> {
    *
    * @example
    * ```typescript
-   * const userModel = this.insertModel(generator, 'User');
+   * const userModel = this.insert({ projection: UserModel, ref });
    * const exportPath = userModel.toExportPath(); // '@/src/models/User.ts'
    *
    * // Create import statement
@@ -160,7 +158,7 @@ export class Inserted<V extends GeneratedValue, EnrichmentType> {
    *
    * @example
    * ```typescript
-   * const userModel = this.insertModel(generator, 'User');
+   * const userModel = this.insert({ projection: UserModel, ref });
    * const value = userModel.toValue(); // UserModelValue
    *
    * // Use the generated value

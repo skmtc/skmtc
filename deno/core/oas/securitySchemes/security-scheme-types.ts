@@ -72,7 +72,7 @@ export type OasImplicitOAuth2FlowData = {
   /** URL for the OAuth2 authorization endpoint */
   authorizationUrl: string
   /** Optional URL for token refresh */
-  refreshUrl: string | undefined
+  refreshUrl?: string | undefined
   /** Available scopes mapped to their descriptions */
   scopes: Record<string, string>
 }
@@ -98,7 +98,7 @@ export type OasAuthorizationCodeOAuth2FlowData = {
   /** URL for the OAuth2 token endpoint */
   tokenUrl: string
   /** Optional URL for token refresh */
-  refreshUrl: string | undefined
+  refreshUrl?: string | undefined
   /** Available scopes mapped to their descriptions */
   scopes: Record<string, string>
 }
@@ -123,7 +123,7 @@ export type OasClientCredentialsOAuth2FlowData = {
   /** URL for the OAuth2 token endpoint */
   tokenUrl: string
   /** Optional URL for token refresh */
-  refreshUrl: string | undefined
+  refreshUrl?: string | undefined
   /** Available scopes mapped to their descriptions */
   scopes: Record<string, string>
 }
@@ -139,7 +139,7 @@ export const oasClientCredentialsOAuth2FlowData = v.object({
 
 export type OasPasswordOAuth2FlowData = {
   tokenUrl: string
-  refreshUrl: string | undefined
+  refreshUrl?: string | undefined
   scopes: Record<string, string>
 }
 

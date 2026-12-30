@@ -1,6 +1,8 @@
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { FileBase } from '@/dsl/FileBase.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -44,22 +46,38 @@ class LangFile extends FileBase {
 
 Deno.test('getFile returns undefined for an unregistered path', () => {
   const context = createContext()
-  assertEquals(context.getFile('@/models/User.ts'), undefined)
+  assertEquals(context.getFile(normalizeWorkspacePath('@/models/User.ts')), undefined)
 })
 
 Deno.test('addFile stores a non-core FileBase that getFile returns', () => {
   const context = createContext()
-  const file = new LangFile({ path: '@/models/User.ts' })
+  const file = new LangFile({ path: normalizeWorkspacePath('@/models/User.ts') })
 
   context.addFile(file)
 
-  assertEquals(context.getFile('@/models/User.ts'), file)
+  assertEquals(context.getFile(normalizeWorkspacePath('@/models/User.ts')), file)
+})
+
+Deno.test('register sets `custom` to the last write, and `undefined` or `nothing` leaves it', () => {
+  const context = createContext()
+  const destinationPath = normalizeWorkspacePath('@/models/User.ts')
+  const file = new LangFile({ path: destinationPath })
+  context.addFile(file)
+
+  assertEquals(file.custom, nothing)
+
+  context.register({ destinationPath, custom: 'first' })
+  context.register({ destinationPath, custom: 'second' })
+  context.register({ destinationPath })
+  context.register({ destinationPath, custom: nothing })
+
+  assertEquals(file.custom, new Present('second'))
 })
 
 Deno.test('inspectedFiles enumerates every registered file', () => {
   const context = createContext()
-  context.addFile(new LangFile({ path: '@/models/User.ts' }))
-  context.addFile(new LangFile({ path: '@/models/Pet.ts' }))
+  context.addFile(new LangFile({ path: normalizeWorkspacePath('@/models/User.ts') }))
+  context.addFile(new LangFile({ path: normalizeWorkspacePath('@/models/Pet.ts') }))
 
   const files = context.inspectedFiles
 
@@ -68,22 +86,12 @@ Deno.test('inspectedFiles enumerates every registered file', () => {
   assertEquals(files.get('@/models/User.ts')?.toString(), 'lang-file @/models/User.ts')
 })
 
-Deno.test('getFile normalizes the lookup path', () => {
-  const context = createContext()
-  const file = new LangFile({ path: 'models/User.ts' })
-
-  context.addFile(file)
-
-  // Different spelling of the same normalized path resolves to the file.
-  assertEquals(context.getFile('./models/User.ts'), file)
-})
-
 Deno.test('addFile throws on a duplicate path', () => {
   const context = createContext()
-  context.addFile(new LangFile({ path: '@/models/User.ts' }))
+  context.addFile(new LangFile({ path: normalizeWorkspacePath('@/models/User.ts') }))
 
   assertThrows(
-    () => context.addFile(new LangFile({ path: '@/models/User.ts' })),
+    () => context.addFile(new LangFile({ path: normalizeWorkspacePath('@/models/User.ts') })),
     Error,
     'File already exists'
   )
@@ -94,10 +102,10 @@ Deno.test('addFile throws on a path that differs from another only in case', () 
   // Windows' default file system: written out, the second replaced the first
   // without a word.
   const context = createContext()
-  context.addFile(new LangFile({ path: '@/types/Foo.generated.ts' }))
+  context.addFile(new LangFile({ path: normalizeWorkspacePath('@/types/Foo.generated.ts') }))
 
   assertThrows(
-    () => context.addFile(new LangFile({ path: '@/types/foo.generated.ts' })),
+    () => context.addFile(new LangFile({ path: normalizeWorkspacePath('@/types/foo.generated.ts') })),
     Error,
     `File '@/types/foo.generated.ts' differs from '@/types/Foo.generated.ts' only in case`
   )
@@ -106,23 +114,14 @@ Deno.test('addFile throws on a path that differs from another only in case', () 
 })
 
 Deno.test('JsonFile is a FileBase that round-trips through the neutral primitives', () => {
-  const json = new JsonFile({ path: 'config.json', content: { a: 1 } })
+  const json = new JsonFile({ path: normalizeWorkspacePath('config.json'), content: { a: 1 } })
 
   assertEquals(json instanceof FileBase, true)
 
   // It round-trips through the neutral primitives like any FileBase.
   const context = createContext()
   context.addFile(json)
-  assertEquals(context.getFile('config.json'), json)
-})
-
-Deno.test('addFile sets the file path to the normalized one', () => {
-  const context = createContext()
-  const file = context.addFile(new LangFile({ path: './types/a.ts' }))
-
-  assertEquals(file.path, '@/types/a.ts')
-  assertEquals(context.getFile('@/types/a.ts'), file)
-  assertEquals([...context.inspectedFiles.keys()], ['@/types/a.ts'])
+  assertEquals(context.getFile(normalizeWorkspacePath('config.json')), json)
 })
 
 /** A value that renders as its name: enough for a definition to be found. */
@@ -133,32 +132,25 @@ const toDefinition = (context: GenerateContext, name: string) =>
     value: { generatorKey: undefined, toString: () => name }
   })
 
-for (const spelling of [
-  './types/a.ts',
-  '/types/a.ts',
-  'types\\a.ts',
-  '.\\types\\a.ts',
-  'types/a.ts'
-]) {
-  Deno.test(`a file added as @/types/a.ts is found as '${spelling}'`, () => {
-    const context = createContext()
-    const file = context.addFile(new MockFile({ path: '@/types/a.ts' }))
+Deno.test('a file is found by its path, to read it, to register into it and to find a definition in it', () => {
+  const context = createContext()
+  const path = normalizeWorkspacePath('@/types/a.ts')
+  const file = context.addFile(new MockFile({ path }))
 
-    assertEquals(context.getFile(spelling), file)
+  assertEquals(context.getFile(path), file)
 
-    context.register({ definitions: [toDefinition(context, 'A')], destinationPath: spelling })
+  context.register({ definitions: [toDefinition(context, 'A')], destinationPath: path })
 
-    assertEquals([...file.index.definitions.keys()], ['A'])
-    assertEquals(context.findDefinition({ name: 'A', exportPath: spelling })?.identifier.name, 'A')
-    assertEquals([...context.inspectedFiles.keys()], ['@/types/a.ts'])
-  })
-}
+  assertEquals([...file.index.definitions.keys()], ['A'])
+  assertEquals(context.findDefinition({ name: 'A', exportPath: path })?.identifier.name, 'A')
+  assertEquals([...context.inspectedFiles.keys()], ['@/types/a.ts'])
+})
 
-Deno.test('register into a path with no file names the normalized path', () => {
+Deno.test('register into a path with no file names the path', () => {
   const context = createContext()
 
   assertThrows(
-    () => context.register({ definitions: [], destinationPath: './types/missing.ts' }),
+    () => context.register({ definitions: [], destinationPath: normalizeWorkspacePath('@/types/missing.ts') }),
     Error,
     "Cannot register into '@/types/missing.ts' — the file does not exist."
   )

@@ -7,8 +7,7 @@ machinery. Files:
   `base: LangSnippetConstructor` (pre-bound by the lang veneer — e.g.
   `toTsOasOperationProjectionBase` from `@skmtc/lang-typescript`) and
   builds a class on it carrying the projection machinery (`settings`,
-  `operation`, `generatorKey` injection, `insertOperation` /
-  `insertModel` / `insertNormalizedModel`) plus the statics
+  `operation`, `generatorKey` injection, `insert`) plus the statics
   `toIdentifier` / `toExportPath` /
   `id` / `type` / the inherited `lang`. In a run, the static
   `toIdentifierName` reads the name the run gave the operation, with

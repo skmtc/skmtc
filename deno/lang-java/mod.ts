@@ -20,7 +20,7 @@
  *   {@link JavaChain}. A type or a value where code writes it:
  *   {@link JavaTypeName}, {@link JavaMember},
  *   {@link JavaStringLiteral}, {@link JavaPathTemplate}. Layout:
- *   {@link JavaBlock}, {@link JavaIndented} and {@link JavaList}. Each is
+ *   {@link JavaBlock} and {@link JavaIndented}. Each is
  *   a class that stores its parts and renders them in `toString()`.
  * - Names: {@link JavaName}, {@link JavaNameScope}, {@link JavaPackage}.
  *
@@ -63,10 +63,9 @@ export { toJavaModelProjectionBase } from '@/src/toJavaModelProjectionBase.ts'
 export type { JavaModelProjectionInstance, JavaModelProjectionBaseClass } from '@/src/toJavaModelProjectionBase.ts'
 export { toJavaOasOperationProjectionBase } from '@/src/toJavaOasOperationProjectionBase.ts'
 export type { JavaOasOperationProjectionInstance, JavaOasOperationProjectionBaseClass } from '@/src/toJavaOasOperationProjectionBase.ts'
-export { toJavaOasOperationIndexBase } from '@/src/toJavaOasOperationIndexBase.ts'
-export type { JavaOasOperationIndexInstance, JavaOasOperationIndexBaseClass } from '@/src/toJavaOasOperationIndexBase.ts'
+export { toJavaIndexBase } from '@/src/toJavaIndexBase.ts'
+export type { JavaIndexBaseClass, JavaIndexInstance } from '@/src/toJavaIndexBase.ts'
 
-export { JavaList, type JavaListItem, type JavaListOptions } from '@/src/JavaList.ts'
 export { JavaIndented, INDENT } from '@/src/JavaIndented.ts'
 export { JavaBlock, type JavaBlockItem, type JavaBlockOptions } from '@/src/JavaBlock.ts'
 export {

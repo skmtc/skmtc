@@ -365,7 +365,7 @@ renders**.
 **On disk.** `toResolvedArtifactPath` is `join(basePath, exportPath)`. A
 generator targeting a package returns a `toExportPath` under that package's
 `rootPath` — `packages/models/src/User.ts`, or the same path spelled from the
-workspace root, `@/packages/models/src/User.ts`; joined onto `basePath` it
+workspace root, `toWorkspacePath('@/packages/models/src/User.ts')`; joined onto `basePath` it
 lands in the right place. No `..`.
 
 **In imports.** `toImportModule` (`@skmtc/lang-typescript`) resolves a
@@ -388,18 +388,26 @@ bare form, a leading `/` and Windows separators all become that spelling —
 and refuses a `..` segment, a Windows drive or UNC path, or `@/` alone, so
 every artifact lands below `basePath` on every host.
 
-`normalizeWorkspacePath` returns a `WorkspacePath`, a string type that only
-its module makes. The engine normalizes an export path when it makes the
-content settings, and keeps the `WorkspacePath` in
-`ContentSettings.exportPath`. The Drivers find the file of that path by its
-key and do not normalize it again.
+The type of a workspace path is `WorkspacePath`, a branded string.
+TypeScript refuses a plain string in its place. Thus the path of a file
+comes only from a projection:
 
-TypeScript refuses a
-plain string where the engine needs a `WorkspacePath`. It also refuses a
-`WorkspacePath` as the argument of `normalizeWorkspacePath`, because that
-path has its one form already. A generator still uses plain strings for
-`toExportPath` and for `destinationPath`. The engine finds the file of each
-string and uses the path of that file.
+- The engine passes `toWorkspacePath` to `toExportPath`, and to nothing
+  else. It normalizes the path and adds the suffix of generated files.
+  `toExportPath` returns what it gives.
+- `toWorkspacePath(path, { suffix: false })` adds no suffix. Use it for a
+  file with a fixed name, such as `mod.rs`.
+- The engine keeps the path in `ContentSettings.exportPath`.
+- `destinationPath` is also a `WorkspacePath`. A projection passes its own
+  `this.settings.exportPath` to its snippets.
+
+```ts fragment
+toExportPath: ({ ref, toWorkspacePath }) =>
+  toWorkspacePath(`@/packages/models/src/${ref.refName}.ts`)
+```
+
+A file that is for no operation and no model also needs a projection.
+Use a [projection with params](projections-and-snippets.md#the-projection-base-factories).
 
 `toNormalizedWorkspacePath` is the same path with no anchor, what
 `toResolvedArtifactPath` joins onto `basePath`; `isValidWorkspacePath` is
@@ -460,7 +468,8 @@ imports the root folder itself, which is its barrel, imports `@acme/models`.
 A package usually wants one entry point that re-exports everything it generated.
 A barrel does **not** need an accumulator class — it is a `File` populated only
 with re-exports. Use the `register` function from `@skmtc/lang-typescript`,
-which makes the file when it does not exist:
+which makes the file when it does not exist. `modelExportPath` and
+`barrelPath` are the `exportPath` of a projection:
 
 ```ts
 register(context, {

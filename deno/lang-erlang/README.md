@@ -12,9 +12,9 @@ Two generators in `skmtc-generators` use it: `@skmtc/gen-erlang-json` and `@skmt
 | Group             | Exports                                                                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | The language seam | `erlang`, `ErlangSnippet`, `ErlangFile`, `ErlangImport`, `ErlangIdentifier`, `ErlangDefinition`, `register`, `defineAndRegister`     |
-| Projection bases  | `toErlangModelProjectionBase`, `toErlangOasOperationProjectionBase`                                                                  |
+| Projection bases  | `toErlangModelProjectionBase`, `toErlangOasOperationProjectionBase`, `toErlangParamsProjectionBase`                                  |
 | Identifier kinds  | `createModule`, `createType`, `createFunction`                                                                                       |
-| Lists and layout  | `ErlangList`, `ErlangIndented`                                                                                                       |
+| Layout            | `ErlangIndented`                                                                                                                     |
 | Documentation     | `ErlangDoc`, `ErlangComment`                                                                                                         |
 | Literals          | `ErlangAtom`, `ErlangBinary`, `ErlangString`, `ErlangVariable`                                                                       |
 | Types             | `ErlangLocalType`, `ErlangRemoteType`, `ErlangMap`, `ErlangAssociation`, `ErlangExactAssociation`, `ErlangTuple`                     |

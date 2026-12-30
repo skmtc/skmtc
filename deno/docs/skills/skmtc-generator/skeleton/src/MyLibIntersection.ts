@@ -5,6 +5,7 @@ import type {
   Modifiers,
   OasIntersection,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
@@ -12,7 +13,7 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibIntersectionArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   intersectionSchema: OasIntersection
   modifiers: Modifiers
   generatorKey: GeneratorKey

@@ -4,9 +4,9 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
 /**
  * `skmtc/no-undefined-maybe` — test a `Maybe` field with `Nothing.is`.
  *
- * From `@skmtc/core` 0.71, a schema keyword that the document leaves out is
- * `nothing`, not `undefined`: `description`, `example`, `default`, `enums`,
- * `format`, `minLength`, and the others in `MAYBE_FIELDS`. `nothing` is an
+ * A value that the document leaves out is `nothing`, not `undefined`:
+ * `description`, `default`, `enums`, `format`, `requestBody`,
+ * `discriminator`, and the others in `MAYBE_FIELDS`. `nothing` is an
  * object, so each old absence test still type-checks, because TypeScript
  * allows `=== undefined` on any type, and gives the wrong answer:
  *
@@ -20,8 +20,7 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
  *
  * The output changes with no error. The correct test is
  * `Nothing.is(schema.description)`. Where a field can also be `undefined`
- * (the keywords next to a `$ref`, `Modifiers.description`), read it through
- * `Maybe.fromUndefined` first.
+ * (`Modifiers.description`), read it through `Maybe.fromUndefined` first.
  *
  * Deno lint has no type information, so the rule matches the field NAME.
  *
@@ -40,6 +39,9 @@ import { toInlineText, unwrapChain } from '../shared/nodes.ts'
  *   The chain gives `undefined` when `document` is absent, so the fallback is
  *   correct for that case. The rule cannot tell that case from a `Maybe`
  *   field that is `nothing`.
+ * - `schema`, `style` and `custom`, which are `Maybe`s on some core classes.
+ *   Generators use these names for values of their own.
+ * - A method that gives a `Maybe`: `operation.toSuccessSchema() ?? fallback`.
  */
 
 /** The `@skmtc/core` fields that are `Maybe<T>`: `nothing` when the document leaves them out. */
@@ -63,7 +65,15 @@ const MAYBE_FIELDS = new Set([
   'minProperties',
   'maxProperties',
   'security',
-  'servers'
+  'servers',
+  'operationId',
+  'requestBody',
+  'externalDocs',
+  'pathItem',
+  'discriminator',
+  'objectProperties',
+  'recordProperties',
+  'typeName'
 ])
 
 /** Prose fields: the parser turns blank text into `nothing`, so `''` never occurs. */
@@ -74,8 +84,8 @@ const EQUALITY = new Set(['===', '!==', '==', '!='])
 const HINT =
   'A Maybe field is `nothing` when the document leaves it out, never `undefined`, and `nothing` is ' +
   'an object, so this test gives the wrong answer with no type error. Test it with ' +
-  '`Nothing.is(field)`. Where the field can also be undefined (a keyword next to a $ref, ' +
-  'Modifiers.description), read it through `Maybe.fromUndefined(field)` first.'
+  '`Nothing.is(field)`. Where the field can also be undefined ' +
+  '(Modifiers.description), read it through `Maybe.fromUndefined(field)` first.'
 
 /** The field name when `node` reads a Maybe field by name (`a.description`, `a?.description`). */
 const toMaybeField = (node: Deno.lint.Node): string | undefined => {

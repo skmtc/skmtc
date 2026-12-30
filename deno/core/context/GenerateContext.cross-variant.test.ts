@@ -14,7 +14,7 @@
  * have an import line pointing at it.
  *
  * This invariant lives downstream of:
- *   - `OasOperationProjectionBase.insertOperation` not accepting a
+ *   - `OasOperationProjectionBase.insert` not accepting a
  *     variant option (defaults `'main'` on the peer).
  *   - The Driver's `findDefinition` cache being keyed on
  *     `(name, exportPath)` so `(usePatchQuote, queries.ts)` collides
@@ -26,6 +26,7 @@
  * Definition and the consumer ships a doubled symbol.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf, assertStringIncludes } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -69,7 +70,7 @@ const PeerBase = toTsOasOperationProjectionBase({
   id: '@test/peer-gen',
   toIdentifierName: () => 'usePatchQuote',
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: () => '@/services/usePatchQuote.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/services/usePatchQuote.ts')
 })
 
 class PeerProjection extends PeerBase {
@@ -85,7 +86,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form-gen',
   toIdentifierName: ({ variant }) => withVariant('EditQuotesForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`
+  toExportPath: ({ variant, toWorkspacePath }) => toWorkspacePath(`@/forms/${withVariant('EditQuotesForm', variant)}.tsx`)
 })
 
 class FormProjection extends FormBase {
@@ -101,7 +102,7 @@ class FormProjection extends FormBase {
     // Compose with the variants-unaware peer. No `variant` argument
     // means the Driver defaults to `'main'` — both form variants hit
     // the same peer cache key and share the Definition.
-    this.peerName = this.insertOperation(PeerProjection, args.operation).toName()
+    this.peerName = this.insert({ projection: PeerProjection, operation: args.operation }).toName()
   }
 
   override toString() {
@@ -114,7 +115,7 @@ Deno.test('cross-variant - peer Definition is registered exactly once across two
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: nothing, responses: {} })
     ]
   })
 
@@ -122,7 +123,7 @@ Deno.test('cross-variant - peer Definition is registered exactly once across two
     id: '@test/form-gen',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection: FormProjection, operation, variant })
+      context.insert({ projection: FormProjection, operation, variant })
     }
   })
 
@@ -180,7 +181,7 @@ Deno.test('cross-variant - both form variants import from the shared peer file',
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: nothing, responses: {} })
     ]
   })
 
@@ -188,7 +189,7 @@ Deno.test('cross-variant - both form variants import from the shared peer file',
     id: '@test/form-gen',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection: FormProjection, operation, variant })
+      context.insert({ projection: FormProjection, operation, variant })
     }
   })
 

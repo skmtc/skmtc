@@ -83,7 +83,7 @@ app/router Projection.
 ```
 
 The three downstream generators (`tanstack-query-*`, `shadcn-form`)
-compose with `gen-zod` via `insertNormalizedModel` — the engine
+compose with `gen-zod` via `insert` — the engine
 produces a single `userBody` Zod schema even when multiple
 generators need it.
 

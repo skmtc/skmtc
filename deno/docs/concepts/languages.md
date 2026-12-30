@@ -35,8 +35,9 @@ For TypeScript, the package supplies:
   [Names](#names)).
 - **The snippet base** — `TsSnippet`, where the language enters the
   hierarchy.
-- **Projection-base veneers** — `toTs*ProjectionBase`, pre-binding the
-  snippet base onto core's neutral factories.
+- **Projection-base veneers** — `toTs*ProjectionBase` and
+  `toTsIndexBase`, pre-binding the snippet base onto core's neutral
+  factories.
 - **The register family** — `register` / `defineAndRegister` and the
   concise `TsRegisterArgs` vocabulary (`imports` / `reExports` /
   `definitions`).
@@ -44,8 +45,13 @@ For TypeScript, the package supplies:
   `TsImport`, `TsReExport`, `TsDefinition`.
 - **Identifier factories and the kind vocabulary** — `createVariable` /
   `createType`.
-- **Name sanitization and syntax helpers** — `sanitize`, `List`,
+- **Name sanitization and syntax helpers** — `sanitize`,
   `FunctionParameter`, `toPathTemplate`, …
+
+A language package has no list class. Every language uses `List` from
+`@skmtc/core/List`, and the template of the producer writes the
+brackets. See
+[the `List` builder](stringable-composition.md#the-list-builder).
 
 Generators never construct the file/import/definition classes
 directly — the register functions and the engine's Drivers build them.

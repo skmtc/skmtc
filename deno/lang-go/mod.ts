@@ -8,11 +8,11 @@
  *
  * - The language seam: {@link go} (the `Lang`), {@link GoSnippet},
  *   {@link GoFile}, {@link GoImport}, {@link GoIdentifier},
- *   {@link GoDefinition}, the `register` functions and the three
+ *   {@link GoDefinition}, the `register` functions and the four
  *   projection bases.
  * - Producers for Go syntax: {@link GoStruct}, {@link GoField},
  *   {@link GoTag}, {@link GoOmitTag}, {@link GoFunctionValue}, {@link GoParameter},
- *   {@link GoBlock}, {@link GoIf}, {@link GoIndented}, {@link GoList},
+ *   {@link GoBlock}, {@link GoIf}, {@link GoIndented},
  *   {@link GoPointer}, {@link GoConstBlock}, {@link GoMethodSet},
  *   {@link GoPathFormat} and {@link GoComment}. Each is a class that stores its parts and renders
  *   them in `toString()`.
@@ -31,9 +31,16 @@ export const fileExtensions = ['.go'] as const
 
 export { go } from '@/src/GoLang.ts'
 export { GoSnippet } from '@/src/GoSnippet.ts'
-export { GoFile, GENERATED_NOTICE, type GoFileArgs } from '@/src/GoFile.ts'
+export {
+  GENERATED_NOTICE,
+  GoFile,
+  GoFileDefinitions,
+  GoPackageLine,
+  type GoFileArgs
+} from '@/src/GoFile.ts'
 export {
   GoImport,
+  type GoAliasedImport,
   type GoImportArg,
   type GoImportArgs,
   type GoImportGroup
@@ -47,9 +54,7 @@ export {
 } from '@/src/GoIdentifier.ts'
 export {
   GoDefinition,
-  isGoDocumented,
-  type GoDefinitionArgs,
-  type GoDocumented
+  type GoDefinitionArgs
 } from '@/src/GoDefinition.ts'
 export {
   createAlias,
@@ -72,10 +77,11 @@ export { toGoModelProjectionBase } from '@/src/toGoModelProjectionBase.ts'
 export type { GoModelProjectionInstance, GoModelProjectionBaseClass } from '@/src/toGoModelProjectionBase.ts'
 export { toGoOasOperationProjectionBase } from '@/src/toGoOasOperationProjectionBase.ts'
 export type { GoOasOperationProjectionInstance, GoOasOperationProjectionBaseClass } from '@/src/toGoOasOperationProjectionBase.ts'
-export { toGoOasOperationIndexBase } from '@/src/toGoOasOperationIndexBase.ts'
-export type { GoOasOperationIndexInstance, GoOasOperationIndexBaseClass } from '@/src/toGoOasOperationIndexBase.ts'
+export { toGoIndexBase } from '@/src/toGoIndexBase.ts'
+export type { GoIndexBaseClass, GoIndexInstance } from '@/src/toGoIndexBase.ts'
+export { toGoParamsProjectionBase } from '@/src/toGoParamsProjectionBase.ts'
+export type { GoParamsProjectionBaseClass, GoParamsProjectionInstance } from '@/src/toGoParamsProjectionBase.ts'
 
-export { GoList, type GoListItem, type GoListOptions } from '@/src/GoList.ts'
 export { GoIndented } from '@/src/GoIndented.ts'
 export { GoBlock, type GoBlockOptions } from '@/src/GoBlock.ts'
 export { GoIf, type GoIfArgs } from '@/src/GoIf.ts'

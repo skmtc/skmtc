@@ -1,5 +1,5 @@
+import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList } from '@/src/SwiftList.ts'
 
 /**
  * The members that a type gets while the engine generates: the methods
@@ -17,13 +17,14 @@ import { SwiftList } from '@/src/SwiftList.ts'
  * Index itself: the members arrive after the constructor.
  */
 export class SwiftMemberSet {
-  members: Stringable[]
+  /** The list holds the array itself, so it has each member that arrives later. */
+  members: List
 
   constructor(members: Stringable[]) {
-    this.members = members
+    this.members = new List(members, '\n\n')
   }
 
   toString(): string {
-    return `${SwiftList.toParagraphs(this.members)}`
+    return `${this.members}`
   }
 }

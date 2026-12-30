@@ -25,7 +25,7 @@
  *   {@link RubyAssignment}, {@link RubyMemoized}, {@link RubyString},
  *   {@link RubyFallback}, {@link RubyTernary},
  *   {@link RubyCase}, {@link RubyWhen}, {@link RubyTopConstant},
- *   {@link RubyConstantRef}, {@link RubyIndented}, {@link RubyList} and
+ *   {@link RubyConstantRef}, {@link RubyIndented} and
  *   {@link RubyComment}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link RubyName}, {@link RubyNameScope},
@@ -102,14 +102,13 @@ export { RubyArray } from '@/src/RubyArray.ts'
 export {
   RubyIdentifier,
   isRubyIdentifier,
+  RubySuperclass,
   type RubyIdentifierArgs,
   type RubyIdentifierType
 } from '@/src/RubyIdentifier.ts'
 export {
   RubyDefinition,
-  isRubyDocumented,
-  type RubyDefinitionArgs,
-  type RubyDocumented
+  type RubyDefinitionArgs
 } from '@/src/RubyDefinition.ts'
 export {
   createClass,
@@ -132,15 +131,9 @@ export { toRubyModelProjectionBase } from '@/src/toRubyModelProjectionBase.ts'
 export type { RubyModelProjectionInstance, RubyModelProjectionBaseClass } from '@/src/toRubyModelProjectionBase.ts'
 export { toRubyOasOperationProjectionBase } from '@/src/toRubyOasOperationProjectionBase.ts'
 export type { RubyOasOperationProjectionInstance, RubyOasOperationProjectionBaseClass } from '@/src/toRubyOasOperationProjectionBase.ts'
-export { toRubyOasOperationIndexBase } from '@/src/toRubyOasOperationIndexBase.ts'
-export type { RubyOasOperationIndexInstance, RubyOasOperationIndexBaseClass } from '@/src/toRubyOasOperationIndexBase.ts'
+export { toRubyIndexBase } from '@/src/toRubyIndexBase.ts'
+export type { RubyIndexBaseClass, RubyIndexInstance } from '@/src/toRubyIndexBase.ts'
 
-export {
-  RubyLateList,
-  RubyList,
-  type RubyListItem,
-  type RubyListOptions
-} from '@/src/RubyList.ts'
 export { RubyIndented } from '@/src/RubyIndented.ts'
 export { RubyComment } from '@/src/RubyComment.ts'
 export { RubyBody, type RubyBodyOptions } from '@/src/RubyBody.ts'
@@ -149,7 +142,9 @@ export {
   RubyMethod,
   RubyMethodValue,
   RubyParameters,
+  RubyKeywordDefault,
   RubyKeywordParameter,
+  RubyPositionalDefault,
   RubyPositionalParameter,
   RubySplat,
   RubySuper,

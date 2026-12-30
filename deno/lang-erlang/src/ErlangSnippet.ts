@@ -9,6 +9,7 @@ import {
   register,
 } from '@/src/register.ts'
 import type { ErlangDefinition } from '@/src/ErlangDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Erlang snippet, and the place where the Erlang
@@ -25,7 +26,7 @@ export class ErlangSnippet extends SnippetBase {
   static lang: Lang = erlang
 
   /** Registers definitions into the file at `destinationPath`. */
-  register(args: ErlangRegisterArgs & { destinationPath: string }): void {
+  register(args: ErlangRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { toOasOperationEntry } from './toOasOperationEntry.ts'
 import { assertEquals } from '@std/assert/equals'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
@@ -33,7 +34,7 @@ Deno.test('toOasOperationEntry - includes provided transform function', () => {
     ...fillers.OasOperation,
     path: '/test',
     method: 'get',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
   entry.transform({
@@ -55,7 +56,7 @@ Deno.test('toOasOperationEntry - isSupported defaults to true when not provided'
     ...fillers.OasOperation,
     path: '/test',
     method: 'get',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 

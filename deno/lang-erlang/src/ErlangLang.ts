@@ -32,7 +32,12 @@ export const erlang: Lang = {
       )
     }
 
-    return new ErlangDefinition({ context, identifier, value, description })
+    return new ErlangDefinition({
+      context,
+      identifier,
+      value,
+      description,
+    })
   },
 
   // Erlang reads a name of another module through the module, so the identifier is not read.

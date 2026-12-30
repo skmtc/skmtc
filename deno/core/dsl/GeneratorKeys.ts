@@ -254,11 +254,14 @@ type ToOasOperationGeneratorKeyArgs =
  * import { OasOperation } from '@skmtc/core/OasOperation'
  *
  * const operation = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/posts',
  *   method: 'post',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   responses: {},
  *   security: nothing,
  *   servers: nothing

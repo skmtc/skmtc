@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { Lang } from '@skmtc/core/Lang'
 import { SnippetBase } from '@skmtc/core/SnippetBase'
@@ -25,7 +26,7 @@ export class BloodSnippet extends SnippetBase {
   static lang: Lang = blood
 
   /** Registers definitions into the file at `destinationPath`. */
-  register(args: BloodRegisterArgs & { destinationPath: string }): void {
+  register(args: BloodRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

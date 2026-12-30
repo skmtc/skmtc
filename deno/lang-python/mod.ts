@@ -12,7 +12,7 @@
  *   projection bases.
  * - Producers for Python syntax: {@link PyClassValue},
  *   {@link PyFunctionValue}, {@link PyParameters}, {@link PyBody},
- *   {@link PyIndented}, {@link PyList}, {@link PyCall}, {@link PyDict},
+ *   {@link PyIndented}, {@link PyCall}, {@link PyDict},
  *   {@link PySubscript} and {@link PyDocstring}. Each is a class that
  *   stores its parts and renders them in `toString()`.
  * - Names and literals: {@link snakeCase}, {@link sanitizeIdentifier},
@@ -67,15 +67,16 @@ export { toPyModelProjectionBase } from '@/src/toPyModelProjectionBase.ts'
 export type { PyModelProjectionInstance, PyModelProjectionBaseClass } from '@/src/toPyModelProjectionBase.ts'
 export { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjectionBase.ts'
 export type { PyOasOperationProjectionInstance, PyOasOperationProjectionBaseClass } from '@/src/toPyOasOperationProjectionBase.ts'
-export { toPyOasOperationIndexBase } from '@/src/toPyOasOperationIndexBase.ts'
-export type { PyOasOperationIndexInstance, PyOasOperationIndexBaseClass } from '@/src/toPyOasOperationIndexBase.ts'
+export { toPyIndexBase } from '@/src/toPyIndexBase.ts'
+export type { PyIndexBaseClass, PyIndexInstance } from '@/src/toPyIndexBase.ts'
 
-export { PyList, type PyListItem, type PyListOptions } from '@/src/PyList.ts'
 export { PyIndented } from '@/src/PyIndented.ts'
 export { PyBody, type PyBodyOptions } from '@/src/PyBody.ts'
 export { PyDocstring } from '@/src/PyDocstring.ts'
 export { PyClassValue, type PyClassValueArgs } from '@/src/PyClassValue.ts'
 export { PyFunctionValue, type PyFunctionValueArgs } from '@/src/PyFunctionValue.ts'
+export { PyAnnotation } from '@/src/PyAnnotation.ts'
+export { PyDefaultValue } from '@/src/PyDefaultValue.ts'
 export { PyParameter, type PyParameterArgs } from '@/src/PyParameter.ts'
 export { PyParameters, type PyParametersArgs } from '@/src/PyParameters.ts'
 export {

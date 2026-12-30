@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toRefV31 } from '../ref/toRefV31.ts'
@@ -60,15 +61,14 @@ const toLinkV3 = ({ link, stackTrail, context }: ToLinkV3Args): OasLink | OasRef
   })
 
   const fields: LinkFields = {
-    operationRef,
-    operationId,
+    operationRef: Maybe.fromUndefined(operationRef),
+    operationId: Maybe.fromUndefined(operationId),
     parameters,
     requestBody,
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
-    server:
-      server !== undefined
-        ? stackTrail.trace('server', st => toServerV3({ server, stackTrail: st, context }))
-        : undefined,
+    server: Maybe.fromUndefined(server).map(target =>
+      stackTrail.trace('server', st => toServerV3({ server: target, stackTrail: st, context }))
+    ),
     extensionFields
   }
 

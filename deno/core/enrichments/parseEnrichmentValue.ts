@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import { formatEnrichmentPath } from '@/enrichments/EnrichmentWarning.ts'
 
 type ParseEnrichmentValueArgs<EnrichmentType> = {
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
   value: unknown
   /** The generator whose schema reads `value`; `undefined` for the shared `_stack` bag. */
   generatorId: string | undefined

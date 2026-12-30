@@ -1,5 +1,5 @@
 import { omitNothing } from '@/helpers/omitNothing.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { toParseContext } from '@/test/toParseContext.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -9,7 +9,6 @@ import type { OasArray } from '@/oas/array/Array.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toArrayWithoutItemsIssues } from '@/test/toArrayWithoutItemsIssues.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toArray', async t => {
   await t.step('basic array parsing', async t => {
@@ -127,7 +126,7 @@ Deno.test('toArray', async t => {
       }
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
-      assertEquals(oasArray.nullable, undefined)
+      assertEquals(oasArray.nullable, false)
     })
 
     await t.step('should handle nullable with null example', () => {
@@ -594,16 +593,16 @@ Deno.test('toArray', async t => {
 
       assertEquals(oasArray.title, nothing)
       assertEquals(oasArray.description, nothing)
-      assertEquals(oasArray.nullable, undefined)
+      assertEquals(oasArray.nullable, false)
       assertEquals(oasArray.uniqueItems, false)
       assertEquals(oasArray.minItems, nothing)
       assertEquals(oasArray.maxItems, nothing)
       assertEquals(oasArray.example, nothing)
       assertEquals(oasArray.enums, nothing)
       assertEquals(oasArray.defaultValue, nothing)
-      assertEquals(oasArray.readOnly, undefined)
-      assertEquals(oasArray.writeOnly, undefined)
-      assertEquals(oasArray.deprecated, undefined)
+      assertEquals(oasArray.readOnly, false)
+      assertEquals(oasArray.writeOnly, false)
+      assertEquals(oasArray.deprecated, false)
     })
 
     await t.step('should handle zero minItems', () => {
@@ -679,7 +678,7 @@ Deno.test('toArray', async t => {
       const oasArray = toArray({ value: schema, stackTrail, context: mockParseContext })
 
       assertEquals(oasArray.readOnly, true)
-      assertEquals(oasArray.writeOnly, undefined)
+      assertEquals(oasArray.writeOnly, false)
     })
 
     await t.step('should handle nullable array response', () => {

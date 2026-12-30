@@ -31,7 +31,7 @@ Every export of the package, with exact constructor/argument shapes. The prose s
     `KtDefinition` (head + value rendering — the identifier renders its
     declaration head, the value renders everything after it via
     `KtParameterList` / `KtPrimaryConstructor` plus inline supertype
-    clauses and ` {\n…\n}` bodies; the `KtAnnotated` / `KtDocumented`
+    clauses and ` {\n…\n}` bodies; the `KtAnnotated` / `Documented`
     value protocols cover what renders above the declaration), the
     function-signature grammar (`KtFunctionSignature` /
     `KtFunctionParameter` — interface/class methods incl. KDoc,
@@ -88,7 +88,7 @@ function createValue(name: string, args: CreateValueArgs): KtIdentifier
   Creates a top-level `val` identifier — Kotlin's distinctive file-scope
   value.
 
-Defined in deno/lang-kotlin/src/register.ts:109:14
+Defined in deno/lang-kotlin/src/register.ts:112:14
 
 function defineAndRegister<Value extends GeneratedValue>(context: GenerateContextType, {identifier, value, destinationPath, description}: KtDefineAndRegisterArgs<Value>): KtDefinition<Value>
   Build a {@link KtDefinition} from `value` and register it at
@@ -96,20 +96,16 @@ function defineAndRegister<Value extends GeneratedValue>(context: GenerateContex
   `this.defineAndRegister` — a transform (a closure with no class) imports
   this directly; the language comes from the import, like everything else.
 
-  No cache check — callers wrap with `context.findDefinition` first where
-  dedup is wanted (the gen-msw accumulator pattern).
-
-Defined in deno/lang-kotlin/src/KtDocumented.ts:19:14
-
-function isKtDocumented(value: unknown): value is KtDocumented
-  Type guard for the {@link KtDocumented} protocol — narrows without casts.
+  It does not look for a definition of the same name first. Where one
+  definition must serve many callers, make it a projection with params and
+  call `context.insert`, which builds it once.
 
 Defined in deno/lang-kotlin/src/createIdentifier.ts:59:14
 
 function isKtEntityType(type: string): type is KtEntityType
   Type guard — whether an opaque `type` string is one this language knows.
 
-Defined in deno/lang-kotlin/src/KtIdentifier.ts:85:14
+Defined in deno/lang-kotlin/src/KtIdentifier.ts:95:14
 
 function isKtIdentifier(identifier: IdentifierBase): identifier is KtIdentifier
   Type guard narrowing a neutral {@link IdentifierBase} to a
@@ -129,9 +125,9 @@ function isKtIdentifierName(name: string): boolean
   matches the regex but still needs escaping. Callers check
   {@link ktHardKeywords} separately.
 
-Defined in deno/lang-kotlin/src/register.ts:49:14
+Defined in deno/lang-kotlin/src/register.ts:51:14
 
-function register(context: GenerateContextType, args: KtRegisterArgs & { destinationPath: string; }): void
+function register(context: GenerateContextType, args: KtRegisterArgs & { destinationPath: WorkspacePath; }): void
   Kotlin's register function — the single implementation behind
   {@link KtSnippet.register} and the projection-base veneers.
 
@@ -174,7 +170,7 @@ function sanitizePropertyName(propertyName: string): string
   Returns a plain `string` (unlike the TypeScript version's key-value
   fallback — Kotlin has no quoted-property syntax to fall back to).
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:149:14
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:165:14
 
 function toKtAnnotations(value: unknown): KtAnnotations
   Collect a value's {@link KtAnnotated} protocol field into a
@@ -193,7 +189,16 @@ function toKtEntityType(type: string): KtEntityType
   {@link import('./KtIdentifier.ts').KtIdentifier}'s declaration-head
   render, the only place they are used.)
 
-Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:51:14
+Defined in deno/lang-kotlin/src/toKtIndexBase.ts:38:14
+
+function toKtIndexBase<Member extends GeneratedValue, Params = undefined>(config: IndexBaseConfig<Params, KtIdentifierType>): KtIndexBaseClass<Member, Params>
+  Builds the base class of a Kotlin Index: a definition that holds other
+  definitions, such as a type with a method for each operation.
+
+  It is core's `toIndexBase` on {@link KtSnippet}, with a `type` filter on
+  `findDefinitions`, and the `register` and `registerInto` of a projection.
+
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:52:14
 
 function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: ModelProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>): KtModelProjectionBaseClass<EnrichmentType, ProjectionOptions>
   Build a Kotlin model projection base class.
@@ -224,18 +229,7 @@ function toKtModelProjectionBase<EnrichmentType = undefined, ProjectionOptions =
   `ProjectionOptions` — the caller options the projection declares (see
   core's `ProjectionOptions`) — is forwarded to the config unchanged.
 
-Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:53:14
-
-function toKtOasOperationIndexBase<EnrichmentType = undefined>(config: WithoutAccepts<OasOperationIndexBaseConfig<EnrichmentType, KtIdentifierType>>): KtOasOperationIndexBaseClass<EnrichmentType>
-  The Kotlin veneer over core's Index projection base: an Index for a
-  class or interface body, with Kotlin's rule for what the body holds and
-  a `type` filter on its reads, and the same `register` / `registerInto` the
-  operation veneer gives.
-
-  The subclass renders the body from `definitions`, in arrival order;
-  where they sit in the declaration is the subclass's choice.
-
-Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:50:14
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:51:14
 
 function toKtOasOperationProjectionBase<EnrichmentType = undefined, ProjectionOptions = undefined>(config: OasOperationProjectionBaseConfig<EnrichmentType, KtIdentifierType, ProjectionOptions>): KtOasOperationProjectionBaseClass<EnrichmentType, ProjectionOptions>
   Build a Kotlin OAS operation projection base class — the first
@@ -265,6 +259,15 @@ function toKtOasOperationProjectionBase<EnrichmentType = undefined, ProjectionOp
   `ProjectionOptions` — the caller options the projection declares (see
   core's `ProjectionOptions`) — is forwarded to the config unchanged.
 
+Defined in deno/lang-kotlin/src/toKtParamsProjectionBase.ts:34:14
+
+function toKtParamsProjectionBase<Params = undefined>(config: ParamsProjectionBaseConfig<Params, KtIdentifierType>): KtParamsProjectionBaseClass<Params>
+  Builds the base class of a Kotlin projection with no subject: one
+  definition that its params name.
+
+  It is core's `toParamsProjectionBase` on {@link KtSnippet}, with the
+  `register` and `registerInto` of a projection.
+
 Defined in deno/lang-kotlin/src/toPackageName.ts:27:14
 
 function toPackageName(path: string, packages?: ModulePackage[]): string
@@ -290,7 +293,7 @@ function toPackageName(path: string, packages?: ModulePackage[]): string
   package (`@/my-models/User.kt`). Loud beats backticked package names.
   This is Kotlin's `validateDestinationPath`.
 
-Defined in deno/lang-kotlin/src/withDescription.ts:20:14
+Defined in deno/lang-kotlin/src/withDescription.ts:21:14
 
 function withDescription(value: Stringable, {description}: WithDescriptionArgs): string
   Wraps a value with a KDoc comment when a description is provided —
@@ -333,7 +336,7 @@ Defined in deno/lang-kotlin/mod.ts:31:14
 const langId: "kotlin"
   The language id this package targets.
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:72:1
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:74:1
 
 class KtAnnotation
   Renders a Kotlin annotation: `@Serializable`, `@SerialName("user_id")`.
@@ -360,10 +363,11 @@ class KtAnnotation
   constructor({context, name, args, target, packageName, destinationPath}: KtAnnotationArgs)
   name: string
   args: Stringable[]
-  target: KtAnnotationTarget | undefined
+  target: Maybe<KtUseSite>
+    The use-site target, with its colon: `field:`.
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:132:1
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:148:1
 
 class KtAnnotations
   A class-level annotation block — zero or more {@link KtAnnotation}s,
@@ -375,7 +379,7 @@ class KtAnnotations
   annotations: KtAnnotation[]
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtDefinition.ts:57:1
+Defined in deno/lang-kotlin/src/KtDefinition.ts:60:1
 
 class KtDefinition<Value extends GeneratedValue = GeneratedValue> extends DefinitionBase<Value>
   Kotlin's concrete {@link DefinitionBase}: renders the identifier's
@@ -403,7 +407,7 @@ class KtDefinition<Value extends GeneratedValue = GeneratedValue> extends Defini
   ({@link import('./KtAnnotation.ts').KtAnnotated}, one per line above
   the declaration — the neutral `Lang.toDefinition` signature has no
   annotations slot) and KDoc
-  ({@link import('./KtDocumented.ts').KtDocumented}, above the
+  ({@link import('@skmtc/core/Documented').Documented}, above the
   annotations; an explicit constructor `description` wins).
 
   (A foreign identifier is refused earlier, at the `Lang.toDefinition`
@@ -419,10 +423,11 @@ class KtDefinition<Value extends GeneratedValue = GeneratedValue> extends Defini
   identifier: KtIdentifier
     Narrows the inherited neutral `identifier` to the concrete Kotlin
     subclass (the constructor only accepts a {@link KtIdentifier}).
-  description: string | undefined
+  description: Maybe<Stringable>
+    The text of the KDoc: the `description` argument, or the one that the value carries.
   override toString(): string
 
-Defined in deno/lang-kotlin/src/KtFile.ts:43:1
+Defined in deno/lang-kotlin/src/KtFile.ts:45:1
 
 class KtFile extends CodeFileBase
   Kotlin's concrete code file. Owns the definition + import collections and
@@ -457,7 +462,7 @@ class KtFile extends CodeFileBase
     The `package` this file declares — derived from `path`, with the
     owning package's `rootPath` stripped first in multi-package mode
     (`settings.packages`).
-  settings: ClientSettings | undefined
+  settings: RunSettings
     Threaded into package derivation and same-package suppression.
   index: FileIndex<DefinitionBase>
     The file's Index: definitions keyed by name (first write wins; Kotlin has no declaration merging).
@@ -469,7 +474,7 @@ class KtFile extends CodeFileBase
   override addReExports(incoming: ReExportBase[]): void
   override toString(): string
 
-Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:30:1
+Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:32:1
 
 class KtFunctionParameter
   Renders a Kotlin function parameter: `@PathVariable("id") id: String`,
@@ -484,12 +489,15 @@ class KtFunctionParameter
   constructor({name, type, nullable, defaultValue, annotations}: KtFunctionParameterArgs)
   name: string
   type: Stringable
-  nullable: boolean | undefined
-  defaultValue: Stringable | undefined
-  annotations: KtAnnotation[] | undefined
+  nullable: boolean
+  defaultValue: Maybe<Stringable>
+    The default, as a caller gives it: `null`.
+  defaultClause: Maybe<KtAssignedValue>
+    What follows the type: ` = null`.
+  annotations: KtAnnotation[]
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:105:1
+Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:114:1
 
 class KtFunctionSignature
   Renders a Kotlin method signature — the building block of an
@@ -510,15 +518,18 @@ class KtFunctionSignature
 
   constructor({name, modifiers, parameters, returnType, annotations, description, body}: KtFunctionSignatureArgs)
   name: string
-  modifiers: KtFunctionModifier[] | undefined
+  modifiers: KtFunctionModifier[]
   parameters: KtFunctionParameter[]
-  returnType: Stringable | undefined
-  annotations: KtAnnotation[] | undefined
-  description: string | undefined
-  body: Stringable | undefined
+  returnType: Maybe<KtTypeAnnotation>
+    What follows the parameters: `: User`.
+  annotations: KtAnnotation[]
+  description: Maybe<KtMethodDoc>
+    The KDoc line above the annotations.
+  body: Maybe<KtAssignedValue>
+    The expression body: ` = service.getUsersId(id)`.
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtFunctionValue.ts:19:1
+Defined in deno/lang-kotlin/src/KtFunctionValue.ts:21:1
 
 class KtFunctionValue
   What a `fun` renders after its head: `(id: Long): Pet = service.getPet(id)`.
@@ -531,11 +542,13 @@ class KtFunctionValue
 
   constructor({parameters, returnType, body}: KtFunctionValueArgs)
   parameters: KtFunctionParameter[]
-  returnType: Stringable | undefined
-  body: Stringable | undefined
+  returnType: Maybe<KtTypeAnnotation>
+    What follows the parameters: `: Pet`.
+  body: Maybe<KtAssignedValue>
+    The expression body: ` = service.getPet(id)`.
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtIdentifier.ts:52:1
+Defined in deno/lang-kotlin/src/KtIdentifier.ts:53:1
 
 class KtIdentifier extends IdentifierBase
   Kotlin's concrete {@link IdentifierBase}: adds the typed `type`
@@ -553,6 +566,8 @@ class KtIdentifier extends IdentifierBase
   constructor({name, typeName, exported, type}: KtIdentifierArgs)
   type: KtEntityType
     Per-language declaration type — drives the declaration head and shell.
+  toPrivate(): KtIdentifier
+    The same identifier with `exported: false`: its head starts with `private`.
   override toString(): string
     The declaration head: `[private ]<keyword> <name>[: <typeName>]`.
     Overrides the neutral base's bare-name render — in Kotlin the keyword
@@ -565,7 +580,7 @@ class KtIdentifier extends IdentifierBase
     Generators splicing a name into generated code should keep using
     `.name` / `Inserted.toName()`, which this override does not touch.
 
-Defined in deno/lang-kotlin/src/KtImport.ts:46:1
+Defined in deno/lang-kotlin/src/KtImport.ts:62:1
 
 class KtImport extends ImportBase
   Kotlin's concrete {@link ImportBase}: one module's worth of imported
@@ -617,7 +632,16 @@ class KtImport extends ImportBase
     override no way to receive them, so multi-package resolution is only
     correct through `KtFile`.
 
-Defined in deno/lang-kotlin/src/KtParameterList.ts:38:1
+Defined in deno/lang-kotlin/src/KtImport.ts:22:1
+
+class KtImportAlias
+  The name that a file gives to an import: ` as UserModel`.
+
+  constructor(name: string)
+  name: string
+  toString(): string
+
+Defined in deno/lang-kotlin/src/KtParameterList.ts:43:1
 
 class KtParameterList
   Renders a Kotlin primary-constructor parameter list, parentheses
@@ -633,10 +657,10 @@ class KtParameterList
   design.
 
   constructor(parameters: KtParameterArgs[])
-  parameters: KtParameterArgs[]
+  parameters: KtParameter[]
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtPrimaryConstructor.ts:32:1
+Defined in deno/lang-kotlin/src/KtPrimaryConstructor.ts:33:1
 
 class KtPrimaryConstructor
   A primary constructor — the clause after the class name, owned by the
@@ -648,10 +672,11 @@ class KtPrimaryConstructor
 
   constructor({parameters, modifiers}: KtPrimaryConstructorArgs)
   parameters: Stringable
-  modifiers: Stringable | undefined
+  modifiers: Maybe<KtConstructorModifiers>
+    The modifiers, with the `constructor` keyword that they need.
   toString(): string
 
-Defined in deno/lang-kotlin/src/KtSnippet.ts:29:1
+Defined in deno/lang-kotlin/src/KtSnippet.ts:30:1
 
 class KtSnippet extends SnippetBase
   The Kotlin snippet base — where the Kotlin language enters the SKMTC
@@ -678,7 +703,7 @@ class KtSnippet extends SnippetBase
     (`projection.lang`) pre-construction; a projection-base veneer carries
     the Kotlin identifier tightening ({@link import('./KtIdentifier.ts').KtIdentifierType})
     through its config's `toIdentifierType` rather than through this static.
-  register(args: KtRegisterArgs & { destinationPath: string; }): void
+  register(args: KtRegisterArgs & { destinationPath: WorkspacePath; }): void
     Register imports / definitions into the file at `destinationPath`,
     typed by Kotlin's concise vocabulary — keyless: no `generatorId`
     resolution, no `generatorKey` requirement.
@@ -686,7 +711,21 @@ class KtSnippet extends SnippetBase
     Build a {@link KtDefinition} from `value` and register it at
     `destinationPath`.
 
-Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:16:1
+Defined in deno/lang-kotlin/src/toKtIndexBase.ts:25:1
+
+interface KtIndexBaseClass<Member extends GeneratedValue, Params = undefined> extends Omit<IndexBaseClass<Member, Params, KtIdentifierType>, "prototype">
+  The class that {@link toKtIndexBase} returns: core's statics, and a
+  constructor that gives a {@link KtIndexInstance}.
+
+  constructor(args: IndexConstructorArgs<Params>)
+  prototype: KtIndexInstance<Member, Params>
+
+Defined in deno/lang-kotlin/src/toKtIndexBase.ts:18:1
+
+interface KtIndexInstance<Member extends GeneratedValue, Params = undefined> extends IndexInstance<Member, Params>, KtProjectionRegister
+  What an Index gets from its Kotlin base class, on `this`.
+
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:17:1
 
 interface KtModelProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined> extends Omit<ModelProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, "prototype">
   The class that {@link toKtModelProjectionBase} returns: core's statics, and a
@@ -695,26 +734,12 @@ interface KtModelProjectionBaseClass<EnrichmentType = undefined, ProjectionOptio
   constructor(args: ModelProjectionArgs<EnrichmentType, ProjectionOptions>)
   prototype: KtModelProjectionInstance<EnrichmentType, ProjectionOptions>
 
-Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:9:1
+Defined in deno/lang-kotlin/src/toKtModelProjectionBase.ts:10:1
 
 interface KtModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined> extends ModelProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister
   What a model projection gets from its Kotlin base class, on `this`.
 
-Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:38:1
-
-interface KtOasOperationIndexBaseClass<EnrichmentType = undefined> extends Omit<OasOperationIndexBaseClass<EnrichmentType, KtIdentifierType>, "prototype">
-  The class that {@link toKtOasOperationIndexBase} returns: core's statics, and a
-  constructor that gives a {@link KtOasOperationIndexInstance}.
-
-  constructor(args: OasOperationIndexConstructorArgs<EnrichmentType>)
-  prototype: KtOasOperationIndexInstance<EnrichmentType>
-
-Defined in deno/lang-kotlin/src/toKtOasOperationIndexBase.ts:31:1
-
-interface KtOasOperationIndexInstance<EnrichmentType = undefined> extends OasOperationIndexInstance<EnrichmentType>, KtProjectionRegister
-  What an Index projection gets from its Kotlin base class, on `this`.
-
-Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:16:1
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:17:1
 
 interface KtOasOperationProjectionBaseClass<EnrichmentType = undefined, ProjectionOptions = undefined> extends Omit<OasOperationProjectionBaseClass<EnrichmentType, KtIdentifierType, ProjectionOptions>, "prototype">
   The class that {@link toKtOasOperationProjectionBase} returns: core's statics, and a
@@ -723,12 +748,26 @@ interface KtOasOperationProjectionBaseClass<EnrichmentType = undefined, Projecti
   constructor(args: OasOperationProjectionConstructorArgs<EnrichmentType, ProjectionOptions>)
   prototype: KtOasOperationProjectionInstance<EnrichmentType, ProjectionOptions>
 
-Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:9:1
+Defined in deno/lang-kotlin/src/toKtOasOperationProjectionBase.ts:10:1
 
 interface KtOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined> extends OasOperationProjectionInstance<EnrichmentType, ProjectionOptions>, KtProjectionRegister
   What an OAS operation projection gets from its Kotlin base class, on `this`.
 
-Defined in deno/lang-kotlin/src/KtProjectionRegister.ts:3:1
+Defined in deno/lang-kotlin/src/toKtParamsProjectionBase.ts:21:1
+
+interface KtParamsProjectionBaseClass<Params = undefined> extends Omit<ParamsProjectionBaseClass<Params, KtIdentifierType>, "prototype">
+  The class that {@link toKtParamsProjectionBase} returns: core's statics,
+  and a constructor that gives a {@link KtParamsProjectionInstance}.
+
+  constructor(args: ParamsProjectionConstructorArgs<Params>)
+  prototype: KtParamsProjectionInstance<Params>
+
+Defined in deno/lang-kotlin/src/toKtParamsProjectionBase.ts:14:1
+
+interface KtParamsProjectionInstance<Params = undefined> extends ParamsProjectionInstance<Params>, KtProjectionRegister
+  What a projection with params gets from its Kotlin base class, on `this`.
+
+Defined in deno/lang-kotlin/src/KtProjectionRegister.ts:4:1
 
 interface KtProjectionRegister
   The methods of a Kotlin projection that add imports and definitions to a file.
@@ -737,7 +776,7 @@ interface KtProjectionRegister
     Register imports and definitions in this projection's own export file
     (`this.settings.exportPath`). For a different file use
     {@link registerInto}.
-  registerInto(destinationPath: string, args: KtRegisterArgs): void
+  registerInto(destinationPath: WorkspacePath, args: KtRegisterArgs): void
     Register imports and definitions in the file you name. {@link register}
     always uses this projection's own export file.
 
@@ -771,7 +810,7 @@ type CreateValueArgs
   exported?: boolean
     Whether the identifier is public (Kotlin's default). Defaults to `true`; `false` renders `private`.
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:107:1
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:123:1
 
 type KtAnnotated
   The protocol by which a Definition's VALUE supplies class-level
@@ -785,7 +824,7 @@ type KtAnnotated
 
   annotations: KtAnnotation[]
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:23:1
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:25:1
 
 type KtAnnotationArgs
   Constructor arguments for {@link KtAnnotation}.
@@ -794,46 +833,46 @@ type KtAnnotationArgs
   name: string
   args?: Stringable[]
     Pre-quoted argument list rendered inside `(…)`; omitted → bare `@Name`.
-  target?: KtAnnotationTarget
+  target: Maybe<KtAnnotationTarget>
     Use-site target rendered as `@<target>:<Name>` — needed when the
     declaration site is ambiguous (a constructor `val` is parameter,
     property, field, and getter at once). The imported symbol is still
     `name` alone; the target is render-only grammar.
-  packageName?: string
+  packageName: Maybe<string>
     Dotted package the annotation class lives in — self-registers
-    `import <packageName>.<name>` into `destinationPath`. Omitted for
+    `import <packageName>.<name>` into `destinationPath`. `nothing` for
     default-scope annotations (`@Deprecated`, `@Suppress` — `kotlin.*`
     needs no import): the annotation then only renders.
-  destinationPath: string
+  destinationPath: WorkspacePath
     The file the annotation renders into — where its import registers.
     Always explicit, like every snippet: the parent knows its target
     file, so every combination of these args is valid.
 
-Defined in deno/lang-kotlin/src/KtAnnotation.ts:8:1
+Defined in deno/lang-kotlin/src/KtAnnotation.ts:10:1
 
 type KtAnnotationTarget = "field" | "get" | "set" | "param" | "property" | "receiver" | "setparam" | "delegate" | "file" | "all"
   Kotlin's annotation use-site targets — the `field:` in
   `@field:JsonAnySetter`. Grammar-level, so the set is closed and owned
   here; WHICH target a generator picks is its policy.
 
-Defined in deno/lang-kotlin/src/register.ts:84:1
+Defined in deno/lang-kotlin/src/register.ts:86:1
 
 type KtDefineAndRegisterArgs<Value extends GeneratedValue>
   Arguments for {@link defineAndRegister}.
 
   identifier: KtIdentifier
   value: Value
-  destinationPath: string
-  description?: string
+  destinationPath: WorkspacePath
+  description: Maybe<string>
     KDoc description rendered above the declaration — wins over the
-    value-carried {@link import('./KtDocumented.ts').KtDocumented}
-    protocol, exactly as on {@link KtDefinition}'s constructor.
+    value-carried {@link import('@skmtc/core/Documented').Documented}
+    description, exactly as on {@link KtDefinition}'s constructor.
 
     There is deliberately no `noExport` here: visibility is the
     identifier's fact — pass `exported: false` to the identifier factory
     (`createDataClass(name, { exported: false })`) instead.
 
-Defined in deno/lang-kotlin/src/KtDefinition.ts:10:1
+Defined in deno/lang-kotlin/src/KtDefinition.ts:12:1
 
 type KtDefinitionArgs<Value extends GeneratedValue>
   Constructor arguments for {@link KtDefinition}.
@@ -841,23 +880,8 @@ type KtDefinitionArgs<Value extends GeneratedValue>
   context: GenerateContextType
   identifier: KtIdentifier
   value: Value
-  description?: string
-
-Defined in deno/lang-kotlin/src/KtDocumented.ts:12:1
-
-type KtDocumented
-  The protocol by which a Definition's VALUE supplies a KDoc description
-  to {@link import('./KtDefinition.ts').KtDefinition} — a value-carried
-  protocol (like `KtAnnotated`) because it renders ABOVE the head+value
-  line and the neutral `Lang.toDefinition` call the Drivers make carries
-  no description; threading it through core would change every
-  language's output at once. The lang renders the KDoc; WHAT the text is
-  (a schema `description`, an operation `summary`) is generator policy.
-
-  An explicit `description` passed to `KtDefinition`'s constructor wins
-  over the protocol.
-
-  description?: string
+  description: Maybe<string>
+    The text of the KDoc. With `nothing`, it is the one that the value carries.
 
 Defined in deno/lang-kotlin/src/createIdentifier.ts:36:1
 
@@ -895,15 +919,15 @@ type KtEntityType = (typeof ktEntityTypes)[number]
   milestones that need them; {@link toKtEntityType} throwing on them is
   the desired behavior until then.
 
-Defined in deno/lang-kotlin/src/KtFile.ts:10:1
+Defined in deno/lang-kotlin/src/KtFile.ts:12:1
 
 type KtFileArgs
   Constructor arguments for {@link KtFile} — the `Lang.createFile` shape.
 
-  path: string
-  settings: ClientSettings | undefined
+  path: WorkspacePath
+  settings: RunSettings
 
-Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:4:1
+Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:6:1
 
 type KtFunctionParameterArgs
   A single parameter of a Kotlin function signature.
@@ -914,13 +938,13 @@ type KtFunctionParameterArgs
   type: Stringable
   nullable?: boolean
     Whether the type is nullable (`Type?`).
-  defaultValue?: Stringable
-    Optional default (` = …`) — e.g. `'null'` on optional seam params,
+  defaultValue: Maybe<Stringable>
+    The default (` = …`), or `nothing` — e.g. `null` on optional seam params,
     enabling named-args-only call sites.
   annotations?: KtAnnotation[]
     Inline annotations rendered before the name (e.g. `@PathVariable("…")`).
 
-Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:65:1
+Defined in deno/lang-kotlin/src/KtFunctionSignature.ts:74:1
 
 type KtFunctionSignatureArgs
   Constructor arguments for {@link KtFunctionSignature}.
@@ -931,33 +955,33 @@ type KtFunctionSignatureArgs
     Modifiers rendered before `fun`, in the order given — Kotlin's own
     convention is visibility first (`private override fun`).
   parameters: KtFunctionParameterArgs[]
-  returnType?: Stringable
-    Omitted → no `: T` (Kotlin's implicit `Unit`).
+  returnType: Maybe<Stringable>
+    `nothing` → no `: T` (Kotlin's implicit `Unit`).
   annotations?: KtAnnotation[]
     Annotations rendered one per line above the signature (e.g. `@GetMapping("…")`).
-  description?: string
+  description: Maybe<string>
     KDoc rendered above the annotations, indented with the signature.
-  body?: Stringable
+  body: Maybe<Stringable>
     Expression body (` = …`), e.g. a delegation
-    (`service.getUsersId(id, verbose)`). Absent → the abstract form.
+    (`service.getUsersId(id, verbose)`). `nothing` → the abstract form.
     Block bodies are deliberately unsupported.
 
-Defined in deno/lang-kotlin/src/KtFunctionValue.ts:4:1
+Defined in deno/lang-kotlin/src/KtFunctionValue.ts:6:1
 
 type KtFunctionValueArgs
   Constructor arguments for {@link KtFunctionValue}.
 
   parameters: KtFunctionParameterArgs[]
-  returnType?: Stringable
-  body?: Stringable
+  returnType: Maybe<Stringable>
+  body: Maybe<Stringable>
 
-Defined in deno/lang-kotlin/src/KtIdentifier.ts:18:1
+Defined in deno/lang-kotlin/src/KtIdentifier.ts:19:1
 
 type KtIdentifierArgs = IdentifierBaseArgs & { type: KtEntityType; }
   Constructor arguments for {@link KtIdentifier} — the neutral
   {@link IdentifierBaseArgs} plus this language's typed `type`.
 
-Defined in deno/lang-kotlin/src/KtIdentifier.ts:12:1
+Defined in deno/lang-kotlin/src/KtIdentifier.ts:13:1
 
 type KtIdentifierType = IdentifierType & { type: KtEntityType; }
   The non-`name` parts of a Kotlin identifier — the tightened
@@ -967,7 +991,7 @@ type KtIdentifierType = IdentifierType & { type: KtEntityType; }
   annotate with. The engine spreads it into
   `lang.toIdentifier({ name, ...identifierType })`.
 
-Defined in deno/lang-kotlin/src/KtImport.ts:11:1
+Defined in deno/lang-kotlin/src/KtImport.ts:12:1
 
 type KtImportNameArg = string | { name: string; alias?: string; }
   The concise import form a Kotlin generator passes to `register` —
@@ -976,13 +1000,14 @@ type KtImportNameArg = string | { name: string; alias?: string; }
   package: the concise vocabulary is language-specific; the neutral
   engine never sees it. No `type` tag — Kotlin has no type-only imports.
 
-Defined in deno/lang-kotlin/src/KtImport.ts:14:1
+Defined in deno/lang-kotlin/src/KtImport.ts:15:1
 
 type KtImportSpecifier
   A single imported symbol on a {@link KtImport}.
 
   name: string
-  alias?: string
+  alias: Maybe<KtImportAlias>
+    The name that the file reads it by, with its `as`, or `nothing` for its own name.
 
 Defined in deno/lang-kotlin/src/sanitize.ts:7:1
 
@@ -991,7 +1016,7 @@ type KtNameType = "identifier"
   classes, functions, properties and parameters have the same rules. For a
   package, use {@link import('./toPackageName.ts').toPackageName}.
 
-Defined in deno/lang-kotlin/src/KtParameterList.ts:4:1
+Defined in deno/lang-kotlin/src/KtParameterList.ts:6:1
 
 type KtParameterArgs
   A single primary-constructor parameter of a Kotlin class.
@@ -1002,16 +1027,16 @@ type KtParameterArgs
   type: Stringable
   nullable?: boolean
     Whether the type is nullable (`Type?`).
-  defaultValue?: Stringable
-    Optional default (` = …`), e.g. `'null'` for optional properties.
+  defaultValue: Maybe<Stringable>
+    The default (` = …`), or `nothing`: `null` for optional properties.
   annotations?: KtAnnotation[]
     Annotations rendered one per line above the parameter (e.g. `@SerialName("…")`).
-  visibility?: "private" | "protected" | "internal"
+  visibility: Maybe<KtParameterVisibility>
     Visibility modifier rendered after the annotations, before `val`
     (`@Anno private val service: …` — Kotlin's conventional order).
-    Absent = Kotlin's public default — keyword only to restrict.
+    `nothing` = Kotlin's public default — keyword only to restrict.
 
-Defined in deno/lang-kotlin/src/KtPrimaryConstructor.ts:5:1
+Defined in deno/lang-kotlin/src/KtPrimaryConstructor.ts:6:1
 
 type KtPrimaryConstructorArgs
   Arguments for {@link KtPrimaryConstructor}.
@@ -1020,8 +1045,8 @@ type KtPrimaryConstructorArgs
     The parenthesized parameter list — typically a
     {@link import('./KtParameterList.ts').KtParameterList}, which renders
     its own `(\n…\n)`.
-  modifiers?: Stringable
-    Optional modifiers between the class name and the parameter list —
+  modifiers: Maybe<Stringable>
+    The modifiers between the class name and the parameter list, or `nothing` —
     constructor annotations and/or a visibility keyword
     (`@JsonCreator(mode = JsonCreator.Mode.DISABLED) private`). When
     present, Kotlin REQUIRES the explicit `constructor` keyword; this
@@ -1029,7 +1054,7 @@ type KtPrimaryConstructorArgs
     `class Name @Anno private constructor(\n…\n)`. WHAT the modifiers
     are is generator policy.
 
-Defined in deno/lang-kotlin/src/register.ts:17:1
+Defined in deno/lang-kotlin/src/register.ts:19:1
 
 type KtRegisterArgs
   Kotlin's concise register vocabulary — the generator-facing form.
@@ -1076,11 +1101,11 @@ type KtSanitizedName
   toString: () => string
     The name as code, in backticks if it needs them.
 
-Defined in deno/lang-kotlin/src/withDescription.ts:5:1
+Defined in deno/lang-kotlin/src/withDescription.ts:6:1
 
 type WithDescriptionArgs
   Arguments for {@link withDescription}.
 
-  description?: string
-    Optional description text for the KDoc comment.
+  description: Maybe<Stringable>
+    The text of the KDoc comment, or `nothing` for no comment.
 ```

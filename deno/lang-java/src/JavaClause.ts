@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaClause}. */
 export type JavaClauseArgs = {
   /** The word that starts the clause: `throws`, `implements`, `permits`. */
   keyword: string
   /** The types of the clause: a string, or a `JavaTypeName`, which imports its type. */
-  types: JavaListItem<Stringable>[]
+  types: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -18,16 +19,14 @@ export type JavaClauseArgs = {
  */
 export class JavaClause {
   keyword: string
-  types: JavaListItem<Stringable>[]
+  types: List
 
   constructor({ keyword, types }: JavaClauseArgs) {
     this.keyword = keyword
-    this.types = types
+    this.types = new List(types)
   }
 
   toString(): string {
-    const types = JavaList.toArguments(this.types)
-
-    return types.values.length === 0 ? '' : ` ${this.keyword} ${types}`
+    return this.types.isNothing() ? '' : ` ${this.keyword} ${this.types}`
   }
 }

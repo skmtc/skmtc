@@ -1,12 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoComment } from '@/src/GoComment.ts'
 import { GoIndented } from '@/src/GoIndented.ts'
-import { GoList, type GoListItem } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoConstBlock}. */
 export type GoConstBlockArgs = {
-  description?: string
-  constants: GoListItem<Stringable>[]
+  /** The comment above the block, or `nothing`. */
+  description: Maybe<Stringable>
+  constants: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -26,7 +28,7 @@ export class GoConstBlock {
 
   constructor({ description, constants }: GoConstBlockArgs) {
     this.comment = new GoComment(description)
-    this.constants = new GoIndented(GoList.toLines(constants))
+    this.constants = new GoIndented(new List(constants, '\n'))
   }
 
   toString(): string {

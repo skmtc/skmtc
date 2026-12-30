@@ -1,18 +1,20 @@
 import { CodeFileBase, FileIndex } from '@skmtc/core'
 import { toRenderedModule } from './toImportModule.ts'
-import type { ClientSettings, ModulePackage, DefinitionBase } from '@skmtc/core'
+import type { ModulePackage, DefinitionBase } from '@skmtc/core'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { TsImport } from './TsImport.ts'
 import type { TsDefinition } from './TsDefinition.ts'
 import { TsIdentifier } from './TsIdentifier.ts'
 import type { TsEntityType } from './createIdentifier.ts'
 import { TsReExport } from './TsReExport.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Constructor arguments for {@link TsFile}.
  */
 export type TsFileArgs = {
-  path: string
-  settings: ClientSettings | undefined
+  path: WorkspacePath
+  settings: RunSettings
 }
 
 /**
@@ -27,7 +29,7 @@ export type TsFileArgs = {
  */
 export class TsFile extends CodeFileBase {
   /** Package configuration for cross-package module-name resolution. */
-  packages: ModulePackage[] | undefined
+  packages: ModulePackage[]
 
   /**
    * The file's Index: definitions keyed by each identifier's declaration slot
@@ -56,7 +58,7 @@ export class TsFile extends CodeFileBase {
 
   constructor({ path, settings }: TsFileArgs) {
     super({ path })
-    this.packages = settings?.packages
+    this.packages = settings.packages
   }
 
   /**
@@ -142,7 +144,7 @@ export class TsFile extends CodeFileBase {
 
     // `custom` is the neutral leading-content slot (formerly `banner`),
     // inherited from `FileBase`; render it above the body when set.
-    return this.custom ? `${this.custom}\n\n${body}` : body
+    return this.custom.isNothing() ? body : `${this.custom}\n\n${body}`
   }
 
   /** The module as this file writes it: rewritten by package when `packages` is set. */

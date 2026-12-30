@@ -1,5 +1,6 @@
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { KeptRefs } from '@/parse/keptRefs.ts'
+import { mergesCycles, type MergeStep } from '@/parse/recursiveMerge.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 
 /** What the `allOf` merge reads of `skmtc.config.json#settings.parse`, and what it reports back. */
@@ -13,6 +14,8 @@ type AllOfSystem = {
   unknown: Set<string>
   /** The refs that stay refs (`parse.intersections`). */
   keptRefs: KeptRefs | undefined
+  /** The steps the merge is inside (`mergeOnce`); `undefined` where the `$ref`s in a cycle stay refs. */
+  steps: MergeStep[] | undefined
 }
 
 /**
@@ -27,7 +30,8 @@ export const toAllOfSystem = (context: ParseContextType): AllOfSystem => ({
   anyOf: context.system?.anyOf ?? 'union',
   replaced: new Set(),
   unknown: new Set(),
-  keptRefs: context.keptRefs
+  keptRefs: context.keptRefs,
+  steps: mergesCycles(context.system) ? [] : undefined
 })
 
 type LogAllOfContradictionsArgs = {

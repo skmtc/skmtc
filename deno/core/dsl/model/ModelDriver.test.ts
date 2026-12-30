@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertExists, assertThrows } from '@std/assert'
 import { spy, assertSpyCalls, assertSpyCall } from '@std/testing/mock'
@@ -15,9 +16,12 @@ import { toModelGeneratorKey } from '../GeneratorKeys.ts'
 import type { GeneratorKey } from '../GeneratorKeys.ts'
 import type { Lang, LangToDefinitionArgs } from '@/dsl/Lang.ts'
 import { typescript } from '@skmtc/lang-typescript'
+import { fillers } from '@/testing/mod.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { MockFile } from '@/test/MockFile.ts'
+import { nothing } from '@/dsl/Nothing.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // The Driver reads the projection's language off the projection CLASS — the
 // static `lang` inherited from the language snippet base (declared directly
@@ -27,11 +31,11 @@ import { MockFile } from '@/test/MockFile.ts'
 // which Definition subclass flows through.
 const coreDefLang: Lang = {
   ...typescript,
-  toDefinition: ({ context, identifier, value, noExport }) => {
+  toDefinition: ({ context, identifier, value, noExport, description }) => {
     // The engine holds the identifier neutrally; TsDefinition needs the
     // concrete TsIdentifier — narrow exactly as the real `typescript` lang does.
     invariant(identifier instanceof TsIdentifier, 'expected a TsIdentifier')
-    return new TsDefinition({ context, identifier, value, noExport })
+    return new TsDefinition({ context, identifier, value, noExport, description, leadingComment: nothing })
   }
 }
 
@@ -49,13 +53,13 @@ class MockProjection extends MockGeneratedValue {
   ref: RefParts
   context: GenerateContextType
   settings: ContentSettings<any>
-  destinationPath: string
+  destinationPath: WorkspacePath
 
   constructor(args: {
     ref: RefParts
     context: GenerateContextType
     settings: ContentSettings<any>
-    destinationPath: string
+    destinationPath: WorkspacePath
   }) {
     super()
     this.ref = args.ref
@@ -109,9 +113,10 @@ const createMockContext = (): GenerateContextType => {
   // The export path's file exists, as it does in the engine once a
   // definition is in it: the Driver asks findDefinition only when it does.
   const files = new Map<string, FileBase>([
-    ['@/path/to/export.ts', new MockFile({ path: '@/path/to/export.ts' })]
+    ['@/path/to/export.ts', new MockFile({ path: normalizeWorkspacePath('@/path/to/export.ts') })]
   ])
   const mockContext = {
+    settings: fillers.RunSettings,
     pendingStack: [],
     // The Driver builds the projection inside it.
     whileBuilding: <Result>(_settings: unknown, construct: () => Result) => construct(),
@@ -166,7 +171,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'Product' as RefName
-      const destinationPath = '@/path/to/destination.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/destination.ts')
 
       const driver = new ModelDriver({
         context,
@@ -320,7 +325,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/different/path.ts'
+      const destinationPath = normalizeWorkspacePath('@/different/path.ts')
 
       new ModelDriver({
         context,
@@ -354,7 +359,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -374,7 +379,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -443,7 +448,8 @@ Deno.test('ModelDriver', async t => {
       assertSpyCall(context.findDefinition as any, 0, {
         args: [
           {
-            name: refName,
+            // The declaration key: TypeScript puts the kind before the name.
+            key: `type ${refName}`,
             exportPath: '@/path/to/export.ts'
           }
         ]
@@ -509,7 +515,7 @@ Deno.test('ModelDriver', async t => {
       })
 
       // One Definition; nothing went through `register`, which would add a second.
-      const file = context.getFile('@/path/to/export.ts')
+      const file = context.getFile(normalizeWorkspacePath('@/path/to/export.ts'))
 
       assertEquals(file instanceof CodeFileBase ? file.findDefinitions({ name: refName }) : undefined, [
         driver.definition
@@ -553,7 +559,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -564,7 +570,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -591,7 +597,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -602,7 +608,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -649,7 +655,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -660,7 +666,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -687,7 +693,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -698,7 +704,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -727,7 +733,7 @@ Deno.test('ModelDriver', async t => {
 
       // The same generator key, but a value of another class: two copies of
       // one generator package, or two projection classes under one id.
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockGeneratedValue(),
         identifier: createType(refName)
@@ -752,7 +758,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -763,7 +769,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -790,7 +796,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -801,7 +807,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -828,7 +834,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -839,7 +845,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -866,7 +872,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -877,7 +883,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -971,7 +977,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/different/destination.ts'
+      const destinationPath = normalizeWorkspacePath('@/different/destination.ts')
 
       new ModelDriver({
         context,
@@ -992,7 +998,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       new ModelDriver({
         context,
@@ -1046,7 +1052,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const longPath = '@/very/long/path/to/some/deeply/nested/directory/structure/file.ts'
+      const longPath = normalizeWorkspacePath('@/very/long/path/to/some/deeply/nested/directory/structure/file.ts')
 
       const driver = new ModelDriver({
         context,
@@ -1064,7 +1070,7 @@ Deno.test('ModelDriver', async t => {
       const projection = createMockProjection()
       const refName = 'User' as RefName
 
-      const mockDefinition = new TsDefinition({
+      const mockDefinition = toTsDefinition({
         context,
         value: new MockProjection({
           ref: toSchemaComponentRef(refName),
@@ -1075,7 +1081,7 @@ Deno.test('ModelDriver', async t => {
             enrichments: undefined,
             variant: 'main'
           },
-          destinationPath: '@/path/to/export.ts'
+          destinationPath: normalizeWorkspacePath('@/path/to/export.ts')
         }),
         identifier: createType(refName)
       })
@@ -1105,7 +1111,7 @@ Deno.test('ModelDriver', async t => {
       const context = createMockContext()
       const projection = createMockProjection()
       const refName = 'User' as RefName
-      const destinationPath = '@/path/to/export.ts'
+      const destinationPath = normalizeWorkspacePath('@/path/to/export.ts')
 
       const driver = new ModelDriver({
         context,

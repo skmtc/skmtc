@@ -14,13 +14,14 @@ Renders: `'.rb'`. Generated code targets Ruby 3.2 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `ruby`, `RubySnippet`, `RubyFile`, `RubyImport`, `RubyIdentifier`, `RubyDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyOasOperationIndexBase` |
+| Projection bases | `toRubyModelProjectionBase`, `toRubyOasOperationProjectionBase`, `toRubyIndexBase` |
 | Identifier kinds | `createConstant`, `createClass`, `createModule`, `createMethod` |
-| Declarations | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyPositionalParameter`, `RubySplat`, `RubySuper`, `RubyComment` |
+| Declarations | `RubyBody`, `RubyDoBlock`, `RubyMethod`, `RubyMethodValue`, `RubyParameters`, `RubyKeywordParameter`, `RubyKeywordDefault`, `RubyPositionalParameter`, `RubyPositionalDefault`, `RubySplat`, `RubySuper`, `RubySuperclass`, `RubyComment` |
 | Expressions | `RubyCall`, `RubySend`, `RubyBlockCall`, `RubyGuarded`, `RubyFallback`, `RubyTernary`, `RubyCase`, `RubyWhen`, `RubyString`, `RubyArguments`, `RubyInlineArguments`, `RubyKeywordArgument`, `RubyHash`, `RubyPair`, `RubyHashRead`, `RubyArray`, `RubyLocal`, `RubyInstanceVariable`, `RubyNil`, `RubyAssignment`, `RubyMemoized`, `RubyReceiver`, `RubySymbol`, `RubyPathTemplate` |
 | Constants | `RubyTopConstant`, `RubyConstantRef`, `RubyNestedConstant`, `RubyRequire`, `RubyAutoload` |
-| YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable`, `RubyYardUnion` |
-| Lists | `RubyList`, `RubyLateList`, `RubyIndented` |
+| YARD | `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute`, `RubyYardArray`, `RubyYardHash`, `RubyYardNilable`, `RubyYardUnion`, `RubyYardText` |
+| Layout | `RubyIndented` |
+| The top of a file | `RubyFrozenStringLiteral`, `RubyGeneratedNotice` |
 | Names and literals | `RubyName`, `RubyNameScope`, `RubyNamespace`, `RubyRootNamespace`, `toStringLiteral`, `rubyKeywords`, `rubyObjectMethods` |
 
 Each module has an export path of its own, beside the package root:
@@ -66,7 +67,7 @@ A generator imports from these paths, and not from the root.
   folder of a file. So the engine gives a counter to the second model
   that claims a name in a folder.
 - **A comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a comment.
+  `description` field of its value, a `Maybe`, and writes it as a comment.
 - **A string in double quotes can run code.** `toStringLiteral` writes
   each `#` as its escape, so `#{…}` in a text of the document stays
   text.

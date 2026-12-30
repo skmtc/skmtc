@@ -1,4 +1,5 @@
 import { assertEquals, assertThrows } from '@std/assert'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import {
   createClass,
   createDataClass,
@@ -58,8 +59,8 @@ Deno.test('createValue writes the val type and carries an optional typeName', ()
   const typed = createValue('timeout', { typeName: 'Long' })
 
   assertEquals(untyped.type, 'val')
-  assertEquals(untyped.typeName, undefined)
-  assertEquals(typed.typeName, 'Long')
+  assertEquals(untyped.typeName, nothing)
+  assertEquals(typed.typeName, new Present('Long'))
 })
 
 Deno.test('factories honor exported: false (renders private downstream)', () => {
@@ -99,6 +100,10 @@ Deno.test('a typed val renders its type annotation in the head', () => {
 
 Deno.test('exported: false renders the private visibility prefix in the head', () => {
   assertEquals(`${createDataClass('Internal', { exported: false })}`, 'private data class Internal')
+  assertEquals(
+    `${createValue('secret', { typeName: 'String' }).toPrivate()}`,
+    'private val secret: String'
+  )
   assertEquals(`${createValue('secret', { exported: false, typeName: 'String' })}`, 'private val secret: String')
 })
 

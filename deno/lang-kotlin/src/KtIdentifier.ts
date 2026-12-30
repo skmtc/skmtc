@@ -1,6 +1,7 @@
 import { IdentifierBase } from '@skmtc/core'
 import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
 import type { KtEntityType } from './createIdentifier.ts'
+import { KtTypeAnnotation } from './KtClauses.ts'
 
 /**
  * The non-`name` parts of a Kotlin identifier — the tightened
@@ -59,6 +60,15 @@ export class KtIdentifier extends IdentifierBase {
     this.type = type
   }
 
+  /** The same identifier with `exported: false`: its head starts with `private`. */
+  toPrivate(): KtIdentifier {
+    const identifier = new KtIdentifier({ name: this.name, type: this.type, exported: false })
+
+    identifier.typeName = this.typeName
+
+    return identifier
+  }
+
   /**
    * The declaration head: `[private ]<keyword> <name>[: <typeName>]`.
    * Overrides the neutral base's bare-name render — in Kotlin the keyword
@@ -72,10 +82,10 @@ export class KtIdentifier extends IdentifierBase {
    * `.name` / `Inserted.toName()`, which this override does not touch.
    */
   override toString(): string {
-    const visibility = this.exported === false ? 'private ' : ''
-    const typeName = this.typeName ? `: ${this.typeName}` : ''
+    const visibility = this.exported ? '' : 'private '
+    const annotation = this.typeName.map(type => new KtTypeAnnotation(type))
 
-    return `${visibility}${ktDeclarationKeywords[this.type]} ${this.name}${typeName}`
+    return `${visibility}${ktDeclarationKeywords[this.type]} ${this.name}${annotation}`
   }
 }
 

@@ -32,7 +32,7 @@ class SnippetBase {
 class TsSnippet extends SnippetBase {
   static lang: Lang
 
-  register(args: TsRegisterArgs & { destinationPath: string }): void
+  register(args: TsRegisterArgs & { destinationPath: WorkspacePath }): void
   defineAndRegister<V>(args: TsDefineAndRegisterArgs<V>): TsDefinition<V>
 }
 ```
@@ -105,7 +105,7 @@ trail means "no single originating node".
 
 ## Methods (on `TsSnippet`)
 
-### `register(args: TsRegisterArgs & { destinationPath: string }): void`
+### `register(args: TsRegisterArgs & { destinationPath: WorkspacePath }): void`
 
 Delegates to the lang package's `register` function
 (`lang-typescript/src/register.ts`), which converts the concise
@@ -148,7 +148,10 @@ imports).
 
 Build a `TsDefinition` from `{ identifier, value, destinationPath,
 description?, leadingComment?, noExport? }` and register it in one
-call.
+call. `description` and `leadingComment` are `Maybe<string>`. Each call
+builds a definition. To make a definition once and use it from many
+subjects, `insert` a
+[projection with params](projection-bases.md#totsparamsprojectionbaseparamsconfig).
 
 ## Extending the snippet base
 
@@ -163,7 +166,7 @@ class MyFieldSnippet extends TsSnippet {
 
   constructor({
     context, name, label, destinationPath
-  }: { context: GenerateContextType; name: string; label?: string; destinationPath: string }) {
+  }: { context: GenerateContextType; name: string; label?: string; destinationPath: WorkspacePath }) {
     super({ context })
     this.name = name
     this.label = label
@@ -198,7 +201,7 @@ class MyProjection extends MyGenBase {
 
   constructor(args: OasOperationProjectionConstructorArgs<MyEnrichmentSchema>) {
     super(args)
-    // ... can call this.register, this.insertOperation, etc.
+    // ... can call this.register, this.insert, etc.
   }
 
   override toString(): string {
@@ -209,8 +212,7 @@ class MyProjection extends MyGenBase {
 
 The projection base wires up `settings` (identifier + exportPath +
 enrichments + variant), the own-file `register` / `registerInto`
-overrides, and the `insertOperation` / `insertModel` /
-`insertNormalizedModel` convenience methods.
+overrides, and `insert`.
 
 ## The toString() contract
 

@@ -1,4 +1,5 @@
 import type { Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 
 export type TagFields = {
@@ -7,19 +8,19 @@ export type TagFields = {
   /** Short summary of the tag (OpenAPI 3.2) */
   summary: Maybe<string>
   /** Name of the tag this tag nests under (OpenAPI 3.2) */
-  parent?: string
+  parent: Maybe<string>
   /** Kind of tag, e.g. `nav`, `badge` or `audience` (OpenAPI 3.2, open registry) */
-  kind?: string
-  externalDocs?: OasExternalDocs
-  extensionFields?: Record<string, unknown>
+  kind: Maybe<string>
+  externalDocs: Maybe<OasExternalDocs>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 export class OasTag {
   oasType: 'tag' = 'tag'
-  #fields: TagFields & { description: Maybe<string>; summary: Maybe<string> }
+  #fields: TagFields
 
   constructor(fields: TagFields) {
-    this.#fields = { ...fields, description: fields.description, summary: fields.summary }
+    this.#fields = { ...fields }
   }
 
   get name(): string {
@@ -34,20 +35,23 @@ export class OasTag {
     return this.#fields.summary
   }
 
-  get parent(): string | undefined {
+  /** Name of the tag this tag nests under (OpenAPI 3.2), or `nothing` */
+  get parent(): Maybe<string> {
     return this.#fields.parent
   }
 
-  get kind(): string | undefined {
+  /** Kind of tag (OpenAPI 3.2), or `nothing` */
+  get kind(): Maybe<string> {
     return this.#fields.kind
   }
 
-  get externalDocs(): OasExternalDocs | undefined {
+  /** External documentation for the tag, or `nothing` */
+  get externalDocs(): Maybe<OasExternalDocs> {
     return this.#fields.externalDocs
   }
 
-  /** Specification Extension fields */
-  get extensionFields(): Record<string, unknown> | undefined {
-    return this.#fields.extensionFields
+  /** Specification Extension fields, empty when there are none */
+  get extensionFields(): Readonly<Record<string, unknown>> {
+    return this.#fields.extensionFields ?? emptyRecord
   }
 }

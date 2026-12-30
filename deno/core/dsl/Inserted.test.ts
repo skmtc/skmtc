@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals } from '@std/assert/equals'
 import { Inserted } from '@/dsl/Inserted.ts'
@@ -53,7 +54,7 @@ Deno.test('Inserted - toIdentifier returns full identifier', () => {
   const resultIdentifier = inserted.toIdentifier()
 
   assertEquals(resultIdentifier.name, 'apiClient')
-  assertEquals(resultIdentifier.typeName, 'ApiClient')
+  assertEquals(resultIdentifier.typeName, new Present('ApiClient'))
 })
 
 Deno.test('Inserted - toExportPath returns export path', () => {

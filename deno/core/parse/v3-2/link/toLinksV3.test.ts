@@ -1,3 +1,4 @@
+import { fillers } from '@/testing/mod.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toLinksV3 } from './toLinksV3.ts'
 import { assertEquals } from '@std/assert/equals'
@@ -30,7 +31,8 @@ Deno.test('toLinksV3 - inline link', () => {
 
   assertEquals(result, {
     GetUserByUserId: new OasLink({
-      operationId: 'getUser',
+      ...fillers.OasLink,
+      operationId: new Present('getUser'),
       parameters: { userId: '$response.body#/id' },
       description: new Present('The created user')
     })

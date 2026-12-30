@@ -3,7 +3,8 @@ import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { StackTrail } from '@/context/StackTrail.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
-import type { SiblingKeywords } from '@/oas/schema/siblings.ts'
+import { hasSiblingKeywords, type SiblingKeywords } from '@/oas/schema/siblings.ts'
+import { Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import * as v from 'valibot'
@@ -49,7 +50,7 @@ type ToSiblingKeywordsArgs = {
   /** `keywords.properties`, parsed by the caller's version of the parser. */
   properties: Record<string, OasFlatSchema | OasRef<'schema'>> | undefined
   /** `keywords.additionalProperties`, parsed the same way. */
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  additionalProperties: SiblingKeywords['additionalProperties']
   /** The trail of the schema that holds the `allOf`. */
   stackTrail: StackTrail
   context: ParseContextType
@@ -150,34 +151,43 @@ export const toSiblingKeywords = ({
     return undefined
   }
 
-  const siblings: SiblingKeywords = {
-    _type: type,
-    title: checked('title', title),
-    description: checked('description', description),
-    deprecated: checked('deprecated', deprecated),
-    example,
-    examples,
-    default: defaultValue,
-    enums: Array.isArray(enums) ? enums : undefined,
-    extensionFields: isEmpty(extensionFields) ? undefined : extensionFields,
-    format: checked('format', format),
-    minLength: checked('minLength', minLength),
-    maxLength: checked('maxLength', maxLength),
-    pattern: checked('pattern', pattern),
-    multipleOf: checked('multipleOf', multipleOf),
-    minimum: checked('minimum', minimum),
-    maximum: checked('maximum', maximum),
-    exclusiveMinimum: checked('exclusiveMinimum', exclusiveMinimum),
-    exclusiveMaximum: checked('exclusiveMaximum', exclusiveMaximum),
-    minItems: checked('minItems', minItems),
-    maxItems: checked('maxItems', maxItems),
-    uniqueItems: checked('uniqueItems', uniqueItems),
-    properties,
-    required: checked('required', required),
-    additionalProperties,
-    minProperties: checked('minProperties', minProperties),
-    maxProperties: checked('maxProperties', maxProperties)
+  const present = <Value>(key: CheckedKeyword, value: Value | undefined): Maybe<Value> => {
+    const kept = checked(key, value)
+
+    return kept === undefined ? nothing : new Present(kept)
   }
 
-  return Object.values(siblings).some(value => value !== undefined) ? siblings : undefined
+  const siblings: SiblingKeywords = {
+    nullable: undefined,
+    readOnly: undefined,
+    writeOnly: undefined,
+    _type: Maybe.fromUndefined<unknown>(type),
+    title: present('title', title),
+    description: present('description', description),
+    deprecated: checked('deprecated', deprecated),
+    example: Maybe.fromUndefined<unknown>(example),
+    examples: Maybe.fromUndefined(examples),
+    default: Maybe.fromUndefined<unknown>(defaultValue),
+    enums: Array.isArray(enums) ? new Present(enums) : nothing,
+    extensionFields: isEmpty(extensionFields) ? nothing : new Present(extensionFields),
+    format: present('format', format),
+    minLength: present('minLength', minLength),
+    maxLength: present('maxLength', maxLength),
+    pattern: present('pattern', pattern),
+    multipleOf: present('multipleOf', multipleOf),
+    minimum: present('minimum', minimum),
+    maximum: present('maximum', maximum),
+    exclusiveMinimum: checked('exclusiveMinimum', exclusiveMinimum),
+    exclusiveMaximum: checked('exclusiveMaximum', exclusiveMaximum),
+    minItems: present('minItems', minItems),
+    maxItems: present('maxItems', maxItems),
+    uniqueItems: checked('uniqueItems', uniqueItems),
+    properties: Maybe.fromUndefined(properties),
+    required: present('required', required),
+    additionalProperties,
+    minProperties: present('minProperties', minProperties),
+    maxProperties: present('maxProperties', maxProperties)
+  }
+
+  return hasSiblingKeywords(siblings) ? siblings : undefined
 }

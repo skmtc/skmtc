@@ -14,17 +14,17 @@ Renders: `'.php'`. Generated code needs PHP 8.2 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `php`, `PhpSnippet`, `PhpFile`, `PhpImport`, `PhpIdentifier`, `PhpDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toPhpModelProjectionBase`, `toPhpOasOperationProjectionBase`, `toPhpOasOperationIndexBase` |
+| Projection bases | `toPhpModelProjectionBase`, `toPhpOasOperationProjectionBase`, `toPhpIndexBase` |
 | Identifier kinds | `createClass`, `createEnum`, `createInterface`, `createTrait`, `createMethod`, `finalReadonlyClass` |
-| Producers of declarations | `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpBlock`, `PhpIndented`, `PhpList`, `PhpNullable`, `PhpDocBlock`, `PhpDocLines`, `PhpDocText`, `PhpDocTag`, `PhpDocParam`, `PhpDocList`, `PhpDocMap` |
-| Producers of code | `PhpCall`, `PhpNew`, `PhpStaticCall`, `PhpMethodCall`, `PhpNamedArgument`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpReturn`, `PhpVariable`, `PhpPropertyAccess`, `PhpArrayAccess`, `PhpString`, `PhpOrNull`, `PhpWhenSet`, `PhpIsNotNull`, `PhpObjectCast`, `PhpMatch`, `PhpMatchArm`, `PhpThrow`, `PhpArrowFunction`, `PhpPathFormat`, `PhpPathLiteral` |
-| Names and literals | `PhpName`, `PhpClassName`, `PhpNameScope`, `PhpVariableNames`, `PhpCaseNames`, `toGeneratedPath`, `toNamespace` |
+| Producers of declarations | `PhpUse`, `PhpAlias`, `PhpClassValue`, `PhpConstructor`, `PhpMethod`, `PhpFunctionValue`, `PhpMethodSet`, `PhpParameter`, `PhpEnumValue`, `PhpEnumCase`, `PhpBlock`, `PhpIndented`, `PhpCommaLines`, `PhpNullable`, `PhpDocBlock`, `PhpDocLines`, `PhpDocText`, `PhpDocTag`, `PhpDocParam`, `PhpDocList`, `PhpDocMap` |
+| Producers of code | `PhpCall`, `PhpNew`, `PhpStaticCall`, `PhpMethodCall`, `PhpArguments`, `PhpNamedArgument`, `PhpArray`, `PhpArrayEntry`, `PhpSpread`, `PhpReturn`, `PhpVariable`, `PhpPropertyAccess`, `PhpArrayAccess`, `PhpString`, `PhpOrNull`, `PhpWhenSet`, `PhpIsNotNull`, `PhpObjectCast`, `PhpMatch`, `PhpMatchArm`, `PhpThrow`, `PhpArrowFunction`, `PhpPathFormat`, `PhpPathLiteral` |
+| Names and literals | `PhpName`, `PhpClassName`, `PhpNameScope`, `PhpVariableNames`, `PhpCaseNames`, `toNamespace`, `phpKeywords`, `phpReservedTypeNames` |
 
 Each module has an export path of its own. Import a module by that path:
 
 ```ts
 import { PhpSnippet } from '@skmtc/lang-php/PhpSnippet'
-import { PhpList } from '@skmtc/lang-php/PhpList'
+import { PhpCommaLines } from '@skmtc/lang-php/PhpCommaLines'
 ```
 
 ## What PHP changes
@@ -67,7 +67,8 @@ import { PhpList } from '@skmtc/lang-php/PhpList'
   property that is not in `required`, and one that can be `null`, are
   both nullable (`PhpNullable`).
 - **A doc comment is above its declaration.** A definition reads the
-  `description` field of its value and writes it as a doc comment. The
+  `description` field of its value, a `Maybe`, and writes it as a doc
+  comment. The
   `tags` field of the value gives the lines below it (`@param`,
   `@return`, `@throws`). A doc comment also says what an `array` holds:
   `@var list<OrderItem>` (`PhpDocBlock`, `PhpDocTag`).

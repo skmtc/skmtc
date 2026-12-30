@@ -1,9 +1,11 @@
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 import { dirname } from '@std/path/posix/dirname'
@@ -11,13 +13,13 @@ import { relative } from '@std/path/posix/relative'
 import { RubyBody } from '@/src/RubyBody.ts'
 import { RubyIdentifier } from '@/src/RubyIdentifier.ts'
 import { RubyAutoload, RubyImport, RubyRequire } from '@/src/RubyImport.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { RubyNamespace, RubyRootNamespace } from '@/src/RubyNamespace.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link RubyFile}: the `Lang.createFile` shape. */
 export type RubyFileArgs = {
-  path: string
-  settings: ClientSettings | undefined
+  path: WorkspacePath
+  settings: RunSettings
 }
 
 /**
@@ -28,7 +30,8 @@ export type RubyFileArgs = {
  */
 type RubyImportFields = {
   path: string
-  name?: string
+  /** A version of this package can hold it as a string. */
+  name?: string | Maybe<string>
 }
 
 const hasRubyImportFields = (entry: object): entry is RubyImportFields =>
@@ -89,7 +92,12 @@ export class RubyFile extends CodeFileBase {
         )
       }
 
-      const importEntry = new RubyImport({ path: entry.path, name: entry.name })
+      const { path, name } = entry
+
+      const importEntry = new RubyImport({
+        path,
+        name: typeof name === 'string' ? new Present(name) : name ?? nothing
+      })
 
       this.imports.set(importEntry.mergeKey(), importEntry)
     }
@@ -164,7 +172,7 @@ type RubyFolderStatementsArgs = {
  * in the root module.
  */
 class RubyFolderStatements {
-  statements: RubyListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 
   constructor({ namespace, imports, definitions, path }: RubyFolderStatementsArgs) {
     const folder = dirname(toWorkspacePath(path))
@@ -172,12 +180,15 @@ class RubyFolderStatements {
     const autoloads = imports
       .filter(importEntry => new RubyNamespace(importEntry.path).folder === namespace.folder)
       .map(
-        ({ path: importPath, name = '' }) =>
-          new RubyAutoload({ name, path: relative(folder, toWorkspacePath(importPath)) })
+        ({ path: importPath, name }) =>
+          new RubyAutoload({
+            name: name.valueOr(''),
+            path: relative(folder, toWorkspacePath(importPath))
+          })
       )
 
-    const statements = [
-      autoloads.length === 0 ? undefined : RubyList.toLines(autoloads),
+    const statements: (Stringable | Maybe<Stringable>)[] = [
+      new List(autoloads, '\n'),
       ...definitions
     ]
 
@@ -189,7 +200,7 @@ class RubyFolderStatements {
 }
 
 type RubyFileHeaderArgs = {
-  custom: Stringable | undefined
+  custom: Maybe<Stringable>
   requires: RubyRequire[]
 }
 
@@ -198,28 +209,19 @@ type RubyFileHeaderArgs = {
  * `require` for each library.
  */
 class RubyFileHeader {
-  frozen: RubyFrozenStringLiteral
-  /** The leading content of the file, or the line that says the file is generated. */
-  notice: Stringable
-  /** `undefined` for a file that loads no library. */
-  requires: RubyList<RubyRequire> | undefined
+  sections: List
 
   constructor({ custom, requires }: RubyFileHeaderArgs) {
-    this.frozen = new RubyFrozenStringLiteral()
-    this.notice = custom ?? new RubyGeneratedNotice()
-    this.requires = requires.length === 0 ? undefined : RubyList.toLines(requires)
+    this.sections = new List<Stringable>([
+      new RubyFrozenStringLiteral(),
+      // The leading content of the file, or the line that says the file is generated.
+      custom.valueOrElse(() => new RubyGeneratedNotice()),
+      new List(requires, '\n')
+    ], '\n\n')
   }
 
   toString(): string {
-    return this.requires === undefined
-      ? `${this.frozen}
-
-${this.notice}`
-      : `${this.frozen}
-
-${this.notice}
-
-${this.requires}`
+    return `${this.sections}`
   }
 }
 
@@ -245,7 +247,7 @@ type RubyModulesArgs = {
   name: string
   /** The modules inside it, from the outside in. */
   rest: string[]
-  statements: RubyListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

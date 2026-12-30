@@ -1,3 +1,4 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { CsIdentifier } from '@/src/CsIdentifier.ts'
 
@@ -5,7 +6,7 @@ import type { CsIdentifier } from '@/src/CsIdentifier.ts'
 export type CsMethodHeadArgs = {
   identifier: CsIdentifier
   /** The type that the method returns. With none, it is the `typeName` of the identifier, or `void`. */
-  returnType?: Stringable
+  returnType: Maybe<Stringable>
 }
 
 /**
@@ -23,7 +24,7 @@ export class CsMethodHead {
 
   constructor({ identifier, returnType }: CsMethodHeadArgs) {
     this.visibility = new CsVisibility(identifier.exported)
-    this.returnType = returnType ?? identifier.typeName ?? 'void'
+    this.returnType = returnType.or(identifier.typeName).valueOr('void')
     this.name = identifier.name
   }
 

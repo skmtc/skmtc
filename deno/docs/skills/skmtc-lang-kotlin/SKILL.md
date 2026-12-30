@@ -6,9 +6,8 @@ description: >
   (@skmtc/lang-kotlin): base factories, KtSnippet, the eight entity
   kinds, packages-from-paths imports, the head+value render model,
   KtAnnotation and the composition classes, sanitization and
-  @SerialName placement, plus the current-API worked example (the
-  shipped gen-kotlin-* packages are API-stale — do not copy their call
-  shapes). Use ALONGSIDE skmtc-generator whenever a generator emits
+  @SerialName placement, plus a worked example that a test holds
+  against the engine. Use ALONGSIDE skmtc-generator whenever a generator emits
   Kotlin. Headings mirror skmtc-generator's references/typescript.md.
 metadata:
   internal: true
@@ -19,40 +18,50 @@ metadata:
 Read `skmtc-generator` first.
 
 > **Drift warning.** The API of record is the workspace
-> `skmtc/deno/lang-kotlin` and its tests. The shipped `gen-kotlin-*`
-> generators predate the 0.9.11 flattening: they call
-> `new KtAnnotation('Name', [args])` positionally and import
-> `isKtAnnotated`/`isKtSupertyped` (no longer exported; supertype
-> clauses now render inline in the value). Clone their **structure**
-> only; take call shapes from THIS skill's example (§8), which is pinned
-> byte-for-byte against the engine by
-> `lang-kotlin/src/skill-example.test.ts`.
+> `skmtc/deno/lang-kotlin` and its tests. An old version of a
+> `gen-kotlin-*` generator can call `new KtAnnotation('Name', [args])`
+> and import `isKtAnnotated`/`isKtSupertyped`. The package no longer has
+> these forms: the value renders its supertype clauses inline. Take call
+> shapes from THIS skill's example (§8).
+> `lang-kotlin/src/skill-example.test.ts` holds it byte-for-byte against
+> the engine.
 
 ## 1. Declaring the language
 
-Same pattern as TypeScript — the import graph declares it. Three
-factories: `toKtModelProjectionBase`, `toKtOasOperationProjectionBase`,
-and `toKtOasOperationIndexBase` for a class or interface body that holds
-a `fun` for each operation (`lang-kotlin/src/toKtOasOperationIndexBase.test.ts`);
-snippets extend `KtSnippet`.
+Same pattern as TypeScript — the import graph declares it. Snippets
+extend `KtSnippet`. There are four factories:
+
+- `toKtModelProjectionBase`, for a model.
+- `toKtOasOperationProjectionBase`, for an operation.
+- `toKtParamsProjectionBase`, for a definition that is for no model and no
+  operation. Its params say which definition it is.
+- `toKtIndexBase`, for a class or interface body that holds other
+  definitions, such as a `fun` for each operation (§3).
 
 ```ts
 export const KtModelBase = toKtModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName({ ref, enrichments }) {
-    return enrichments?.subject?.name ?? capitalize(camelCase(ref.refName))
+    // `subject` and `name` are each a `setting(…)`, so each is a `Maybe`:
+    return enrichments.subject
+      .map(({ name }) => name)
+      .valueOrElse(() => capitalize(camelCase(ref.refName)))
   },
   // Kotlin's identifier KIND depends on schema shape → may read context
   // (runs only on cache-miss; the NAME stays pure):
   toIdentifierType(ref, context) {
     return { type: toShape(context, peekSchema(context, ref)) }
   },
-  toExportPath({ ref, enrichments }) {
-    const name = enrichments?.subject?.name ?? capitalize(camelCase(ref.refName))
-    return `@/${enrichments.generator.basePackage.replaceAll('.', '/')}/${name}.generated.kt`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+    return toWorkspacePath(`@/${enrichments.generator.basePackage.replaceAll('.', '/')}/${name}.kt`)
   }
 })
 ```
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. The option `{ suffix: false }`
+keeps the name of the file.
 
 The export path's directory segments ARE the Kotlin package (§4). Make
 `basePackage` a **required generator-scope enrichment** with no default;
@@ -65,9 +74,11 @@ shape dispatch (object+props → `data-class`; string+enums →
 ## 2. Register shapes — Kotlin differences
 
 Same three shapes as TS (projection own-file / `registerInto` / snippet
-with required `destinationPath`), plus `defineAndRegister` (no cache
-check; no `noExport` — visibility is the identifier's fact: pass
-`exported: false` to the factory). Compile-time differences: **no
+with required `destinationPath`). A definition that many callers share is
+a projection with params (`toKtParamsProjectionBase`): `context.insert`
+builds it one time. There is no `noExport`, because visibility is the
+identifier's fact: pass `exported: false` to the factory. Compile-time
+differences: **no
 `reExports` field** (Kotlin has none) and **no `type` tag on imports**
 (no type-only imports). `custom` renders above the `package` directive.
 
@@ -81,9 +92,20 @@ factories `createClass`, `createDataClass`, `createEnumClass`,
 `createInterface`, `createSealedInterface`, `createTypeAlias`,
 `createValue`, `createFunction(name, { override? })` (only `createValue` takes `typeName`; `exported: false`
 renders `private `). A `fun` is a member of a class or interface Index
-(`toKtOasOperationIndexBase`). Insert it only through a projection with
-`toIndex`. The member projection is the definition's value; its
-`toString()` renders a `KtFunctionValue`.
+(`toKtIndexBase`). Its projection states no `toExportPath`, so the engine
+writes it only in the Index. The entry inserts the Index, and then the
+member into it:
+
+```ts
+context
+  .insert({ projection: SpringServiceInterface, params: { tag, basePackage } })
+  .toValue()
+  .insert({ projection: SpringServiceMethod, operation })
+```
+
+The Index renders its `definitions` array in `toString()`: the members
+arrive after its constructor. The member projection is the definition's
+value; its `toString()` renders a `KtFunctionValue`.
 Deferred kinds (`object`, `var`) make
 `toKtEntityType` throw — deliberately loud. Kind does NOT affect import
 form. The engine's `type` is an opaque string: `isKtEntityType` narrows
@@ -112,9 +134,12 @@ bodies; an empty value yields the bodyless idiom
 
 Two things ride on value-carried protocols (the neutral Lang signature
 has no slot for them): `KtAnnotated` (`annotations: KtAnnotation[]`,
-strict — string look-alikes are silently dropped) and `KtDocumented`
-(`description`, guard `isKtDocumented`, rendered as KDoc above the
-annotations). **The mirroring gotcha**: the Driver wraps the
+strict — string look-alikes are silently dropped) and `Documented` of
+`@skmtc/core/Documented` (`description?: Maybe<Stringable>`, rendered as
+KDoc above the annotations). The `description` is a `Maybe` of a string or
+a producer. A plain string does not compile at `context.insert`. With no
+type check, the run throws `The 'description' of 'Cake' is not a Maybe`.
+**The mirroring gotcha**: the Driver wraps the
 PROJECTION as the definition's value, so mirror both onto the projection
 — canon is **reference assignment in the constructor**
 (`this.annotations = this.value.annotations` — one array, two names;
@@ -122,15 +147,25 @@ never copy) — or class-level annotations and KDoc silently vanish.
 
 ## 6. Composition classes (current API)
 
+An argument for a part that can be absent is a required `Maybe`.
+These are `returnType`, `body`, `defaultValue`, `visibility`, `description`,
+`target`, `packageName`, and the `modifiers` of a primary constructor. Pass
+the `Maybe` that you have as it is. Pass `nothing` for no part, and
+`new Present('null')` for a plain value.
+
 - `KtParameterList(parameters)` — parens included; each
-  `{ name, type: Stringable, nullable?, defaultValue?, annotations?,
-  visibility? }` renders as an indented `val`, annotations one per line.
-- `KtPrimaryConstructor({ parameters, modifiers? })` — modifiers force
+  `{ name, type: Stringable, nullable?, defaultValue, annotations?,
+  visibility }` renders as an indented `val`, annotations one per line.
+- `KtPrimaryConstructor({ parameters, modifiers })` — modifiers force
   the explicit `constructor` keyword.
-- `KtFunctionSignature({ name, parameters, returnType?, annotations?,
-  body? })` — abstract by default, expression body only.
-- `KtAnnotation({ context, name, args?, target?, packageName?,
-  destinationPath })` — a **registering leaf**: with `packageName` it
+- `KtFunctionSignature({ name, modifiers?, parameters, returnType,
+  annotations?, description, body })` — with `nothing` for the `body` it is
+  abstract. A body is an expression only. Its `modifiers` are a list.
+- `KtFunctionValue({ parameters, returnType, body })` — the value of a
+  `fun`. Each parameter here and in a signature is
+  `{ name, type, nullable?, defaultValue, annotations? }`.
+- `KtAnnotation({ context, name, args?, target, packageName,
+  destinationPath })` — a **registering leaf**: with a `packageName` it
   registers its own import (register unconditionally; suppression
   handles same-package). `args` are pre-quoted (`['"user_id"']`,
   `['Foo::class']`). `target` is the use-site target
@@ -142,7 +177,8 @@ never copy) — or class-level annotations and KDoc silently vanish.
   the parameter, where Jackson never looks. (Shipped in lang-kotlin
   0.10.0, 2026-08-04 — pre-`target` versions cannot express use-site
   targets at all.)
-- `withDescription(value, { description })` — KDoc.
+- `withDescription(value, { description })` — KDoc. The `description` is
+  a `Maybe<string>`.
 
 ## 7. Sanitization and @SerialName
 
@@ -181,20 +217,27 @@ const propertyName = sanitize(camelCase(key), { type: 'identifier' })
 const annotations: KtAnnotation[] = []
 if (propertyName.name !== key) {
   annotations.push(new KtAnnotation({
-    context, destinationPath,
-    name: 'SerialName', packageName: 'kotlinx.serialization', args: [`"${key}"`]
+    context,
+    destinationPath,
+    name: 'SerialName',
+    target: nothing,
+    packageName: new Present('kotlinx.serialization'),
+    args: [`"${key}"`]
   }))
 }
 parameters.push({
   name: propertyName.toString(),
   type: value,                     // the SNIPPET — never `${value}`
-  defaultValue: isRequired ? undefined : 'null',
+  defaultValue: required ? nothing : new Present('null'),
+  visibility: nothing,
   annotations
 })
 // this.parameterList = new KtParameterList(parameters)
-// class-level: this.annotations = [new KtAnnotation({ context,
-//   destinationPath, name: 'Serializable', packageName: 'kotlinx.serialization' })]
+// class-level: this.annotations = [new KtAnnotation({ context, destinationPath,
+//   name: 'Serializable', target: nothing,
+//   packageName: new Present('kotlinx.serialization') })]
 // projection mirrors by REFERENCE: this.annotations = this.value.annotations
+//   and this.description = this.value.description, a Maybe<string>
 ```
 
 Renders (verified byte-for-byte through the engine):
@@ -232,8 +275,14 @@ Render the name of that model, as for each `$ref`.
   such names.
 - A position can still hold a scalar, an array or a map. Each of them
   renders as a type expression.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An operation
+  generator reads the schema under such a ref, and gives it to
+  `toKotlinValue`: `ref.origin === 'root' ? ref.resolve() : ref`.
 - A Kotlin value renders differently as a type (`Map<String, Any?>`) and
-  as a declaration (a parameter list). Core's `insertNormalizedModel`
+  as a declaration (a parameter list). Core's `insert` with a `schema`
   joins the identifier head to the type form.
 - For an object, the result is invalid Kotlin:
   `data class XMap<String, Any?>`. An object that has no position in the
@@ -319,7 +368,7 @@ discriminator omission. Everything else renders the honest wire type
 | Empty `data class` throws | Shape dispatch must route empty objects to `typealias` |
 | TDZ crash at module load | Break base↔router↔projection cycles with a leaf module (`peekSchema` pattern) |
 | Nondeterministic output | No module state; config via enrichments; memoize document scans in `WeakMap` |
-| `data class X` glued to `Map<String, Any?>` | `insertNormalizedModel` got an object that has no position in the document (§8b) |
+| `data class X` glued to `Map<String, Any?>` | `insert` with a `schema` got an object that has no position in the document (§8b) |
 | Union renders `Any`/`JsonNode` where a sealed type was expected | Qualifying predicate failed — check discriminator presence, all-ref members, per-member surviving parameters (§8c) |
 | Member missing ` : Parent` / an unused model for the discriminator enum | Membership scan not consulted before construction, or omission applied after the property walk (§8c) |
 | Sealed round-trip loses the wire tag at runtime | Jackson root-list type erasure — serialize via a typed writer; generated code is correct (§8c) |

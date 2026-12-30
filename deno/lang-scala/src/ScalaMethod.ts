@@ -1,11 +1,12 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaMethod}. */
 export type ScalaMethodArgs = {
   /** Each is a {@link import('@/src/ScalaParameter.ts').ScalaParameter}. */
-  parameters: ScalaListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** The type of the value that the method gives. */
   result: Stringable
   /** The expression that the method gives. */
@@ -48,17 +49,17 @@ ${this.body}`
  * `()` for none.
  */
 export class ScalaParameters {
-  parameters: ScalaList
+  parameters: List
   /** The parameters, one level deeper than the parentheses. */
   indented: ScalaIndented
 
-  constructor(parameters: ScalaListItem<Stringable>[]) {
-    this.parameters = ScalaList.toParameters(parameters)
+  constructor(parameters: (Stringable | Maybe<Stringable>)[]) {
+    this.parameters = new List(parameters, ',\n')
     this.indented = new ScalaIndented(this.parameters)
   }
 
   toString(): string {
-    return this.parameters.values.length === 0 ? '()' : `(
+    return this.parameters.isNothing() ? '()' : `(
 ${this.indented}
 )`
   }

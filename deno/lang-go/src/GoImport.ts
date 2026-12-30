@@ -1,13 +1,23 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
+import { List } from '@skmtc/core/List'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /**
  * The concise import form a Go generator passes to `register`: the path
- * of a package (`'net/http'`), or `{ path, alias }` for
+ * of a package (`'net/http'`), or `{ path, alias }` for a package that
+ * the file reads through another name:
  * `import querystring "github.com/google/go-querystring/query"`.
  */
-export type GoImportArg = string | { path: string; alias?: string }
+export type GoImportArg = string | GoAliasedImport
+
+/** A package that a file reads through another name than its own. */
+export type GoAliasedImport = {
+  path: string
+  /** The name that the file reads the package through. */
+  alias: string
+}
 
 /**
  * Where an import goes in the import block. `gofmt` keeps two groups with
@@ -19,7 +29,8 @@ export type GoImportGroup = 'standard' | 'external' | 'project'
 /** Constructor arguments for {@link GoImport}. */
 export type GoImportArgs = {
   path: string
-  alias?: string
+  /** The name that the file reads the package through. With `nothing`, it is the name of the package. */
+  alias: Maybe<string>
 }
 
 /**
@@ -39,17 +50,22 @@ export type GoImportArgs = {
  */
 export class GoImport extends ImportBase {
   path: string
-  alias: string | undefined
+  alias: Maybe<string>
+  /** The alias, when there is one, and the path in quotes. */
+  line: List
 
   constructor({ path, alias }: GoImportArgs) {
     super()
     this.path = path
     this.alias = alias
+    this.line = new List([this.alias, toStringLiteral(path)], ' ')
   }
 
   /** Build from the concise form a generator passes. */
   static fromConcise(argument: GoImportArg): GoImport {
-    return new GoImport(typeof argument === 'string' ? { path: argument } : argument)
+    return typeof argument === 'string'
+      ? new GoImport({ path: argument, alias: nothing })
+      : new GoImport({ path: argument.path, alias: new Present(argument.alias) })
   }
 
   /**
@@ -70,12 +86,12 @@ export class GoImport extends ImportBase {
    * keeps two paths apart.
    */
   get sortKey(): string {
-    return `${this.path} ${this.alias ?? ''}`
+    return `${this.path} ${this.alias}`
   }
 
   /** One package under two aliases is two imports. */
   override mergeKey(): string {
-    return `${this.alias ?? ''} ${this.path}`
+    return `${this.alias} ${this.path}`
   }
 
   /** Two imports of one key are the same import. */
@@ -85,8 +101,6 @@ export class GoImport extends ImportBase {
 
   /** One line of an import block: `"net/http"`, or `query "…/query"`. */
   override toString(): string {
-    const path = toStringLiteral(this.path)
-
-    return this.alias === undefined ? path : `${this.alias} ${path}`
+    return `${this.line}`
   }
 }

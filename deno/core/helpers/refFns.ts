@@ -23,7 +23,7 @@ type RefType = OasRefData['refType']
  * `~` and `/` in a segment as `~0` and `~1` (RFC 6901). Two refs to one place
  * have equal parts.
  *
- * The model API takes a model's ref in this shape (`insertModel(Peer, ref)`,
+ * The model API takes a model's ref in this shape (`insert({ projection: Peer, ref })`,
  * `toIdentifierName({ ref, … })`), so the two parts travel together. An
  * `OasRef` has both fields and fits it as it is.
  */
@@ -35,7 +35,32 @@ export type RefParts = {
    * escapes. A remote `$ref` ({@link isRemoteRefPath}) has the file before the `#`.
    */
   refPath: string
+  /**
+   * Where the schema that the ref points at comes from. The ref of a model
+   * that the engine gives to a model generator says the same of its model.
+   * A ref that code builds from a `$ref` string has `'document'`.
+   */
+  origin: RefOrigin
 }
+
+/**
+ * Where a component schema comes from:
+ *
+ * - `'document'`: the document has it in `components.schemas`.
+ * - `'structure'`: the parser made it from an inline schema because of what
+ *   the schema is: an object, a union, an intersection, or an enum of two
+ *   values or more. The parser does this at each place of the document.
+ * - `'root'`: the parser made it only because it is the root schema of a
+ *   body or of a response: the `schema` of a media type. It is an array or
+ *   a scalar, which stays in place anywhere else.
+ */
+export type RefOrigin = 'document' | 'structure' | 'root'
+
+/** {@link RefOrigin} of a component schema that the parser made. */
+export type ExtractedOrigin = Exclude<RefOrigin, 'document'>
+
+/** Where a ref points, with nothing about how the ref came to be: what a key or a pointer is made from. */
+export type RefPlace = Pick<RefParts, 'refName' | 'refPath'>
 
 type ToRefPartsArgs = {
   $ref: string
@@ -59,7 +84,7 @@ export const toRefParts = ({ $ref }: ToRefPartsArgs): RefParts => {
     const cut = $ref.lastIndexOf('/')
     const refName = $ref.slice(cut + 1) as RefName
 
-    return { refName, refPath: cut === -1 ? '.' : $ref.slice(0, cut) }
+    return { refName, refPath: cut === -1 ? '.' : $ref.slice(0, cut), origin: 'document' }
   }
 
   const pointer = $ref.slice(1)
@@ -73,7 +98,8 @@ export const toRefParts = ({ $ref }: ToRefPartsArgs): RefParts => {
 /** The parts of a pointer's segments, each unescaped. */
 const toPartsOf = (segments: readonly string[]): RefParts => ({
   refName: (segments.at(-1) ?? '') as RefName,
-  refPath: segments.length > 1 ? toJsonPointer(segments.slice(0, -1)) : '#'
+  refPath: segments.length > 1 ? toJsonPointer(segments.slice(0, -1)) : '#',
+  origin: 'document'
 })
 
 /** The `components` bucket that holds components of each kind: `schemas`, `parameters`, and so on. */
@@ -165,7 +191,7 @@ export const isDefaultRefPath = ({ refPath, refType }: IsDefaultRefPathArgs): bo
  * at the same place give the same pointer, so it keys a ref that does not
  * point at a component. A remote `$ref` is given as written.
  */
-export const toRefPointer = ({ refName, refPath }: RefParts): string =>
+export const toRefPointer = ({ refName, refPath }: RefPlace): string =>
   isRemoteRefPath(refPath) ? `${refPath}/${refName}` : toJsonPointer([...toRefPathSegments(refPath), refName])
 
 /**
@@ -175,7 +201,8 @@ export const toRefPointer = ({ refName, refPath }: RefParts): string =>
  */
 export const toSchemaComponentRef = (refName: RefName): RefParts => ({
   refName,
-  refPath: `#/components/${toComponentsBucket('schema')}`
+  refPath: `#/components/${toComponentsBucket('schema')}`,
+  origin: 'document'
 })
 
 /**
@@ -194,7 +221,7 @@ export const toWrittenSchemaRef = (key: string): string =>
  * was. Any other target is keyed by its whole pointer ({@link toRefPointer}),
  * so two targets that share a `refName` stay apart.
  */
-export const toModelKey = ({ refName, refPath }: RefParts): string =>
+export const toModelKey = ({ refName, refPath }: RefPlace): string =>
   isDefaultRefPath({ refPath, refType: 'schema' }) ? refName : toRefPointer({ refName, refPath })
 
 /**
@@ -205,7 +232,7 @@ export const toModelKey = ({ refName, refPath }: RefParts): string =>
  * A segment that is not alphanumeric gets a hash, so `@type` and `type` differ.
  */
 export const toModelName = (
-  { refName, refPath }: RefParts,
+  { refName, refPath }: RefPlace,
   toComponentName: (refName: string) => string = name => name
 ): string => {
   if (isDefaultRefPath({ refPath, refType: 'schema' })) {
@@ -236,7 +263,7 @@ export const fromModelKey = (key: string): RefParts =>
  * The value at a ref's pointer in a raw document, or `undefined` when the
  * pointer leads nowhere, or out of the document. It walks objects by key and arrays by index.
  */
-export const toRawRefTarget = (document: unknown, { refName, refPath }: RefParts): unknown =>
+export const toRawRefTarget = (document: unknown, { refName, refPath }: RefPlace): unknown =>
   isRemoteRefPath(refPath) ? undefined : [...toRefPathSegments(refPath), refName].reduce<unknown>((value, segment) => {
     if (Array.isArray(value)) {
       return /^\d+$/.test(segment) ? value[Number(segment)] : undefined

@@ -87,14 +87,14 @@ const makeContext = (args: { document: OasDocument; settings: unknown }) => {
 
 // ─── assertPeerVariantExists ─────────────────────────────────────
 
-Deno.test('ModelDriver - insertModel with non-main variant for unconfigured peer throws', () => {
+Deno.test('ModelDriver - insert with non-main variant for unconfigured peer throws', () => {
   const ZodVariants = class extends toTsModelProjectionBase({
     id: '@scope/gen-zod-variants',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`@/schemas/${withVariant(ref.refName, variant)}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -108,20 +108,20 @@ Deno.test('ModelDriver - insertModel with non-main variant for unconfigured peer
   })
 
   assertThrows(
-    () => context.insertModel(ZodVariants, toSchemaComponentRef('Customer' as RefName), { variant: 'coercive' }),
+    () => context.insert({ projection: ZodVariants, ref: toSchemaComponentRef('Customer' as RefName), variant: 'coercive' }),
     Error,
     `Cannot insert variant 'coercive' for 'Customer'`
   )
 })
 
-Deno.test('ModelDriver - insertModel with non-main variant absent from peer enrichments throws', () => {
+Deno.test('ModelDriver - insert with non-main variant absent from peer enrichments throws', () => {
   const ZodVariants = class extends toTsModelProjectionBase({
     id: '@scope/gen-zod-variants',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`@/schemas/${withVariant(ref.refName, variant)}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -143,22 +143,22 @@ Deno.test('ModelDriver - insertModel with non-main variant absent from peer enri
   })
 
   assertThrows(
-    () => context.insertModel(ZodVariants, toSchemaComponentRef('Customer' as RefName), { variant: 'coercive' }),
+    () => context.insert({ projection: ZodVariants, ref: toSchemaComponentRef('Customer' as RefName), variant: 'coercive' }),
     Error,
     `Available variants: main`
   )
 })
 
-Deno.test('ModelDriver - insertModel with main variant on a peer with no enrichments succeeds', () => {
+Deno.test('ModelDriver - insert with main variant on a peer with no enrichments succeeds', () => {
   // `'main'` is universally safe — it's the canonical default and
   // always permitted regardless of the peer's enrichment shape.
   const ZodGen = class extends toTsModelProjectionBase({
     id: '@scope/gen-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/schemas/${ref.refName}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -172,7 +172,7 @@ Deno.test('ModelDriver - insertModel with main variant on a peer with no enrichm
   })
 
   // Should not throw.
-  const inserted = context.insertModel(ZodGen, toSchemaComponentRef('Customer' as RefName))
+  const inserted = context.insert({ projection: ZodGen, ref: toSchemaComponentRef('Customer' as RefName) })
   assertEquals(inserted.toName(), 'Customer')
 })
 
@@ -189,9 +189,9 @@ Deno.test('ModelDriver - with deduplicate: none, a variants-aware Projection tha
     id: '@scope/gen-broken-zod',
     toIdentifierName: ({ ref }) => ref.refName, // ← ignores variant
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts` // ← ignores variant
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/schemas/${ref.refName}.ts`) // ← ignores variant
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -217,13 +217,13 @@ Deno.test('ModelDriver - with deduplicate: none, a variants-aware Projection tha
   })
 
   // First insertion (main) succeeds and registers the Definition.
-  context.insertModel(BrokenZod, toSchemaComponentRef('Customer' as RefName), { variant: 'main' })
+  context.insert({ projection: BrokenZod, ref: toSchemaComponentRef('Customer' as RefName), variant: 'main' })
 
   // Second insertion (coercive) hits the cache for the same
   // (name, exportPath) pair but its generatorKey ends in
   // `|coercive` vs cached `|main` — affirmDefinition throws.
   assertThrows(
-    () => context.insertModel(BrokenZod, toSchemaComponentRef('Customer' as RefName), { variant: 'coercive' }),
+    () => context.insert({ projection: BrokenZod, ref: toSchemaComponentRef('Customer' as RefName), variant: 'coercive' }),
     Error,
     'Registered definition mismatch'
   )
@@ -238,9 +238,9 @@ Deno.test('ModelDriver - variants-aware Projection that varies toIdentifier prod
     id: '@scope/gen-correct-zod',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `@/schemas/${withVariant(ref.refName, variant)}.ts`
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`@/schemas/${withVariant(ref.refName, variant)}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -262,10 +262,8 @@ Deno.test('ModelDriver - variants-aware Projection that varies toIdentifier prod
     }
   })
 
-  const main = context.insertModel(CorrectZod, toSchemaComponentRef('Customer' as RefName), { variant: 'main' })
-  const coercive = context.insertModel(CorrectZod, toSchemaComponentRef('Customer' as RefName), {
-    variant: 'coercive'
-  })
+  const main = context.insert({ projection: CorrectZod, ref: toSchemaComponentRef('Customer' as RefName), variant: 'main' })
+  const coercive = context.insert({ projection: CorrectZod, ref: toSchemaComponentRef('Customer' as RefName), variant: 'coercive' })
 
   assertEquals(main.toName(), 'Customer')
   assertEquals(coercive.toName(), 'CustomerCoercive')
@@ -280,9 +278,9 @@ Deno.test('ModelDriver - same variant twice on a correct Projection hits the cac
     id: '@scope/gen-cache-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/schemas/${ref.refName}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {
@@ -295,8 +293,8 @@ Deno.test('ModelDriver - same variant twice on a correct Projection hits the cac
     settings: {}
   })
 
-  const first = context.insertModel(Zod, toSchemaComponentRef('Customer' as RefName))
-  const second = context.insertModel(Zod, toSchemaComponentRef('Customer' as RefName))
+  const first = context.insert({ projection: Zod, ref: toSchemaComponentRef('Customer' as RefName) })
+  const second = context.insert({ projection: Zod, ref: toSchemaComponentRef('Customer' as RefName) })
   // Same Definition reference.
   assertEquals(first.definition === second.definition, true)
 })
@@ -311,9 +309,9 @@ Deno.test('ModelDriver - constructed without a variant defaults to main', () => 
     id: '@scope/gen-zod',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `@/schemas/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/schemas/${ref.refName}.ts`)
   }) {
-    // deno-lint-ignore no-explicit-any — test stub; insertNormalizedModel isn't exercised
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
     static schemaToValueFn: any = () => ({ toString: () => '' })
     static createIdentifier = createVariable
     override toString() {

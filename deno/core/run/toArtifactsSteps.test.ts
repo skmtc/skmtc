@@ -98,7 +98,7 @@ const TwinBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'twins',
   toIdentifierName: ({ ref }) => `${ref.refName}Twin`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class Twin extends TwinBase {
@@ -111,7 +111,7 @@ const HookBase = toWebhookProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'hooks',
   toIdentifierName: ({ webhook }) => `hook_${webhook.name}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/hooks/all.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/hooks/all.txt')
 })
 
 class Hook extends HookBase {
@@ -134,7 +134,7 @@ const toSharedFilesArgs = (args: RunArgs): StepsArgs => {
         toEnrichmentSchema: () => emptyEnrichmentSchema,
         projections: [Twin],
         transform: ({ context, ref }) => {
-          context.insertModel(Twin, ref)
+          context.insert({ projection: Twin, ref })
         }
       }),
       // @ts-expect-error see above
@@ -143,7 +143,7 @@ const toSharedFilesArgs = (args: RunArgs): StepsArgs => {
         toEnrichmentSchema: () => emptyEnrichmentSchema,
         projections: [Hook],
         transform: ({ context, webhook }) => {
-          context.insertWebhook({ projection: Hook, webhook })
+          context.insert({ projection: Hook, webhook })
         }
       })
     })
@@ -241,9 +241,9 @@ class FolderSnippet extends SnippetBase {
 
 const NamedBase = toOasOperationProjectionBase<Enrichments>(FolderSnippet, {
   id: 'named',
-  toIdentifierName: ({ operation }) => operation.operationId ?? 'none',
+  toIdentifierName: ({ operation }) => operation.operationId.valueOr('none'),
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ name }) => `@/named/${name}.txt`
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/named/${name}.txt`)
 })
 
 class Named extends NamedBase {
@@ -295,7 +295,7 @@ const toNamedArgs = (name: string, events: string[] = []): StepsArgs => {
         projections: [Named],
         transform: ({ context, operation }) => {
           events.push(`run ${operation.path}`)
-          context.insertOperation({ projection: Named, operation })
+          context.insert({ projection: Named, operation })
         }
       })
     })

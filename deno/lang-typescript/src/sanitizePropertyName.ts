@@ -1,5 +1,5 @@
 import { isIdentifierName } from '@/src/isIdentifierName.ts'
-import { List } from './List.ts'
+import { List } from '@skmtc/core/List'
 import { camelCase } from '@skmtc/core'
 import { protectedKeywords } from './protectedKeywords.ts'
 import { handleKey } from '@/src/identifiers.ts'
@@ -20,11 +20,12 @@ import type { Stringable } from '@skmtc/core'
  *
  * @example Destructure the properties of an object
  * ```typescript
- * import { List, sanitizePropertyName } from '@skmtc/lang-typescript'
+ * import { List } from '@skmtc/core/List'
+ * import { sanitizePropertyName } from '@skmtc/lang-typescript'
  *
  * const names = { id: true, 'my-prop': true, default: true }
  *
- * List.fromKeys(names).toObject(sanitizePropertyName).toString()
+ * `{${new List(Object.keys(names).map(sanitizePropertyName))}}`
  * // {id, 'my-prop': myProp, default: defaultValue}
  * ```
  */
@@ -32,11 +33,11 @@ export const sanitizePropertyName = (propertyName: string): string | Stringable 
   const sanitizedKeyword = protectedKeywords[propertyName]
 
   if (sanitizedKeyword) {
-    return List.toKeyValue(propertyName, sanitizedKeyword)
+    return new List([propertyName, sanitizedKeyword], ': ')
   }
 
   if (!isIdentifierName(propertyName)) {
-    return List.toKeyValue(handleKey(propertyName), camelCase(propertyName))
+    return new List([handleKey(propertyName), camelCase(propertyName)], ': ')
   }
 
   return propertyName

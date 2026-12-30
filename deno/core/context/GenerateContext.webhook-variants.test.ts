@@ -6,7 +6,7 @@
  *   1. Fan-out: a variants-aware webhook projection (`toIdentifierName` via
  *      `withVariant`) emits one distinct file + Definition per declared
  *      variant.
- *   2. Cross-gen `insertWebhook`: a caller webhook projection inserts a
+ *   2. Cross-gen `insert`: a caller webhook projection inserts a
  *      variants-unaware peer webhook. The peer Definition is registered
  *      exactly once (both caller variants hit the same `'main'` cache key)
  *      and each caller file gets an import pointing at the peer's file.
@@ -15,6 +15,7 @@
  * spy-based dispatch invariants live in GenerateContext.webhooks.test.ts).
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf, assertStringIncludes } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -58,7 +59,7 @@ const makeDoc = () =>
     openapi: '3.1.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
-    webhooks: [new OasWebhook({ ...fillers.OasWebhook, name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
+    webhooks: [new OasWebhook({ ...fillers.OasWebhook, name: NAME, method: METHOD, pathItem: nothing, responses: {} })]
   })
 
 // ============================================================================
@@ -71,8 +72,8 @@ const FanoutBase = toTsWebhookProjectionBase({
   id: '@test/fanout-webhook',
   toIdentifierName: ({ webhook, variant }) => withVariant(`${cap(webhook.name)}Handler`, variant),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ webhook, variant }) =>
-    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`
+  toExportPath: ({ webhook, variant, toWorkspacePath }) =>
+    toWorkspacePath(`@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`)
 })
 
 class FanoutHandler extends FanoutBase {
@@ -86,7 +87,7 @@ Deno.test('webhook variants - variants-aware handler emits a distinct file per d
     id: '@test/fanout-webhook',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, webhook, variant }) => {
-      context.insertWebhook({ projection: FanoutHandler, webhook, variant })
+      context.insert({ projection: FanoutHandler, webhook, variant })
     }
   })
 
@@ -124,7 +125,7 @@ Deno.test('webhook variants - variants-aware handler emits a distinct file per d
 })
 
 // ============================================================================
-// 2. Cross-gen insertWebhook — peer deduped + import registered
+// 2. Cross-gen insert — peer deduped + import registered
 // ============================================================================
 
 // Variants-unaware peer webhook: its identifier IGNORES variant, so both
@@ -133,7 +134,7 @@ const PeerBase = toTsWebhookProjectionBase({
   id: '@test/peer-webhook',
   toIdentifierName: ({ webhook }) => `${cap(webhook.name)}Ack`,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ webhook }) => `@/webhooks/shared/${cap(webhook.name)}Ack.ts`
+  toExportPath: ({ webhook, toWorkspacePath }) => toWorkspacePath(`@/webhooks/shared/${cap(webhook.name)}Ack.ts`)
 })
 
 class PeerHandler extends PeerBase {
@@ -143,13 +144,13 @@ class PeerHandler extends PeerBase {
 }
 
 // Variants-aware caller: composes with the peer webhook via
-// `context.insertWebhook` (no variant arg → Driver defaults to `'main'`).
+// `context.insert` (no variant arg → Driver defaults to `'main'`).
 const CallerBase = toTsWebhookProjectionBase({
   id: '@test/caller-webhook',
   toIdentifierName: ({ webhook, variant }) => withVariant(`${cap(webhook.name)}Handler`, variant),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ webhook, variant }) =>
-    `@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`
+  toExportPath: ({ webhook, variant, toWorkspacePath }) =>
+    toWorkspacePath(`@/webhooks/${withVariant(`${cap(webhook.name)}Handler`, variant)}.ts`)
 })
 
 class CallerHandler extends CallerBase {
@@ -167,7 +168,7 @@ class CallerHandler extends CallerBase {
     // share its single Definition; the Driver registers the import because
     // the peer's exportPath differs from this file.
     this.ackName = this.context
-      .insertWebhook({
+      .insert({
         projection: PeerHandler,
         webhook: args.webhook,
         destinationPath: this.settings.exportPath
@@ -191,7 +192,7 @@ Deno.test('webhook variants - inserted peer webhook is deduped and imported into
     id: '@test/caller-webhook',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, webhook, variant }) => {
-      context.insertWebhook({ projection: CallerHandler, webhook, variant })
+      context.insert({ projection: CallerHandler, webhook, variant })
     }
   })
 

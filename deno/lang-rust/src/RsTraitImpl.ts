@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 
 /** Constructor arguments for {@link RsTraitImpl}. */
 export type RsTraitImplArgs = {
@@ -44,14 +45,14 @@ export class RsTraitImpl {
 
 /** The parameters that a block or a function declares: `<'de>`, or nothing with none. */
 export class RsGenericParameters {
-  names: RsList<string>
+  names: List<string>
 
   constructor(names: string[]) {
-    this.names = RsList.toArguments(names)
+    this.names = new List(names)
   }
 
   toString(): string {
-    return this.names.values.length === 0 ? '' : `<${this.names}>`
+    return this.names.isNothing() ? '' : `<${this.names}>`
   }
 }
 
@@ -59,19 +60,19 @@ export class RsGenericParameters {
 export type RsImplementationsArgs = {
   /** The name of the type that implements the traits. */
   name: string
-  implementations: RsListItem<RsTraitImpl>[]
+  implementations: RsTraitImpl[]
 }
 
 /** The blocks after a declaration that implement traits for it, each after a blank line. */
 export class RsImplementations {
-  blocks: RsList<RsImplementation>
+  blocks: List<RsImplementation>
 
   constructor({ name, implementations }: RsImplementationsArgs) {
-    this.blocks = RsList.toSequence(
+    this.blocks = new List(
       implementations.map(implementation =>
-        implementation ? new RsImplementation({ name, implementation }) : undefined
+        new RsImplementation({ name, implementation })
       )
-    )
+    , '')
   }
 
   toString(): string {

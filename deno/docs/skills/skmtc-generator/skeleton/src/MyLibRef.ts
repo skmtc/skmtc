@@ -4,6 +4,7 @@ import type {
   GenerateContextType,
   Modifiers,
   OasRef,
+  WorkspacePath,
 } from '@skmtc/core'
 import { applyModifiers } from './modifiers.ts'
 import { MyLibProjection } from './MyLibProjection.ts'
@@ -12,7 +13,7 @@ import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibRefArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   modifiers: Modifiers
   /** The ref: a component, or a place inside one, such as a `$defs` entry. Its trail gives fine-grained attribution. */
   ref: OasRef<'schema'>

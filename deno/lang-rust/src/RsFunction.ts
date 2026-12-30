@@ -1,14 +1,15 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RsBlock } from '@/src/RsBlock.ts'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 
 /** Constructor arguments for {@link RsFunctionValue}. */
 export type RsFunctionValueArgs = {
   /** The parameters: `&self`, or a {@link RsParameter}. */
-  parameters: RsListItem<Stringable>[]
-  /** The type that the function returns. With none, the function returns `()`. */
-  result?: Stringable
-  statements: RsListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
+  /** The type that the function returns. With `nothing`, the function returns `()`. */
+  result: Maybe<Stringable>
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -25,13 +26,13 @@ export type RsFunctionValueArgs = {
  * renders `pub fn name` or `pub async fn name`.
  */
 export class RsFunctionValue {
-  parameters: RsList
-  result: RsResult
+  parameters: List
+  result: Maybe<RsResult>
   body: RsBlock
 
   constructor({ parameters, result, statements }: RsFunctionValueArgs) {
-    this.parameters = RsList.toArguments(parameters)
-    this.result = new RsResult(result)
+    this.parameters = new List(parameters)
+    this.result = result.map((type) => new RsResult(type))
     this.body = new RsBlock(statements)
   }
 
@@ -41,18 +42,18 @@ export class RsFunctionValue {
 }
 
 /**
- * The result of a function, with the arrow before it: ` -> Pet`, or
- * nothing for a function that returns no value.
+ * The result of a function, with the arrow before it: ` -> Pet`. A
+ * function that returns no value has none.
  */
 export class RsResult {
-  type: Stringable | undefined
+  type: Stringable
 
-  constructor(type: Stringable | undefined) {
+  constructor(type: Stringable) {
     this.type = type
   }
 
   toString(): string {
-    return this.type === undefined ? '' : ` -> ${this.type}`
+    return ` -> ${this.type}`
   }
 }
 

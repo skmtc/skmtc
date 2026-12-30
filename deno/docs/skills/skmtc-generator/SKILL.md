@@ -10,8 +10,8 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.84'
-    '@skmtc/lang-typescript': '0.20'
+    '@skmtc/core': '0.85'
+    '@skmtc/lang-typescript': '0.21'
 ---
 
 # Write a Skmtc generator
@@ -89,7 +89,7 @@ EffectEndpoint                       the function            projection
 ```ts
 // EffectEndpoint
 override toString(): string {
-  return `${this.parameters} =>
+  return `(${this.parameters}) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     ${this.request}
@@ -102,7 +102,7 @@ Each part that a reader of the output can name is a class. Each field
 is a thing in the output: `parameters`, `request`, `response`. A new
 kind of step is a new class and one line in `EffectRequest`. No function
 in the package returns code, and the mean complexity of its functions is
-1.5 (`scripts/complexity.ts` in this skill measures it).
+1.4 (`scripts/complexity.ts` in this skill measures it).
 
 ## Why producers
 
@@ -135,16 +135,19 @@ this table.** If the job is here, use what does it.
 |---|---|---|
 | Merge an `allOf`, read `oneOf` and `anyOf` as a union, resolve each `$ref`, remove what a broken `$ref` holds | The parser. A `settings.parse` key (`allOf`, `anyOf`, `intersections`, `danglingRefs`) changes how it reads | A schema you render as it is, with no code that inspects, repairs, merges or compares schemas |
 | Choose the code for a schema type | Your **router**: one `switch (schema.type)` with a `never` default, which returns a producer | Each class reads typed fields from a narrowed schema. A new type is a compile error until it has a case and a class |
-| Build a model once, wherever it is used | `insertModel`, `toModelRef` | One definition and one import for each model. You hold its name |
-| Give an inline schema (a body, a parameters object, a response) a definition | `insertNormalizedModel` with a `fallbackName`. The parser makes an inline object, enum, union or intersection a component, so that schema arrives as a `$ref` with its own name | The model generator renders it. You hold its name |
+| Build a model once, wherever it is used | `insert({ projection, ref })`, `toModelRef` | One definition and one import for each model. You hold its name |
+| Give a body or a response a definition | `insert({ projection, ref })`. The parser makes the schema of each media type a component, so it always arrives as a ref with its own name | The model generator renders it. You hold its name |
+| Give a schema that you build (a parameters object) a definition | `insert({ projection, schema, name })` | The model generator renders it in your file, with the name that you ask for |
+| Make a definition once, and use it from many subjects (a helper type, a shared schema, a list that each operation adds to) | A projection with params (`toTsParamsProjectionBase`), and `insert({ projection, params })`. A projection that takes no params needs only `insert({ projection })` | The first insert builds the definition, and each later insert finds it. You write no lookup. The name and the file come from the base |
 | Find a cycle, and the reference that must be lazy | `toModelRef` (`suspended`, `inCycle`) and `isReferencedBack` | No walk of the document and no set of visited schemas |
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |
-| Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBody`, `toSuccessResponse` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
-| Join a list and leave out absent items | `List`, built in the constructor | Separators and brackets in one place |
+| Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBodySchema`, `toSuccessSchema` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
+| Read the keys of an object that `properties` does not name | `schema.additionalProperties` | A `Maybe` of the schema of the values. `true` and `{}` mean the same, so give the same output for both. They arrive as an unknown schema, which goes through your router as any other. `false` reads as `nothing`, as an absent keyword does |
+| Join a list and leave out absent items | `List` from `@skmtc/core/List`, built in the constructor | The separators, and no code for an absent item. The producer that owns the list writes the brackets in its template |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
-| Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A wrong value fails the run and names its place in `skmtc.config.json` |
+| Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A key that you wrap in `setting(schema)` can be left out, and arrives as a `Maybe`. A wrong value fails the run and names its place in `skmtc.config.json` |
 | Resolve two definitions that claim one name | The engine. The second model or operation of a name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning (`settings.generate.deduplicate`). An inline definition that asks for that name gets a counter too | Nothing to write. Ask `context.claimInlineName` for the name of an inline definition that you name yourself |
 | Give a definition with a counter the file of its name | The engine: `toExportPath` gets the argument `name` | Build the path from `name` where a file must have the name of its declaration |
 | Resolve two export paths that differ only in case | The engine: both definitions go into the file of the first path (`settings.generate.fileCase`) | Nothing to write |
@@ -170,8 +173,8 @@ Four jobs are yours, and each has one place:
    | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the nine classes beside it |
    | An operation generator for a hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
    | A form or other UI for each operation | `@skmtc/gen-shadcn-form` |
-   | A member for each operation in one class or interface (an Index) | `@skmtc/gen-md-docs`: `TopContents.ts`, `TagGroup.ts`, `TagContents.ts` and `ContentsEntry.ts` (`references/engine.md`, "Shapes of generator") |
-   | Many operations in one file (an accumulator) | `@skmtc/gen-msw`, `@skmtc/gen-express` |
+   | A member for each operation in one class or interface (an Index) | Any SDK generator, such as `@skmtc/gen-go-http`: `Services.ts`, `Service.ts`, `ServiceMethod.ts` and `mod.ts` (`references/engine.md`, "Shapes of generator"). For an Index in an Index, `@skmtc/gen-md-docs`: `TopContents.ts` and `TagGroup.ts` |
+   | Many operations in one definition (an accumulator) | `@skmtc/gen-express`: `ExpressApp.ts` |
    | A class for one schema type | The class for that type in `skeleton/src/` or `@skmtc/gen-effect-schema` |
 
    Get the source with `skmtc clone <project> -g @skmtc/<name>`, or read
@@ -297,14 +300,37 @@ use it. They have no exceptions.
 
 - **Each job in "What Skmtc already does" has one owner.** Register an
   import, insert a schema, and keep each name in `base.ts`.
-- **A value that the document leaves out is `nothing`.** Core gives each
-  text, keyword, `default`, `example` and `enum` as `Maybe<T>`, and never
-  as `undefined`. Build from it with `map`, and give a fallback with `or`
-  or `valueOr` (`references/producers.md`, rule 8). Do not test it with
-  `=== undefined`, `??`, `Array.isArray` or a truthiness test. `0`,
-  `false`, `''`, `null` and `[]` are values, and they render. For a value
-  of your own, such as an enrichment, `undefined` is absent: make it a
-  `Maybe` with `Maybe.fromUndefined`.
+- **A value that the document leaves out is `nothing`.** Core gives it as
+  `Maybe<T>`, and never as `undefined` or `null`. This holds for each text,
+  keyword, `default`, `example` and `enum`, also next to a `$ref`. It holds
+  for the request body, the success response, their schemas, a union's
+  `discriminator`, and an object's `additionalProperties`.
+  - **Hold a `Maybe` of a producer.** Build it with `map` in the
+    constructor, and give a fallback with `or` or `valueOr`. `toString()`
+    writes the field and has no test (`references/producers.md`, rule 8).
+  - **Never hold a string of target code in a `Maybe`.** Text that goes
+    away with the value belongs to a small producer in the `Maybe`.
+  - **Do not test a `Maybe`.** It is an object, so `if (maybe)`,
+    `Boolean(maybe)` and `maybe !== undefined` are always true, and
+    `maybe ?? x` never gives `x`. Each compiles and is wrong. For a yes or
+    no, call `isNothing()`.
+  - `0`, `false`, `''`, `null` and `[]` are values, and they render.
+  - A collection, such as `properties`, `required`, `content` or `tags`, is
+    never absent. Do not write `?? {}` or `?.` on it.
+  - A flag, such as `nullable`, `required`, `deprecated` or `explode`, is a
+    plain `boolean` with its default filled in. Do not write `=== true` or
+    `?? false` on it. Four flags of an `OasRef` keep three states:
+    `deprecated`, `uniqueItems`, `exclusiveMinimum` and `exclusiveMaximum`.
+    There, `undefined` keeps the value of the target.
+  - A producer of a language package takes the `Maybe` as it is. An argument
+    for a part that can be absent is a required `Maybe`. Pass `nothing` for
+    no part, and `new Present(x)` for a plain value.
+  - An optional setting of the consumer is a `Maybe` too. Declare it with
+    `setting(schema)` from `@skmtc/core/setting`, and not with
+    `v.optional(schema)`. The same tests on it compile and are wrong.
+    `v.optional(schema, value)` stays: it gives a plain value.
+  - For another value of your own, such as the result of `find`,
+    `undefined` is absent: make it a `Maybe` with `Maybe.fromUndefined`.
 - **Name an operation from its method and path**, with core's
   `toEndpointName`. `operationId` is the document author's and changes
   without notice.

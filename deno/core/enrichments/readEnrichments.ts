@@ -25,7 +25,7 @@
  */
 
 import type * as v from 'valibot'
-import type { ClientSettings } from '@/types/Settings.ts'
+import type { RunSettings } from '@/types/Settings.ts'
 import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
 import { parseEnrichmentValue } from '@/enrichments/parseEnrichmentValue.ts'
 import { getPath } from '@/helpers/getPath.ts'
@@ -36,7 +36,7 @@ import { getPath } from '@/helpers/getPath.ts'
  * full context type and are trivially testable.
  */
 type EnrichmentReadContext = {
-  settings: ClientSettings | undefined
+  settings: Pick<RunSettings, 'enrichments'>
 }
 
 /**
@@ -59,7 +59,7 @@ type EnrichmentReadContext = {
 export const toGeneratorEnrichment = <EnrichmentType>(
   context: EnrichmentReadContext,
   generatorId: string,
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 ): EnrichmentType =>
   parseEnrichmentValue({
     schema,
@@ -83,11 +83,11 @@ export const toGeneratorEnrichment = <EnrichmentType>(
  */
 export const toStackEnrichment = <EnrichmentType>(
   context: EnrichmentReadContext,
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 ): EnrichmentType =>
   parseEnrichmentValue({
     schema,
-    value: context.settings?.enrichments?.[STACK_ENRICHMENT_KEY],
+    value: context.settings.enrichments[STACK_ENRICHMENT_KEY],
     generatorId: undefined,
     toRoutingPath: path => [STACK_ENRICHMENT_KEY, ...path]
   })

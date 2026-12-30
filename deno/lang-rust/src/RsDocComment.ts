@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList } from '@/src/RsList.ts'
 
 /** The break between two lines of a description. */
 const LINE_BREAK = /\r\n|\r|\n/
@@ -15,20 +16,20 @@ const LINE_BREAK = /\r\n|\r|\n/
  * ```
  *
  * The text is a string or a producer, which the comment reads when it
- * renders. Text that is `undefined` or empty renders nothing, so a
+ * renders. Text that is `nothing` or empty renders nothing, so a
  * declaration with no description has no empty comment above it.
  */
 export class RsDocComment {
-  text: Stringable | undefined
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    const text = `${this.text ?? ''}`.trim()
+    const text = `${this.text}`.trim()
 
-    return text === '' ? '' : `${RsList.toLines(new RsDocLines(text).lines)}\n`
+    return text === '' ? '' : `${new RsDocLines(text)}\n`
   }
 }
 
@@ -51,10 +52,10 @@ type RsDocLinesState = { lines: (RsDocLine | RsDocFenceStart)[]; open: string | 
  * line is a {@link RsDocLine}.
  */
 export class RsDocLines {
-  lines: (RsDocLine | RsDocFenceStart)[]
+  lines: List<RsDocLine | RsDocFenceStart>
 
   constructor(text: string) {
-    this.lines = text.split(LINE_BREAK).reduce<RsDocLinesState>(
+    const { lines } = text.split(LINE_BREAK).reduce<RsDocLinesState>(
       ({ lines, open }, line) => {
         const fence = FENCE.exec(line.trim())?.[1]
         const closes = open !== undefined && line.trim().startsWith(open) && CLOSING_FENCE.test(line.trim())
@@ -66,7 +67,13 @@ export class RsDocLines {
         return { lines: [...lines, new RsDocLine(line)], open: closes ? undefined : open }
       },
       { lines: [], open: undefined }
-    ).lines
+    )
+
+    this.lines = new List(lines, '\n')
+  }
+
+  toString(): string {
+    return `${this.lines}`
   }
 }
 

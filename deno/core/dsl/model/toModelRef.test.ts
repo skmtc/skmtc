@@ -5,6 +5,7 @@
  * `MockFile` doubles); each test model's constructor references the models
  * its test graph lists, so a cycle in the graph is a cycle of inserts.
  */
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { assertArrayIncludes, assertEquals, assertThrows } from '@std/assert'
 import { assertSpyCalls, spy } from '@std/testing/mock'
 import * as log from '@std/log'
@@ -53,13 +54,13 @@ type Graph = Record<string, string[]>
 /** The models of `graph`, a model in its own file unless `shared` names it, and a context to insert them. */
 const toModels = (graph: Graph, shared: string[] = []) => {
   const toPath = (refName: string) =>
-    shared.includes(refName) ? '@/types/shared.generated.ts' : `@/types/${refName}.generated.ts`
+    normalizeWorkspacePath(shared.includes(refName) ? '@/types/shared.generated.ts' : `@/types/${refName}.generated.ts`)
 
   class Model extends toModelProjectionBase<EmptyEnrichments>(NeutralSnippet, {
     id: '@test/models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref }) => toPath(ref.refName)
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(toPath(ref.refName))
   }) {
     /** Each reference this model made: the name, whether it came back suspended, and whether it is inside a cycle. */
     refs: { name: string; suspended: boolean; inCycle: boolean }[]
@@ -131,7 +132,7 @@ const toModels = (graph: Graph, shared: string[] = []) => {
 const pendingNames = (context: GenerateContext): string[] =>
   context.pendingStack.map(({ identifier }) => identifier.name)
 
-const toMockFile = (context: GenerateContext, path: string): MockFile => {
+const toMockFile = (context: GenerateContext, path: WorkspacePath): MockFile => {
   const file = context.getFile(path)
 
   if (!(file instanceof MockFile)) {
@@ -142,7 +143,7 @@ const toMockFile = (context: GenerateContext, path: string): MockFile => {
 }
 
 /** The imports of the file at `path`, as they render. */
-const toImports = (context: GenerateContext, path: string): string[] =>
+const toImports = (context: GenerateContext, path: WorkspacePath): string[] =>
   [...toMockFile(context, path).imports.values()].map(String)
 
 /** A model of `projection` under construction, as the Driver puts it on the stack. */
@@ -167,7 +168,7 @@ Deno.test('a cycle across two files: the reference back is suspended, imported, 
     Scalar: []
   })
 
-  context.insertModel(Model, toSchemaComponentRef('Group' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('Group' as RefName) })
 
   // Group → Condition is inside the cycle too: Condition reached Group while
   // Group was pending. Either model can be the first one loaded, so both
@@ -184,7 +185,7 @@ Deno.test('a cycle across two files: the reference back is suspended, imported, 
   assertEquals(valueOf('Group').recursive, true)
   assertEquals(valueOf('Condition').recursive, false)
   // The reference back crosses files, so Condition's file imports Group.
-  assertArrayIncludes(toImports(context, '@/types/Condition.generated.ts'), [
+  assertArrayIncludes(toImports(context, normalizeWorkspacePath('@/types/Condition.generated.ts')), [
     `import { Group } from '@/types/Group.generated.ts'`
   ])
   // Every marker is gone once its constructor returned.
@@ -197,7 +198,7 @@ Deno.test('a second reference into the cycle, found in the cache, is inside the 
   // C's Definition carries the model its construction led back to (A, still pending).
   const { Model, context, valueOf } = toModels({ A: ['B', 'C'], B: ['C'], C: ['A'] })
 
-  context.insertModel(Model, toSchemaComponentRef('A' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('A' as RefName) })
 
   assertEquals(valueOf('A').refs, [
     { name: 'B', suspended: false, inCycle: true },
@@ -217,7 +218,7 @@ Deno.test('a reference to a model whose own way back has completed is inside the
     Site: ['Analytics', 'User']
   })
 
-  context.insertModel(Model, toSchemaComponentRef('User' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('User' as RefName) })
 
   // The trap: Analytics led back to DriveItem alone, and DriveItem has
   // completed by the time Site refers to Analytics. DriveItem leads back to
@@ -239,7 +240,7 @@ Deno.test('a reference to a model whose own way back has completed is inside the
     Side: ['Item', 'Root']
   })
 
-  chain.context.insertModel(chain.Model, toSchemaComponentRef('Root' as RefName))
+  chain.context.insert({ projection: chain.Model, ref: toSchemaComponentRef('Root' as RefName) })
 
   assertEquals(chain.valueOf('Side').refs, [
     { name: 'Item', suspended: false, inCycle: true },
@@ -266,7 +267,7 @@ Deno.test('the references inside a cycle are the same ones wherever the run ente
     const { Model, context, valueOf } = toModels(graph)
 
     ;[entry, ...Object.keys(graph)].forEach(name =>
-      context.insertModel(Model, toSchemaComponentRef(name as RefName))
+      context.insert({ projection: Model, ref: toSchemaComponentRef(name as RefName) })
     )
 
     return Object.keys(graph)
@@ -288,8 +289,8 @@ Deno.test('a reference into a cycle from outside it is not inside the cycle', ()
     Outside: ['Condition']
   })
 
-  context.insertModel(Model, toSchemaComponentRef('Group' as RefName))
-  context.insertModel(Model, toSchemaComponentRef('Outside' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('Group' as RefName) })
+  context.insert({ projection: Model, ref: toSchemaComponentRef('Outside' as RefName) })
 
   assertEquals(valueOf('Outside').refs, [{ name: 'Condition', suspended: false, inCycle: false }])
 })
@@ -297,17 +298,17 @@ Deno.test('a reference into a cycle from outside it is not inside the cycle', ()
 Deno.test('a model that refers to itself is suspended in its own file, with no import', () => {
   const { Model, context, valueOf } = toModels({ Node: ['Node'] })
 
-  context.insertModel(Model, toSchemaComponentRef('Node' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('Node' as RefName) })
 
   assertEquals(valueOf('Node').refs, [{ name: 'Node', suspended: true, inCycle: false }])
   assertEquals(valueOf('Node').recursive, true)
-  assertEquals(toImports(context, '@/types/Node.generated.ts'), [])
+  assertEquals(toImports(context, normalizeWorkspacePath('@/types/Node.generated.ts')), [])
 })
 
 Deno.test("a model's Definition is added when its constructor returns, after what it refers to", () => {
   const { Model, context, toPath } = toModels({ A: ['B'], B: [] }, ['A', 'B'])
 
-  context.insertModel(Model, toSchemaComponentRef('A' as RefName))
+  context.insert({ projection: Model, ref: toSchemaComponentRef('A' as RefName) })
 
   const file = toMockFile(context, toPath('A'))
 
@@ -325,7 +326,7 @@ Deno.test('a constructor that throws leaves no pending entry and no file', () =>
   const { Model, context, toPath } = toModels({})
 
   assertThrows(
-    () => context.insertModel(Model, toSchemaComponentRef('Broken' as RefName)),
+    () => context.insert({ projection: Model, ref: toSchemaComponentRef('Broken' as RefName) }),
     Error,
     'Broken cannot be constructed'
   )
@@ -336,14 +337,14 @@ Deno.test('a constructor that throws leaves no pending entry and no file', () =>
 })
 
 Deno.test('the Driver refuses to construct a second projection for a pending model', () => {
-  // A reference back must go through toModelRef. insertModel is the Driver:
+  // A reference back must go through toModelRef. insert is the Driver:
   // it finds the entry and throws instead of starting a construction that
   // would never finish.
   const { Model, context } = toModels({})
   context.pendingStack.push(toPending('Loop', Model))
 
   assertThrows(
-    () => context.insertModel(Model, toSchemaComponentRef('Loop' as RefName)),
+    () => context.insert({ projection: Model, ref: toSchemaComponentRef('Loop' as RefName) }),
     Error,
     'is being constructed further up the stack'
   )
@@ -357,7 +358,7 @@ Deno.test('another projection class under the name of a pending model is a clash
   context.pendingStack.push(toPending('Loop', OtherModel))
 
   assertThrows(
-    () => context.insertModel(Model, toSchemaComponentRef('Loop' as RefName)),
+    () => context.insert({ projection: Model, ref: toSchemaComponentRef('Loop' as RefName) }),
     Error,
     "Registered definition mismatch: 'Loop' in file '@/types/Loop.generated.ts' is being built by another projection class"
   )
@@ -370,7 +371,7 @@ Deno.test("toModelRef builds a model's content settings once", () => {
   const toModelContentSettings = spy(context, 'toModelContentSettings')
 
   try {
-    context.insertModel(Model, toSchemaComponentRef('A' as RefName))
+    context.insert({ projection: Model, ref: toSchemaComponentRef('A' as RefName) })
 
     assertSpyCalls(toModelContentSettings, 2)
   } finally {

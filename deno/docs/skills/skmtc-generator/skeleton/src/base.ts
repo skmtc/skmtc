@@ -1,7 +1,8 @@
 import { camelCase, decapitalize, toModelName } from '@skmtc/core'
+import type { WorkspacePath } from '@skmtc/core'
 import { sanitizeIdentifier, toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import denoJson from '../deno.json' with { type: 'json' }
-import { type EnrichmentSchema, toEnrichmentSchema } from './enrichments.ts'
+import type { EnrichmentSchema } from './enrichments.ts'
 
 export const MyLibBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
@@ -22,12 +23,11 @@ export const MyLibBase = toTsModelProjectionBase<EnrichmentSchema>({
 
   // SLOT(export-path): where each model's file lives. '@/' is basePath,
   // and the path after it is always spelled with forward slashes; keep
-  // the .generated.ts suffix convention.
-  toExportPath({ ref, enrichments, variant }): string {
+  // the .generated.ts suffix convention. The engine passes
+  // `toWorkspacePath`, the one function that makes a `WorkspacePath`.
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return `@/models/${name}.generated.ts`
+    return toWorkspacePath(`@/models/${name}.generated.ts`)
   },
-
-  toEnrichmentSchema
 })

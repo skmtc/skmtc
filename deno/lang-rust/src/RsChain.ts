@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RsIndented } from '@/src/RsIndented.ts'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 
 /** Constructor arguments for {@link RsChain}. */
 export type RsChainArgs = {
   /** The value that the first call is made on: `self.client`. */
   receiver: Stringable
   /** What follows the receiver, each with its leading dot: `.send()`, `.await`. */
-  links: RsListItem<Stringable>[]
+  links: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -31,7 +32,7 @@ export class RsChain {
 
   constructor({ receiver, links }: RsChainArgs) {
     this.receiver = receiver
-    this.links = new RsIndented(RsList.toLines(links))
+    this.links = new RsIndented(new List(links, '\n'))
   }
 
   toString(): string {

@@ -36,41 +36,50 @@ project's local path:
 import { ZodProjection } from '@local/gen-zod/src/ZodProjection.ts'
 ```
 
-### Call `insertOperation` or `insertNormalizedModel` from the constructor
+### Call `insert` from the constructor
 
 In your Projection's constructor, declare what you need:
 
 ```ts
-// TanstackQueryBase = toTsOasOperationProjectionBase({...}) in your base.ts
+// CreateHookBase = toTsOasOperationProjectionBase<EnrichmentSchema>({...}) in your base.ts
 
-class TanstackQuery extends TanstackQueryBase {
-  constructor(args) {
+class CreateHook extends CreateHookBase {
+  bodyName: string
+
+  constructor(args: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
     super(args)
 
-    // Get the request-body Zod schema
-    const requestBodySchema = this.operation.toRequestBody(({ schema }) => schema)
-    if (requestBodySchema) {
-      this.requestZod = this.insertNormalizedModel(ZodProjection, {
-        schema: requestBodySchema,
-        fallbackName: `${toEndpointName(this.operation)}Body`
-      })
-    }
+    // `isSupported` of the entry takes only operations with a body
+    const ref = args.operation.toRequestBodySchema().valueOrElse(() => {
+      throw new Error('The operation has no request body')
+    })
+
+    this.bodyName = this.insert({ projection: ZodProjection, ref }).toName()
   }
 }
 ```
 
-`this.insertNormalizedModel` is the canonical entry point for
-"materialize this schema as a Zod definition" (or any peer
-Projection). It returns the peer's `Definition` — read its name off
-`.identifier.name`. (`insertModel` and `insertOperation` instead
-return an `Inserted`, whose `.toName()` gives the same string.)
+When your generator also takes operations with no body, insert the peer
+inside `map`. The field is then a `Maybe<string>`:
+`toRequestBodySchema().map(ref => this.insert({ projection: ZodProjection, ref }).toName())`.
 
-For model-by-ref composition, use `insertModel`. Pass the model's
-`ref`: an `OasRef`, or a model projection's own `this.ref`:
+`this.insert` takes one object: the peer Projection, and next to it what
+says which definition you need. The schema of a request body or of a
+response is a ref, so give it as `ref`. The other forms are:
 
 ```ts
 // In a model projection: the TypeScript type of the same model
-const ts = this.insertModel(TsProjection, this.ref)
+this.insert({ projection: TsProjection, ref: this.ref })
+
+// The hook of the same operation
+this.insert({ projection: TanstackQuery, operation })
+
+// A schema that you build yourself: it has no name, so you give one
+this.insert({
+  projection: TsProjection,
+  schema: operation.toParametersObject(),
+  name: `${settings.identifier.name}Args`
+})
 ```
 
 For a component known only by name (from `toSchemasRefNames()`),
@@ -79,48 +88,42 @@ build its ref with `toSchemaComponentRef(refName)`.
 ### Pass options when the peer declares them
 
 Some peers declare caller options — typed data that changes what they
-produce. The trailing argument is then required, and the type checker
+produce. You must then give the `options` key, and the type checker
 tells you its shape:
 
 ```ts
-const input = this.insertModel(PeerProjection, ref, { options: { suffix: 'Input' } })
+const input = this.insert({ projection: PeerProjection, ref, options: { suffix: 'Input' } })
 ```
 
 Pass a fresh object per insertion. A peer that declares no options
 refuses an `options` key.
 
-Both `insertModel` and `insertNormalizedModel` exist as
-projection-base methods (`this.x`) that wrap the underlying
-`GenerateContext` methods (`this.context.x`). The projection-base
-versions auto-fill `destinationPath` from `this.settings`.
+### Get the identifier name from what `insert` returns
 
-### Use the returned `Definition` to get the identifier name
+Each form returns an [`Inserted`](../../reference/api/dsl-inserted.md):
 
 ```ts
-const zodName = this.requestZod.identifier.name
-// → e.g., "createUserBody"
+const zodName = this.insert({ projection: ZodProjection, ref }).toName()
+// → e.g., "createApiUsersBody"
 ```
 
-`identifier.name` is the name string the peer Projection's
-`toIdentifierName` produced.
+`toName()` gives the name that the definition of the peer has in the run.
 
 ### Reference the name in your template
 
 ```ts
 override toString(): string {
-  return `
-    export const useCreateUser = () => useMutation({
-      mutationFn: (body) => fetch('/users', {
-        method: 'POST',
-        body: JSON.stringify(${this.requestZod.identifier.name}.parse(body))
-      }).then(r => r.json())
-    })
-  `
+  return `() => useMutation({
+    mutationFn: (body) => fetch('/users', {
+      method: 'POST',
+      body: JSON.stringify(${this.bodyName}.parse(body))
+    }).then(r => r.json())
+  })`
 }
 ```
 
-The import lands automatically — `insertNormalizedModel` records
-that your file depends on the peer's file.
+The import lands automatically — `insert` adds the import of the peer's
+file to your file.
 
 ## Verification
 
@@ -157,19 +160,20 @@ two ways:
    consumer carries its own copy.
 
 By-name composition sidesteps both. You declare the peer
-contribution (via `insertNormalizedModel`), receive the peer's
-`Definition`, and reference its `identifier.name` in your template.
+contribution (via `insert`), receive an `Inserted`, and reference its
+`toName()` in your template.
 The engine handles the file materialization and import injection.
 
 See [how idempotency works](../../explanation/how-idempotency-works.md).
 
 ## Troubleshooting
 
-- **`identifier.name` is undefined** — You hold an `Inserted`
-  handle from `insertModel`, not a definition. Use `.toName()` or
-  `.definition`.
-- **Import line not in output** — Confirm the
-  `insertNormalizedModel` (or `insertModel`) call actually runs.
+- **`identifier` does not exist on the result** — `insert` returns an
+  `Inserted`, not a definition. Use `.toName()`, or `.definition` for the
+  definition.
+- **A type error on `schema`** — The `schema` form does not take a ref.
+  Give an `OasRef` as `ref`.
+- **Import line not in output** — Confirm the `insert` call actually runs.
   It must be reachable from the Projection's constructor.
 - **Compile error: "Cannot find module ..."** — Peer generator
   isn't installed in the project. Run `skmtc list <project>` to
@@ -179,18 +183,20 @@ See [how idempotency works](../../explanation/how-idempotency-works.md).
 
 There are two related methods:
 
-- **`this.insertNormalizedModel`** (on the projection base — wraps
-  the context method, auto-fills `destinationPath`)
-- **`this.context.insertNormalizedModel`** (on `GenerateContext`
+- **`this.insert`** (on a model, operation or webhook projection base —
+  wraps the context method, auto-fills `destinationPath`)
+- **`this.context.insert`** (on `GenerateContext`
   directly — caller supplies `destinationPath`)
 
 Both are valid; prefer the projection-base wrapper in generator
-code.
+code. Use `this.context.insert` in a projection with params, which has no
+`insert`, and in an Index, whose `insert` puts the definition into the
+Index.
 
 ## Related
 
 - [API: GenerateContext](../../reference/api/generate-context.md) —
-  `insertModel` / `insertNormalizedModel` reference
+  the reference of `insert` and its forms
 - [Cross-generator coordination concept](../../concepts/cross-generator-coordination.md)
 - [Recipe: composing multi-generator stacks](../recipes/composing-multi-generator-stacks.md) —
   the broader walked example using `gen-shadcn-form` and

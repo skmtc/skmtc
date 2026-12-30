@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpBlock } from '@/src/PhpBlock.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpFunctionValue}. */
 export type PhpFunctionValueArgs = {
-  /** The parameters, on one line. `undefined` and `null` are absent parameters. */
-  parameters: PhpListItem<Stringable>[]
+  /** The parameters, on one line. A `Nothing` is an absent parameter. */
+  parameters: (Stringable | Maybe<Stringable>)[]
   returnType: Stringable
-  statements: PhpListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -26,12 +27,12 @@ export type PhpFunctionValueArgs = {
  * holds one too.
  */
 export class PhpFunctionValue {
-  parameters: PhpList
+  parameters: List
   returnType: Stringable
   body: PhpBlock
 
   constructor({ parameters, returnType, statements }: PhpFunctionValueArgs) {
-    this.parameters = PhpList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.returnType = returnType
     this.body = new PhpBlock(statements)
   }

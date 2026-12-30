@@ -33,12 +33,18 @@ export const BloodJsonBase = toBloodModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName: ({ ref }) => new BloodName(toModelName(ref)).toType(),
   toIdentifierType,
-  toExportPath: ({ ref }) => `@/${new BloodName(toModelName(ref)).toFileName()}.blood`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/${new BloodName(toModelName(ref)).toFileName()}.blood`),
 })
 ```
 
 The factories are `toBloodModelProjectionBase`,
-`toBloodOasOperationProjectionBase` and `toBloodOasOperationIndexBase`.
+`toBloodOasOperationProjectionBase`, `toBloodParamsProjectionBase` and
+`toBloodIndexBase`. Use `toBloodParamsProjectionBase` for a definition that
+is for no model and no operation: its params say which definition it is.
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it. It
+adds the suffix of generated files.
 
 ## 2. A folder is a namespace
 
@@ -78,9 +84,16 @@ Every file of one folder is one namespace, and Blood has no imports.
 | `fn` | `createFunction(name)` | `fn get_cakes` + value |
 | `impl` | `createImpl(trait, typeName)` | `impl http.ParamValue for Flavor ` + value |
 
-Use `impl` for a type that another file declares. Its key has the trait and
-the type, so look for it with `identifier.declarationKey()`. For a type of
-the same definition, use `implementations` (section 5).
+Use `impl` for a type that another file declares. Make it a projection with
+params, and insert it from each producer that needs it. The engine builds
+one `impl` for each trait and type. The twin is `EnumParameterValue` in
+`gen-blood-http`:
+
+```ts fragment
+context.insert({ projection: EnumParameterValue, params: { name: this.name } })
+```
+
+For a type of the same definition, use `implementations` (section 5).
 
 Blood has no alias of a type. Declare a struct with one field.
 
@@ -107,15 +120,32 @@ this.operations = new BloodBlock(this.definitions, { separator: '\n\n' })
 ```
 
 Give `BloodBlock` the `definitions` array itself. The functions arrive after
-the constructor, and the block reads the array when it renders. A member
-states `toIndex: () => TheIndex` and no `toExportPath`.
+the constructor, and the block reads the array when it renders.
 
-## 7. Values that are absent, and cycles
+`toBloodIndexBase<Member, Params>` makes the base of the Index. A member
+states no `toExportPath`, so the engine writes it only in the Index. The
+entry inserts the Index, and then the member into it:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const service = context.insert({ projection: ApiService, params: toServiceParams(operation, variant) })
+
+  service.toValue().insert({ projection: ApiOperation, operation, variant })
+}
+```
+
+## 7. Values that are absent, cycles, and root schemas
 
 - A value that can be absent or `null` is an `Option`: `BloodOption`. Decide
   it in one class (`BloodJsonOption` in `gen-blood-json`).
 - A type can hold itself (`Option<Category>` in `Category`). Do not use
   `Box`: it has no `std.Json`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and the
+  entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads the
+  schema under such a ref, and gives it to `toBloodJsonType`:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 
 ## 8. Producers
 
@@ -123,8 +153,8 @@ states `toIndex: () => TheIndex` and no `toExportPath`.
 |---|---|
 | `BloodBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
 | `BloodIndented(content)` | The content one level deeper. It is the only code that writes an indent |
-| `BloodField({ name, type, attribute?, description?, defaultValue? })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
-| `BloodVariant({ name, attribute?, type? })` | `Lemon,` or `Topper(Topper),` |
+| `BloodField({ name, type, attribute, description, defaultValue })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
+| `BloodVariant({ name, attribute, type })` | `Lemon,` or `Topper(Topper),` |
 | `BloodAttribute({ name, arguments })` | `@std.Json(omit_empty)`, and nothing for no arguments |
 | `BloodNamedArgument({ name, value })` | `status: 201` |
 | `BloodTraitImpl({ trait, body })` | A trait of the declared type, in `implementations` |
@@ -133,9 +163,13 @@ states `toIndex: () => TheIndex` and no `toExportPath`.
 
 A list is the `List` of `@skmtc/core/List`: `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. An item that
-is `nothing` is absent, here and in `BloodBlock` and `BloodAttribute`. The
-`description`, `defaultValue` and `type` of a field or a variant are `Maybe`
-values: `new Present('.None')`.
+is `nothing` is absent, here and in `BloodBlock` and `BloodAttribute`.
+
+An argument for a part that can be absent is a required `Maybe`.
+A field has three: `attribute`, `description` and `defaultValue`. A variant
+has `attribute` and `type`. A `BloodDocComment` has its text. Pass the `Maybe`
+that core gives as it is. Pass `nothing` for no part, and
+`new Present('.None')` for a plain value.
 
 ## 9. Names and literals
 

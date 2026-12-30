@@ -1,9 +1,8 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assert, assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 
 // A 3.2-only field the v3-2 tree does not read into the IR yet must surface
@@ -156,7 +155,7 @@ const readFields: Array<{
     field: '$self',
     location: 'TEST:$self',
     toValue: () => toDocument().$self,
-    expected: 'https://example.com/openapi.json'
+    expected: new Present('https://example.com/openapi.json')
   },
   {
     field: 'response summary',
@@ -169,26 +168,26 @@ const readFields: Array<{
     location:
       'TEST:paths:/pets:get:responses:200:content:application/jsonl:examples:examples:one:dataValue',
     toValue: () => toPetsExample().dataValue,
-    expected: 'a'
+    expected: new Present('a')
   },
   {
     field: 'example serializedValue',
     location:
       'TEST:paths:/pets:get:responses:200:content:application/jsonl:examples:examples:one:serializedValue',
     toValue: () => toPetsExample().serializedValue,
-    expected: '"a"'
+    expected: new Present('"a"')
   },
   {
     field: 'tag parent',
     location: 'TEST:tags:1:parent',
     toValue: () => toDocument().tags?.map(tag => tag.parent),
-    expected: [undefined, 'pets']
+    expected: [nothing, new Present('pets')]
   },
   {
     field: 'tag kind',
     location: 'TEST:tags:0:kind',
     toValue: () => toDocument().tags?.map(tag => tag.kind),
-    expected: ['nav', undefined]
+    expected: [new Present('nav'), nothing]
   },
   {
     field: 'tag summary',
@@ -200,7 +199,7 @@ const readFields: Array<{
     field: 'server name',
     location: 'TEST:servers:https%3A//api.example.com:name',
     toValue: () => toDocument().servers?.map(server => server.name),
-    expected: ['production']
+    expected: [new Present('production')]
   },
   {
     field: 'discriminator defaultMapping',
@@ -210,14 +209,14 @@ const readFields: Array<{
         ([refName]) => refName === 'Pet'
       )?.[1]
       assert(pet !== undefined && !pet.isRef() && pet.type === 'union')
-      return pet.discriminator?.defaultMapping
+      return pet.discriminator.map(({ defaultMapping }) => defaultMapping).valueOr(undefined)
     },
     expected: '#/components/schemas/Cat'
   },
   {
     field: 'media type itemSchema',
     location: `${petsContentLocation}:text/event-stream:itemSchema`,
-    toValue: () => toPetsResponse().content?.['text/event-stream']?.itemSchema?.type,
+    toValue: () => toPetsResponse().content?.['text/event-stream']?.itemSchema.map(({ type }) => type).valueOr(undefined),
     expected: 'string'
   },
   {
@@ -229,7 +228,7 @@ const readFields: Array<{
   {
     field: 'media type itemEncoding',
     location: `${petsContentLocation}:multipart/mixed:itemEncoding`,
-    toValue: () => toPetsResponse().content?.['multipart/mixed']?.itemEncoding,
+    toValue: () => toPetsResponse().content?.['multipart/mixed']?.itemEncoding.valueOr(undefined),
     expected: { contentType: 'text/plain' }
   },
   {
@@ -237,7 +236,7 @@ const readFields: Array<{
     // references it.
     field: 'components.mediaTypes',
     location: 'TEST:components:mediaTypes',
-    toValue: () => toPetsResponse().content?.['application/x-ndjson']?.itemSchema?.type,
+    toValue: () => toPetsResponse().content?.['application/x-ndjson']?.itemSchema.map(({ type }) => type).valueOr(undefined),
     expected: 'string'
   },
   {
@@ -249,18 +248,19 @@ const readFields: Array<{
   {
     field: 'security scheme oauth2MetadataUrl',
     location: 'TEST:components:securitySchemes:oauth:oauth2MetadataUrl',
-    toValue: () => toOAuth2Scheme().oauth2MetadataUrl,
+    toValue: () => toOAuth2Scheme().oauth2MetadataUrl.valueOr(undefined),
     expected: 'https://example.com/.well-known/oauth-authorization-server'
   },
   {
     field: 'OAuth flow deviceAuthorization',
     location: 'TEST:components:securitySchemes:oauth:flows:deviceAuthorization',
     toValue: () => toOAuth2Scheme().flows.deviceAuthorization,
-    expected: {
+    expected: new Present({
       deviceAuthorizationUrl: 'https://example.com/device',
       tokenUrl: 'https://example.com/token',
-      scopes: {}
-    }
+      refreshUrl: nothing,
+      scopes: new Present({})
+    })
   }
 ]
 

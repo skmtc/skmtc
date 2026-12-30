@@ -1,6 +1,9 @@
 import type { GenerateContextType, GeneratorKey, StackTrail } from '@skmtc/core'
 import { TsSnippet } from './TsSnippet.ts'
-import { List } from './List.ts'
+import { Group } from '@skmtc/core/Group'
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** A heritage symbol — its name and the path it is exported from. */
 export type TsHeritageSymbol = {
@@ -21,9 +24,9 @@ export type TsHeritageArgs = {
   /** The file the class is rendered into — where the heritage imports register
    *  (`toImportModule`'s `destinationPath`). Required: it is always known
    *  (the class's own path), and the imports can't land without it. */
-  destinationPath: string
-  /** The superclass — rendered as `extends <name>`. */
-  extends?: TsHeritageSymbol
+  destinationPath: WorkspacePath
+  /** The superclass — rendered as `extends <name>`, or `nothing`. */
+  extends: Maybe<TsHeritageSymbol>
   /** The interfaces — rendered as `implements <A>, <B>`. */
   implements?: TsHeritageSymbol[]
   /** Optional attribution (gen-maps) inputs. */
@@ -43,39 +46,36 @@ export type TsHeritageArgs = {
  * trailing space is built in.
  */
 export class TsHeritage extends TsSnippet {
-  superclass: TsHeritageSymbol | undefined
-  interfaces: TsHeritageSymbol[]
+  /** `extends <name> `. */
+  extendsClause: Maybe<Group<string>>
+  /** `implements <A>, <B> `. */
+  implementsClause: Maybe<Group<string>>
 
   constructor(args: TsHeritageArgs) {
     super({ context: args.context, generatorKey: args.generatorKey, stackTrail: args.stackTrail })
 
     const { destinationPath } = args
 
-    this.superclass = args.extends
-    this.interfaces = args.implements ?? []
+    const superclass = args.extends
+    const interfaces = args.implements ?? []
+
+    this.extendsClause = Group.from(new List<string>([superclass.map(({ name }) => name)]), 'extends ', ' ')
+    this.implementsClause = Group.from(new List(interfaces.map(({ name }) => name)), 'implements ', ' ')
 
     // Register each heritage symbol — the superclass as a value import, each
     // interface as type-only. `register` drops any whose source is this same
     // file (already in scope), so no same-file check here. One register per
     // symbol; `TsFile.addImports` merges any that share a module.
-    if (this.superclass !== undefined) {
-      this.register({
-        imports: { [this.superclass.exportPath]: [this.superclass.name] },
-        destinationPath
-      })
-    }
+    superclass.map(({ name, exportPath }) =>
+      this.register({ imports: { [exportPath]: [name] }, destinationPath })
+    )
 
-    for (const { name, exportPath } of this.interfaces) {
+    for (const { name, exportPath } of interfaces) {
       this.register({ imports: { [exportPath]: [{ name, type: 'type' }] }, destinationPath })
     }
   }
 
   override toString(): string {
-    const extendsClause = this.superclass ? `extends ${this.superclass.name} ` : ''
-    const implementsClause = this.interfaces.length
-      ? `implements ${new List(this.interfaces.map(entry => entry.name))} `
-      : ''
-
-    return `${extendsClause}${implementsClause}`
+    return `${this.extendsClause}${this.implementsClause}`
   }
 }

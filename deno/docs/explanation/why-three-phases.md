@@ -56,8 +56,8 @@ Two runs of the same generator set against the same parsed model
 produce byte-identical output, regardless of which generator's
 `transform` ran first.
 
-The mechanism is memoization: every `insertOperation` /
-`insertModel` call is keyed by `(identifier.name, exportPath)`.
+The mechanism is memoization: every `insert` call is keyed by
+`(identifier.name, exportPath)`.
 First-writer-wins; subsequent calls with the same key return the
 existing entry. See [how idempotency works](how-idempotency-works.md)
 for the full mechanism.

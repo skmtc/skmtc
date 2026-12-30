@@ -15,16 +15,17 @@ import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { type IdentifierPath, toIndexPathText } from '@/dsl/Index.ts'
 import type { GeneratedDefinition } from '@/dsl/GeneratedValue.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
-import type { GenerateContextType, InsertOasOperationArgs } from '@/context/generateTypes.ts'
+import type { GenerateContextType, IndexTarget, InsertOasOperationArgs } from '@/context/generateTypes.ts'
 import invariant from 'tiny-invariant'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
- * The `insertOperation` call plus the context. The Driver defaults
+ * The `insert` call plus the context. The Driver defaults
  * `variant` to `'main'` and `noExport` to `false`, and reads the caller's
  * options once for the identity statics and the constructor.
  */
@@ -39,7 +40,7 @@ type CreateOperationArgs<
 }
 
 type ApplyArgs = {
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 type GetDefinitionArgs = {
@@ -65,16 +66,15 @@ export class OasOperationDriver<
   projection: OasOperationProjection<V, EnrichmentType, ProjectionOptions>
   operation: OasOperation
   settings: ContentSettings<EnrichmentType>
-  destinationPath?: string
+  destinationPath?: WorkspacePath
   definition: GeneratedDefinition<V>
   noExport: boolean
   variant: string
-  /** The caller's options, as passed to `insertOperation`. */
+  /** The caller's options, as passed to `insert`. */
   options: ProjectionOptions
-  /**
-   * The Index this projection's own definition goes inside, when it
-   * declared one — the identifiers that lead to it from the file's Index.
-   */
+  /** The Index that a projection with no file of its own is written in. */
+  #insertedIndex: IndexTarget | undefined
+  /** The identifiers that lead to that Index from the Index of its file. */
   #into: IdentifierPath | undefined
 
   constructor(args: CreateOperationArgs<V, EnrichmentType, ProjectionOptions>) {
@@ -103,22 +103,15 @@ export class OasOperationDriver<
       variant
     })
 
-    // A definition's Index is declared on the projection, like its name and
-    // its file are. The Index is inserted the same way anything else is —
-    // its own run of this Driver, with its own identity, cache probe and
-    // integrity check — so nothing about placing a definition is written
-    // twice, and an Index inside an Index is the same step again. Resolved
-    // before the definition's settings, which take its file and path.
-    const index = projection.toIndex?.({
-      operation,
-      enrichments: entry.toEnrichments({ context, operation, variant }),
-      variant
-    })
+    // The Index that the caller inserts into.
+    const target = args.index
 
-    const insertedIndex = index
-      ? this.context.insertOperation({ projection: index, operation, variant })
-      : undefined
+    // A projection with no file of its own is written only in the Index it
+    // is inserted into. One with a file is written there, and the Index
+    // holds it too.
+    const insertedIndex = target !== undefined && projection.hasFile === false ? target : undefined
 
+    this.#insertedIndex = insertedIndex
     this.#into = insertedIndex
       ? [...(insertedIndex.settings.indexPath ?? []), insertedIndex.settings.identifier]
       : undefined
@@ -135,7 +128,14 @@ export class OasOperationDriver<
         : {})
     })
 
-    this.definition = this.apply({ destinationPath })
+    // The file of the Index is where the import of a definition with its own file goes.
+    this.definition = this.apply({
+      destinationPath: target === undefined ? destinationPath : target.settings.exportPath
+    })
+
+    if (target !== undefined && insertedIndex === undefined) {
+      target.addDefinition(this.definition)
+    }
   }
 
   private apply({ destinationPath }: ApplyArgs = {}): GeneratedDefinition<V> {
@@ -165,7 +165,7 @@ export class OasOperationDriver<
       // The language builds the import object (`toImport`) and creates the
       // destination file on first write (caller-side); the engine stores
       // via the pure-data `context.register`. The import lands in the
-      // caller's file (`destinationPath`); `insertOperation` only composes
+      // caller's file (`destinationPath`); `insert` only composes
       // same-language generators, so the peer's `lang` is the caller's.
       this.context.register({
         imports: [this.projection.lang.toImport({ identifier, module: exportPath })],
@@ -191,19 +191,15 @@ export class OasOperationDriver<
   }
 
   private getDefinition({ identifier, exportPath }: GetDefinitionArgs): DefinitionBase<V> {
-    // A definition's place is its Index, resolved (and created, on the first
-    // definition) before the definition itself — `register` stores, it never
-    // builds a declaration, exactly as it never builds a file.
-    const into = this.#into
+    const insertedIndex = this.#insertedIndex
+    const key = identifier.declarationKey()
 
-    // Spread rather than always-pass: a non-member's call shape is exactly
-    // what it was, so nothing downstream sees a key it never had.
-    const cachedDefinition = findDefinitionAt({
-      context: this.context,
-      name: identifier.name,
-      exportPath,
-      ...(into !== undefined ? { into } : {})
-    })
+    // A member is found in the Index itself, and not through the file: an
+    // Index that inserts from its own constructor is not in its file yet.
+    const cachedDefinition =
+      insertedIndex === undefined
+        ? findDefinitionAt({ context: this.context, key, exportPath })
+        : insertedIndex.findDefinitions({ key })?.[0]
 
     if (this.affirmDefinition<V>(cachedDefinition, exportPath)) {
       return cachedDefinition
@@ -226,15 +222,18 @@ export class OasOperationDriver<
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
 
+    if (insertedIndex !== undefined) {
+      insertedIndex.addDefinition(definition)
+
+      return definition
+    }
+
     this.ensureFile(exportPath)
-    this.context.register({
-      definitions: [definition],
-      destinationPath: exportPath,
-      ...(into !== undefined ? { into } : {})
-    })
+    this.context.register({ definitions: [definition], destinationPath: exportPath })
 
     return definition
   }
@@ -263,7 +262,7 @@ export class OasOperationDriver<
       // so this clash is one that the setting does not resolve: a definition
       // of another kind, or a name with options.
       const fix =
-        this.context.settings?.generate?.deduplicate === 'none' ? `. ${DUPLICATE_NAME_FIX}` : ''
+        this.context.settings.generate.deduplicate === 'none' ? `. ${DUPLICATE_NAME_FIX}` : ''
 
       throw new Error(
         `Registered definition mismatch: '${definition.identifier.name}' in file '${exportPath}'. Cached key '${definition.generatorKey}' does not match new key '${currentKey}'${fix}`

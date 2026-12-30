@@ -4,11 +4,11 @@
  * another namespace, and the `use` lines that the file writes for them.
  */
 import { assertEquals } from '@std/assert'
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { toRefParts } from '@skmtc/core/refFns'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
@@ -22,7 +22,9 @@ import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
 import { PhpConstructor, PhpParameter } from '@/src/PhpMethod.ts'
 import { PhpName } from '@/src/PhpName.ts'
 import { toPhpModelProjectionBase } from '@/src/toPhpModelProjectionBase.ts'
-import { toPhpOasOperationIndexBase } from '@/src/toPhpOasOperationIndexBase.ts'
+import { toPhpIndexBase } from '@/src/toPhpIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toPhpOasOperationProjectionBase } from '@/src/toPhpOasOperationProjectionBase.ts'
 import { PhpString } from '@/src/PhpString.ts'
 
@@ -40,19 +42,30 @@ const document = {
   },
 }
 
-const ModelBase = toPhpModelProjectionBase<EmptyEnrichments>({
+// A base for each kind of definition: its kind and its folder are fixed.
+const EnumBase = toPhpModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new PhpName(ref.refName).toClassName(),
-  toIdentifierType: ({ refName }) =>
-    refName === 'pet_status' ? { type: 'enum' } : { type: 'class', typeName: 'final readonly' },
-  toExportPath({ ref, enrichments, variant }) {
+  toIdentifierType: () => ({ type: 'enum' }),
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
 
-    return ref.refName === 'pet_status' ? `@/Enum/${name}.php` : `@/Model/${name}.php`
+    return toWorkspacePath(`@/Enum/${name}.php`)
   },
 })
 
-class StatusModel extends ModelBase {
+const ModelBase = toPhpModelProjectionBase<EmptyEnrichments>({
+  id: ID,
+  toIdentifierName: ({ ref }) => new PhpName(ref.refName).toClassName(),
+  toIdentifierType: () => ({ type: 'class', typeName: 'final readonly' }),
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+
+    return toWorkspacePath(`@/Model/${name}.php`)
+  },
+})
+
+class StatusModel extends EnumBase {
   value: PhpEnumValue
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -62,7 +75,11 @@ class StatusModel extends ModelBase {
       backing: 'string',
       cases: ['available', 'sold'].map(
         (value) =>
-          new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: new PhpString(value) }),
+          new PhpEnumCase({
+            name: new PhpName(value).toCaseName(),
+            value: new PhpString(value),
+            description: nothing,
+          }),
       ),
     })
   }
@@ -73,25 +90,34 @@ class StatusModel extends ModelBase {
 }
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  description = new Present('A pet.')
   value: PhpClassValue
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
     // The engine registers the import of the enum, which is in another file.
-    const status = this.insertModel(
-      StatusModel,
-      toRefParts({ $ref: '#/components/schemas/pet_status' }),
-    )
+    const status = this.insert({ projection: StatusModel, ref: toRefParts({ $ref: '#/components/schemas/pet_status' }) })
 
     this.value = new PhpClassValue({
       interfaces: ['JsonSerializable'],
       members: [
         new PhpConstructor({
           parameters: [
-            new PhpParameter({ name: 'id', type: 'string', modifiers: ['public'] }),
-            new PhpParameter({ name: 'status', type: status.toName(), modifiers: ['public'] }),
+            new PhpParameter({
+              name: 'id',
+              type: 'string',
+              modifiers: ['public'],
+              defaultValue: nothing,
+              description: nothing,
+            }),
+            new PhpParameter({
+              name: 'status',
+              type: status.toName(),
+              modifiers: ['public'],
+              defaultValue: nothing,
+              description: nothing,
+            }),
           ],
         }),
       ],
@@ -111,7 +137,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   projections: [PetModel, StatusModel],
   isSupported: ({ ref }) => ref.refName === 'pet',
   transform({ context, ref }) {
-    context.insertModel(PetModel, ref)
+    context.insert({ projection: PetModel, ref })
   },
 })
 
@@ -211,18 +237,18 @@ const operationDocument = {
   },
 }
 
-const ServiceBase = toPhpOasOperationIndexBase<EmptyEnrichments>({
+const ServiceBase = toPhpIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'class', typeName: 'final readonly' }),
-  toExportPath: () => '@/Api/PetsService.php',
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/Api/PetsService.php'),
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  description = new Present('The pets of the store.')
   value: PhpClassValue
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new PhpClassValue({
@@ -231,7 +257,13 @@ class PetsService extends ServiceBase {
           members: [
             new PhpConstructor({
               parameters: [
-                new PhpParameter({ name: 'transport', type: 'Transport', modifiers: ['private'] }),
+                new PhpParameter({
+                  name: 'transport',
+                  type: 'Transport',
+                  modifiers: ['private'],
+                  defaultValue: nothing,
+                  description: nothing,
+                }),
               ],
             }),
           ],
@@ -250,7 +282,6 @@ const MethodBase = toPhpOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => new PhpName(`${operation.method} pets`).toVariableName(),
   toIdentifierType: () => ({ type: 'method', typeName: 'public' }),
-  toIndex: () => PetsService,
 })
 
 /** The method body: a request of the operation's path with its method. */
@@ -269,14 +300,14 @@ class RequestStatement {
 }
 
 class ServiceMethod extends MethodBase {
-  description: string
+  description: Maybe<string>
   tags: PhpDocTag[]
   value: PhpFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
     this.tags = [new PhpDocTag({ name: 'throws', value: 'ApiException' })]
 
     this.value = new PhpFunctionValue({
@@ -293,18 +324,7 @@ class ServiceMethod extends MethodBase {
   }
 }
 
-class NestedClass extends toPhpOasOperationProjectionBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'Nested',
-  toIdentifierType: () => ({ type: 'class' }),
-  toIndex: () => PetsService,
-}) {
-  override toString(): string {
-    return '{}'
-  }
-}
-
-const generateOperations = (projection: typeof ServiceMethod | typeof NestedClass) =>
+const generateOperations = (projection: typeof ServiceMethod) =>
   toArtifacts({
     traceId: 'lang-php-test',
     spanId: 'lang-php-test',
@@ -317,7 +337,7 @@ const generateOperations = (projection: typeof ServiceMethod | typeof NestedClas
         toEnrichmentSchema: () => emptyEnrichmentSchema,
         projections: [projection],
         transform({ context, operation, variant }) {
-          context.insertOperation({ projection, operation, variant })
+          context.insert({ projection: PetsService }).toValue().insert({ projection, operation, variant })
         },
       }),
     })) as Parameters<typeof toArtifacts>[0]['toGeneratorConfigMap'],
@@ -374,9 +394,3 @@ final readonly class PetsService
   )
 })
 
-Deno.test('a class Index holds no declaration that is not a method', () => {
-  const { artifacts, manifest } = generateOperations(NestedClass)
-
-  assertEquals(artifacts, {})
-  assertEquals(JSON.stringify(manifest.results).includes('"error"'), true)
-})

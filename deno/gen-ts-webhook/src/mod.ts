@@ -10,7 +10,7 @@ import denoJson from '../deno.json' with { type: 'json' }
 export const tsWebhookEntry = toWebhookEntry({
   id: denoJson.name,
   transform({ context, webhook, variant }) {
-    context.insertWebhook({ projection: WebhookHandler, webhook, variant })
+    context.insert({ projection: WebhookHandler, webhook, variant })
   },
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })

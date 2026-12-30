@@ -274,6 +274,11 @@ real documents mean. The counts on this page are from 1,981 real documents
   a member refers to.
 - A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
   null. It has no rule for the same reason.
+- An `allOf` that leads back to the schema it is in. By default, Skmtc
+  keeps the `$ref` that closes the cycle (`parse.intersections`). With
+  `merge`, the inner position refers to the schema that it is in. A merge
+  can also need its own result. Skmtc then removes the schema, with one
+  `INVALID_SCHEMA` issue. Its message says that the `allOf` is recursive.
 - A `$ref` to another file or to a URL. Skmtc removes what holds it, with
   the issue `DANGLING_REF`. Bundle the files into one document first. The
   linter has no rule for it yet. When the other file is not there, the

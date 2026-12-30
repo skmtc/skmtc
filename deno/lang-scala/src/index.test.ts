@@ -2,38 +2,39 @@
  * The operation side of the language seam through the real engine
  * (`toArtifacts`): an Index class that gets a method for each operation.
  */
-import type { OasOperationIndexConstructorArgs } from '@skmtc/core/toOasOperationIndexBase'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { OpenAPIV3 } from 'openapi-types'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaClass } from '@/src/ScalaClass.ts'
 import type { OasOperation } from '@skmtc/core/OasOperation'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaMethod } from '@/src/ScalaMethod.ts'
 import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaName } from '@/src/ScalaName.ts'
-import { toScalaOasOperationIndexBase } from '@/src/toScalaOasOperationIndexBase.ts'
+import { toScalaIndexBase } from '@/src/toScalaIndexBase.ts'
+import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { IndexConstructorArgs } from '@skmtc/core/toIndexBase'
 import { toScalaOasOperationProjectionBase } from '@/src/toScalaOasOperationProjectionBase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 const ID = '@test/gen-scala-sdk'
 
-const ServiceBase = toScalaOasOperationIndexBase<EmptyEnrichments>({
+const ServiceBase = toScalaIndexBase<GeneratedValue>({
   id: ID,
   toIdentifierName: () => 'PetsService',
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: () => '@/PetsService.scala',
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/PetsService.scala'),
 })
 
 class PetsService extends ServiceBase {
-  doc = new ScalaDoc({ description: 'The pets of the store.' })
+  description = new Present('The pets of the store.')
   value: ScalaClass
 
-  constructor(args: OasOperationIndexConstructorArgs<EmptyEnrichments>) {
+  constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new ScalaClass({ parameters: ['client: Client'], members: this.definitions })
@@ -48,7 +49,6 @@ const MethodBase = toScalaOasOperationProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ operation }) => new ScalaName(`${operation.method} pets`).toTerm(),
   toIdentifierType: () => ({ type: 'def' }),
-  toIndex: () => PetsService,
 })
 
 /** The body of a method: a request of the operation's path. */
@@ -78,16 +78,16 @@ class Route {
 }
 
 class ServiceMethod extends MethodBase {
-  doc: ScalaDoc
+  description: Present<Route>
   value: ScalaMethod
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.doc = new ScalaDoc({ description: new Route(this.operation) })
+    this.description = new Present(new Route(this.operation))
 
     this.value = new ScalaMethod({
-      parameters: [new ScalaParameter({ name: 'at', type: 'Instant' })],
+      parameters: [new ScalaParameter({ name: 'at', type: 'Instant', defaultValue: nothing })],
       result: 'Unit',
       body: new RequestExpression(this.operation.path),
     })
@@ -100,26 +100,13 @@ class ServiceMethod extends MethodBase {
   }
 }
 
-const NestedBase = toScalaOasOperationProjectionBase<EmptyEnrichments>({
-  id: ID,
-  toIdentifierName: () => 'Nested',
-  toIdentifierType: () => ({ type: 'type' }),
-  toIndex: () => PetsService,
-})
-
-class NestedType extends NestedBase {
-  override toString(): string {
-    return 'String'
-  }
-}
-
-const toEntry = (projection: typeof ServiceMethod | typeof NestedType) =>
+const toEntry = (projection: typeof ServiceMethod) =>
   toOasOperationEntry<EmptyEnrichments>({
     id: ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     projections: [projection],
     transform({ context, operation, variant }) {
-      context.insertOperation({ projection, operation, variant })
+      context.insert({ projection: PetsService }).toValue().insert({ projection, operation, variant })
     },
   })
 
@@ -134,7 +121,7 @@ const document: OpenAPIV3.Document = {
   },
 }
 
-const generate = (projection: typeof ServiceMethod | typeof NestedType) =>
+const generate = (projection: typeof ServiceMethod) =>
   toArtifacts({
     traceId: 'lang-scala-test',
     spanId: 'lang-scala-test',
@@ -181,11 +168,3 @@ final class PetsService(client: Client):
   )
 })
 
-Deno.test('a class Index holds no declaration that is not a method', () => {
-  const { manifest } = generate(NestedType)
-
-  assertStringIncludes(
-    JSON.stringify(manifest.parseIssues),
-    'this Index does not hold that kind of declaration',
-  )
-})

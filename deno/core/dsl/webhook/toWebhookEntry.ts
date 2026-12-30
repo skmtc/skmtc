@@ -5,7 +5,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   IsSupportedWebhookArgs,
   ToWebhookPreviewModuleArgs,
-  ToWebhookMappingArgs,
   ToWebhookEnrichmentsArgs,
   TransformWebhookArgs
 } from '@/dsl/webhook/types.ts'
@@ -29,7 +28,7 @@ export type ToWebhookConfigArgs<EnrichmentType = undefined> = {
    */
   projections?: readonly DeclaredProjection[]
   transform: ({ context, webhook, variant }: TransformWebhookArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   isSupported?: (args: IsSupportedWebhookArgs) => boolean
   /**
    * Optional: whether this generator entry supports variants. Defaults to a
@@ -64,7 +63,7 @@ export type WebhookEntry<EnrichmentType = undefined> = {
   /** The projection classes the entry declared; absent when it declared none. See {@link DeclaredProjection}. */
   projections?: readonly DeclaredProjection[]
   transform: ({ context, webhook, variant }: TransformWebhookArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   /**
    * The generator's enrichments for one webhook and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
@@ -100,7 +99,7 @@ export type WebhookEntry<EnrichmentType = undefined> = {
  * const webhookEntry = toWebhookEntry({
  *   id: 'webhook-handlers',
  *   transform: ({ context, webhook }) => {
- *     context.insertWebhook({ projection: MyHandler, webhook });
+ *     context.insert({ projection: MyHandler, webhook });
  *   }
  * });
  * ```

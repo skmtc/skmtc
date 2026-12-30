@@ -1,22 +1,15 @@
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
-import type { DefinitionBase } from '@skmtc/core/Definition'
-import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
+import { Maybe } from '@skmtc/core/Nothing'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
-import {
-  RsFileDefinitions,
-  RsGeneratedNotice,
-  RsModuleDeclarations,
-  RsReExports,
-  RsUseGroup
-} from '@/src/RsFileSections.ts'
-import { RsImport } from '@/src/RsImport.ts'
-import { RsIdentifier } from '@/src/RsIdentifier.ts'
-import { RsModule } from '@/src/RsModule.ts'
+import { RsFileDefinitions, RsGeneratedNotice, RsSortedSection } from '@/src/RsFileSections.ts'
+import { RsImport, type RsImportGroup } from '@/src/RsImport.ts'
+import { RsModule, type RsModuleDeclaration, type RsReExport } from '@/src/RsModule.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link RsFile}: the `Lang.createFile` shape. */
 export type RsFileArgs = {
-  path: string
+  path: WorkspacePath
 }
 
 /**
@@ -65,9 +58,7 @@ const hasRsModuleFields = (entry: object): entry is RsModuleFields =>
  */
 export class RsFile extends CodeFileBase {
   /** The definitions of the file, by name. The first one of a name stays. */
-  index: FileIndex<DefinitionBase> = new FileIndex<DefinitionBase>({
-    typeOf: identifier => (identifier instanceof RsIdentifier ? identifier.type : undefined)
-  })
+  index: RsFileDefinitions = new RsFileDefinitions()
 
   /** Imports by {@link RsImport.mergeKey}. */
   imports: Map<string, RsImport> = new Map()
@@ -76,12 +67,16 @@ export class RsFile extends CodeFileBase {
   modules: Map<string, RsModule> = new Map()
 
   notice: RsGeneratedNotice = new RsGeneratedNotice()
-  standardUses: RsUseGroup = new RsUseGroup({ imports: this.imports, group: 'standard' })
-  externalUses: RsUseGroup = new RsUseGroup({ imports: this.imports, group: 'external' })
-  projectUses: RsUseGroup = new RsUseGroup({ imports: this.imports, group: 'project' })
-  moduleDeclarations: RsModuleDeclarations = new RsModuleDeclarations(this.modules)
-  reExports: RsReExports = new RsReExports(this.modules)
-  definitions: RsFileDefinitions = new RsFileDefinitions(this.index)
+  /** The `use` declarations of each group. */
+  uses: Record<RsImportGroup, RsSortedSection<RsImport>> = {
+    standard: new RsSortedSection(),
+    external: new RsSortedSection(),
+    project: new RsSortedSection()
+  }
+  /** The lines that declare the modules: `pub mod order;`. */
+  moduleDeclarations: RsSortedSection<RsModuleDeclaration> = new RsSortedSection()
+  /** The lines that make the names of the modules public: `pub use order::Order;`. */
+  reExports: RsSortedSection<RsReExport> = new RsSortedSection()
 
   constructor({ path }: RsFileArgs) {
     super({ path })
@@ -99,7 +94,11 @@ export class RsFile extends CodeFileBase {
 
       const key = importEntry.mergeKey()
 
-      this.imports.set(key, this.imports.get(key)?.merge(importEntry) ?? importEntry)
+      const existing = Maybe.fromUndefined(this.imports.get(key))
+      const line = existing.map(present => present.merge(importEntry)).valueOr(importEntry)
+
+      this.imports.set(key, line)
+      this.uses[line.group].put({ line, existing })
     }
   }
 
@@ -116,12 +115,25 @@ export class RsFile extends CodeFileBase {
 
       const key = module.mergeKey()
 
-      this.modules.set(key, this.modules.get(key)?.merge(module) ?? module)
+      const existing = Maybe.fromUndefined(this.modules.get(key))
+      const merged = existing.map(present => present.merge(module)).valueOr(module)
+
+      this.modules.set(key, merged)
+
+      this.moduleDeclarations.put({
+        line: merged.declaration,
+        existing: existing.map(({ declaration }) => declaration)
+      })
+
+      this.reExports.put({
+        line: merged.reExport,
+        existing: existing.map(({ reExport }) => reExport)
+      })
     }
   }
 
   override toString(): string {
-    return `${this.custom ?? this.notice}${this.standardUses}${this.externalUses}${this.projectUses}${this.moduleDeclarations}${this.reExports}${this.definitions}
+    return `${this.custom.valueOr(this.notice)}${this.uses.standard}${this.uses.external}${this.uses.project}${this.moduleDeclarations}${this.reExports}${this.index}
 `
   }
 }

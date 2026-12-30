@@ -5,7 +5,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   IsSupportedOasOperationArgs,
   ToOasOperationPreviewModuleArgs,
-  ToOasOperationMappingArgs,
   ToOasOperationEnrichmentsArgs,
   TransformOasOperationArgs
 } from '@/dsl/operation/oas/types.ts'
@@ -28,7 +27,7 @@ export type ToOasOperationConfigArgs<EnrichmentType = undefined> = {
    */
   projections?: readonly DeclaredProjection[]
   transform: ({ context, operation, variant }: TransformOasOperationArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   isSupported?: (args: IsSupportedOasOperationArgs) => boolean
   /**
    * Optional: whether this generator entry supports variants. Defaults to a
@@ -71,7 +70,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
   /** The projection classes the entry declared; absent when it declared none. See {@link DeclaredProjection}. */
   projections?: readonly DeclaredProjection[]
   transform: ({ context, operation, variant }: TransformOasOperationArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   /**
    * The generator's enrichments for one operation and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
@@ -108,7 +107,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
  * const operationEntry = toOperationEntry({
  *   id: 'my-operation-generator',
  *   transform: ({ context, operation }) => {
- *     context.insertOperation({ projection: MyOperation, operation });
+ *     context.insert({ projection: MyOperation, operation });
  *   },
  *   isSupported: ({ operation }) => {
  *     return operation.method === 'POST';

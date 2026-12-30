@@ -189,7 +189,7 @@ Two mental models worth keeping clear:
 
 - **`success` does not mean "produced output".** It means
   "transform executed without throwing." A generator whose
-  `transform` doesn't call `register` or `insert*` will still log
+  `transform` doesn't call `register` or `insert` will still log
   `'success'`. Diagnose silent no-output bugs by checking `files`
   for the expected path, not the `results` tree.
 - **`notSupported` is normal.** If five generators are configured
@@ -361,7 +361,7 @@ that logs a warning and then completes reads `'warning'`.
 
 `results` shows `'success'`. `files` won't include the expected
 path. The combination is the signal that the generator ran but
-didn't `register` or `insert*`. See
+didn't `register` or `insert`. See
 [how-generators-produce-output.md](how-generators-produce-output.md#silent-failure-modes)
 for the diagnosis.
 

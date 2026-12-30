@@ -1,3 +1,4 @@
+import { toTestWorkspacePath } from '@/test/toTestWorkspacePath.ts'
 import { toModelProjectionBase } from './toModelProjectionBase.ts'
 import { toEnrichmentsContext } from '@/test/toEnrichmentsContext.ts'
 import { assertEquals } from '@std/assert/equals'
@@ -27,7 +28,7 @@ Deno.test('toModelProjectionBase - returns a class constructor', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   assertEquals(typeof ModelClass, 'function')
@@ -39,7 +40,7 @@ Deno.test('toModelProjectionBase - sets static id from config', () => {
     id: 'typescript-models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   assertEquals(ModelClass.id, 'typescript-models')
@@ -50,7 +51,7 @@ Deno.test('toModelProjectionBase - sets static type to model', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   assertEquals(ModelClass.type, 'model')
@@ -63,7 +64,7 @@ Deno.test('toModelProjectionBase - sets static toIdentifierName from config', ()
     id: 'test-model',
     toIdentifierName: identifierNameFn,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const name = ModelClass.toIdentifierName({
@@ -79,7 +80,7 @@ Deno.test('toModelProjectionBase - sets static toIdentifierType from config', ()
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const identifierType = ModelClass.toIdentifierType(toSchemaComponentRef('User' as RefName), {} as GenerateContextType)
@@ -87,8 +88,8 @@ Deno.test('toModelProjectionBase - sets static toIdentifierType from config', ()
 })
 
 Deno.test('toModelProjectionBase - sets static toExportPath from config', () => {
-  const exportPathFn = ({ ref }: ToModelExportPathArgs<Enrichments>) =>
-    `./generated/${ref.refName}.ts`
+  const exportPathFn = ({ ref, toWorkspacePath }: ToModelExportPathArgs<Enrichments>) =>
+    toWorkspacePath(`./generated/${ref.refName}.ts`)
 
   const ModelClass = toModelProjectionBase<Enrichments>(TsSnippet, {
     id: 'test-model',
@@ -98,11 +99,13 @@ Deno.test('toModelProjectionBase - sets static toExportPath from config', () => 
   })
 
   const exportPath = ModelClass.toExportPath({
+
+    toWorkspacePath: toTestWorkspacePath,
     ref: toSchemaComponentRef('User' as RefName),
     enrichments: emptyEnrichments,
     variant: 'main'
   })
-  assertEquals(exportPath, './generated/User.ts')
+  assertEquals(exportPath, '@/generated/User.ts')
 })
 
 Deno.test('toModelProjectionBase - the base has no isSupported: only an entry has it', () => {
@@ -110,7 +113,7 @@ Deno.test('toModelProjectionBase - the base has no isSupported: only an entry ha
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   assertEquals('isSupported' in ModelClass, false)
@@ -121,7 +124,7 @@ Deno.test('toModelProjectionBase - toIdentifierName works with different refName
     id: 'test-model',
     toIdentifierName: ({ ref }) => `${ref.refName}Model`,
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const userName = ModelClass.toIdentifierName({
@@ -144,24 +147,26 @@ Deno.test('toModelProjectionBase - toExportPath works with different refNames', 
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./types/${ref.refName.toLowerCase()}.d.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./types/${ref.refName.toLowerCase()}.d.ts`)
   })
 
   assertEquals(
     ModelClass.toExportPath({
+      toWorkspacePath: toTestWorkspacePath,
       ref: toSchemaComponentRef('User' as RefName),
       enrichments: emptyEnrichments,
       variant: 'main'
     }),
-    './types/user.d.ts'
+    '@/types/user.d.ts'
   )
   assertEquals(
     ModelClass.toExportPath({
+      toWorkspacePath: toTestWorkspacePath,
       ref: toSchemaComponentRef('Product' as RefName),
       enrichments: emptyEnrichments,
       variant: 'main'
     }),
-    './types/product.d.ts'
+    '@/types/product.d.ts'
   )
 })
 
@@ -170,7 +175,7 @@ Deno.test('toModelProjectionBase - constructor creates correct generatorKey', ()
     id: 'typescript-models',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const mockContext = {} as GenerateContextType
@@ -195,7 +200,7 @@ Deno.test('toModelProjectionBase - constructor threads non-default variant into 
     id: 'zod-schemas',
     toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
     toIdentifierType: () => ({ type: 'variable' }),
-    toExportPath: ({ ref, variant }) => `./schemas/${withVariant(ref.refName, variant)}.ts`
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`./schemas/${withVariant(ref.refName, variant)}.ts`)
   })
 
   const mockContext = {} as GenerateContextType
@@ -219,7 +224,7 @@ Deno.test('toModelProjectionBase - instance is ModelProjectionBase', () => {
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const mockContext = {} as GenerateContextType
@@ -244,7 +249,7 @@ Deno.test('toModelProjectionBase - toEnrichmentDefaults returns undefined when n
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`)
   })
 
   const defaults = ModelClass.toEnrichmentDefaults({
@@ -265,7 +270,7 @@ Deno.test('toModelProjectionBase - toEnrichmentDefaults returns the computed see
     id: 'test-model',
     toIdentifierName: ({ ref }) => ref.refName,
     toIdentifierType: () => ({ type: 'type' }),
-    toExportPath: ({ ref }) => `./models/${ref.refName}.ts`,
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`./models/${ref.refName}.ts`),
     // Seeds the subject scope from the refName; run-constant scopes stay undefined.
     toEnrichmentDefaults: ({ ref }) => ({
       subject: { label: ref.refName },

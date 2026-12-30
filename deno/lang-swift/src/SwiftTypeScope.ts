@@ -1,9 +1,11 @@
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { SwiftEntityType } from '@/src/createIdentifier.ts'
 import { SwiftDefinition } from '@/src/SwiftDefinition.ts'
 import type { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
 import { defineAndRegister } from '@/src/register.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Arguments for `declare` of a {@link SwiftTypeScope}. */
 export type SwiftDeclareArgs = {
@@ -64,7 +66,8 @@ export type SwiftNestedTypesArgs = {
  * ```
  *
  * The parent makes one scope and gives a child of it to each property. It
- * puts `definitions` among its members after it has built its properties.
+ * puts each of the `definitions` among its members, after it has built its
+ * properties: `...nestedTypes.definitions`.
  * A nested name is read inside the parent with no prefix, and outside it
  * as `Order.ShipTo`. It cannot meet the name of a type of the module.
  */
@@ -93,7 +96,9 @@ export class SwiftNestedTypes implements SwiftTypeScope {
   declare({ createIdentifier, value }: SwiftDeclareArgs): string {
     const identifier = createIdentifier(this.toTypeName(this.parts.join(' ')))
 
-    this.definitions.push(new SwiftDefinition({ context: this.context, identifier, value }))
+    this.definitions.push(
+      new SwiftDefinition({ context: this.context, identifier, value, description: nothing })
+    )
 
     return identifier.name
   }
@@ -103,7 +108,7 @@ export class SwiftNestedTypes implements SwiftTypeScope {
 export type SwiftOwnTypeArgs = {
   context: GenerateContextType
   /** The file of the declaration. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The type name of a text: the name rule of the generator. */
   toTypeName: (text: string) => string
   /** The name of the declaration. */
@@ -124,7 +129,7 @@ export type SwiftOwnTypeArgs = {
  * const own = new SwiftOwnType({ context, destinationPath, toTypeName, name })
  * const type = toType({ schema, scope: own, … })
  *
- * this.value = own.value ?? type
+ * this.value = own.value.valueOr(type)
  * this.declareAs(own.kind)
  * ```
  *
@@ -135,7 +140,8 @@ export class SwiftOwnType implements SwiftTypeScope {
   name: string
   parts: SwiftFileTypes
   kind: SwiftEntityType = 'typealias'
-  value: GeneratedValue | undefined
+  /** What the schema declared, or `nothing` for a schema that needs no type of its own. */
+  value: Maybe<GeneratedValue> = nothing
 
   constructor({ context, destinationPath, toTypeName, name }: SwiftOwnTypeArgs) {
     this.name = name
@@ -148,7 +154,7 @@ export class SwiftOwnType implements SwiftTypeScope {
 
   declare({ createIdentifier, value }: SwiftDeclareArgs): string {
     this.kind = createIdentifier(this.name).type
-    this.value = value
+    this.value = new Present(value)
 
     return this.name
   }
@@ -158,7 +164,7 @@ export class SwiftOwnType implements SwiftTypeScope {
 export type SwiftFileTypesArgs = {
   context: GenerateContextType
   /** The file that gets the declarations. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The type name of a text: the name rule of the generator. */
   toTypeName: (text: string) => string
   /** The parts of the name. The first is the name of the declaration that the types belong to. */
@@ -182,7 +188,7 @@ export type SwiftFileTypesArgs = {
  */
 export class SwiftFileTypes implements SwiftTypeScope {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   toTypeName: (text: string) => string
   parts: string[]
 

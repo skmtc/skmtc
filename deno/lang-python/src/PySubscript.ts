@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PySubscript}. */
 export type PySubscriptArgs = {
   /** What is subscripted: `list`, `dict`, `Literal`, `Annotated`. */
   value: Stringable
   /** The items between the brackets, in order. */
-  items: PyListItem<Stringable>[]
+  items: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -15,11 +16,11 @@ export type PySubscriptArgs = {
  */
 export class PySubscript {
   value: Stringable
-  items: PyList
+  items: List
 
   constructor({ value, items }: PySubscriptArgs) {
     this.value = value
-    this.items = PyList.toArguments(items)
+    this.items = new List(items)
   }
 
   toString(): string {

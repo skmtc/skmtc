@@ -9,6 +9,8 @@
  * `findDefinition` / `register` pair a file is, with the order independence
  * that gives.
  */
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -101,7 +103,7 @@ class TestPlainValue {
 
 type SeedArgs = {
   context: GenerateContextType
-  path: string
+  path: WorkspacePath
   indexName?: string
 }
 
@@ -135,11 +137,11 @@ const toMember = (context: GenerateContextType, name: string) =>
 
 Deno.test('a member registered with `into` lands in the Index, not the file', () => {
   const context = createContext()
-  const { file, index } = seed({ context, path: '@/api/UsersApi.kt' })
+  const { file, index } = seed({ context, path: normalizeWorkspacePath('@/api/UsersApi.kt') })
 
   context.register({
     definitions: [toMember(context, 'getUsersId')],
-    destinationPath: '@/api/UsersApi.kt',
+    destinationPath: normalizeWorkspacePath('@/api/UsersApi.kt'),
     into: ['UsersService']
   })
 
@@ -150,7 +152,7 @@ Deno.test('a member registered with `into` lands in the Index, not the file', ()
 
 Deno.test('findDefinition looks inside the named Index, and only there', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
   seed({ context, path })
 
   context.register({
@@ -168,7 +170,7 @@ Deno.test('findDefinition looks inside the named Index, and only there', () => {
 
 Deno.test('members arrive in any order — the second producer finds the first one', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
   const { index } = seed({ context, path })
 
   const insert = (name: string) => {
@@ -195,7 +197,7 @@ Deno.test('members arrive in any order — the second producer finds the first o
 
 Deno.test('a missing index fails the register rather than falling back to the file', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
   seed({ context, path })
 
   assertThrows(
@@ -212,7 +214,7 @@ Deno.test('a missing index fails the register rather than falling back to the fi
 
 Deno.test('a declaration that does not hold members is not an insertion target', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
   const file = new TestFile({ path })
 
   context.addFile(file)
@@ -241,7 +243,7 @@ Deno.test('a declaration that does not hold members is not an insertion target',
 
 Deno.test('findDefinition returns undefined for a member of an Index that does not exist', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
   seed({ context, path })
 
   assertEquals(
@@ -292,7 +294,7 @@ Deno.test('an Index key names its path, so a nested Index has its own key', () =
 
 Deno.test('the tag-file shape: members create the Index on demand, no accumulating method', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
 
   context.addFile(new TestFile({ path }))
 
@@ -346,7 +348,7 @@ Deno.test('the tag-file shape: members create the Index on demand, no accumulati
 
 Deno.test('`into` alongside imports alone does not resolve an Index', () => {
   const context = createContext()
-  const path = '@/api/UsersApi.kt'
+  const path = normalizeWorkspacePath('@/api/UsersApi.kt')
 
   context.addFile(new TestFile({ path }))
 

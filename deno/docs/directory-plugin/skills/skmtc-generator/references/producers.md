@@ -42,27 +42,27 @@ A class of this kind is short. This is all of `HeadersStep`:
 
 ```ts
 export class HeadersStep extends SnippetBase {
-  entries: ListObject<HeaderEntry>
+  entries: List<HeaderEntry>
 
   constructor({ context, names }: HeadersStepArgs) {
     super({ context })
 
-    this.entries = List.toObject(
+    this.entries = new List(
       names.map((name) => new HeaderEntry({ context, name })),
     )
   }
 
   override toString(): string {
-    return `HttpClientRequest.setHeaders(${this.entries})`
+    return `HttpClientRequest.setHeaders({${this.entries}})`
   }
 }
 ```
 
-The package has 10 classes in 487 lines. Outside its classes it has only
+The package has 11 classes: these ten, and a barrel. Outside its classes it has only
 the config of the entry and of the base (`transform`, `isSupported`,
 `toIdentifierName`, `toIdentifierType`, `toExportPath`) and
-`toEnrichmentSchema`. No function returns code. Of its 26 functions and
-methods, 23 have a complexity of 1.
+`toEnrichmentSchema`. No function returns code. Of its 27 functions and
+methods, two have a complexity over 4.
 
 ## 1. One producer for each part a reader can name
 
@@ -206,9 +206,9 @@ constructor, and types the field as the union of the classes:
 ```ts
 response: ResponseRead | ResponseVoid
 
-this.response = response === null
-  ? new ResponseVoid({ context })
-  : new ResponseRead({ context, destinationPath, schemaName: response.name })
+this.response = response
+  .map(({ name: schemaName }) => new ResponseRead({ context, destinationPath, schemaName }))
+  .valueOrElse(() => new ResponseVoid({ context }))
 ```
 
 - Type the field as `ResponseRead | ResponseVoid`, not as the snippet
@@ -224,12 +224,22 @@ this.response = response === null
 
 A real list has items of one kind, in a number the document sets:
 properties, parameters, entries, steps. Build it in the constructor.
-`List` leaves out an item that is `undefined`. The `List` of
-`@skmtc/core` leaves out an item that is `nothing`.
+There is one `List`, from `@skmtc/core/List`, for every language. It takes
+the items and a separator, which is `', '` when you give none. An item is
+a value or a `Maybe` of it, never `undefined`. `List` leaves out an item
+that is `nothing`, with its separator.
 
 ```ts
-this.entries = List.toObject(names.map((name) => new HeaderEntry({ context, name })))
+this.entries = new List(names.map((name) => new HeaderEntry({ context, name })))
 ```
+
+A `List` writes no brackets. The producer that owns the list writes them
+in its template: `` `{${this.entries}}` ``.
+
+A list of values that the document can leave out is a `Maybe` of an
+array. `List.from(schema.enums, (value) => new EnumEntry({ context, value }))`
+makes a list from it, and the list is empty when the `Maybe` is `nothing`.
+To render something else for an empty list, ask `list.isNothing()`.
 
 **Wrong.** A fixed set of different parts in one `List`, and a `List`
 that always has one item.
@@ -263,15 +273,16 @@ same file, derived from the identifier.
 A snippet can insert a peer through `context`:
 
 ```ts
-const body = context.insertNormalizedModel(PeerProjection, {
-  schema,
-  fallbackName,
+const body = context.insert({
+  projection: PeerProjection,
+  ref,
   destinationPath,
 })
 ```
 
-A projection has the same call as `this.insertNormalizedModel`, with
-its own export path. Put the insert in the producer that uses the
+A model, operation or webhook projection has the same call as
+`this.insert`, which writes for the file of the projection. A projection
+with params and an Index do not (`engine.md`). Put the insert in the producer that uses the
 result. A projection that does every insert for its parts grows into
 the large constructor of rule 1.
 
@@ -284,18 +295,57 @@ the large constructor of rule 1.
 (`new Constraint({ keyword: 'minLength', value })`), and
 `Constraint.toString()` writes the wording.
 
-Core gives each keyword and text that the document can leave out as a
-`Maybe<T>`: a `Present` that holds the value, or `nothing`. A `title`,
-`description` or `summary` that is empty is `nothing`, and core removes
-the whitespace around a text.
+Core gives each value that the document can leave out as a `Maybe<T>`: a
+`Present` that holds the value, or `nothing`. A `title`, `description` or
+`summary` that is empty is `nothing`, and core removes the whitespace
+around a text. A collection, such as `properties` or `content`, is never
+absent.
 
-Do not test a `Maybe`. Call one of its three methods:
+**Hold a `Maybe` of a producer.** A producer that writes a part or
+nothing builds the part with `map` in its constructor. Its `toString()`
+writes the field and has no test. This is `TsMethodValue` of
+`@skmtc/lang-typescript`, before and after:
+
+```ts
+// Before: the text `: ` goes away with the type, so toString() has a test
+this.returnType = returnType
+
+toString(): string {
+  const returns = this.returnType === undefined ? '' : `: ${this.returnType}`
+
+  return `(${this.parameters})${returns} {${this.body ?? ''}}`
+}
+
+// After: TsTypeAnnotation writes `: ` and the type
+this.returnType = returnType.map((type) => new TsTypeAnnotation({ type }))
+this.body = body
+
+toString(): string {
+  return `(${this.parameters})${this.returnType} {${this.body}}`
+}
+```
+
+**Give an argument for an absent part one type: a required `Maybe<T>`.**
+In the second form, `returnType` and `body` are `Maybe<Stringable>`. The
+caller passes the `Maybe` of core as it is, `nothing`, or
+`new Present(x)`. An optional argument lets a caller forget the part.
+
+**A `Maybe` never holds a string of target code.**
+`` returnType.map((type) => `: ${type}`) `` writes code outside a
+`toString()`. The text that goes away with the value belongs to a small
+producer in the `Maybe`, as `TsTypeAnnotation` shows.
+
+Do not test a `Maybe`. Call one of its methods:
 
 | You want | Write |
 |---|---|
 | A part that exists only when the value does | `schema.minimum.map((value) => new Constraint({ context, name: 'gte', value }))` |
 | A second source when the first is absent | `operation.summary.or(operation.description)` |
 | A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
+| Only a yes or no, such as in `isSupported` | `!operation.toRequestBodySchema().isNothing()` |
+| The keys of an object that `properties` does not name | `schema.additionalProperties.map((value) => new RecordValue({ context, schema: value }))` |
+| An optional setting of the consumer | `enrichments.subject.map(({ name }) => name).valueOr('pet')` |
+| A fallback that does work, such as a producer that registers an import | `operation.toSuccessSchema().map((ref) => new ResponseRead({ context, ref })).valueOrElse(() => new ResponseVoid({ context }))` |
 
 - `map` calls its function for a present value only. Thus the
   constructor of the part runs, and registers its imports, only when
@@ -306,16 +356,27 @@ Do not test a `Maybe`. Call one of its three methods:
 - A snippet is a `Maybe` of its own class. A condition of your own
   needs no wrapper: `this.force = confirm ? new ForceOption({ context }) : nothing`
   is a `Maybe<ForceOption>`.
-- For a value of your own that can be `undefined`, such as an
-  enrichment, start with `Maybe.fromUndefined(value)`.
-- A `Maybe` renders in a template: `nothing` writes `''`. The `List` of
-  `@skmtc/core` leaves out an item that is `nothing`, with its separator.
+- An optional setting of the consumer is a `Maybe` too. Declare it with
+  `setting(schema)` (`references/engine.md`, "Enrichments and options").
+- For a value of your own that can be `undefined`, such as the result of
+  `find`, start with `Maybe.fromUndefined(value)`.
+- `valueOr` makes its fallback each time. `valueOrElse` runs its function
+  only for `nothing`.
+- A `Maybe` renders in a template: `nothing` writes `''`. A `List`
+  leaves out an item that is `nothing`, with its separator.
 
-**Wrong.** A truthiness test (`x ? … : ''`, `x || undefined`), `??`,
-`=== undefined`, `typeof x` or `Array.isArray(x)` on a `Maybe`. A
-`Present` and `nothing` are objects, so each of these compiles and gives
-the wrong answer. A truthiness test on the plain value is wrong too: it
-leaves out `minimum: 0` and `default: false`, which must render.
+**Wrong.** An ordinary test on a `Maybe`. A `Present` and `nothing` are
+both objects, so each of these compiles and gives the wrong answer:
+
+| Test | Result |
+|---|---|
+| `if (maybe)`, `maybe ? … : ''`, `Boolean(maybe)`, `invariant(maybe, …)` | Always true, also for `nothing` |
+| `maybe !== undefined`, `maybe !== null` | Always true |
+| `maybe ?? x`, `maybe \|\| x` | Never `x` |
+| `typeof maybe === 'string'`, `Array.isArray(maybe)` | Always false |
+
+A truthiness test on the plain value is wrong too: it leaves out
+`minimum: 0` and `default: false`, which must render.
 
 When a class must read the value itself, such as a ts-pattern arm on
 `enums`, the value is in `inner`: `{ enums: { inner: P.array() } }`.
@@ -327,9 +388,11 @@ renders nothing and is named after what it reads: `ParameterDocument`
 holds what the document says about a parameter.
 
 - Each setting is then one statement:
-  `override.required ?? document.required`.
-- Give an optional input a default once (`{ override = {} }` in the
-  arguments), not `override?.x` on each line.
+  `override.required.valueOr(document.required)`. An optional setting of
+  the consumer is a `Maybe` (rule 8).
+- When the consumer can leave out the whole `override`, it is a `Maybe`
+  too. Read through it with `map`, and not with `override?.x`:
+  `override.map(({ required }) => required).valueOr(document.required)`.
 
 Two constructors went from complexity 32 and 31 to 9 with this shape,
 and the output did not change.
@@ -348,7 +411,7 @@ class MergedOverrides<Override extends object> {
   }
 }
 
-this.parameters = new MergedOverrides({ lower: document.parameters, upper: enrichment.parameters }).byName
+this.parameters = new MergedOverrides({ lower: document.parameters, upper: enrichment.parameters.valueOr({}) }).byName
 ```
 
 The score is lower, and the code is not simpler: the reader opens a
@@ -419,7 +482,7 @@ document.
 **Right.** The two settings classes are one thing: how a command
 behaves, from two sources. One `CommandSettings` takes the two sources,
 and each setting is one statement
-(`enrichment.hidden ?? document.hidden`). Three classes became one, and
+(`enrichment.hidden.valueOr(document.hidden)`). Three classes became one, and
 the output did not change.
 
 "Target code is written in `toString()`" does not mean "write a class".
@@ -448,22 +511,23 @@ Complexity of each function and method in the stock generators, from
 
 | Package | Functions | Mean | Median | Highest outside the router |
 |---|---|---|---|---|
-| `gen-effect-http` | 26 | 1.5 | 1 | 9 |
+| `gen-effect-http` | 27 | 1.4 | 1 | 6 |
 | `gen-typescript` | 52 | 1.9 | 1 | 6 |
-| `gen-valibot` | 44 | 2.3 | 1 | 7 |
-| `gen-zod` | 42 | 2.8 | 2 | 7 |
+| `gen-valibot` | 51 | 2.1 | 1 | 6 |
+| `gen-zod` | 48 | 2.8 | 2 | 8 |
 
-A router scores 14, one for each schema type, and is exempt.
+A router scores 14 to 17, one for each schema type and some more, and is
+exempt.
 
 The same script counts the classes, and lists each class that renders
 nothing and holds one value or none:
 
 | Package | Classes | Render nothing and hold one value or none |
 |---|---|---|
-| `gen-effect-http` | 10 | 0 |
-| `gen-typescript` | 18 | 0 |
+| `gen-effect-http` | 11 | 0 |
+| `gen-typescript` | 17 | 0 |
 | `gen-valibot` | 17 | 0 |
-| `gen-zod` | 16 | 0 |
+| `gen-zod` | 15 | 0 |
 
 Read the two tables together. A low score is not the goal. A generator
 can get a low score with a class for each calculation, and it is then

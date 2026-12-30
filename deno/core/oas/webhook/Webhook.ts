@@ -1,13 +1,11 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
-import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { Method } from '../../types/Method.ts'
 import type { OasPathItem } from '../pathItem/PathItem.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasParameterLocation } from '../parameter/parameter-types.ts'
-import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRequestBody } from '../requestBody/RequestBody.ts'
 import type { OasResponse } from '../response/Response.ts'
 import { toPrimaryResponseCode } from '../response/toPrimaryResponseCode.ts'
@@ -16,6 +14,7 @@ import type { OasSecurityRequirement } from '../securityRequirement/SecurityRequ
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasServer } from '../server/Server.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFlag } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
 
@@ -36,10 +35,10 @@ export type WebhookFields = {
   name: string
   /** The HTTP method for this webhook */
   method: Method
-  /** The parent path item containing this webhook */
-  pathItem: OasPathItem | undefined
+  /** What the path item says for each of its operations, or `nothing` when it says nothing: the path item of this webhook */
+  pathItem: Maybe<OasPathItem>
   /** Unique identifier for the webhook operation */
-  operationId?: string | undefined
+  operationId: Maybe<string>
   /** Brief summary of the webhook */
   summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
@@ -49,7 +48,7 @@ export type WebhookFields = {
   /** Parameters accepted by this webhook (e.g. inbound headers) */
   parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Payload delivered to the handler for this webhook */
-  requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
+  requestBody: Maybe<OasRequestBody | OasRef<'requestBody'>>
   /** Acknowledgement responses the handler returns, mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
@@ -57,7 +56,7 @@ export type WebhookFields = {
   /** Whether this webhook is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this webhook */
-  externalDocs?: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** OpenAPI specification extensions */
   extensionFields?: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
@@ -88,10 +87,10 @@ export class OasWebhook extends OasBase {
   name: string
   /** The HTTP method for this webhook */
   method: Method
-  /** The parent path item containing this webhook */
-  pathItem: OasPathItem | undefined
-  /** Unique identifier for the webhook operation */
-  operationId: string | undefined
+  /** What the path item says for each of its operations, or `nothing` when it says nothing: the path item of this webhook */
+  pathItem: Maybe<OasPathItem>
+  /** Unique identifier for the webhook operation. `nothing` when the document gives none. */
+  operationId: Maybe<string>
   /** Brief summary of the webhook */
   summary: Maybe<string>
   /** Tags for organizing webhooks in documentation */
@@ -100,20 +99,23 @@ export class OasWebhook extends OasBase {
   description: Maybe<string>
   /** Parameters accepted by this webhook */
   parameters: readonly (OasParameter | OasRef<'parameter'>)[]
-  /** Payload delivered to the handler for this webhook */
-  requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
+  /** Payload delivered to the handler for this webhook. `nothing` when it has none. */
+  requestBody: Maybe<OasRequestBody | OasRef<'requestBody'>>
   /** Acknowledgement responses mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this webhook */
   security: Maybe<OasSecurityRequirement[]>
-  /** Whether this webhook is deprecated */
-  deprecated: boolean | undefined
-  /** External documentation for this webhook */
-  externalDocs: OasExternalDocs | undefined
+  /** Whether this webhook is deprecated. The default is `false`. */
+  deprecated: boolean
+  /** External documentation for this webhook. `nothing` when it has none. */
+  externalDocs: Maybe<OasExternalDocs>
   /** OpenAPI specification extensions */
   extensionFields: Readonly<Record<string, unknown>>
   /** Servers for this webhook */
   servers: Maybe<OasServer[]>
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: WebhookFields, context?: ParseContextType) {
     super(context)
@@ -128,29 +130,31 @@ export class OasWebhook extends OasBase {
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
-    this.deprecated = fields.deprecated
+    this.deprecated = fields.deprecated ?? false
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fields.servers
+    this[leftOutFlags] = toLeftOutFlags(fields, ['deprecated'])
   }
 
   /**
    * The received-payload body — the request body the API delivers TO the
    * consumer's handler. Webhook semantics are inverted: this is what the
    * handler RECEIVES, not what a client sends. A `$ref` body is resolved.
+   * `nothing` when there is no body.
    */
-  toPayload(): OasRequestBody | undefined {
-    return this.requestBody?.resolve()
+  toPayload(): Maybe<OasRequestBody> {
+    return this.requestBody.map(body => body.resolve())
   }
 
   /**
    * The schema of the received payload for `mediaType`, an exact lookup —
    * the inbound body shape a handler generator writes a type for. Without
    * `mediaType`, the media type `OasRequestBody.toJsonContent` picks.
-   * `undefined` when there is no body or no schema for that media type.
+   * `nothing` when there is no body or no schema for that media type.
    */
-  toPayloadSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> | undefined {
-    return this.toPayload()?.toSchema(mediaType)
+  toPayloadSchema(mediaType?: string): Maybe<OasRef<'schema'>> {
+    return this.toPayload().map(payload => payload.toSchema(mediaType))
   }
 
   /**
@@ -161,7 +165,7 @@ export class OasWebhook extends OasBase {
    * @returns the parameters, path item's first
    */
   toEffectiveParameters(): (OasParameter | OasRef<'parameter'>)[] {
-    return toEffectiveParameters({ own: this.parameters, shared: this.pathItem?.parameters })
+    return toEffectiveParameters({ own: this.parameters, shared: this.pathItem.map(({ parameters }) => parameters).valueOr(emptyArray) })
   }
 
   /**
@@ -183,19 +187,18 @@ export class OasWebhook extends OasBase {
    * the handler returns to ack the delivery, falling back to `default`. Named
    * for the receiver: a webhook's `responses` are what the handler RETURNS,
    * not what a client receives (cf. {@link OasOperation.toSuccessResponseCode}).
+   * `nothing` when none is declared.
    */
-  toAckResponseCode(): string | undefined {
+  toAckResponseCode(): Maybe<string> {
     return toPrimaryResponseCode(this.responses)
   }
 
   /**
    * The primary acknowledgement response definition (the body/headers the
-   * handler returns), or `undefined` when none is declared.
+   * handler returns), or `nothing` when none is declared.
    */
-  toAckResponse(): OasResponse | OasRef<'response'> | undefined {
-    const ackCode = this.toAckResponseCode()
-
-    return ackCode ? this.responses[ackCode] : undefined
+  toAckResponse(): Maybe<OasResponse | OasRef<'response'>> {
+    return this.toAckResponseCode().map(code => Maybe.fromUndefined(this.responses[code]))
   }
 
   /**
@@ -205,15 +208,15 @@ export class OasWebhook extends OasBase {
     return {
       name: this.name,
       method: this.method,
-      operationId: this.operationId,
+      operationId: omitNothing(this.operationId),
       summary: omitNothing(this.summary),
       description: omitNothing(this.description),
       tags: omitEmpty(this.tags),
       parameters: omitEmpty(this.parameters),
-      requestBody: this.requestBody,
+      requestBody: omitNothing(this.requestBody),
       responses: this.responses,
       security: omitNothing(this.security),
-      deprecated: this.deprecated,
+      deprecated: toWrittenFlag(this, 'deprecated'),
       ...this.extensionFields
     }
   }

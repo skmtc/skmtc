@@ -1,5 +1,6 @@
 import { ImportBase, hasWorkspaceAnchor } from '@skmtc/core'
 import type { IdentifierBase } from '@skmtc/core'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
 import { toModuleName } from '@/src/toModuleName.ts'
 
 /**
@@ -12,7 +13,21 @@ export type PyImportNameArg = string | { name: string; alias?: string }
 /** One imported name of a {@link PyImport}. */
 export type PyImportSpecifier = {
   name: string
-  alias?: string
+  /** The name that the file reads it by, or `nothing` for its own name. */
+  alias: Maybe<string>
+}
+
+/** The name that a file gives to an import: the ` as PydanticField` of a statement. */
+export class PyAlias {
+  name: string
+
+  constructor(name: string) {
+    this.name = name
+  }
+
+  toString(): string {
+    return ` as ${this.name}`
+  }
 }
 
 /**
@@ -39,10 +54,12 @@ export type PyImportOptions = {
 }
 
 const toSpecifier = (argument: PyImportNameArg): PyImportSpecifier =>
-  typeof argument === 'string' ? { name: argument } : argument
+  typeof argument === 'string'
+    ? { name: argument, alias: nothing }
+    : { name: argument.name, alias: Maybe.fromUndefined(argument.alias) }
 
 const toSpecifierText = ({ name, alias }: PyImportSpecifier): string =>
-  alias === undefined ? name : `${name} as ${alias}`
+  `${name}${alias.map(text => new PyAlias(text))}`
 
 /**
  * Python's import: the names taken from one module.
@@ -91,7 +108,7 @@ export class PyImport extends ImportBase {
    * read.
    */
   static fromIdentifier(module: string, identifier: IdentifierBase): PyImport {
-    return new PyImport(module, [{ name: identifier.name }])
+    return new PyImport(module, [{ name: identifier.name, alias: nothing }])
   }
 
   get group(): PyImportGroup {

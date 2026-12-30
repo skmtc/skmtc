@@ -6,27 +6,22 @@
 > the vocabulary introduced here.
 
 Start with the part that surprises people. This is real rendering code
-from `gen-tanstack-query-fetch-zod`, the class that renders each query
-function:
+from `gen-tanstack-query-fetch-zod`, the class that renders the request
+of each hook:
 
 ```ts fragment
 override toString(): string {
-  const { path, method } = this.operation
+  return `return fetch(\`${this.path}${this.query}\`, {
+        method: '${this.method}',
+        ${this.headers}
+        ${this.body}
+      }).then(async (res) => {
+        if (!res.ok) {
+          throw new Error(await res.text())
+        }
 
-  return `async () => {
-    const res = await fetch(\`${toPathTemplate(path)}\`, {
-      method: '${method.toUpperCase()}'
-    })
-
-    if (!res.ok) {
-      const error = await res.text()
-      throw new Error(error)
-    }
-
-    const data = await res.json()
-
-    return ${this.zodResponseName}.parse(data)
-  }`
+        ${this.response}
+      })`
 }
 ```
 
@@ -66,7 +61,7 @@ side effect, inserting Projections into the run:
 
 ```ts fragment
 transform({ context, operation }) {
-  context.insertOperation({ projection: MyProjection, operation })
+  context.insert({ projection: MyProjection, operation })
 }
 ```
 
@@ -111,7 +106,7 @@ Two facts to internalize before your first generator, because they
 invert other tools' models
 ([how generators produce output](../concepts/how-generators-produce-output.md)):
 
-- `transform` returns `void`. Output happens through `context.insert*`
+- `transform` returns `void`. Output happens through `context.insert`
   and `register` side effects, never through return values.
 - Writing a Projection class does nothing by itself. Projections run
   only when something inserts them.

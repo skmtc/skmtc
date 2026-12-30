@@ -1,3 +1,4 @@
+import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { MockDefinition, MockFile } from '@/test/MockFile.ts'
@@ -35,7 +36,7 @@ class FakeSnippet extends SnippetBase {
 }
 
 const makeFile = (defs: MockDefinition[]): MockFile => {
-  const file = new MockFile({ path: 'out.ts' })
+  const file = new MockFile({ path: normalizeWorkspacePath('out.ts') })
   for (const def of defs) {
     file.addDefinition(def)
   }
@@ -193,7 +194,7 @@ Deno.test('CaptureSink - property: every span.slice equals producer output', () 
 
 Deno.test('CaptureSink - returns empty spans when the file has no Definitions', () => {
   const { channel } = makeCaptureContext()
-  const file = new MockFile({ path: 'empty.ts' })
+  const file = new MockFile({ path: normalizeWorkspacePath('empty.ts') })
   const { spans } = capture(channel, file)
   assertStrictEquals(spans.length, 0)
 })

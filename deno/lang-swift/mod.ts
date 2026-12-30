@@ -19,7 +19,7 @@
  *   {@link SwiftGenericType}, {@link SwiftAccess},
  *   {@link SwiftFunctionValue}, {@link SwiftCall}, {@link SwiftArgument},
  *   {@link SwiftChain}, {@link SwiftExtension}, {@link SwiftMemberSet},
- *   {@link SwiftBlock}, {@link SwiftIndented}, {@link SwiftList},
+ *   {@link SwiftBlock}, {@link SwiftIndented},
  *   {@link SwiftStringLiteral}, {@link SwiftComment},
  *   {@link SwiftAttributes} and {@link SwiftDeprecated}. Each is a class
  *   that stores its parts and renders them in `toString()`.
@@ -50,9 +50,7 @@ export {
 } from '@/src/SwiftIdentifier.ts'
 export {
   SwiftDefinition,
-  isSwiftDocumented,
-  type SwiftDefinitionArgs,
-  type SwiftDocumented
+  type SwiftDefinitionArgs
 } from '@/src/SwiftDefinition.ts'
 export {
   createClass,
@@ -76,16 +74,16 @@ export { toSwiftModelProjectionBase } from '@/src/toSwiftModelProjectionBase.ts'
 export type { SwiftModelProjectionInstance, SwiftModelProjectionBaseClass } from '@/src/toSwiftModelProjectionBase.ts'
 export { toSwiftOasOperationProjectionBase } from '@/src/toSwiftOasOperationProjectionBase.ts'
 export type { SwiftOasOperationProjectionInstance, SwiftOasOperationProjectionBaseClass } from '@/src/toSwiftOasOperationProjectionBase.ts'
-export { toSwiftOasOperationIndexBase } from '@/src/toSwiftOasOperationIndexBase.ts'
-export type { SwiftOasOperationIndexInstance, SwiftOasOperationIndexBaseClass } from '@/src/toSwiftOasOperationIndexBase.ts'
+export { toSwiftIndexBase } from '@/src/toSwiftIndexBase.ts'
+export type { SwiftIndexBaseClass, SwiftIndexInstance } from '@/src/toSwiftIndexBase.ts'
 
-export { SwiftList, type SwiftListItem, type SwiftListOptions } from '@/src/SwiftList.ts'
 export { SwiftIndented } from '@/src/SwiftIndented.ts'
 export { SwiftBlock, type SwiftBlockOptions } from '@/src/SwiftBlock.ts'
 export { SwiftComment, SwiftCommentLine } from '@/src/SwiftComment.ts'
 export {
   SwiftAttributes,
   SwiftDeprecated,
+  SwiftDeprecatedMessage,
   isSwiftAttributed,
   type SwiftAttributed
 } from '@/src/SwiftAttributes.ts'
@@ -106,7 +104,12 @@ export { SwiftDictionaryType } from '@/src/SwiftDictionaryType.ts'
 export { SwiftGenericType, type SwiftGenericTypeArgs } from '@/src/SwiftGenericType.ts'
 export { SwiftExtension, type SwiftExtensionArgs } from '@/src/SwiftExtension.ts'
 export { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
-export { SwiftEnumCase, type SwiftEnumCaseArgs } from '@/src/SwiftEnumCase.ts'
+export {
+  SwiftEnumCase,
+  SwiftPayload,
+  SwiftRawValue,
+  type SwiftEnumCaseArgs
+} from '@/src/SwiftEnumCase.ts'
 export { SwiftStringCase, type SwiftStringCaseArgs } from '@/src/SwiftStringCase.ts'
 export {
   SwiftFunctionValue,
@@ -118,6 +121,7 @@ export {
 export {
   SwiftCall,
   SwiftArgument,
+  SwiftArgumentLabel,
   SwiftChain,
   SwiftChainedCall,
   type SwiftCallArgs,

@@ -1,3 +1,4 @@
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
@@ -89,7 +90,8 @@ Deno.test('v3-1 security schemes - unknown keys warn and stay off the IR', () =>
     oauth: new OasOAuth2SecurityScheme({
       ...fillers.OasOAuth2SecurityScheme,
       flows: {
-        implicit: { authorizationUrl: 'https://example.com/authorize', scopes: {} }
+        ...fillers.OasOAuth2Flows,
+        implicit: new Present({ refreshUrl: nothing, authorizationUrl: 'https://example.com/authorize', scopes: {} })
       }
     })
   })

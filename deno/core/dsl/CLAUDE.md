@@ -43,9 +43,9 @@ The code-generation DSL. The vocabulary:
   whole pointer, `|`-escaped, for a deep target), 1 for generator-only.
   Round-trip: `toOasOperationGeneratorKey` → `fromGeneratorKey`; a model
   key parses back to `ref`.
-- **`Inserted<V, E>`** — Driver's return type from
-  `context.insertOperation` / `insertModel`. Exposes `.settings`,
-  `.definition`, `.toName()`.
+- **`Inserted<V, E>`** — what `context.insert` returns. Exposes
+  `.settings`, `.definition`, `.toName()`, `.toIdentifier()`,
+  `.toExportPath()` and `.toValue()`.
 
 Subdirectories:
 

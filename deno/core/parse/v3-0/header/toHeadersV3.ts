@@ -1,3 +1,4 @@
+import { Maybe, Nothing, Present } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { toExamplesV3 } from '../example/toExamplesV3.ts'
@@ -108,8 +109,8 @@ const toHeaderV3 = ({
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     required,
     deprecated,
-    schema: stackTrail.trace('schema', st =>
-      toOptionalSchemaV3({ schema, stackTrail: st, context })
+    schema: Maybe.fromUndefined(
+      stackTrail.trace('schema', st => toOptionalSchemaV3({ schema, stackTrail: st, context }))
     ),
     examples: toExamplesV3({
       examples,
@@ -125,8 +126,8 @@ const toHeaderV3 = ({
   }
 
   // A `null` schema or content reads as absent; a boolean schema does not.
-  if (typeof schema !== 'boolean' && fields.schema === undefined && fields.content === undefined) {
-    fields.schema = toMissingHeaderSchema({ header, name, stackTrail, context })
+  if (typeof schema !== 'boolean' && Nothing.is(fields.schema) && fields.content === undefined) {
+    fields.schema = new Present(toMissingHeaderSchema({ header, name, stackTrail, context }))
   }
 
   return new OasHeader(fields)

@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList, type SwiftListItem } from '@/src/SwiftList.ts'
 import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 /**
@@ -14,14 +15,14 @@ import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
  * With no attribute it renders nothing.
  */
 export class SwiftAttributes {
-  attributes: SwiftList
+  attributes: List
 
-  constructor(attributes: SwiftListItem<Stringable>[]) {
-    this.attributes = SwiftList.toLines(attributes)
+  constructor(attributes: (Stringable | Maybe<Stringable>)[]) {
+    this.attributes = new List(attributes, '\n')
   }
 
   toString(): string {
-    return this.attributes.values.length === 0
+    return this.attributes.isNothing()
       ? ''
       : `${this.attributes}
 `
@@ -39,16 +40,27 @@ export class SwiftAttributes {
  * ```
  */
 export class SwiftDeprecated {
-  message: SwiftStringLiteral | undefined
+  message: Maybe<SwiftDeprecatedMessage>
 
-  constructor(message?: string) {
-    this.message = message === undefined ? undefined : new SwiftStringLiteral(message)
+  constructor(message: Maybe<string>) {
+    this.message = message.map(text => new SwiftDeprecatedMessage(text))
   }
 
   toString(): string {
-    return this.message === undefined
-      ? '@available(*, deprecated)'
-      : `@available(*, deprecated, message: ${this.message})`
+    return `@available(*, deprecated${this.message})`
+  }
+}
+
+/** What the warning of a deprecated declaration says: `, message: "Use getApiPets."`. */
+export class SwiftDeprecatedMessage {
+  text: SwiftStringLiteral
+
+  constructor(text: string) {
+    this.text = new SwiftStringLiteral(text)
+  }
+
+  toString(): string {
+    return `, message: ${this.text}`
   }
 }
 

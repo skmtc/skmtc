@@ -15,7 +15,7 @@ Two generators use it:
 | Group | Exports |
 |---|---|
 | The language seam | `blood`, `BloodSnippet`, `BloodFile`, `BloodImport`, `BloodIdentifier`, `BloodDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toBloodModelProjectionBase`, `toBloodOasOperationProjectionBase`, `toBloodOasOperationIndexBase` |
+| Projection bases | `toBloodModelProjectionBase`, `toBloodOasOperationProjectionBase`, `toBloodParamsProjectionBase`, `toBloodIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createService`, `createFunction`, `createImpl` |
 | Producers | `BloodField`, `BloodVariant`, `BloodAttribute`, `BloodNamedArgument`, `BloodTraitImpl`, `BloodBlock`, `BloodIndented`, `BloodVec`, `BloodMap`, `BloodOption`, `BloodDocComment` |
 | Names and literals | `BloodName`, `BloodNameScope`, `BloodStringLiteral`, `toNamespace` |

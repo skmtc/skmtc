@@ -2,6 +2,8 @@ import { assertEquals, assertThrows } from '@std/assert'
 import {
   isShippedChange,
   parseVersionCheckArgs,
+  type RangeCheckPackage,
+  toRangeProblems,
   toVersionProblems,
   type VersionCheckPackage
 } from './version-check.ts'
@@ -149,4 +151,66 @@ Deno.test('parseVersionCheckArgs - requires exactly --base <ref>', () => {
   assertThrows(() => parseVersionCheckArgs(['--base']), Error, 'Usage')
   assertThrows(() => parseVersionCheckArgs(['--base', '--other']), Error, 'Usage')
   assertThrows(() => parseVersionCheckArgs(['--base', 'main', 'extra']), Error, 'Usage')
+})
+
+const rangePackage = (
+  directory: string,
+  version: string,
+  imports: Record<string, string> = {}
+): RangeCheckPackage => ({ name: `@skmtc/${directory}`, directory, version, imports })
+
+const rangeProblemsFor = (base: RangeCheckPackage[], head: RangeCheckPackage[]): string[] =>
+  toRangeProblems({ packages: head, basePackages: new Map(base.map(pkg => [pkg.name, pkg])) })
+
+const coreRange = (range: string): Record<string, string> => ({
+  '@skmtc/core': `jsr:@skmtc/core@${range}`,
+  '@skmtc/core/types': `jsr:@skmtc/core@${range}/types`
+})
+
+Deno.test('toRangeProblems - a patch with a range on a new breaking line fails and names the bump', () => {
+  assertEquals(
+    rangeProblemsFor(
+      [
+        rangePackage('core', '0.84.0'),
+        rangePackage('format', '0.1.6', coreRange('^0.84.0')),
+        rangePackage('worker', '0.3.160', coreRange('^0.84.0')),
+        rangePackage('site', '1.2.0', coreRange('^0.84.0'))
+      ],
+      [
+        rangePackage('core', '0.85.0'),
+        rangePackage('format', '0.1.7', coreRange('^0.85.0')),
+        rangePackage('worker', '0.3.161', coreRange('^0.85.0')),
+        rangePackage('site', '1.3.0', coreRange('^0.85.0'))
+      ]
+    ),
+    [
+      '@skmtc/format: range of @skmtc/core moved from ^0.84.0 to ^0.85.0, a breaking change, but the version moved only from 0.1.6 to 0.1.7; run `deno task bump format worker --minor`',
+      '@skmtc/worker: range of @skmtc/core moved from ^0.84.0 to ^0.85.0, a breaking change, but the version moved only from 0.3.160 to 0.3.161; run `deno task bump format worker --minor`',
+      '@skmtc/site: range of @skmtc/core moved from ^0.84.0 to ^0.85.0, a breaking change, but the version moved only from 1.2.0 to 1.3.0; run `deno task bump site --major`'
+    ]
+  )
+})
+
+Deno.test('toRangeProblems - a breaking bump, a patch range and a new dependency pass', () => {
+  const base = [
+    rangePackage('core', '0.84.0'),
+    rangePackage('format', '0.1.6', coreRange('^0.84.0')),
+    rangePackage('lint-plugin', '0.1.5')
+  ]
+  assertEquals(
+    rangeProblemsFor(base, [
+      rangePackage('core', '0.85.0'),
+      rangePackage('format', '0.2.0', coreRange('^0.85.0')),
+      rangePackage('lint-plugin', '0.1.6', coreRange('^0.85.0')),
+      rangePackage('worker', '0.1.0', coreRange('^0.85.0'))
+    ]),
+    []
+  )
+  assertEquals(
+    rangeProblemsFor(base, [
+      rangePackage('core', '0.84.1'),
+      rangePackage('format', '0.1.7', coreRange('^0.84.1'))
+    ]),
+    []
+  )
 })

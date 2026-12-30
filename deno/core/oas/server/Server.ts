@@ -11,7 +11,7 @@ import type { OasServerVariable } from '../serverVariable/ServerVariable.ts'
 export type ServerFields = {
   description: Maybe<string>
   /** Name that identifies the server (OpenAPI 3.2) */
-  name?: string | undefined
+  name: Maybe<string>
   url: string
   variables?: Readonly<Record<string, OasServerVariable>> | undefined
   extensionFields?: Readonly<Record<string, unknown>>
@@ -27,9 +27,10 @@ export type ServerFields = {
  *
  * @example Basic server
  * ```typescript
- * import { OasServer, Present } from '@skmtc/core';
+ * import { OasServer, Present, nothing } from '@skmtc/core';
  *
  * const server = new OasServer({
+ *   name: nothing,
  *   url: 'https://api.example.com/v1',
  *   description: new Present('Production API server')
  * });
@@ -40,6 +41,7 @@ export type ServerFields = {
  * import { OasServer, OasServerVariable, Present, nothing } from '@skmtc/core';
  *
  * const server = new OasServer({
+ *   name: nothing,
  *   url: 'https://{environment}.example.com/{version}',
  *   description: new Present('Configurable API server'),
  *   variables: {
@@ -62,8 +64,8 @@ export class OasServer {
   oasType: 'server' = 'server'
   /** Human-readable description of the server */
   description: Maybe<string>
-  /** Name that identifies the server (OpenAPI 3.2) */
-  name: string | undefined
+  /** Name that identifies the server (OpenAPI 3.2), or `nothing` */
+  name: Maybe<string>
   /** Server URL with optional variable templating */
   url: string
   /** Variable definitions for URL templating */

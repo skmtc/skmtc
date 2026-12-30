@@ -1,13 +1,14 @@
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isArrayValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields, toWrittenFlag } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 /**
@@ -84,7 +85,7 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * Indicates whether value can be null.
    */
-  nullable: Nullable | undefined
+  nullable: NonNullable<Nullable> | false
   /**
    * Indicates whether the array items must be unique.
    */
@@ -130,28 +131,31 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
   /**
    * Whether the array is read-only.
    */
-  readOnly: boolean | undefined
+  readOnly: boolean
   /**
    * Whether the array is write-only.
    */
-  writeOnly: boolean | undefined
+  writeOnly: boolean
   /**
    * Whether the array is deprecated.
    */
-  deprecated: boolean | undefined
+  deprecated: boolean
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
    * `parse.not: unknown`: the document says "not something", and core does
-   * not read what. `undefined` otherwise.
+   * not read what. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: ArrayFields<Nullable>, context?: ParseContextType) {
     super(context)
     this.items = fields.items
     this.title = fields.title
     this.description = fields.description
-    this.nullable = fields.nullable
+    this.nullable = fields.nullable ?? false
     this.uniqueItems = fields.uniqueItems ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
@@ -160,9 +164,10 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
     this.minItems = fields.minItems
     this.enums = fields.enums
     this.defaultValue = fields.defaultValue
-    this.readOnly = fields.readOnly
-    this.writeOnly = fields.writeOnly
-    this.deprecated = fields.deprecated
+    this.readOnly = fields.readOnly ?? false
+    this.writeOnly = fields.writeOnly ?? false
+    this.deprecated = fields.deprecated ?? false
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable', 'readOnly', 'writeOnly', 'deprecated'])
   }
 
   /**
@@ -176,12 +181,12 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
 
   /** Whether the value is `readOnly`: sent by the API only, never in a request. */
   isReadOnly(): boolean {
-    return this.readOnly === true
+    return this.readOnly
   }
 
   /** Whether the value is `writeOnly`: sent in a request only, never by the API. */
   isWriteOnly(): boolean {
-    return this.writeOnly === true
+    return this.writeOnly
   }
 
   /**
@@ -192,30 +197,32 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    * This schema does not change, and the copy shares its child schemas.
    */
   clone(ref?: OasRef<'schema'>): OasArray {
-    const nullable = this.nullable || ref?.nullable || undefined
+    const siblings = toSiblings(ref?.siblings)
+    const nullable = this.nullable || siblings.nullable || undefined
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isArrayValue, nullable })
+    const site = toSiteExamples({ siblings, check: isArrayValue, nullable })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasArray<boolean | undefined>({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
       items: this.items,
       nullable,
-      uniqueItems: ref?.uniqueItems ?? this.uniqueItems,
-      maxItems: Maybe.fromUndefined(ref?.maxItems).or(this.maxItems),
-      minItems: Maybe.fromUndefined(ref?.minItems).or(this.minItems),
-      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isArrayValue, nullable)).or(this.enums),
-      defaultValue: Maybe.fromUndefined(toSiblingValue(ref?.default, isArrayValue, nullable)).or(this.defaultValue),
-      readOnly: this.readOnly || ref?.readOnly || undefined,
-      writeOnly: this.writeOnly || ref?.writeOnly || undefined,
-      deprecated: ref?.deprecated ?? this.deprecated,
+      uniqueItems: siblings.uniqueItems ?? this.uniqueItems,
+      maxItems: siblings.maxItems.or(this.maxItems),
+      minItems: siblings.minItems.or(this.minItems),
+      enums: toSiblingEnums(siblings.enums, isArrayValue, nullable).or(this.enums),
+      defaultValue: toSiblingValue(siblings.default, isArrayValue, nullable).or(this.defaultValue),
+      readOnly: this.readOnly || siblings.readOnly || undefined,
+      writeOnly: this.writeOnly || siblings.writeOnly || undefined,
+      deprecated: siblings.deprecated ?? toWrittenFlag(this, 'deprecated'),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -241,5 +248,10 @@ export class OasArray<Nullable extends boolean | undefined = boolean | undefined
    */
   resolveOnce(): OasArray<Nullable> {
     return this
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
   }
 }

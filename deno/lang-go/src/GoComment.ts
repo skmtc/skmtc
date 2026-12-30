@@ -1,3 +1,6 @@
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
+
 /**
  * A comment above a declaration or a field, with a line break after it.
  *
@@ -7,7 +10,7 @@
  * // It has an owner.
  * ```
  *
- * Text that is `undefined` or empty renders nothing, so a declaration with
+ * Text that is `nothing` or empty renders nothing, so a declaration with
  * no description has no empty comment above it.
  *
  * Go refuses a NUL and a byte order mark (U+FEFF) anywhere in a source
@@ -15,14 +18,14 @@
  * into a description, so both are left out.
  */
 export class GoComment {
-  text: string | undefined
+  text: Maybe<Stringable>
 
-  constructor(text: string | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    const text = (this.text ?? '').replaceAll(/[\0\uFEFF]/g, '').trim()
+    const text = `${this.text}`.replaceAll(/[\0\uFEFF]/g, '').trim()
 
     if (text === '') {
       return ''

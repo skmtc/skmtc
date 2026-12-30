@@ -38,7 +38,7 @@ sit between an `OasSchema` (the parsed schema) and the rendered
 target-language code. A model generator declares a static
 `schemaToValueFn: SchemaToValueFn` that takes a schema-and-context
 bag and returns the matching variant value. The engine invokes
-this function on demand to fill peer generators' inline schemas.
+this function when a peer generator inserts a schema that it built.
 
 ## Where the type system fits
 
@@ -75,14 +75,14 @@ keyed by the discriminator.
 
 | Variant | Discriminator | Carries |
 |---|---|---|
-| `TypeSystemString` | `'string'` | `format?`, `enums?`, `modifiers` |
+| `TypeSystemString` | `'string'` | `format: Maybe<string>`, `enums: Maybe<…>`, `modifiers` |
 | `TypeSystemInteger` | `'integer'` | `modifiers` |
 | `TypeSystemNumber` | `'number'` | `modifiers` |
 | `TypeSystemBoolean` | `'boolean'` | `modifiers` |
 | `TypeSystemNull` | `'null'` | `modifiers` |
 | `TypeSystemArray` | `'array'` | `items: TypeSystemValue`, `modifiers` |
-| `TypeSystemObject` | `'object'` | `objectProperties?`, `recordProperties?`, `modifiers` |
-| `TypeSystemUnion` | `'union'` | `members: TypeSystemValue[]`, `discriminator?`, `modifiers` |
+| `TypeSystemObject` | `'object'` | `objectProperties: Maybe<…>`, `recordProperties: Maybe<TypeSystemRecord>`, `modifiers` |
+| `TypeSystemUnion` | `'union'` | `members: TypeSystemValue[]`, `discriminator: Maybe<string>`, `modifiers` |
 | `TypeSystemIntersection` | `'intersection'` | `members: TypeSystemValue[]`, `modifiers` |
 | `TypeSystemRef` | `'ref'` | `name`, `modifiers` |
 | `TypeSystemCustom` | `'custom'` | `value: Stringable` |
@@ -114,7 +114,7 @@ export type SchemaToValueFn = <Schema extends SchemaType>(
 
 export type TypeSystemArgs<Schema extends SchemaType> = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   schema: Schema
   required: boolean | undefined
 }
@@ -139,8 +139,8 @@ error in every generator that has no case for it. At run time the
 ## A complete `schemaToValueFn` example
 
 `gen-typescript`'s implementation
-(`skmtc-generators/gen-typescript/src/Ts.ts`) for core 0.46. Core 0.47
-adds the `'intersection'` variant, so the switch then needs a case for it:
+(`skmtc-generators/gen-typescript/src/Ts.ts`). The real `'intersection'`
+case also leaves out a member that constrains nothing:
 
 ```ts
 export const toTsValue: SchemaToValueFn = ({
@@ -156,12 +156,12 @@ export const toTsValue: SchemaToValueFn = ({
   const schema: SchemaType = schemaNode
 
   const modifiers: Modifiers = {
-    required,
-    // description: 'description' in schema ? schema.description : undefined,
-    nullable: 'nullable' in schema ? schema.nullable : undefined
+    // `undefined` is a caller that does not say it: the value can be absent.
+    required: required === true,
+    nullable: 'nullable' in schema && schema.nullable
   }
 
-  const generatorKey = toGeneratorOnlyKey({ generatorId: typescriptEntry.id })
+  const generatorKey = toGeneratorOnlyKey({ generatorId: denoJson.name })
 
   switch (schema.type) {
     case 'custom':
@@ -171,15 +171,13 @@ export const toTsValue: SchemaToValueFn = ({
         context,
         destinationPath,
         ref: schema,
-        modifiers,
-        schema
+        modifiers
       })
     case 'array':
       return new TsArray({
         context,
         destinationPath,
         modifiers,
-        items: schema.items,
         generatorKey,
         schema
       })
@@ -195,11 +193,18 @@ export const toTsValue: SchemaToValueFn = ({
       return new TsUnion({
         context,
         destinationPath,
-        members: schema.members,
-        discriminator: schema.discriminator,
         modifiers,
         generatorKey,
         schema
+      })
+    case 'intersection':
+      return new TsIntersection({
+        context,
+        destinationPath,
+        modifiers,
+        generatorKey,
+        schema,
+        members: schema.members
       })
     case 'number':
       return new TsNumber({ context, modifiers, generatorKey, schema })
@@ -212,7 +217,7 @@ export const toTsValue: SchemaToValueFn = ({
     case 'string':
       return new TsString({ context, stringSchema: schema, modifiers, generatorKey })
     case 'unknown':
-      return new TsUnknown({ context, generatorKey, schema })
+      return new TsUnknown({ context, generatorKey, schema, modifiers })
     default: {
       const _exhaustive: never = schema
       throw new Error(`Unhandled schema type: ${Reflect.get(_exhaustive, 'type')}`)
@@ -282,20 +287,23 @@ Every typed `TypeSystemValue` carries a `modifiers` field
 
 ```ts
 export type Modifiers = {
-  required?: boolean
-  nullable?: boolean
+  required: boolean
+  nullable: boolean
   description?: Maybe<string>   // a schema's description, passed as it is
 }
 ```
 
+The two flags are plain booleans, so a modifiers literal always gives
+both: `{ required: true, nullable: false }`.
+
 The polarity is **`required`**, not `optional` — the same as OAS's
 field requirement semantics. So:
 
-- `modifiers.required === true` → field appears as `name: T`
+- `modifiers.required` is `true` → field appears as `name: T`
   (no `?`).
-- `modifiers.required === false` or `undefined` → field appears
-  as `name?: T` (with `?`).
-- `modifiers.nullable === true` → type gains `| null`.
+- `modifiers.required` is `false` → field appears as `name?: T`
+  (with `?`).
+- `modifiers.nullable` is `true` → type gains `| null`.
 
 `gen-typescript`'s `withOptional` (`src/withOptional.ts`) shows
 the consumption pattern:
@@ -340,12 +348,12 @@ The static `schemaToValueFn` exposes the same function for external
 callers; the constructor uses the local helper directly. Either
 works.
 
-### 2. `context.insertNormalizedModel` (inline schemas)
+### 2. `insert` with a `schema`
 
-When a peer generator (a form generator, an MSW handler, etc.)
-needs the model generator's representation of an *inline* schema
-(one without a `$ref`), it calls
-`context.insertNormalizedModel(MyProjection, { schema, fallbackName, destinationPath })`.
+A peer generator can build a schema itself, such as an object of the
+parameters of an operation. That schema has no `$ref`. To get the model
+generator's representation of it, the peer calls
+`context.insert({ projection: MyProjection, schema, name, destinationPath })`.
 The engine then calls the projection's `schemaToValueFn`:
 
 ```ts
@@ -358,16 +366,15 @@ const value = projection.schemaToValueFn({
 })
 ```
 
-`insertNormalizedModel` wraps the result in a `Definition` and
-registers it. The static `schemaToValueFn` is the contract that
-makes inline-schema cross-generator coordination work — without
-it, the engine couldn't construct a `Definition` for a schema
-that has no `$ref` of its own.
+`insert` wraps the result in a `Definition` with the name `name`, and
+registers it. Without the static `schemaToValueFn`, the engine couldn't
+construct a `Definition` for a schema that has no `$ref` of its own.
 
-(If the schema *is* a `$ref`, `insertNormalizedModel` delegates to
-`insertModel` instead, which goes through the full Driver flow —
-including the constructor's own internal `schemaToValueFn` call.
-See [how-generators-produce-output.md](how-generators-produce-output.md#contextinsertnormalizedmodelmyprojection--schema-fallbackname-destinationpath-).)
+For a model with a ref, the peer calls `insert({ projection, ref })`.
+That goes through the full Driver flow, and the constructor makes its
+own `schemaToValueFn` call. The schema of each body and response is a
+ref. See
+[how-generators-produce-output.md](how-generators-produce-output.md#a-schema-that-the-generator-builds).
 
 ## Why no default visitor?
 
@@ -476,7 +483,7 @@ projection for it.
 A ref snippet asks for its model through `toModelRef`:
 
 ```
-1.  context.insertModel(ZodProjection, toSchemaComponentRef('User'))
+1.  context.insert({ projection: ZodProjection, ref: toSchemaComponentRef('User') })
        │
        ▼
 2.  ModelDriver: cache miss  →  pending entry for User
@@ -549,7 +556,8 @@ constructed further up the stack`.
 TypeScript cannot infer the type of a `const` that refers to its own
 initializer (TS7022/TS7024). So a projection that `isReferencedBack`
 reports as recursive sets `settings.identifier.typeName`, for
-example `z.ZodType<User>`.
+example `z.ZodType<User>`. The field is a `Maybe`, so the projection
+gives it `new Present('z.ZodType<User>')`.
 
 ### What a model-generator author must do
 
@@ -592,10 +600,9 @@ only fans out within the model graph.
 `undefined` is the "not yet specified" case — when
 `schemaToValueFn` is called from a context that hasn't decided
 requirement-ness (e.g., a top-level schema where the
-property-vs-not distinction doesn't apply). Branches typically
-treat `undefined` like `false` (optional). The explicit `undefined`
-lets `schemaToValueFn` preserve "unknown requirement" through
-nested calls instead of coercing it.
+property-vs-not distinction doesn't apply). `Modifiers.required` is a
+plain `boolean`, so the router decides once: `required: required === true`.
+A caller that does not say it gets `false` (optional).
 
 ### Why does `schemaToValueFn` take `destinationPath`?
 
@@ -627,11 +634,10 @@ No. `schemaToValueFn` is a contract on `ModelProjection` only
 (`core/dsl/model/types.ts`). Operation generators
 (`OasOperationProjectionBase`) don't
 have it because operations aren't schema variants — they're path-
-and-method-keyed entities. Operation generators that need to
-render a schema *property* delegate to a model generator via
-`context.insertNormalizedModel(SomeModelProjection, { schema, fallbackName, destinationPath })`,
-which calls the model generator's `schemaToValueFn` on their
-behalf.
+and-method-keyed entities. An operation generator that needs a
+schema inserts the projection of a model generator. It passes `ref`
+for a model, or `schema` and `name` for a schema that it built. The
+second form calls the model generator's `schemaToValueFn` for it.
 
 ### Why is `OasVoid` in `SchemaType` but not in `OasSchema`?
 
@@ -670,8 +676,8 @@ keeps the side effects co-located with the rendering.
 ## Further reading
 
 - [How generators produce output](how-generators-produce-output.md)
-  — `GenerateContext.toArtifacts` and `insertNormalizedModel`, the
-  call sites that invoke `schemaToValueFn` for inline schemas
+  — `GenerateContext.toArtifacts` and `insert`, which invokes
+  `schemaToValueFn` for a schema that a generator builds
 - [Composing output with Stringable](stringable-composition.md) —
   how a returned `TsString` / `ZodString` / etc. composes into a
   parent template

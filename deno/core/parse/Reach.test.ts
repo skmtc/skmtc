@@ -141,7 +141,8 @@ Deno.test('Reach - an operation names what the parameters of its path item name'
 
 // What a named model reaches in turn is `ofModel`'s to give, one time for the model.
 Deno.test('Reach - an operation names the models its refs give, not what those reach', () => {
-  assertEquals(reach.namedByOperation({ path: '/tags', method: 'get' }), ['Tag'])
+  // The array of the response is a component: the operation names it, and the items it has.
+  assertEquals(reach.namedByOperation({ path: '/tags', method: 'get' }), ['Tag', 'GetApiTagsResponse'])
   assertEquals(reach.namedByOperation({ path: '/orders/{id}', method: 'get' }).includes('Customer'), false)
 })
 

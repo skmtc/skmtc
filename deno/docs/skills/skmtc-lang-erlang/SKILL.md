@@ -42,20 +42,26 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
   },
   toIdentifierType: () => ({ type: 'module' }),
   // `name` is the name that the run gave the model, with its counter.
-  toExportPath: ({ name }) => `@/${name}.erl`,
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.erl`),
 })
 ```
 
-The factories are `toErlangModelProjectionBase` and
-`toErlangOasOperationProjectionBase`.
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files.
+
+The factories are `toErlangModelProjectionBase`,
+`toErlangOasOperationProjectionBase` and `toErlangParamsProjectionBase`.
+Use `toErlangParamsProjectionBase` for a definition that is for no model and
+no operation: its params say which definition it is.
 
 ## 2. A file is a module
 
 One `.erl` file is one module, and the name of the file is the name of
 the module.
 
-- **Make the path from the name.** `toExportPath` returns
-  `@/<module name>.erl`, built from its `name` argument: `name` has the
+- **Make the path from the name.** `toExportPath` gives
+  `toWorkspacePath` the path `@/<module name>.erl`, built from its
+  `name` argument: `name` has the
   counter that the run gave the model (`segment_model2`). The Erlang
   `Lang` does not set `oneDeclarationPerFile`, because the functions of
   an operation module share one file. `toModuleName(path)` reads the module name back
@@ -85,9 +91,12 @@ the module.
 `args` is `{ definitions?, custom? }`. There is no `imports` and no
 `reExports`.
 
-- A definition is `new ErlangDefinition({ context, identifier, value,
-  description? })`. `defineAndRegister(context, …)` makes one and
-  registers it.
+- For a definition that many callers share, make a projection with params
+  and call `context.insert`. The engine builds it one time.
+- A projection can also register a part of its own file. That is
+  `new ErlangDefinition({ context, identifier, value, description })` in
+  the `definitions` of `this.register`. The `description` is a `Maybe`:
+  pass `nothing` for no `-doc`.
 - A file keeps the first definition of one kind, name and arity. So each
   function of a service can register the module of the service, and the
   file has it one time.
@@ -127,9 +136,10 @@ The value of a `function` is an `ErlangFunction`. It renders its own
 `identifier` has the name and the number of the parameters:
 
 ```ts fragment
-const decode = new ErlangFunction({ name: 'decode', parameters, result, expressions })
+const decode = new ErlangFunction({ name: 'decode', description, parameters, result, expressions })
 
-new ErlangDefinition({ context, identifier: decode.identifier, value: decode })
+// The function renders its own documentation.
+new ErlangDefinition({ context, identifier: decode.identifier, value: decode, description: nothing })
 ```
 
 ## 6. A function is a member of a module
@@ -153,8 +163,10 @@ attribute. Erlang needs no Index for a module of functions:
   type `t` and its functions in its own file, and its `toString()`
   renders the `-moduledoc` (`ErlangJsonProjection`).
 - **An operation** is a `function` projection whose `toExportPath` is the
-  file of its service. Each function registers a `module` definition for
-  the `-moduledoc` of the service (`ServiceFunction`, `ServiceModule`).
+  file of its service. The entry inserts it:
+  `context.insert({ projection: ServiceFunction, operation, variant })`.
+  Each function registers a `module` definition for the `-moduledoc` of
+  the service (`ServiceFunction`, `ServiceModule`).
 
 A `module` definition whose name is not the name of its file stops the
 run.
@@ -192,7 +204,6 @@ output.
 
 | Producer | Renders |
 |---|---|
-| `ErlangList.toArguments(items)`, `.toUnion`, `.toSequence`, `.toClauses`, `.toLines`, `.toParagraphs` | `a, b`, `a \| b`, a comma or a semicolon and a line break, one item on each line, a blank line between items |
 | `ErlangIndented(content)` | The content one level deeper |
 | `ErlangLocalType(name)`, `ErlangRemoteType({ module, name, parameters? })` | `t()`, `binary()`, `pet_model:t()`, `api_client:error(problem_model:t())` |
 | `ErlangCall({ function, arguments })`, `ErlangRemoteCall({ module, function, arguments })` | `from_json(Json)`, `pet_model:from_json(Value)` |
@@ -204,13 +215,31 @@ output.
 | `ErlangClause({ head, body })` | `head ->` and the body one level deeper |
 | `ErlangCase({ subject, clauses })` | `case Subject of … end` |
 | `ErlangFun(clauses)` | `fun … end` with a clause for each case |
-| `ErlangFunction({ name, description?, parameters, result, expressions, exported? })`, `ErlangParameter({ name, type })` | A `-doc`, a `-spec` with a `when` part, and one clause |
+| `ErlangFunction({ name, description, parameters, result, expressions, exported? })`, `ErlangParameter({ name, type })` | A `-doc`, a `-spec` with a `when` part, and one clause |
 | `ErlangDoc({ text, attribute? })` | `-doc "…".` or `-moduledoc "…".`, or nothing |
 | `ErlangComment(text)` | `%% text` on each line, or nothing |
 | `ErlangVariable({ name, depth })` | `Value`, and `Value1` one level deeper |
 
-An item that is `undefined` or `null` is absent. `ErlangFunction` needs
-one parameter or more.
+A list is the `List` of `@skmtc/core/List`. The second argument is what
+stands between two items:
+
+| List | Renders |
+|---|---|
+| `new List(items)` | `a, b` |
+| `new List(types, ' \| ')` | `a \| b`, a union |
+| `new List(expressions, ',\n')` | A comma and a line break: the expressions of a clause |
+| `new List(clauses, ';\n')` | A semicolon and a line break: the clauses of a `case` |
+| `new List(items, '\n')`, `new List(items, '\n\n')` | One item on each line, and a blank line between items |
+
+An item is a value or a `Maybe` of one, here and in the producers above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`. `ErlangFunction` needs one parameter or
+more, and each one is an `ErlangParameter`.
+
+The `description` of an `ErlangFunction`, and the text of an `ErlangDoc` and
+an `ErlangComment`, is a required `Maybe`. Pass the `Maybe` that core gives
+as it is. Pass `nothing` for no text, and `new Present(text)` for a plain
+string.
 
 **A variable at each depth.** A `fun` and a comprehension bind variables
 of their own. Erlang warns about an inner variable that has the name of
@@ -273,6 +302,12 @@ JSON. `gen-erlang-json` solves this as follows:
   `fun pet_model:from_json/1`, or `fun get_pets_response_from_json/1` for
   a schema with no name. The function is beside the type, and the module
   does not export it.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
+  the two classes above the schema under such a ref:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 
 ## 12. Pitfalls
 

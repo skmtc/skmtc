@@ -1,7 +1,7 @@
+import { List } from '@skmtc/core/List'
 import { dirname } from '@std/path/posix/dirname'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
-import { JavaList } from '@/src/JavaList.ts'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { javaKeywords } from '@/src/keywords.ts'
 
 /** The package of a file whose folders give no name that Java can use. */
@@ -17,7 +17,7 @@ export const SOURCE_ROOT = 'java'
 export type JavaPackageArgs = {
   /** The export path of a file. */
   path: string
-  settings: ClientSettings | undefined
+  settings: RunSettings
 }
 
 /**
@@ -33,27 +33,25 @@ export type JavaPackageArgs = {
  * - With no folder that Java can name, it is {@link DEFAULT_PACKAGE}.
  */
 export class JavaPackage {
-  parts: JavaList<JavaPackagePart>
+  parts: List<JavaPackagePart>
 
   constructor({ path, settings }: JavaPackageArgs) {
     const folders = [
-      ...toWorkspacePath(settings?.basePath ?? '').split('/'),
+      ...toWorkspacePath(settings.basePath).split('/'),
       ...dirname(toWorkspacePath(path)).split('/')
     ].filter(folder => folder !== '' && folder !== '.')
 
     const root = folders.lastIndexOf(SOURCE_ROOT)
 
-    this.parts = new JavaList(
+    this.parts = new List(
       folders
         .slice(root === -1 ? -1 : root + 1)
         .map(folder => new JavaPackagePart(folder))
-        .filter(part => part.hasName),
-      { separator: '.' }
-    )
+        .filter(part => part.hasName), '.')
   }
 
   toString(): string {
-    return this.parts.values.length === 0 ? DEFAULT_PACKAGE : `${this.parts}`
+    return this.parts.isNothing() ? DEFAULT_PACKAGE : `${this.parts}`
   }
 }
 

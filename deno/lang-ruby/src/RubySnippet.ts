@@ -9,6 +9,7 @@ import {
   type RubyDefineAndRegisterArgs
 } from '@/src/register.ts'
 import type { RubyDefinition } from '@/src/RubyDefinition.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * The base of every Ruby snippet, and the place where the Ruby language
@@ -25,7 +26,7 @@ export class RubySnippet extends SnippetBase {
   static lang: Lang = ruby
 
   /** Registers imports and definitions into the file at `destinationPath`. */
-  register(args: RubyRegisterArgs & { destinationPath: string }): void {
+  register(args: RubyRegisterArgs & { destinationPath: WorkspacePath }): void {
     register(this.context, args)
   }
 

@@ -6,6 +6,7 @@ import {
   type PackageMatch
 } from '@skmtc/core'
 import { toAliasPath } from '@/src/toAliasPath.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** The end of a `moduleName` that names each file of the package root. */
 const FILE_WILDCARD = '/*'
@@ -15,7 +16,7 @@ const FILE_WILDCARD = '/*'
  */
 export type ToImportModuleArgs = {
   /** The path of the file that will contain the import */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The module being imported: an export path or a module specifier */
   module: string
   /** Package configuration for path resolution */
@@ -175,7 +176,7 @@ export const toImportModule = ({
 
 type ToMissingModuleNameMessageArgs = {
   match: PackageMatch
-  destinationPath: string
+  destinationPath: WorkspacePath
   module: string
 }
 
@@ -200,7 +201,7 @@ const toMissingModuleNameMessage = ({
 /** Arguments for {@link toRenderedModule}. */
 export type ToRenderedModuleArgs = {
   /** The file the import is written in. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The module as registered: an export path (`@/…`) or a module specifier. */
   module: string
   packages: ToImportModuleArgs['packages']

@@ -1,9 +1,9 @@
+import { type Nothing, nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
+import { ScalaDoc, ScalaDocText } from '@/src/ScalaDoc.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList } from '@/src/ScalaList.ts'
 import { ScalaObject } from '@/src/ScalaObject.ts'
 import { ScalaOption } from '@/src/ScalaOption.ts'
 import { ScalaGeneric } from '@/src/ScalaGeneric.ts'
@@ -17,40 +17,33 @@ import { ScalaTrait } from '@/src/ScalaTrait.ts'
 import { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
 import { createClass, createDef, createTrait } from '@/src/createIdentifier.ts'
 
-Deno.test('ScalaList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${ScalaList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${ScalaList.toParameters(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${ScalaList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${ScalaList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
-
 Deno.test('ScalaIndented puts two spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new ScalaIndented('a\n\nb')}`, '  a\n\n  b')
   assertEquals(`${new ScalaIndented('a\nb', { levels: 3 })}`, '      a\n      b')
 })
 
 Deno.test('ScalaDoc renders one line, several lines, and nothing for no text', () => {
-  assertEquals(`${new ScalaDoc({ description: 'A pet.' })}`, '/** A pet. */\n')
+  assertEquals(`${new ScalaDoc(new Present('A pet.'))}`, '/** A pet. */\n')
   assertEquals(
-    `${new ScalaDoc({ description: 'A pet.  \n\nIt has an owner. ' })}`,
+    `${new ScalaDoc(new Present('A pet.  \n\nIt has an owner. '))}`,
     '/** A pet.\n  *\n  * It has an owner.\n  */\n',
   )
-  assertEquals(`${new ScalaDoc()}`, '')
-  assertEquals(`${new ScalaDoc({ description: '  ' })}`, '')
+  assertEquals(`${new ScalaDoc(nothing)}`, '')
+  assertEquals(`${new ScalaDoc(new Present('  '))}`, '')
 })
 
-Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no description', () => {
-  const doc = new ScalaDoc({
-    description: 'A pet.',
+Deno.test('ScalaDocText writes a field as a @param line, and leaves out one with no description', () => {
+  const text = new ScalaDocText({
+    description: new Present('A pet.'),
     params: [
-      { name: 'id', description: 'The id.\nIt never changes.' },
-      { name: 'tag', description: undefined },
-      { name: '`type`', description: 'The kind.' },
+      { name: 'id', description: new Present('The id.\nIt never changes.') },
+      { name: 'tag', description: nothing },
+      { name: '`type`', description: new Present('The kind.') },
     ],
   })
 
   assertEquals(
-    `${doc}`,
+    `${new ScalaDoc(new Present(text))}`,
     `/** A pet.
   *
   * @param id
@@ -62,8 +55,13 @@ Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no 
 `,
   )
   // With no description of the declaration, the comment starts with the first field.
+  const fieldsOnly = new ScalaDocText({
+    description: nothing,
+    params: [{ name: 'id', description: new Present('The id.') }],
+  })
+
   assertEquals(
-    `${new ScalaDoc({ params: [{ name: 'id', description: 'The id.' }] })}`,
+    `${new ScalaDoc(new Present(fieldsOnly))}`,
     '/** @param id\n  *   The id.\n  */\n',
   )
 })
@@ -71,7 +69,7 @@ Deno.test('ScalaDoc writes a field as a @param line, and leaves out one with no 
 Deno.test('ScalaDoc keeps the text from the end of the comment and from a comment of its own', () => {
   // The trap: a comment of Scala can hold another one, so `/*` opens one that nothing closes.
   assertEquals(
-    `${new ScalaDoc({ description: 'Use */ or /* here.' })}`,
+    `${new ScalaDoc(new Present('Use */ or /* here.'))}`,
     '/** Use *&#47; or &#47;* here. */\n',
   )
 })
@@ -93,16 +91,16 @@ Deno.test('ScalaOption wraps a type whose value can be absent', () => {
 Deno.test('ScalaGeneric renders a type with its type arguments', () => {
   assertEquals(`${new ScalaGeneric({ name: 'List', arguments: ['Pet'] })}`, 'List[Pet]')
   assertEquals(
-    `${new ScalaGeneric({ name: 'Map', arguments: ['String', undefined, 'Json'] })}`,
+    `${new ScalaGeneric({ name: 'Map', arguments: ['String', nothing, 'Json'] })}`,
     'Map[String, Json]',
   )
 })
 
 Deno.test('ScalaCaseClass renders a field on each line, and None for one that can be absent', () => {
   const fields = new ScalaCaseClass([
-    new ScalaParameter({ name: 'id', type: 'Long' }),
-    undefined,
-    new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false }),
+    new ScalaParameter({ name: 'id', type: 'Long', defaultValue: nothing }),
+    nothing,
+    new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false, defaultValue: nothing }),
   ])
 
   assertEquals(
@@ -116,23 +114,23 @@ Deno.test('ScalaCaseClass renders a field on each line, and None for one that ca
 
 Deno.test('ScalaParameter writes the default that it is given, and None for no value', () => {
   assertEquals(
-    `${new ScalaParameter({ name: 'kind', type: 'Kind', defaultValue: 'Kind.Cat' })}`,
+    `${new ScalaParameter({ name: 'kind', type: 'Kind', defaultValue: new Present('Kind.Cat') })}`,
     'kind: Kind = Kind.Cat',
   )
   assertEquals(
-    `${new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false })}`,
+    `${new ScalaParameter({ name: 'tag', type: 'Option[String]', required: false, defaultValue: nothing })}`,
     'tag: Option[String] = None',
   )
   // A falsy default is a value.
   assertEquals(
-    `${new ScalaParameter({ name: 'count', type: 'Int', defaultValue: 0 })}`,
+    `${new ScalaParameter({ name: 'count', type: 'Int', defaultValue: new Present(0) })}`,
     'count: Int = 0',
   )
 })
 
 Deno.test('ScalaParameter keeps the typed name and the default as two named parts', () => {
-  const limit = new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false })
-  const petId = new ScalaParameter({ name: 'petId', type: 'Long' })
+  const limit = new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false, defaultValue: nothing })
+  const petId = new ScalaParameter({ name: 'petId', type: 'Long', defaultValue: nothing })
 
   assertEquals(`${limit.typedName}`, 'limit: Option[Long]')
   assertEquals(`${limit.default}`, ' = None')
@@ -142,7 +140,7 @@ Deno.test('ScalaParameter keeps the typed name and the default as two named part
 
 Deno.test('ScalaParameter writes val before a member of a class', () => {
   assertEquals(
-    `${new ScalaParameter({ name: 'value', type: 'String', member: true })}`,
+    `${new ScalaParameter({ name: 'value', type: 'String', member: true, defaultValue: nothing })}`,
     'val value: String',
   )
 })
@@ -167,7 +165,7 @@ Deno.test('ScalaEnum renders its parameters and a case on each line', () => {
 Deno.test('ScalaObject renders its members one level deeper, with a blank line between', () => {
   const companion = new ScalaObject({
     name: 'Pet',
-    members: ['given Encoder[Pet] = ???', undefined, 'given Decoder[Pet] =\n  ???'],
+    members: ['given Encoder[Pet] = ???', nothing, 'given Decoder[Pet] =\n  ???'],
   })
 
   assertEquals(
@@ -181,17 +179,17 @@ Deno.test('ScalaObject renders its members one level deeper, with a blank line b
 })
 
 Deno.test('ScalaMembers reads a list that grew after its constructor', () => {
-  const list: (string | undefined)[] = ['def a = 1']
+  const list: (string | Nothing)[] = ['def a = 1']
   const members = new ScalaMembers(list)
 
-  list.push(undefined, 'def b =\n  2')
+  list.push(nothing, 'def b =\n  2')
 
   assertEquals(`${members}`, '  def a = 1\n\n  def b =\n    2')
 })
 
 Deno.test('ScalaClass renders its parameters, and then each member one level deeper', () => {
   const members = ['def a = 1']
-  const value = new ScalaClass({ parameters: ['client: Client', undefined], members })
+  const value = new ScalaClass({ parameters: ['client: Client', nothing], members })
 
   members.push('def b = 2')
 
@@ -207,7 +205,7 @@ Deno.test('ScalaClass renders its parameters, and then each member one level dee
 
 Deno.test('ScalaTrait renders its self type before its members', () => {
   const value = new ScalaTrait({
-    selfType: 'Client',
+    selfType: new Present('Client'),
     members: ['lazy val pets = PetsService(this)'],
   })
 
@@ -222,17 +220,17 @@ Deno.test('ScalaTrait renders its self type before its members', () => {
 
 Deno.test('ScalaTrait with no self type renders its members only', () => {
   assertEquals(
-    `${createTrait('Named')}${new ScalaTrait({ members: ['def name: String'] })}`,
+    `${createTrait('Named')}${new ScalaTrait({ selfType: nothing, members: ['def name: String'] })}`,
     'trait Named:\n  def name: String',
   )
 })
 
 Deno.test('ScalaTrait keeps the self type and the members as two named parts', () => {
   const services = new ScalaTrait({
-    selfType: 'Client',
+    selfType: new Present('Client'),
     members: ['lazy val pets = PetsService(this)'],
   })
-  const named = new ScalaTrait({ members: ['def name: String'] })
+  const named = new ScalaTrait({ selfType: nothing, members: ['def name: String'] })
 
   assertEquals(`${services.selfType}`, '  this: Client =>\n\n')
   assertEquals(`${named.selfType}`, '')
@@ -242,9 +240,9 @@ Deno.test('ScalaTrait keeps the self type and the members as two named parts', (
 Deno.test('ScalaMethod renders a parameter on each line, the result and the body', () => {
   const value = new ScalaMethod({
     parameters: [
-      new ScalaParameter({ name: 'petId', type: 'Long' }),
-      undefined,
-      new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false }),
+      new ScalaParameter({ name: 'petId', type: 'Long', defaultValue: nothing }),
+      nothing,
+      new ScalaParameter({ name: 'limit', type: 'Option[Long]', required: false, defaultValue: nothing }),
     ],
     result: 'Pet',
     body: 'client\n  .get(petId)',
@@ -271,7 +269,7 @@ Deno.test('ScalaMethod renders empty parentheses for no parameters', () => {
 Deno.test('ScalaChain renders each call on a line of its own, one level deeper', () => {
   const chain = new ScalaChain({
     receiver: 'client',
-    calls: ['.get("/pets")', undefined, '.as[Pet]'],
+    calls: ['.get("/pets")', nothing, '.as[Pet]'],
   })
 
   assertEquals(`${chain}`, 'client\n  .get("/pets")\n  .as[Pet]')

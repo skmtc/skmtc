@@ -2,7 +2,7 @@ import { assert, assertEquals, assertThrows } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { nothing, Present } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import { OasString } from '@/oas/string/String.ts'
@@ -63,6 +63,10 @@ const read = ({ version, data, schemas = {}, system }: ReadArgs) => {
   }
 }
 
+/** The component that the `contentSchema` of a string refers to. `nothing` when it has none, or one that is no reference. */
+const toContentName = ({ contentSchema }: OasString): Maybe<string> =>
+  contentSchema.map(schema => (schema.isRef() ? schema.refName : nothing))
+
 for (const version of ['3.1.0', '3.2.0']) {
   Deno.test(`${version}: a string keeps the media type and the schema of the value in it`, () => {
     const { event, data, issues } = read({ version, data: JSON_TEXT })
@@ -70,13 +74,23 @@ for (const version of ['3.1.0', '3.2.0']) {
     assertEquals(issues, [])
     assert(data instanceof OasString)
     assertEquals(data.contentMediaType, new Present('application/json'))
-    assert(data.contentSchema?.isRef())
-    assertEquals(data.contentSchema.refName, 'Chunk')
+    assertEquals(toContentName(data), new Present('Chunk'))
 
     assert(event instanceof OasObject)
-    assertEquals(event.traverse(['data', 'contentSchema']), data.contentSchema)
+    assertEquals<unknown>(event.traverse(['data', 'contentSchema']), data.contentSchema.valueOr(undefined))
     assert(event.traverse(['data', 'contentSchema', 'id']) instanceof OasString)
     assertThrows(() => event.traverse(['event', 'contentSchema']), Error, 'cannot traverse a "string" schema')
+  })
+
+  Deno.test(`${version}: the JSON of a string has the content keywords as plain values, and only when it has them`, () => {
+    const { event, data } = read({ version, data: JSON_TEXT })
+
+    assert(event instanceof OasObject)
+    const written = JSON.parse(JSON.stringify([data, event.properties.event]))
+    assertEquals(written, [
+      { oasType: 'schema', type: 'string', contentMediaType: 'application/json', contentSchema: CHUNK, extensionFields: {} },
+      { oasType: 'schema', type: 'string', extensionFields: {} }
+    ])
   })
 
   Deno.test(`${version}: an inline object in a string becomes a component`, () => {
@@ -85,8 +99,7 @@ for (const version of ['3.1.0', '3.2.0']) {
 
     assertEquals(issues, [])
     assert(data instanceof OasString)
-    assert(data.contentSchema?.isRef())
-    assertEquals(data.contentSchema.refName, 'Event_properties_data_contentSchema')
+    assertEquals(toContentName(data), new Present('Event_properties_data_contentSchema'))
     assert(components.Event_properties_data_contentSchema instanceof OasObject)
   })
 
@@ -98,9 +111,9 @@ for (const version of ['3.1.0', '3.2.0']) {
     assert(union instanceof OasUnion)
     const contents = union.members.map(member => {
       const schema = member.resolve()
-      return schema instanceof OasString && schema.contentSchema?.isRef() ? schema.contentSchema.refName : undefined
+      return schema instanceof OasString ? toContentName(schema) : nothing
     })
-    assertEquals(contents, [undefined, 'Chunk'])
+    assertEquals(contents, [nothing, new Present('Chunk')])
   })
 
   Deno.test(`${version}: a contentSchema with nothing that says what the text is, is reported and not kept`, () => {
@@ -110,7 +123,7 @@ for (const version of ['3.1.0', '3.2.0']) {
       { level: 'warning', type: 'UNEXPECTED_PROPERTY', message: "Unexpected property 'contentSchema' in 'schema:string'" }
     ])
     assert(data instanceof OasString)
-    assertEquals(data.contentSchema, undefined)
+    assertEquals(data.contentSchema, nothing)
   })
 
   Deno.test(`${version}: base64 and binary text keep their format`, () => {
@@ -119,7 +132,7 @@ for (const version of ['3.1.0', '3.2.0']) {
     assert(base64.data instanceof OasString)
     assertEquals(base64.data.format, new Present('byte'))
     assertEquals(base64.data.contentMediaType, new Present('application/json'))
-    assert(base64.data.contentSchema?.isRef())
+    assert(!toContentName(base64.data).isNothing())
 
     const binary = read({ version, data: { type: 'string', contentMediaType: 'application/octet-stream' } })
     assertEquals(binary.issues, [])
@@ -135,7 +148,7 @@ for (const version of ['3.1.0', '3.2.0']) {
     assertEquals(issues, [])
     const next = components.Node instanceof OasObject ? components.Node.properties.next : undefined
     assert(next instanceof OasString)
-    assertEquals(next.contentSchema?.resolve(), components.Node)
+    assertEquals(next.contentSchema.map(schema => schema.resolve()).valueOr(undefined), components.Node)
   })
 
   Deno.test(`${version}: a reference to nothing is reported as it is in items`, () => {
@@ -157,7 +170,7 @@ for (const version of ['3.1.0', '3.2.0']) {
       assertEquals(issues, [])
       assert(data instanceof OasString)
       assertEquals(data.maxLength, new Present(9))
-      assert(data.contentSchema?.isRef())
+      assert(!toContentName(data).isNothing())
     }
   })
 
@@ -177,7 +190,7 @@ for (const version of ['3.1.0', '3.2.0']) {
       assertEquals(issues, [])
       assert(data instanceof OasString)
       assertEquals(data.contentMediaType, new Present('application/json'))
-      const value = data.contentSchema?.resolve()
+      const value = data.contentSchema.map(schema => schema.resolve()).valueOr(undefined)
       assert(value instanceof OasObject)
       assertEquals(Object.keys(value.properties), ['id', 'name'])
     }
@@ -190,8 +203,7 @@ for (const version of ['3.1.0', '3.2.0']) {
 
     assertEquals(issues, [])
     assert(data instanceof OasString)
-    assert(data.contentSchema?.isRef())
-    assertEquals(data.contentSchema.refName, 'Chunk')
+    assertEquals(toContentName(data), new Present('Chunk'))
   })
 
   Deno.test(`${version}: members of an allOf with two kinds of text follow parse.allOf`, () => {
@@ -204,7 +216,7 @@ for (const version of ['3.1.0', '3.2.0']) {
     const latest = read({ version, data, system: { allOf: 'latestWins' } })
     assert(latest.data instanceof OasString)
     assertEquals(latest.data.contentMediaType, new Present('text/plain'))
-    assertEquals(latest.data.contentSchema, undefined)
+    assertEquals(latest.data.contentSchema, nothing)
   })
 
   Deno.test(`${version}: a member of a kept intersection with only the content keywords is a string`, () => {
@@ -219,7 +231,7 @@ for (const version of ['3.1.0', '3.2.0']) {
     assertEquals(issues, [])
     const intersection = data?.type === 'custom' ? undefined : data?.resolve()
     assert(intersection instanceof OasIntersection)
-    const contents = intersection.members.map(member => member.resolve()).filter(member => member instanceof OasString && member.contentSchema?.isRef())
+    const contents = intersection.members.map(member => member.resolve()).filter(member => member instanceof OasString && !toContentName(member).isNothing())
     assertEquals(contents.length, 1)
   })
 
@@ -236,7 +248,7 @@ for (const version of ['3.1.0', '3.2.0']) {
     assert(text instanceof OasString)
     assertEquals(text.description, new Present('One chunk.'))
     assertEquals(text.contentMediaType, new Present('application/json'))
-    assert(text.contentSchema?.isRef())
+    assert(!toContentName(text).isNothing())
   })
 }
 
@@ -248,5 +260,5 @@ Deno.test('3.0: the keywords are not part of the version, so both are reported',
     "Unexpected property 'contentSchema' in 'schema:string'"
   ])
   assert(data instanceof OasString)
-  assertEquals(data.contentSchema, undefined)
+  assertEquals(data.contentSchema, nothing)
 })

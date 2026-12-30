@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
 
 /**
  * A `fun` with a clause for each case of its arguments.
@@ -15,13 +16,13 @@ import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
  * ```
  *
  * The head of each clause is the parameters in parentheses. An absent
- * clause (`undefined`, `null`) is left out.
+ * clause (a `Nothing`) is left out.
  */
 export class ErlangFun {
   clauses: ErlangIndented
 
-  constructor(clauses: ErlangListItem<Stringable>[]) {
-    this.clauses = new ErlangIndented(ErlangList.toClauses(clauses))
+  constructor(clauses: (Stringable | Maybe<Stringable>)[]) {
+    this.clauses = new ErlangIndented(new List(clauses, ';\n'))
   }
 
   toString(): string {

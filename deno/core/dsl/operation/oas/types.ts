@@ -7,6 +7,7 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { Index } from '@/dsl/Index.ts'
 import type { GeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /**
  * External constructor signature for an OAS operation projection class.
@@ -98,23 +99,13 @@ export type ToGeneratorKeyArgs<EnrichmentType = undefined> = {
   settings: ContentSettings<EnrichmentType>
 }
 
-/**
- * Arguments for a projection's `toIndex` static — the same
- * `(operation, enrichments, variant)` its identity siblings receive, and run
- * on the same cache-check path, so it must be pure and cheap.
- */
-export type ToOasOperationIndexArgs<EnrichmentType = undefined> = {
-  operation: OasOperation
-  enrichments: EnrichmentType
-  /** Variant the Index should disambiguate (see {@link Variant}) */
-  variant: string
-}
-
 export type ToOasOperationExportPathArgs<
   EnrichmentType = undefined,
   ProjectionOptions = undefined
 > = {
   operation: OasOperation
+  /** Makes the path of the file. Only `toExportPath` gets it. */
+  toWorkspacePath: ToWorkspacePath
   enrichments: EnrichmentType
   /** Operation variant the export path should disambiguate (see {@link Variant}) */
   variant: string
@@ -139,30 +130,12 @@ export type OasOperationExportPathConfigArgs<
   & { readonly name: string }
 
 /**
- * Static structural type of an Index projection class — a projection whose
- * VALUE is an {@link Index}.
- *
- * Nothing is declared: the constraint is the value's own type, so a
- * projection whose value holds no definitions is not assignable here. An
- * Index takes no caller options: its identity is its file and path, shared
- * by every subject that inserts into it.
- */
-// deno-lint-ignore no-explicit-any
-export type OasOperationIndexProjection<EnrichmentType = any> = OasOperationProjection<
-  GeneratedValue & Index,
-  EnrichmentType
-> & {
-  /** Required here: an Index is keyed on its file and path, never its subject. */
-  toGeneratorKey: (args: ToGeneratorKeyArgs<EnrichmentType>) => GeneratorKey
-}
-
-/**
  * Static structural type of an OAS operation projection class.
  *
  * Captures both the instance side (`new(...) => V`) and the static side
  * (`id`, `toIdentifierName`, `toIdentifierType`, `toExportPath`).
  * Passed as a type parameter to
- * `context.insertOperation(...)`. `ProjectionOptions` is the caller options
+ * `context.insert(...)`. `ProjectionOptions` is the caller options
  * the class declares; the Drivers infer it from the constructor and statics.
  */
 export type OasOperationProjection<
@@ -198,7 +171,7 @@ export type OasOperationProjection<
    * ...toIdentifierType(operation, context) })`.
    */
   toIdentifierType: (operation: OasOperation, context: GenerateContextType) => IdentifierType
-  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => string
+  toExportPath: (args: ToOasOperationExportPathArgs<EnrichmentType, ProjectionOptions>) => WorkspacePath
   /**
    * How this projection's key is computed. A subject's projection keys on
    * its subject; an Index keys on its file and path. The Driver
@@ -209,19 +182,7 @@ export type OasOperationProjection<
    * Indexes existed.
    */
   toGeneratorKey?: (args: ToGeneratorKeyArgs<EnrichmentType>) => GeneratorKey
-  /**
-   * The Index projection this projection's definition is inserted into,
-   * rather than the file's Index. Absent for a definition at the file level
-   * — the common case. The engine finds or creates the Index.
-   *
-   * The definition's file is its Index's: when this is present, the static
-   * `toExportPath` that the factory bases build answers with the Index's
-   * file, and the file plan reads that. The Index is chosen
-   * from the operation and its enrichments only, never from caller options:
-   * the file plan asks before any insert, so it has no options to pass.
-   */
-  toIndex?: (
-    args: ToOasOperationIndexArgs<EnrichmentType>
-  ) => OasOperationIndexProjection
+  /** `false` for a projection with no file of its own: it is written only in an Index. */
+  hasFile?: boolean
   // deno-lint-ignore ban-types
 } & Function

@@ -1,8 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { toProse } from '@/helpers/toProse.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
-import { Nothing, nothing } from '@/dsl/Nothing.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toProse gives nothing for text the document leaves out, leaves empty, or fills with whitespace', () => {
   for (const value of [undefined, '', '  ', '\n\t']) {

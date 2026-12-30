@@ -46,14 +46,14 @@ const document = {
 const modelFiles: DeclaredProjection = {
   id: 'models',
   type: 'model',
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
 }
 
 /** An operation projection as an entry declares it: one file for each variant of each operation. */
 const operationFiles: DeclaredProjection = {
   id: 'operations',
   type: 'oasOperation',
-  toExportPath: ({ operation, variant }) => `@/operations${operation.path}.${variant}.ts`
+  toExportPath: ({ operation, variant, toWorkspacePath }) => toWorkspacePath(`@/operations${operation.path}.${variant}.ts`)
 }
 
 /** Takes any enrichments: the plan parses them, and most of these tests are not about their values. */
@@ -272,12 +272,12 @@ Deno.test('FilePlan - a projection whose static throws is left out for that subj
   const throwsForTags: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toExportPath: ({ operation, variant }) => {
+    toExportPath: ({ operation, variant, toWorkspacePath }) => {
       if (operation.path === '/tags') {
         throw new Error('no path for /tags')
       }
 
-      return `@/operations${operation.path}.${variant}.ts`
+      return toWorkspacePath(`@/operations${operation.path}.${variant}.ts`)
     }
   }
 
@@ -292,12 +292,12 @@ Deno.test('FilePlan - a model projection whose static throws is counted one time
   const throwsForTag: DeclaredProjection = {
     id: 'models',
     type: 'model',
-    toExportPath: ({ ref }) => {
+    toExportPath: ({ ref, toWorkspacePath }) => {
       if (ref.refName === 'Tag') {
         throw new Error('no path for Tag')
       }
 
-      return `@/models/${ref.refName}.ts`
+      return toWorkspacePath(`@/models/${ref.refName}.ts`)
     }
   }
 
@@ -313,12 +313,12 @@ Deno.test('FilePlan - a variant whose static throws is left out, and the other v
   const throwsForOther: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toExportPath: ({ operation, variant }) => {
+    toExportPath: ({ operation, variant, toWorkspacePath }) => {
       if (variant === 'other') {
         throw new Error('no path for other')
       }
 
-      return `@/operations${operation.path}.${variant}.ts`
+      return toWorkspacePath(`@/operations${operation.path}.${variant}.ts`)
     }
   }
 
@@ -340,10 +340,10 @@ const toCountedOperationFiles = () => {
   const projection: DeclaredOasOperationProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toExportPath: ({ operation, variant }) => {
+    toExportPath: ({ operation, variant, toWorkspacePath }) => {
       asked.push(`${operation.path} ${variant}`)
 
-      return `@/operations${operation.path}.${variant}.ts`
+      return toWorkspacePath(`@/operations${operation.path}.${variant}.ts`)
     }
   }
 
@@ -360,10 +360,10 @@ Deno.test('FilePlan - projections with the same id and statics are asked one tim
   const models: DeclaredProjection = {
     id: 'twins',
     type: 'model',
-    toExportPath: ({ ref }) => {
+    toExportPath: ({ ref, toWorkspacePath }) => {
       askedModels.push(ref.refName)
 
-      return `@/models/${ref.refName}.ts`
+      return toWorkspacePath(`@/models/${ref.refName}.ts`)
     }
   }
 
@@ -398,7 +398,7 @@ Deno.test('FilePlan - finish gives files in the order of the declared projection
   const between: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toExportPath: ({ operation }) => `@/between${operation.path}.ts`
+    toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/between${operation.path}.ts`)
   }
   const { plan, operation } = toPlanned({ operationProjections: [operationFiles, between, { ...operationFiles }] })
 
@@ -410,10 +410,10 @@ Deno.test('FilePlan - projections with the same id and another toExportPath are 
   const askedSecond: string[] = []
   const second: DeclaredOasOperationProjection = {
     ...first.projection,
-    toExportPath: ({ operation }) => {
+    toExportPath: ({ operation, toWorkspacePath }) => {
       askedSecond.push(operation.path)
 
-      return `@/second${operation.path}.ts`
+      return toWorkspacePath(`@/second${operation.path}.ts`)
     }
   }
 
@@ -434,7 +434,8 @@ Deno.test('FilePlan - a projection whose static is a new function at each read i
     id: 'operations',
     type: 'oasOperation',
     get toExportPath() {
-      return ({ operation }: ToOasOperationExportPathArgs<unknown, unknown>) => `@/anew${operation.path}.ts`
+      return ({ operation, toWorkspacePath }: ToOasOperationExportPathArgs<unknown, unknown>) =>
+        toWorkspacePath(`@/anew${operation.path}.ts`)
     }
   }
   const { plan, operation } = toPlanned({ operationProjections: [operationFiles, readAnew] })
@@ -472,14 +473,14 @@ Deno.test('FilePlan - a static that throws is counted one time for each projecti
   const throwsForTags: DeclaredProjection = {
     id: 'operations',
     type: 'oasOperation',
-    toExportPath: ({ operation, variant }) => {
+    toExportPath: ({ operation, variant, toWorkspacePath }) => {
       asked.push(operation.path)
 
       if (operation.path === '/tags') {
         throw new Error('no path for /tags')
       }
 
-      return `@/operations${operation.path}.${variant}.ts`
+      return toWorkspacePath(`@/operations${operation.path}.${variant}.ts`)
     }
   }
 
@@ -529,7 +530,7 @@ Deno.test('FilePlan - a model that is no component reads its variants at its who
   const variantFiles: DeclaredProjection = {
     id: 'variants',
     type: 'model',
-    toExportPath: ({ ref, variant }) => `@/models/${ref.refName}.${variant}.ts`
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.${variant}.ts`)
   }
 
   const { plan, operation } = toPlanned({
@@ -615,7 +616,7 @@ Deno.test('FilePlan - building the plan keeps no warning that a projection the r
   const peer: DeclaredProjection = {
     id: 'peer',
     type: 'model',
-    toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+    toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
   }
   const settings: ClientSettings = { enrichments: { peer: { Tag: { main: { extra: 1 } } } } }
   const toWarnings = (context: GenerateContext) =>
@@ -632,4 +633,26 @@ Deno.test('FilePlan - building the plan keeps no warning that a projection the r
   })
 
   assertEquals(toWarnings(planned.context), toWarnings(unplanned))
+})
+
+// A projection with no file is written in an Index, which no entry lists. The
+// file of the Index can be any file of the plan, so no file is given before
+// the last operation that can insert into it.
+Deno.test('FilePlan - a declared projection with no file holds every file until its last subject has run', () => {
+  const member: DeclaredOasOperationProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    hasFile: false,
+    toExportPath: () => {
+      throw new Error('The projection has no file of its own.')
+    }
+  }
+  const { plan, model, operation } = toPlanned({ operationProjections: [member, modelFiles] })
+
+  assertEquals(plan.unanswered, 0)
+  assertEquals(plan.finish(model('Tag')), [])
+  assertEquals(plan.finish(operation('/tags')), [])
+  assertEquals(plan.finish(operation('/orders')), [])
+  assertEquals(plan.finish(operation('/ping')), [modelFile('Tag')])
+  assertEquals(plan.finish(model('Address')), [])
 })

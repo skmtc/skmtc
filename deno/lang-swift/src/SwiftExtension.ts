@@ -1,13 +1,13 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftBlock } from '@/src/SwiftBlock.ts'
-import type { SwiftListItem } from '@/src/SwiftList.ts'
 
 /** Constructor arguments for {@link SwiftExtension}. */
 export type SwiftExtensionArgs = {
   /** The type that gets the members: `APIClient`. */
   type: string
   /** The members, with a blank line between them. */
-  members: SwiftListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

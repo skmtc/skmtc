@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { assertEquals } from '@std/assert'
 import { Logger } from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -23,42 +24,36 @@ const createContext = () =>
   })
 
 const lang = {
-  createFile: ({ path }: { path: string }) => new MockFile({ path })
+  createFile: ({ path }: { path: WorkspacePath }) => new MockFile({ path })
 } as unknown as Lang
 
 const exportPath = normalizeWorkspacePath('@/types/a.ts')
 
-Deno.test('toImportDestination: no destination, or the export path in any spelling, is no import', () => {
+Deno.test('toImportDestination: no destination, or the export path, is no import', () => {
   const context = createContext()
 
   assertEquals(toImportDestination({ context, exportPath, destinationPath: undefined }), undefined)
 
-  for (const destinationPath of ['@/types/a.ts', './types/a.ts', 'types\\a.ts']) {
-    assertEquals(toImportDestination({ context, exportPath, destinationPath }), undefined)
-  }
+  assertEquals(toImportDestination({ context, exportPath, destinationPath: exportPath }), undefined)
 
   context.addFile(new MockFile({ path: exportPath }))
 
-  assertEquals(
-    toImportDestination({ context, exportPath, destinationPath: './types/a.ts' }),
-    undefined
-  )
+  assertEquals(toImportDestination({ context, exportPath, destinationPath: exportPath }), undefined)
   // Nothing was created to find that out.
   assertEquals([...context.inspectedFiles.keys()], ['@/types/a.ts'])
 })
 
-Deno.test('toImportDestination: another file is its file when it exists, its normalized path when not', () => {
+Deno.test('toImportDestination: another file is its file when it exists, its path when not', () => {
   const context = createContext()
 
-  assertEquals(
-    toImportDestination({ context, exportPath, destinationPath: './types/b.ts' }),
-    normalizeWorkspacePath('@/types/b.ts')
-  )
+  const otherPath = normalizeWorkspacePath('@/types/b.ts')
+
+  assertEquals(toImportDestination({ context, exportPath, destinationPath: otherPath }), otherPath)
   assertEquals(context.inspectedFiles.size, 0)
 
-  const file = context.addFile(new MockFile({ path: '@/types/b.ts' }))
+  const file = context.addFile(new MockFile({ path: otherPath }))
 
-  assertEquals(toImportDestination({ context, exportPath, destinationPath: 'types\\b.ts' }), file)
+  assertEquals(toImportDestination({ context, exportPath, destinationPath: otherPath }), file)
 })
 
 Deno.test('toImportFile and ensureFile create the file once, at the normalized path', () => {

@@ -3,6 +3,8 @@
  * is a module and refers to another module, and a file of single types
  * and functions, which the file exports.
  */
+import { nothing, Present } from '@skmtc/core/Nothing'
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { toModelRef } from '@skmtc/core/ModelDriver'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
@@ -41,7 +43,7 @@ const ModelBase = toErlangModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new ErlangName(ref.refName).toAtom(),
   toIdentifierType: () => ({ type: 'module' }),
-  toExportPath: ({ ref }) => `@/${new ErlangName(ref.refName).toAtom()}.erl`,
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${new ErlangName(ref.refName).toAtom()}.erl`),
 })
 
 /**
@@ -60,11 +62,11 @@ class TestModel extends ModelBase {
     const schema = context.resolveSchemaRefOnce(ref)
 
     this.doc = new ErlangDoc({
-      text: 'description' in schema ? schema.description : undefined,
+      text: 'description' in schema ? schema.description : nothing,
       attribute: 'moduledoc',
     })
 
-    const properties = 'properties' in schema ? Object.values(schema.properties ?? {}) : []
+    const properties = 'properties' in schema ? Object.values(schema.properties) : []
 
     this.propertyModules = properties
       .filter((property) => property.type === 'ref')
@@ -76,7 +78,7 @@ class TestModel extends ModelBase {
     defineAndRegister(context, {
       identifier: createType('t'),
       value: `{${this.propertyModules}}`,
-      description: 'The model.',
+      description: new Present('The model.'),
       destinationPath: settings.exportPath,
     })
 
@@ -85,18 +87,20 @@ class TestModel extends ModelBase {
     defineAndRegister(context, {
       identifier: createType(`${settings.identifier.name}_id`),
       value: 'binary()',
-      description: 'An id.',
-      destinationPath: '@/ids.erl',
+      description: new Present('An id.'),
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
 
     defineAndRegister(context, {
       identifier: createFunction(`${settings.identifier.name}_id`, { arity: 1 }),
       value: `${settings.identifier.name}_id(Id) ->\n    Id.`,
-      destinationPath: '@/ids.erl',
+      description: nothing,
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
 
     const check = new ErlangFunction({
       name: `check_${settings.identifier.name}_id`,
+      description: nothing,
       parameters: [new ErlangParameter({ name: 'Id', type: 'binary()' })],
       result: 'boolean()',
       expressions: ['is_binary(Id)'],
@@ -106,7 +110,8 @@ class TestModel extends ModelBase {
     defineAndRegister(context, {
       identifier: check.identifier,
       value: check,
-      destinationPath: '@/ids.erl',
+      description: nothing,
+      destinationPath: normalizeWorkspacePath('@/ids.erl'),
     })
   }
 
@@ -122,7 +127,7 @@ const run = (settings: RunSettings = { generatedSuffix: '' }) => {
     id: ID,
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, ref }) => {
-      context.insertModel(TestModel, ref)
+      context.insert({ projection: TestModel, ref })
     },
   })
 

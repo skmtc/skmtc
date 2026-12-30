@@ -7,6 +7,7 @@ import { type ErlangRegisterArgs, register } from '@/src/register.ts'
 import type { ErlangIdentifierType } from '@/src/ErlangIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { ErlangProjectionRegister } from '@/src/ErlangProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Erlang base class, on `this`. */
 export interface ErlangModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -43,7 +44,7 @@ export const toErlangModelProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: ErlangRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: ErlangRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

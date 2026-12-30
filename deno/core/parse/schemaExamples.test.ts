@@ -16,7 +16,7 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { mergeSiblingKeywords, type SiblingKeywords } from '@/oas/schema/siblings.ts'
+import { mergeSiblingKeywords, type SiblingFields, toSiblings } from '@/oas/schema/siblings.ts'
 import { splitOwnKeywords } from '@/parse/keptIntersection.ts'
 import { toIntersection as toIntersectionV31 } from '@/parse/v3-1/intersection/toIntersection.ts'
 import { toIntersection as toIntersectionV32 } from '@/parse/v3-2/intersection/toIntersection.ts'
@@ -160,7 +160,7 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     const { bare, wrapped } = site.properties
 
     assert(bare !== undefined && bare.isRef())
-    assertEquals(bare.examples, ['r1', 'r2'])
+    assertEquals(bare.examples, new Present(['r1', 'r2']))
     assertEquals(bare.resolve().examples, new Present(['r1', 'r2']))
 
     assert(wrapped !== undefined && wrapped.isRef())
@@ -282,22 +282,24 @@ Deno.test('3.0.3: examples on a schema is still an unexpected property', () => {
 })
 
 Deno.test('a reference copied with what another site adds takes that site\'s examples', () => {
-  assertEquals(mergeSiblingKeywords({ examples: ['a'] }, { examples: ['b'] }).examples, ['b'])
-  assertEquals(mergeSiblingKeywords({ examples: ['a'] }, {}).examples, ['a'])
+  const merge = (base: SiblingFields, over: SiblingFields) => mergeSiblingKeywords(toSiblings(base), toSiblings(over))
+
+  assertEquals(merge({ examples: new Present(['a']) }, { examples: new Present(['b']) }).examples, new Present(['b']))
+  assertEquals(merge({ examples: new Present(['a']) }, {}).examples, new Present(['a']))
 
   // `example` and `examples` are read as one (#711): the site that has either one gives both.
-  const both = { example: 'a', examples: ['a', 'a2'] }
-  const toBoth = (over: SiblingKeywords) => {
-    const { example, examples } = mergeSiblingKeywords(both, over)
+  const both = { example: new Present('a'), examples: new Present(['a', 'a2']) }
+  const toBoth = (over: SiblingFields) => {
+    const { example, examples } = merge(both, over)
 
     return { example, examples }
   }
 
-  assertEquals(toBoth({ example: 'b' }), { example: 'b', examples: undefined })
-  assertEquals(toBoth({ description: 'Only a description.' }), both)
+  assertEquals(toBoth({ example: new Present('b') }), { example: new Present('b'), examples: nothing })
+  assertEquals(toBoth({ description: new Present('Only a description.') }), both)
   // The merged keywords are as written. Whether `minLength` limits the values depends on the type of the
   // target, so `resolve()` decides which examples the copy has.
-  assertEquals(toBoth({ minLength: 1 }), both)
+  assertEquals(toBoth({ minLength: new Present(1) }), both)
 })
 
 Deno.test('an intersection wrapper keeps examples beside its allOf, as it keeps example', () => {

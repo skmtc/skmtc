@@ -17,13 +17,14 @@ import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { PendingDefinition } from '@/dsl/PendingDefinition.ts'
 import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
- * The `insertModel` call plus the context. The Driver defaults `variant`
+ * The `insert` call plus the context. The Driver defaults `variant`
  * to `'main'` and `noExport` to `false`, and reads the caller's options
  * once for the identity statics and the constructor.
  */
@@ -34,7 +35,7 @@ type CreateModelArgs<V extends GeneratedValue, EnrichmentType, ProjectionOptions
   ref: RefParts
 } & InsertModelOptions<ProjectionOptions>
 type ApplyArgs = {
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 type GetDefinitionArgs = {
@@ -57,11 +58,11 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
   projection: ModelProjection<V, EnrichmentType, ProjectionOptions>
   ref: RefParts
   settings: ContentSettings<EnrichmentType>
-  destinationPath?: string
+  destinationPath?: WorkspacePath
   definition: GeneratedDefinition<V>
   noExport: boolean
   variant: string
-  /** The caller's options, as passed to `insertModel`. */
+  /** The caller's options, as passed to `insert`. */
   options: ProjectionOptions
 
   /**
@@ -148,7 +149,7 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
       )
     }
 
-    const found = findDefinitionAt({ context: this.context, name: identifier.name, exportPath })
+    const found = findDefinitionAt({ context: this.context, key: identifier.declarationKey(), exportPath })
 
     if (found !== undefined) {
       if (this.affirmDefinition<V>(found, exportPath)) {
@@ -191,13 +192,14 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
     definition.leadsTo = marker.leadsTo === marker ? undefined : marker.leadsTo
 
     // Added once the constructor returned, so the Definition renders after
     // the models it refers to, and a constructor that throws adds no file.
-    const taken = findDefinitionAt({ context: this.context, name: identifier.name, exportPath })
+    const taken = findDefinitionAt({ context: this.context, key: identifier.declarationKey(), exportPath })
 
     if (taken !== undefined) {
       assertSameKey({
@@ -255,7 +257,7 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
 
 type AssertSameKeyArgs = {
   name: string
-  exportPath: string
+  exportPath: WorkspacePath
   cachedKey: string | undefined
   generatorKey: string
   context: GenerateContextType
@@ -274,7 +276,7 @@ const assertSameKey = ({
     // this clash is one that the setting does not resolve: an inline model,
     // a definition of another kind, or a name with options.
     const fix =
-      context.settings?.generate?.deduplicate === 'none' ? ` ${DUPLICATE_NAME_FIX}` : ''
+      context.settings.generate.deduplicate === 'none' ? ` ${DUPLICATE_NAME_FIX}` : ''
 
     throw new Error(
       `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'.${fix}`
@@ -284,7 +286,7 @@ const assertSameKey = ({
 
 type AssertSameOptionsArgs = {
   name: string
-  exportPath: string
+  exportPath: WorkspacePath
   cachedOptions: unknown
   options: unknown
 }
@@ -345,7 +347,7 @@ const findPending = ({
 type AssertSamePendingArgs = {
   pending: PendingDefinition
   name: string
-  exportPath: string
+  exportPath: WorkspacePath
   generatorKey: string
   options: unknown
   projection: unknown
@@ -378,7 +380,7 @@ type StitchModelImportArgs = {
   lang: Lang
   identifier: IdentifierBase
   exportPath: WorkspacePath
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 /**

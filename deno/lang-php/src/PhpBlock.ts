@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Options for {@link PhpBlock}. */
 export type PhpBlockOptions = {
@@ -27,22 +28,19 @@ export type PhpBlockOptions = {
  * the two braces, each on its own line.
  */
 export class PhpBlock {
-  items: PhpListItem<Stringable>[]
-  separator: string
+  items: List
 
-  constructor(items: PhpListItem<Stringable>[], { separator = '\n' }: PhpBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+  constructor(items: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: PhpBlockOptions = {}) {
+    // The list holds the array itself, so it has each item that arrives later.
+    this.items = new List(items, separator)
   }
 
   toString(): string {
-    const items = new PhpList(this.items, { separator: this.separator })
-
-    return items.values.length === 0
+    return this.items.isNothing()
       ? `{
 }`
       : `{
-${new PhpIndented(items)}
+${new PhpIndented(this.items)}
 }`
   }
 }

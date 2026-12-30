@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RsIndented } from '@/src/RsIndented.ts'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 
 /** Options for {@link RsBlock}. */
 export type RsBlockOptions = {
@@ -23,21 +24,17 @@ export type RsBlockOptions = {
  * `{}`.
  */
 export class RsBlock {
-  items: RsListItem<Stringable>[]
-  separator: string
+  items: List
 
-  constructor(items: RsListItem<Stringable>[], { separator = '\n' }: RsBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+  constructor(items: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: RsBlockOptions = {}) {
+    this.items = new List(items, separator)
   }
 
   toString(): string {
-    const items = new RsList(this.items, { separator: this.separator })
-
-    return items.values.length === 0
+    return this.items.isNothing()
       ? '{}'
       : `{
-${new RsIndented(items)}
+${new RsIndented(this.items)}
 }`
   }
 }

@@ -1,3 +1,4 @@
+import type { OasParameterStyle } from '@/oas/parameter/parameter-types.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toParameterListV3, toParametersV3, toOptionalParametersV3 } from './toParameterV3.ts'
 import { assertEquals, assert } from '@std/assert'
@@ -22,7 +23,7 @@ Deno.test('toParameterListV3 - basic path parameter', () => {
   assertEquals(result?.[0].name, 'test')
   assertEquals(result?.[0].location, 'path')
   assertEquals(result?.[0].required, true)
-  assertEquals(result?.[0].style, 'simple')
+  assertEquals(result?.[0].style, new Present('simple'))
   assertEquals(result?.[0].explode, false)
 })
 
@@ -145,7 +146,7 @@ Deno.test('toParameterListV3 - parameter with all optional fields', () => {
   assertEquals(result?.[0].deprecated, true)
   assertEquals(result?.[0].allowEmptyValue, true)
   assertEquals(result?.[0].allowReserved, true)
-  assertEquals(result?.[0].style, 'form')
+  assertEquals(result?.[0].style, new Present('form'))
   assertEquals(result?.[0].explode, true)
 })
 
@@ -291,7 +292,7 @@ Deno.test('toParameterListV3 - threads the singular example through, keyed _defa
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.examples, { _default: new OasExample({ ...fillers.OasExample, value: 25 }) })
+  assertEquals(parameter.examples, { _default: new OasExample({ ...fillers.OasExample, value: new Present(25) }) })
 })
 
 Deno.test('toParameterListV3 - threads named examples through under their own keys', () => {
@@ -312,7 +313,7 @@ Deno.test('toParameterListV3 - threads named examples through under their own ke
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
   assertEquals(parameter.examples, {
-    byName: new OasExample({ ...fillers.OasExample, summary: new Present('Alphabetical'), value: 'name' })
+    byName: new OasExample({ ...fillers.OasExample, summary: new Present('Alphabetical'), value: new Present('name') })
   })
 })
 
@@ -334,8 +335,8 @@ Deno.test('toParameterListV3 - query and cookie with no style default to form, e
         : undefined
     ),
     [
-      { style: 'form', explode: true },
-      { style: 'form', explode: true }
+      { style: new Present<OasParameterStyle>('form'), explode: true },
+      { style: new Present<OasParameterStyle>('form'), explode: true }
     ]
   )
 })
@@ -363,8 +364,8 @@ Deno.test('toParameterListV3 - path and header with no style default to simple, 
         : undefined
     ),
     [
-      { style: 'simple', explode: false },
-      { style: 'simple', explode: false }
+      { style: new Present<OasParameterStyle>('simple'), explode: false },
+      { style: new Present<OasParameterStyle>('simple'), explode: false }
     ]
   )
 })
@@ -386,6 +387,6 @@ Deno.test('toParameterListV3 - explicit explode false on a query parameter stays
 
   const parameter = result?.[0]
   assert(parameter instanceof OasParameter)
-  assertEquals(parameter.style, 'form')
+  assertEquals(parameter.style, new Present('form'))
   assertEquals(parameter.explode, false)
 })

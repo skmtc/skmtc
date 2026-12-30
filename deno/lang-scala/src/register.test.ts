@@ -1,8 +1,9 @@
 /**
- * The register functions and `toGeneratedPath` through the real engine
+ * The register functions through the real engine
  * (`toArtifacts`): a model generator of this test that also writes one
  * file that no projection owns.
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
@@ -15,13 +16,12 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { createType } from '@/src/createIdentifier.ts'
 import { defineAndRegister, register } from '@/src/register.ts'
 import { ScalaImport } from '@/src/ScalaImport.ts'
-import { toGeneratedPath } from '@/src/toGeneratedPath.ts'
 import { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 
 const ID = '@test/gen-scala-register'
 
-/** The file that no projection owns, before the suffix of generated files. */
-const IDS_PATH = '@/Ids.scala'
+/** The file that no projection owns. */
+const IDS_PATH = normalizeWorkspacePath('@/Ids.scala')
 
 /** A file of another language. */
 class OtherFile extends CodeFileBase {
@@ -40,7 +40,7 @@ const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ ref }) => `@/${ref.refName}.scala`,
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${ref.refName}.scala`),
 })
 
 class PetModel extends ModelBase {
@@ -48,7 +48,7 @@ class PetModel extends ModelBase {
     super(args)
 
     // `registerInto` writes into the file it is given, and not into the file of the projection.
-    this.registerInto(toGeneratedPath(args.context, IDS_PATH), {
+    this.registerInto(IDS_PATH, {
       imports: { 'java.util': ['Locale'] },
     })
   }
@@ -66,7 +66,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [PetModel],
   transform({ context, ref }) {
-    const destinationPath = toGeneratedPath(context, IDS_PATH)
+    const destinationPath = IDS_PATH
 
     defineAndRegister(context, {
       identifier: createType(`${ref.refName}Id`),
@@ -76,13 +76,13 @@ const entry = toModelEntry<EmptyEnrichments>({
 
     register(context, { imports: { 'java.util': ['UUID'] }, destinationPath })
 
-    context.insertModel(PetModel, ref)
+    context.insert({ projection: PetModel, ref })
 
     // A file that another language made.
-    context.addFile(new OtherFile({ path: '@/ids.json' }))
+    context.addFile(new OtherFile({ path: normalizeWorkspacePath('@/ids.json') }))
 
     try {
-      register(context, { imports: { 'java.util': ['UUID'] }, destinationPath: '@/ids.json' })
+      register(context, { imports: { 'java.util': ['UUID'] }, destinationPath: normalizeWorkspacePath('@/ids.json') })
     } catch (error) {
       refusals.push(String(error))
     }
@@ -111,25 +111,6 @@ const generate = (generatedSuffix: string | undefined) =>
     startAt: 0,
     silent: true,
   })
-
-Deno.test('toGeneratedPath adds the suffix of generated files, and `.generated` with no setting', () => {
-  assertEquals(Object.keys(generate(undefined).artifacts).toSorted(), [
-    'petstore/Ids.generated.scala',
-    'petstore/Pet.generated.scala',
-    'petstore/ids.json',
-  ])
-  assertEquals(Object.keys(generate('.gen').artifacts).toSorted(), [
-    'petstore/Ids.gen.scala',
-    'petstore/Pet.gen.scala',
-    'petstore/ids.json',
-  ])
-  // An empty suffix leaves the path as it is.
-  assertEquals(Object.keys(generate('').artifacts).toSorted(), [
-    'petstore/Ids.scala',
-    'petstore/Pet.scala',
-    'petstore/ids.json',
-  ])
-})
 
 Deno.test('defineAndRegister, register and registerInto write into the file they are given', () => {
   const { artifacts } = generate('')

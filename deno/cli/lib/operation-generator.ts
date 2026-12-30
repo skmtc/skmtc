@@ -39,14 +39,14 @@ export const ${mainModule}Entry = toOasOperationEntry({
   },
 
   transform({ context, operation }) {
-    context.insertOperation({ projection: ${mainModule}, operation })
+    context.insert({ projection: ${mainModule}, operation })
   }
 })`
   }
 
   toOasOperationProjectionBase(mainModule: string) {
     return `import { camelCase, capitalize, toMethodVerb } from '@skmtc/core'
-import type { EmptyEnrichments } from '@skmtc/core'
+import type { EmptyEnrichments, WorkspacePath } from '@skmtc/core'
 import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 import type { TsIdentifierType } from '@skmtc/lang-typescript'
 
@@ -65,22 +65,22 @@ export const ${mainModule}Base = toTsOasOperationProjectionBase<EmptyEnrichments
     return { type: 'variable' }
   },
 
-  toExportPath({ operation, enrichments, variant }): string {
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ operation, enrichments, variant })
 
-    // The engine injects the generated-file suffix (settings.generatedSuffix,
-    // default '.generated') when this result is stored into ContentSettings.
-    return \`@/\${name}.tsx\`
+    // toWorkspacePath adds the generated-file suffix (settings.generatedSuffix,
+    // default '.generated').
+    return toWorkspacePath(\`@/\${name}.tsx\`)
   }
 })`
   }
 
   toOperationMainModule(mainModule: string) {
-    return `import type { OasOperationProjectionConstructorArgs } from '@skmtc/core'
+    return `import type { EmptyEnrichments, OasOperationProjectionConstructorArgs } from '@skmtc/core'
 import { ${mainModule}Base } from './base.ts'
 
 export class ${mainModule} extends ${mainModule}Base {
-  constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs) {
+  constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super({ context, operation, settings })
   }
 

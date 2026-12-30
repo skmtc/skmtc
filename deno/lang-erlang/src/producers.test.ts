@@ -1,8 +1,10 @@
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { ErlangCase } from '@/src/ErlangCase.ts'
 import { ErlangClause } from '@/src/ErlangClause.ts'
 import { ErlangComment } from '@/src/ErlangComment.ts'
 import { ErlangDoc } from '@/src/ErlangDoc.ts'
+import { ErlangExport } from '@/src/ErlangExport.ts'
 import { ErlangAssociation, ErlangExactAssociation } from '@/src/ErlangAssociation.ts'
 import { ErlangCall, ErlangRemoteCall } from '@/src/ErlangCall.ts'
 import { ErlangFunRef, ErlangRemoteFunRef } from '@/src/ErlangFunRef.ts'
@@ -13,16 +15,7 @@ import { ErlangTuple } from '@/src/ErlangTuple.ts'
 import { ErlangFun } from '@/src/ErlangFun.ts'
 import { ErlangFunction, ErlangParameter } from '@/src/ErlangFunction.ts'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList } from '@/src/ErlangList.ts'
-
-Deno.test('ErlangList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${ErlangList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${ErlangList.toUnion(['pending', 'shipped'])}`, 'pending | shipped')
-  assertEquals(`${ErlangList.toSequence(['a', 'b'])}`, 'a,\nb')
-  assertEquals(`${ErlangList.toClauses(['a', 'b'])}`, 'a;\nb')
-  assertEquals(`${ErlangList.toLines(['a', 'b'])}`, 'a\nb')
-  assertEquals(`${ErlangList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-})
+import { createFunction } from '@/src/createIdentifier.ts'
 
 Deno.test('ErlangIndented puts four spaces before each line and leaves an empty line empty', () => {
   assertEquals(`${new ErlangIndented('a\n\nb')}`, '    a\n\n    b')
@@ -30,31 +23,31 @@ Deno.test('ErlangIndented puts four spaces before each line and leaves an empty 
 
 Deno.test('ErlangComment renders each line as a comment, and nothing for no text', () => {
   assertEquals(
-    `${new ErlangComment('The id.\n\nIt never changes. ')}`,
+    `${new ErlangComment(new Present('The id.\n\nIt never changes. '))}`,
     '%% The id.\n%%\n%% It never changes.\n',
   )
-  assertEquals(`${new ErlangComment(undefined)}`, '')
-  assertEquals(`${new ErlangComment('  ')}`, '')
+  assertEquals(`${new ErlangComment(nothing)}`, '')
+  assertEquals(`${new ErlangComment(new Present('  '))}`, '')
 })
 
 Deno.test('ErlangComment keeps the indent of a line, so a nested list stays nested', () => {
   assertEquals(
-    `${new ErlangComment('Steps:\n- one\n  - sub\n   \nend')}`,
+    `${new ErlangComment(new Present('Steps:\n- one\n  - sub\n   \nend'))}`,
     '%% Steps:\n%% - one\n%%   - sub\n%%\n%% end\n',
   )
 })
 
 Deno.test('ErlangDoc renders a doc attribute, and nothing for no text', () => {
   assertEquals(
-    `${new ErlangDoc({ text: 'An "order".\nIt has items.' })}`,
+    `${new ErlangDoc({ text: new Present('An "order".\nIt has items.') })}`,
     '-doc "An \\"order\\".\\nIt has items.".\n',
   )
   assertEquals(
-    `${new ErlangDoc({ text: 'Orders.', attribute: 'moduledoc' })}`,
+    `${new ErlangDoc({ text: new Present('Orders.'), attribute: 'moduledoc' })}`,
     '-moduledoc "Orders.".\n',
   )
-  assertEquals(`${new ErlangDoc({ text: undefined })}`, '')
-  assertEquals(`${new ErlangDoc({ text: ' ' })}`, '')
+  assertEquals(`${new ErlangDoc({ text: nothing })}`, '')
+  assertEquals(`${new ErlangDoc({ text: new Present(' ') })}`, '')
 })
 
 Deno.test('ErlangClause puts its body one level below its head', () => {
@@ -69,7 +62,7 @@ Deno.test('ErlangCase separates its clauses and leaves out an absent one', () =>
     subject: 'Json',
     clauses: [
       new ErlangClause({ head: '<<"pending">>', body: 'pending' }),
-      undefined,
+      nothing,
       new ErlangClause({ head: 'null', body: 'null' }),
     ],
   })
@@ -113,7 +106,7 @@ Deno.test('ErlangMap puts one association on each line, in a type and in an expr
   assertEquals(
     `${new ErlangMap([
       new ErlangExactAssociation({ key: 'id', value: binary }),
-      undefined,
+      nothing,
       new ErlangAssociation({ key: 'notes', value: binary }),
     ])}`,
     '#{\n    id := binary(),\n    notes => binary()\n}',
@@ -122,7 +115,7 @@ Deno.test('ErlangMap puts one association on each line, in a type and in an expr
     `${new ErlangMap([new ErlangAssociation({ key: 'method', value: 'get' })])}`,
     '#{\n    method => get\n}',
   )
-  assertEquals(`${new ErlangMap([undefined])}`, '#{}')
+  assertEquals(`${new ErlangMap([nothing])}`, '#{}')
 })
 
 Deno.test('ErlangMapUpdate gives a map one more key', () => {
@@ -146,7 +139,7 @@ Deno.test('a type and a function of another module are read through its name', (
     `${new ErlangRemoteCall({
       module: 'api_client',
       function: 'request',
-      arguments: ['Client', undefined, 'Request'],
+      arguments: ['Client', nothing, 'Request'],
     })}`,
     'api_client:request(Client, Request)',
   )
@@ -158,20 +151,19 @@ Deno.test('a type and a function of another module are read through its name', (
 })
 
 Deno.test('ErlangTuple leaves out an absent item', () => {
-  assertEquals(`${new ErlangTuple(['ok', undefined, new ErlangLocalType('t')])}`, '{ok, t()}')
+  assertEquals(`${new ErlangTuple(['ok', nothing, new ErlangLocalType('t')])}`, '{ok, t()}')
 })
 
 Deno.test('ErlangFunction renders its documentation, its spec and its clause', () => {
   const getPet = new ErlangFunction({
     name: 'get_pet',
-    description: 'Find a pet.',
+    description: new Present('Find a pet.'),
     parameters: [
       new ErlangParameter({ name: 'Client', type: 'api_client:client()' }),
-      undefined,
       new ErlangParameter({ name: 'PetId', type: 'integer()' }),
     ],
     result: '{ok, pet_model:t()} | {error, api_client:error()}',
-    expressions: ['Request = #{}', undefined, 'api_client:request(Client, Request)'],
+    expressions: ['Request = #{}', nothing, 'api_client:request(Client, Request)'],
   })
 
   assertEquals(
@@ -195,6 +187,7 @@ get_pet(Client, PetId) ->
 Deno.test('ErlangFunction with no description, which the module does not export', () => {
   const read = new ErlangFunction({
     name: 'read',
+    description: nothing,
     parameters: [new ErlangParameter({ name: 'Json', type: 'binary()' })],
     result: 't()',
     expressions: ['Json'],
@@ -206,4 +199,24 @@ Deno.test('ErlangFunction with no description, which the module does not export'
     '-spec read(Json) ->\n    t()\nwhen\n    Json :: binary().\nread(Json) ->\n    Json.',
   )
   assertEquals(read.identifier.exported, false)
+})
+
+Deno.test('ErlangExport lists the exported names, and is nothing until the file declares one', () => {
+  const attribute = new ErlangExport({ attribute: 'export' })
+
+  assertEquals(attribute.isNothing(), true)
+
+  // The trap: a file whose functions are all private still has the attribute.
+  attribute.add(createFunction('helper', { arity: 1, exported: false }))
+
+  assertEquals(attribute.isNothing(), false)
+  assertEquals(`${attribute}`, '-export([]).')
+
+  attribute.add(createFunction('decode', { arity: 1 }))
+
+  assertEquals(`${attribute}`, '-export([decode/1]).')
+
+  attribute.add(createFunction('encode', { arity: 1 }))
+
+  assertEquals(`${attribute}`, '-export([\n    decode/1,\n    encode/1\n]).')
 })

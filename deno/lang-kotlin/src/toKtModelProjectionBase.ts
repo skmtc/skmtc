@@ -5,6 +5,7 @@ import { register, type KtRegisterArgs } from './register.ts'
 import type { KtIdentifierType } from './KtIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core'
 import type { KtProjectionRegister } from './KtProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Kotlin base class, on `this`. */
 export interface KtModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -67,7 +68,7 @@ export const toKtModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
      * distinct from {@link register}, which always targets this
      * projection's own export file.
      */
-    registerInto(destinationPath: string, args: KtRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: KtRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

@@ -18,6 +18,7 @@
  * @module
  */
 import { type Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type RunSettings, toRunSettings } from '@/types/Settings.ts'
 
 /** Each `Maybe` input of `OasArray` as `nothing`. */
 export type OasArrayFiller = {
@@ -41,10 +42,26 @@ export type OasBooleanFiller = {
   readonly default: Nothing
 }
 
+/** Each `Maybe` input of `OasContact` as `nothing`. */
+export type OasContactFiller = {
+  readonly name: Nothing
+  readonly url: Nothing
+  readonly email: Nothing
+}
+
+/** Each `Maybe` input of `OasDiscriminator` as `nothing`. */
+export type OasDiscriminatorFiller = {
+  readonly defaultMapping: Nothing
+}
+
 /** Each `Maybe` input of `OasExample` as `nothing`. */
 export type OasExampleFiller = {
   readonly summary: Nothing
   readonly description: Nothing
+  readonly value: Nothing
+  readonly dataValue: Nothing
+  readonly serializedValue: Nothing
+  readonly externalValue: Nothing
 }
 
 /** Each `Maybe` input of `OasExternalDocs` as `nothing`. */
@@ -55,11 +72,15 @@ export type OasExternalDocsFiller = {
 /** Each `Maybe` input of `OasHeader` as `nothing`. */
 export type OasHeaderFiller = {
   readonly description: Nothing
+  readonly schema: Nothing
 }
 
 /** Each `Maybe` input of `OasInfo` as `nothing`. */
 export type OasInfoFiller = {
   readonly description: Nothing
+  readonly termsOfService: Nothing
+  readonly contact: Nothing
+  readonly license: Nothing
 }
 
 /** Each `Maybe` input of `OasInteger` as `nothing`. */
@@ -83,11 +104,28 @@ export type OasIntersectionFiller = {
   readonly example: Nothing
   readonly examples: Nothing
   readonly default: Nothing
+  readonly externalDocs: Nothing
+}
+
+/** Each `Maybe` input of `OasLicense` as `nothing`. */
+export type OasLicenseFiller = {
+  readonly name: Nothing
+  readonly url: Nothing
 }
 
 /** Each `Maybe` input of `OasLink` as `nothing`. */
 export type OasLinkFiller = {
   readonly description: Nothing
+  readonly operationRef: Nothing
+  readonly operationId: Nothing
+  readonly server: Nothing
+}
+
+/** Each `Maybe` input of `OasMediaType` as `nothing`. */
+export type OasMediaTypeFiller = {
+  readonly schema: Nothing
+  readonly itemSchema: Nothing
+  readonly itemEncoding: Nothing
 }
 
 /** Each `Maybe` input of `OasNumber` as `nothing`. */
@@ -109,24 +147,32 @@ export type OasObjectFiller = {
   readonly title: Nothing
   readonly description: Nothing
   readonly default: Nothing
+  readonly additionalProperties: Nothing
   readonly maxProperties: Nothing
   readonly minProperties: Nothing
   readonly enums: Nothing
   readonly example: Nothing
   readonly examples: Nothing
+  readonly externalDocs: Nothing
 }
 
 /** Each `Maybe` input of `OasOperation` as `nothing`. */
 export type OasOperationFiller = {
   readonly summary: Nothing
   readonly description: Nothing
+  readonly requestBody: Nothing
   readonly security: Nothing
   readonly servers: Nothing
+  readonly operationId: Nothing
+  readonly externalDocs: Nothing
+  readonly pathItem: Nothing
 }
 
 /** Each `Maybe` input of `OasParameter` as `nothing`. */
 export type OasParameterFiller = {
   readonly description: Nothing
+  readonly schema: Nothing
+  readonly style: Nothing
 }
 
 /** Each `Maybe` input of `OasPathItem` as `nothing`. */
@@ -150,6 +196,7 @@ export type OasResponseFiller = {
 /** Each `Maybe` input of `OasHttpSecurityScheme` as `nothing`. */
 export type OasHttpSecuritySchemeFiller = {
   readonly description: Nothing
+  readonly bearerFormat: Nothing
 }
 
 /** Each `Maybe` input of `OasApiKeySecurityScheme` as `nothing`. */
@@ -160,6 +207,16 @@ export type OasApiKeySecuritySchemeFiller = {
 /** Each `Maybe` input of `OasOAuth2SecurityScheme` as `nothing`. */
 export type OasOAuth2SecuritySchemeFiller = {
   readonly description: Nothing
+  readonly oauth2MetadataUrl: Nothing
+}
+
+/** Each flow of `OasOAuth2SecurityScheme` as `nothing`. */
+export type OasOAuth2FlowsFiller = {
+  readonly authorizationCode: Nothing
+  readonly clientCredentials: Nothing
+  readonly implicit: Nothing
+  readonly password: Nothing
+  readonly deviceAuthorization: Nothing
 }
 
 /** Each `Maybe` input of `OasOpenIdSecurityScheme` as `nothing`. */
@@ -170,6 +227,7 @@ export type OasOpenIdSecuritySchemeFiller = {
 /** Each `Maybe` input of `OasServer` as `nothing`. */
 export type OasServerFiller = {
   readonly description: Nothing
+  readonly name: Nothing
 }
 
 /** Each `Maybe` input of `OasServerVariable` as `nothing`. */
@@ -196,15 +254,20 @@ export type OasStringFiller = {
 export type OasTagFiller = {
   readonly description: Nothing
   readonly summary: Nothing
+  readonly parent: Nothing
+  readonly kind: Nothing
+  readonly externalDocs: Nothing
 }
 
 /** Each `Maybe` input of `OasUnion` as `nothing`. */
 export type OasUnionFiller = {
   readonly title: Nothing
   readonly description: Nothing
+  readonly discriminator: Nothing
   readonly example: Nothing
   readonly examples: Nothing
   readonly default: Nothing
+  readonly externalDocs: Nothing
 }
 
 /** Each `Maybe` input of `OasUnknown` as `nothing`. */
@@ -225,21 +288,31 @@ export type OasVoidFiller = {
 export type OasWebhookFiller = {
   readonly summary: Nothing
   readonly description: Nothing
+  readonly requestBody: Nothing
   readonly security: Nothing
   readonly servers: Nothing
+  readonly operationId: Nothing
+  readonly externalDocs: Nothing
+  readonly pathItem: Nothing
 }
 
-/** The filler of each document class, by class name. */
+/** The filler of each document class, by class name, and the settings of a run. */
 export type Fillers = {
+  /** The settings of a run whose host gives none: each one has its default. */
+  readonly RunSettings: RunSettings
   readonly OasArray: OasArrayFiller
   readonly OasBoolean: OasBooleanFiller
+  readonly OasContact: OasContactFiller
+  readonly OasDiscriminator: OasDiscriminatorFiller
   readonly OasExample: OasExampleFiller
   readonly OasExternalDocs: OasExternalDocsFiller
   readonly OasHeader: OasHeaderFiller
   readonly OasInfo: OasInfoFiller
   readonly OasInteger: OasIntegerFiller
   readonly OasIntersection: OasIntersectionFiller
+  readonly OasLicense: OasLicenseFiller
   readonly OasLink: OasLinkFiller
+  readonly OasMediaType: OasMediaTypeFiller
   readonly OasNumber: OasNumberFiller
   readonly OasObject: OasObjectFiller
   readonly OasOperation: OasOperationFiller
@@ -250,6 +323,7 @@ export type Fillers = {
   readonly OasHttpSecurityScheme: OasHttpSecuritySchemeFiller
   readonly OasApiKeySecurityScheme: OasApiKeySecuritySchemeFiller
   readonly OasOAuth2SecurityScheme: OasOAuth2SecuritySchemeFiller
+  readonly OasOAuth2Flows: OasOAuth2FlowsFiller
   readonly OasOpenIdSecurityScheme: OasOpenIdSecuritySchemeFiller
   readonly OasServer: OasServerFiller
   readonly OasServerVariable: OasServerVariableFiller
@@ -264,9 +338,11 @@ export type Fillers = {
 /**
  * Every `Maybe` input of each document class as `nothing`. Spread the
  * class's filler first, then give the inputs the test sets:
- * `new OasTag({ ...fillers.OasTag, name: 'pets' })`.
+ * `new OasTag({ ...fillers.OasTag, name: 'pets' })`. `RunSettings` has the
+ * default of each setting: `{ ...fillers.RunSettings, basePath: 'src' }`.
  */
 export const fillers: Fillers = Object.freeze({
+  RunSettings: Object.freeze(toRunSettings(undefined)),
   OasArray: Object.freeze({
     title: nothing,
     description: nothing,
@@ -285,18 +361,34 @@ export const fillers: Fillers = Object.freeze({
     enums: nothing,
     default: nothing
   }),
+  OasContact: Object.freeze({
+    name: nothing,
+    url: nothing,
+    email: nothing
+  }),
+  OasDiscriminator: Object.freeze({
+    defaultMapping: nothing
+  }),
   OasExample: Object.freeze({
     summary: nothing,
-    description: nothing
+    description: nothing,
+    value: nothing,
+    dataValue: nothing,
+    serializedValue: nothing,
+    externalValue: nothing
   }),
   OasExternalDocs: Object.freeze({
     description: nothing
   }),
   OasHeader: Object.freeze({
-    description: nothing
+    description: nothing,
+    schema: nothing
   }),
   OasInfo: Object.freeze({
-    description: nothing
+    description: nothing,
+    termsOfService: nothing,
+    contact: nothing,
+    license: nothing
   }),
   OasInteger: Object.freeze({
     title: nothing,
@@ -315,10 +407,23 @@ export const fillers: Fillers = Object.freeze({
     description: nothing,
     example: nothing,
     examples: nothing,
-    default: nothing
+    default: nothing,
+    externalDocs: nothing
+  }),
+  OasLicense: Object.freeze({
+    name: nothing,
+    url: nothing
   }),
   OasLink: Object.freeze({
-    description: nothing
+    description: nothing,
+    operationRef: nothing,
+    operationId: nothing,
+    server: nothing
+  }),
+  OasMediaType: Object.freeze({
+    schema: nothing,
+    itemSchema: nothing,
+    itemEncoding: nothing
   }),
   OasNumber: Object.freeze({
     title: nothing,
@@ -336,20 +441,28 @@ export const fillers: Fillers = Object.freeze({
     title: nothing,
     description: nothing,
     default: nothing,
+    additionalProperties: nothing,
     maxProperties: nothing,
     minProperties: nothing,
     enums: nothing,
     example: nothing,
-    examples: nothing
+    examples: nothing,
+    externalDocs: nothing
   }),
   OasOperation: Object.freeze({
     summary: nothing,
     description: nothing,
+    requestBody: nothing,
     security: nothing,
-    servers: nothing
+    servers: nothing,
+    operationId: nothing,
+    externalDocs: nothing,
+    pathItem: nothing
   }),
   OasParameter: Object.freeze({
-    description: nothing
+    description: nothing,
+    schema: nothing,
+    style: nothing
   }),
   OasPathItem: Object.freeze({
     summary: nothing,
@@ -364,19 +477,29 @@ export const fillers: Fillers = Object.freeze({
     description: nothing
   }),
   OasHttpSecurityScheme: Object.freeze({
-    description: nothing
+    description: nothing,
+    bearerFormat: nothing
   }),
   OasApiKeySecurityScheme: Object.freeze({
     description: nothing
   }),
   OasOAuth2SecurityScheme: Object.freeze({
-    description: nothing
+    description: nothing,
+    oauth2MetadataUrl: nothing
+  }),
+  OasOAuth2Flows: Object.freeze({
+    authorizationCode: nothing,
+    clientCredentials: nothing,
+    implicit: nothing,
+    password: nothing,
+    deviceAuthorization: nothing
   }),
   OasOpenIdSecurityScheme: Object.freeze({
     description: nothing
   }),
   OasServer: Object.freeze({
-    description: nothing
+    description: nothing,
+    name: nothing
   }),
   OasServerVariable: Object.freeze({
     description: nothing,
@@ -396,14 +519,19 @@ export const fillers: Fillers = Object.freeze({
   }),
   OasTag: Object.freeze({
     description: nothing,
-    summary: nothing
+    summary: nothing,
+    parent: nothing,
+    kind: nothing,
+    externalDocs: nothing
   }),
   OasUnion: Object.freeze({
     title: nothing,
     description: nothing,
+    discriminator: nothing,
     example: nothing,
     examples: nothing,
-    default: nothing
+    default: nothing,
+    externalDocs: nothing
   }),
   OasUnknown: Object.freeze({
     title: nothing,
@@ -418,7 +546,11 @@ export const fillers: Fillers = Object.freeze({
   OasWebhook: Object.freeze({
     summary: nothing,
     description: nothing,
+    requestBody: nothing,
     security: nothing,
-    servers: nothing
+    servers: nothing,
+    operationId: nothing,
+    externalDocs: nothing,
+    pathItem: nothing
   })
 })

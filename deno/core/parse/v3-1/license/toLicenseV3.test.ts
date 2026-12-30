@@ -1,3 +1,5 @@
+import { Present } from '@/dsl/Nothing.ts'
+import { fillers } from '@/testing/mod.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toLicenseV3 } from './toLicenseV3.ts'
@@ -9,5 +11,5 @@ Deno.test('toLicenseV3 - basic license object', () => {
   const license: OpenAPIV3.LicenseObject = { name: 'MIT' }
   const oasLicense = toLicenseV3(license, stackTrail, mockParseContext)
 
-  assertEquals(oasLicense, new OasLicense({ name: 'MIT' }))
+  assertEquals(oasLicense, new OasLicense({ ...fillers.OasLicense, name: new Present('MIT') }))
 })

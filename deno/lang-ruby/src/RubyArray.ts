@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
 /**
  * An array, with one item on each line:
@@ -15,14 +16,14 @@ import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
  * An array with no item renders `[]`.
  */
 export class RubyArray {
-  items: RubyList
+  items: List
 
-  constructor(items: RubyListItem<Stringable>[]) {
-    this.items = RubyList.toEntries(items)
+  constructor(items: (Stringable | Maybe<Stringable>)[]) {
+    this.items = new List(items, ',\n')
   }
 
   toString(): string {
-    return this.items.values.length === 0
+    return this.items.isNothing()
       ? '[]'
       : `[
 ${new RubyIndented(this.items)}

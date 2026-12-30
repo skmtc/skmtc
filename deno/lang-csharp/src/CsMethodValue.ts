@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsBlock } from '@/src/CsBlock.ts'
-import { CsList, type CsListItem } from '@/src/CsList.ts'
 
 /** Constructor arguments for {@link CsMethodValue}. */
 export type CsMethodValueArgs = {
-  parameters: CsListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** The statements of the body, with a blank line between them. */
-  statements: CsListItem<Stringable>[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -24,11 +25,11 @@ export type CsMethodValueArgs = {
  * It is the value of a `method` definition.
  */
 export class CsMethodValue {
-  parameters: CsList
+  parameters: List
   body: CsBlock
 
   constructor({ parameters, statements }: CsMethodValueArgs) {
-    this.parameters = CsList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.body = new CsBlock(statements)
   }
 

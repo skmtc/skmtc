@@ -1,15 +1,17 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
-import { removeLimitedExamples, toSiteExamples, toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
+import { removeLimitedExamples, toSiteExamples, toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields, toWrittenFlag } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 
@@ -22,7 +24,7 @@ export type IntersectionFields = {
   /** A description of the intersection */
   description: Maybe<string>
   /** External documentation for the intersection */
-  externalDocs?: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** Whether the value can be null */
   nullable?: boolean
   /** Whether the value is sent by the API only */
@@ -74,15 +76,15 @@ export class OasIntersection extends OasBase {
   /** A description of the intersection. */
   description: Maybe<string>
   /** External documentation for the intersection. */
-  externalDocs: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** Indicates whether the value can be null. */
-  nullable: boolean | undefined
+  nullable: boolean
   /** Whether the value is sent by the API only. */
-  readOnly: boolean | undefined
+  readOnly: boolean
   /** Whether the value is sent in a request only. */
-  writeOnly: boolean | undefined
+  writeOnly: boolean
   /** Whether the value is deprecated. */
-  deprecated: boolean | undefined
+  deprecated: boolean
   /** The schemas, or references to schemas, that a value matches all of. */
   members: (OasSchema | OasRef<'schema'>)[]
   /** Specification Extension fields */
@@ -100,24 +102,28 @@ export class OasIntersection extends OasBase {
 
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
-   * `parse.not: unknown`. `undefined` otherwise.
+   * `parse.not: unknown`. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: IntersectionFields, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
-    this.nullable = fields.nullable
-    this.readOnly = fields.readOnly
-    this.writeOnly = fields.writeOnly
-    this.deprecated = fields.deprecated
+    this.nullable = fields.nullable ?? false
+    this.readOnly = fields.readOnly ?? false
+    this.writeOnly = fields.writeOnly ?? false
+    this.deprecated = fields.deprecated ?? false
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
     this.default = fields.default
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable', 'readOnly', 'writeOnly', 'deprecated'])
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -127,14 +133,14 @@ export class OasIntersection extends OasBase {
   /** Whether the value is `readOnly`: the intersection or one of its members is. */
   isReadOnly(): boolean {
     return this.#toMembersInside().some(member =>
-      member.isRef() || member.type === 'intersection' ? member.readOnly === true : member.isReadOnly()
+      member.isRef() || member.type === 'intersection' ? member.readOnly : member.isReadOnly()
     )
   }
 
   /** Whether the value is `writeOnly`: the intersection or one of its members is. */
   isWriteOnly(): boolean {
     return this.#toMembersInside().some(member =>
-      member.isRef() || member.type === 'intersection' ? member.writeOnly === true : member.isWriteOnly()
+      member.isRef() || member.type === 'intersection' ? member.writeOnly : member.isWriteOnly()
     )
   }
 
@@ -191,26 +197,28 @@ export class OasIntersection extends OasBase {
    * change, and the copy shares its members.
    */
   clone(ref?: OasRef<'schema'>): OasIntersection {
+    const siblings = toSiblings(ref?.siblings)
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isJsonValue, nullable: undefined })
+    const site = toSiteExamples({ siblings, check: isJsonValue, nullable: undefined })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasIntersection({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
       externalDocs: this.externalDocs,
-      nullable: this.nullable || ref?.nullable || undefined,
-      readOnly: this.readOnly || ref?.readOnly || undefined,
-      writeOnly: this.writeOnly || ref?.writeOnly || undefined,
-      deprecated: ref?.deprecated ?? this.deprecated,
-      members: ref !== undefined && toChangedObjectKeywords(this, ref).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
-      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default)
+      nullable: this.nullable || siblings.nullable || undefined,
+      readOnly: this.readOnly || siblings.readOnly || undefined,
+      writeOnly: this.writeOnly || siblings.writeOnly || undefined,
+      deprecated: siblings.deprecated ?? toWrittenFlag(this, 'deprecated'),
+      members: ref !== undefined && toChangedObjectKeywords(this, siblings).length > 0 ? [...this.members, toSiblingMember(ref)] : this.members,
+      default: toSiblingValue(siblings.default, isJsonValue).or(this.default)
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -227,6 +235,11 @@ export class OasIntersection extends OasBase {
   resolveOnce(): OasIntersection {
     return this
   }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
+  }
 }
 
 /** The keywords of an object next to a reference, as an object. */
@@ -234,14 +247,15 @@ const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
   const member = new OasObject({
     title: nothing,
     description: nothing,
+    externalDocs: nothing,
     default: nothing,
     enums: nothing,
     example: nothing,
     properties: ref.properties,
     required: ref.required,
-    additionalProperties: ref.additionalProperties,
-    minProperties: Maybe.fromUndefined(ref.minProperties),
-    maxProperties: Maybe.fromUndefined(ref.maxProperties)
+    ...toAdditionalProperties({ written: ref.siblings.additionalProperties ?? nothing, stackTrail: ref.stackTrail }),
+    minProperties: ref.minProperties,
+    maxProperties: ref.maxProperties
   })
   member.stackTrail = ref.stackTrail
 

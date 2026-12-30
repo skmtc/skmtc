@@ -129,7 +129,7 @@ import type { Stringable } from '@skmtc/core'
 export const keyValues = (properties: Record<string, Stringable>): string => {
   const filteredEntries = Object.entries(properties)
     .map(([key, value]) => {
-      const renderedValue = value?.toString() || EMPTY
+      const renderedValue = value.toString() || EMPTY
 
       return renderedValue === EMPTY ? EMPTY : `${key}: ${renderedValue}`
     })

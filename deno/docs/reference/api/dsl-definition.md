@@ -37,22 +37,24 @@ visibility keyword — is the concrete language subclass's concern.
 
 Engine code types against the base: `findDefinition` returns
 `DefinitionBase | undefined`; `context.register({ definitions })`
-accepts `DefinitionBase[]`; `insertNormalizedModel` returns
+accepts `DefinitionBase[]`; the `definition` of an `Inserted` is a
 `DefinitionBase<V>`; `GeneratedDefinition<V> = DefinitionBase<V>`.
 
 ## TsDefinition (`@skmtc/lang-typescript`) — the TypeScript renderer
 
 ```ts
 class TsDefinition<Value extends GeneratedValue = GeneratedValue> extends DefinitionBase<Value> {
-  description: string | undefined
-  noExport: boolean | undefined
+  description: Maybe<string>
+  leadingComment: Maybe<LineComment>
+  noExport: boolean
 
   constructor(args: {
     context: GenerateContextType
     identifier: Identifier
     value: Value
-    description?: string   // optional JSDoc text
-    noExport?: boolean     // omit the `export` keyword
+    description?: Maybe<string>     // JSDoc text; nothing when left out
+    leadingComment?: Maybe<string>  // `//` comment above the declaration; nothing when left out
+    noExport?: boolean              // omit the `export` keyword
   })
 
   override toString(): string
@@ -128,10 +130,12 @@ defineAndRegister(context, {
 ```
 
 **Trade-off**: bypasses cross-generator coordination — other
-generators can't reach this definition via `insertOperation` /
-`insertModel` (there is no Projection class to hand them). Use only
+generators can't reach this definition via `insert` (there is no
+Projection class to hand it). Use only
 for definitions that don't need cross-generator discoverability; if a
-peer might reference it by name, make it a Projection.
+peer might reference it by name, make it a Projection. For a definition
+that is for no single operation or model, that is a
+[projection with params](projection-bases.md#totsparamsprojectionbaseparamsconfig).
 
 ## Common questions
 

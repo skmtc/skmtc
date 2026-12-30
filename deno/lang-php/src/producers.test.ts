@@ -1,3 +1,6 @@
+import { List } from '@skmtc/core/List'
+import { nothing, Present } from '@skmtc/core/Nothing'
+import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import { assertEquals } from '@std/assert'
 import { PhpArray, PhpArrayEntry, PhpSpread } from '@/src/PhpArray.ts'
 import { PhpBlock } from '@/src/PhpBlock.ts'
@@ -21,7 +24,6 @@ import { PhpDocBlock, PhpDocLines, PhpDocTag, PhpDocText } from '@/src/PhpDocBlo
 import { PhpEnumCase, PhpEnumValue } from '@/src/PhpEnumValue.ts'
 import { PhpFunctionValue } from '@/src/PhpFunctionValue.ts'
 import { PhpIndented } from '@/src/PhpIndented.ts'
-import { PhpList } from '@/src/PhpList.ts'
 import { PhpConstructor, PhpMethod, PhpParameter } from '@/src/PhpMethod.ts'
 import { PhpMethodSet } from '@/src/PhpMethodSet.ts'
 import { PhpNullable } from '@/src/PhpNullable.ts'
@@ -30,14 +32,8 @@ import { PhpPathFormat, PhpPathLiteral } from '@/src/PhpPathFormat.ts'
 import { PhpReturn } from '@/src/PhpReturn.ts'
 import { PhpVariable } from '@/src/PhpVariable.ts'
 
-Deno.test('PhpList leaves out an absent item and keeps a falsy value', () => {
-  assertEquals(`${PhpList.toArguments(['a', undefined, null, 0, ''])}`, 'a, 0, ')
-  assertEquals(`${PhpList.toParagraphs(['a', 'b'])}`, 'a\n\nb')
-  assertEquals(`${PhpList.toLines(['a', 'b'])}`, 'a\nb')
-})
-
-Deno.test('PhpList.toCommaLines puts a comma after each item, the last one too', () => {
-  assertEquals(`${PhpList.toCommaLines(['a', undefined, 'b'])}`, 'a,\nb,')
+Deno.test('PhpCommaLines puts a comma after each item, the last one too', () => {
+  assertEquals(`${new PhpCommaLines(['a', nothing, 'b'])}`, 'a,\nb,')
 })
 
 Deno.test('PhpIndented puts four spaces before each line and leaves an empty line empty', () => {
@@ -46,10 +42,10 @@ Deno.test('PhpIndented puts four spaces before each line and leaves an empty lin
 
 Deno.test('PhpBlock renders braces on lines of their own', () => {
   assertEquals(
-    `${new PhpBlock(['$a = 1;', undefined, 'return $a;'])}`,
+    `${new PhpBlock(['$a = 1;', nothing, 'return $a;'])}`,
     '{\n    $a = 1;\n    return $a;\n}',
   )
-  assertEquals(`${new PhpBlock([undefined])}`, '{\n}')
+  assertEquals(`${new PhpBlock([nothing])}`, '{\n}')
 })
 
 Deno.test('PhpBlock reads its items when it renders', () => {
@@ -65,14 +61,14 @@ Deno.test('PhpBlock reads its items when it renders', () => {
 Deno.test('PhpDocBlock renders text and tags, and nothing for neither', () => {
   assertEquals(
     `${new PhpDocBlock({
-      description: 'A pet.\n\nIt has an owner. ',
-      tags: [new PhpDocTag({ name: 'var', value: 'list<Pet>' }), undefined],
+      description: new Present('A pet.\n\nIt has an owner. '),
+      tags: [new PhpDocTag({ name: 'var', value: 'list<Pet>' }), nothing],
     })}`,
     '/**\n * A pet.\n *\n * It has an owner.\n *\n * @var list<Pet>\n */\n',
   )
-  assertEquals(`${new PhpDocBlock({ description: 'A pet.' })}`, '/**\n * A pet.\n */\n')
-  assertEquals(`${new PhpDocBlock({})}`, '')
-  assertEquals(`${new PhpDocBlock({ description: '  ', tags: [undefined] })}`, '')
+  assertEquals(`${new PhpDocBlock({ description: new Present('A pet.') })}`, '/**\n * A pet.\n */\n')
+  assertEquals(`${new PhpDocBlock({ description: nothing })}`, '')
+  assertEquals(`${new PhpDocBlock({ description: new Present('  '), tags: [nothing] })}`, '')
 })
 
 Deno.test('PhpDocLines puts the margin of a doc comment before each line', () => {
@@ -80,12 +76,23 @@ Deno.test('PhpDocLines puts the margin of a doc comment before each line', () =>
 })
 
 Deno.test('PhpDocText trims the text and says when there is none', () => {
-  assertEquals(`${new PhpDocText(' a ')}`, 'a')
-  assertEquals(new PhpDocText(' a ').isEmpty, false)
-  assertEquals(new PhpDocText('  ').isEmpty, true)
-  assertEquals(new PhpDocText().isEmpty, true)
+  assertEquals(`${new PhpDocText(new Present(' a '))}`, 'a')
+  assertEquals(new PhpDocText(new Present(' a ')).isNothing(), false)
+  assertEquals(new PhpDocText(new Present('  ')).isNothing(), true)
+  assertEquals(new PhpDocText(nothing).isNothing(), true)
   // `0` is a value, and it renders.
-  assertEquals(`${new PhpDocText(0)}`, '0')
+  assertEquals(`${new PhpDocText(new Present(0))}`, '0')
+})
+
+Deno.test('PhpDocBlock reads a description that arrives later, and is absent until then', () => {
+  const texts: string[] = []
+  const doc = new PhpDocBlock({ description: new Present(new List(texts)) })
+
+  assertEquals(`${doc}`, '')
+
+  texts.push('A pet.')
+
+  assertEquals(`${doc}`, '/**\n * A pet.\n */\n')
 })
 
 Deno.test('PhpMatch renders one arm on each line, and a default arm', () => {
@@ -94,7 +101,7 @@ Deno.test('PhpMatch renders one arm on each line, and a default arm', () => {
       subject: new PhpOrNull("$item['kind']"),
       arms: [
         new PhpMatchArm({ pattern: new PhpString('cat'), value: 'Cat::from($item)' }),
-        undefined,
+        nothing,
         new PhpMatchArm({
           value: new PhpThrow(
             new PhpNew({
@@ -119,12 +126,8 @@ Deno.test('PhpObjectCast makes a JSON object of an array', () => {
   )
 })
 
-Deno.test('PhpList.toUnion writes the members of a union type', () => {
-  assertEquals(`${PhpList.toUnion(['Cat', undefined, 'Dog'])}`, 'Cat|Dog')
-})
-
 Deno.test('PhpDocBlock keeps text of the document from ending the comment', () => {
-  assertEquals(`${new PhpDocBlock({ description: 'a */ b' })}`, '/**\n * a * / b\n */\n')
+  assertEquals(`${new PhpDocBlock({ description: new Present('a */ b') })}`, '/**\n * a * / b\n */\n')
 })
 
 Deno.test('PhpNullable writes the short form or a member of a union', () => {
@@ -137,9 +140,11 @@ Deno.test('PhpNullable writes the short form or a member of a union', () => {
 })
 
 Deno.test('PhpParameter renders a parameter, and a property with its doc comment', () => {
-  assertEquals(`${new PhpParameter({ name: 'data', type: 'array' })}`, 'array $data')
+  const none = { defaultValue: nothing, description: nothing }
+
+  assertEquals(`${new PhpParameter({ ...none, name: 'data', type: 'array' })}`, 'array $data')
   assertEquals(
-    `${new PhpParameter({ name: 'rest', type: 'array', defaultValue: '[]' })}`,
+    `${new PhpParameter({ ...none, name: 'rest', type: 'array', defaultValue: new Present('[]') })}`,
     'array $rest = []',
   )
   assertEquals(
@@ -148,7 +153,8 @@ Deno.test('PhpParameter renders a parameter, and a property with its doc comment
       type: '?array',
       modifiers: ['public'],
       optional: true,
-      description: 'The lines.',
+      defaultValue: nothing,
+      description: new Present('The lines.'),
       tags: [new PhpDocTag({ name: 'var', value: 'list<Item>|null' })],
     })}`,
     '/**\n * The lines.\n *\n * @var list<Item>|null\n */\npublic ?array $items = null',
@@ -156,11 +162,19 @@ Deno.test('PhpParameter renders a parameter, and a property with its doc comment
 })
 
 Deno.test('PhpConstructor renders one parameter on each line', () => {
+  const none = { defaultValue: nothing, description: nothing }
+
   assertEquals(
     `${new PhpConstructor({
       parameters: [
-        new PhpParameter({ name: 'id', type: 'string', modifiers: ['public'] }),
-        new PhpParameter({ name: 'note', type: '?string', modifiers: ['public'], optional: true }),
+        new PhpParameter({ ...none, name: 'id', type: 'string', modifiers: ['public'] }),
+        new PhpParameter({
+          ...none,
+          name: 'note',
+          type: '?string',
+          modifiers: ['public'],
+          optional: true,
+        }),
       ],
     })}`,
     `public function __construct(
@@ -180,8 +194,16 @@ Deno.test('PhpMethod renders its doc comment, its head and its body', () => {
     `${new PhpMethod({
       name: 'fromArray',
       modifiers: ['public', 'static'],
-      parameters: [new PhpParameter({ name: 'data', type: 'array' })],
+      parameters: [
+        new PhpParameter({
+          name: 'data',
+          type: 'array',
+          defaultValue: nothing,
+          description: nothing,
+        }),
+      ],
       returnType: 'self',
+      description: nothing,
       statements: ['return new self();'],
       tags: [new PhpDocTag({ name: 'param', value: 'array<string, mixed> $data' })],
     })}`,
@@ -199,7 +221,7 @@ Deno.test('PhpClassValue renders the interfaces and the members of a class', () 
   assertEquals(
     `${new PhpClassValue({
       interfaces: ['JsonSerializable'],
-      members: ['const A = 1;', undefined, 'const B = 2;'],
+      members: ['const A = 1;', nothing, 'const B = 2;'],
     })}`,
     ' implements JsonSerializable\n{\n    const A = 1;\n\n    const B = 2;\n}',
   )
@@ -211,8 +233,12 @@ Deno.test('PhpEnumValue renders the type of the values and the cases', () => {
     `${new PhpEnumValue({
       backing: 'string',
       cases: [
-        new PhpEnumCase({ name: 'Pending', value: "'pending'" }),
-        new PhpEnumCase({ name: 'Shipped', value: "'shipped'", description: 'On its way.' }),
+        new PhpEnumCase({ name: 'Pending', value: "'pending'", description: nothing }),
+        new PhpEnumCase({
+          name: 'Shipped',
+          value: "'shipped'",
+          description: new Present('On its way.'),
+        }),
       ],
     })}`,
     `: string
@@ -230,7 +256,7 @@ Deno.test('PhpArray renders one entry on each line, and [] for none', () => {
   assertEquals(
     `${new PhpArray([
       new PhpArrayEntry({ key: "it's", value: '$this->id' }),
-      undefined,
+      nothing,
       new PhpSpread('$extra'),
     ])}`,
     "[\n    'it\\'s' => $this->id,\n    ...$extra,\n]",
@@ -249,7 +275,7 @@ Deno.test('PhpNew renders one argument on each line when it is asked to', () => 
   )
   assertEquals(`${new PhpNew({ className: 'self', arguments: [], lines: true })}`, 'new self()')
   assertEquals(
-    `${new PhpNew({ className: 'Pets', arguments: ['$a', undefined, '$b'] })}`,
+    `${new PhpNew({ className: 'Pets', arguments: ['$a', nothing, '$b'] })}`,
     'new Pets($a, $b)',
   )
 })
@@ -293,8 +319,8 @@ Deno.test('the producers of an expression render PHP that reads a decoded value'
 
 Deno.test('the doc types say what an array holds', () => {
   assertEquals(`${new PhpDocList('Pet')}`, 'list<Pet>')
-  assertEquals(`${new PhpDocMap('int')}`, 'array<string, int>')
-  assertEquals(`${new PhpDocMap()}`, 'array<string, mixed>')
+  assertEquals(`${new PhpDocMap(new Present('int'))}`, 'array<string, int>')
+  assertEquals(`${new PhpDocMap(nothing)}`, 'array<string, mixed>')
   assertEquals(
     `${new PhpDocParam({ type: new PhpDocList('Pet'), name: 'pets' })}`,
     'list<Pet> $pets',
@@ -326,7 +352,15 @@ Deno.test('PhpReturn ends a method with a value', () => {
 Deno.test('PhpFunctionValue renders the parameters, the return type and the body', () => {
   assertEquals(
     `${new PhpFunctionValue({
-      parameters: [new PhpParameter({ name: 'petId', type: 'int' }), undefined],
+      parameters: [
+        new PhpParameter({
+          name: 'petId',
+          type: 'int',
+          defaultValue: nothing,
+          description: nothing,
+        }),
+        nothing,
+      ],
       returnType: 'Pet',
       statements: ['return Pet::fromArray($data);'],
     })}`,
@@ -337,7 +371,7 @@ Deno.test('PhpFunctionValue renders the parameters, the return type and the body
 Deno.test('PhpMethodSet reads its methods when it renders', () => {
   // The trap: a set that copied the array would miss a method that an Index gets later.
   const methods: string[] = []
-  const set = new PhpMethodSet({ members: ['public int $a;', undefined], methods })
+  const set = new PhpMethodSet({ members: ['public int $a;', nothing], methods })
 
   methods.push('public function b(): void\n{\n}')
 

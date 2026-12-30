@@ -18,12 +18,15 @@ import { isReferencedBack, toModelRef } from '@/dsl/model/ModelDriver.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import { toIndexBase } from '@/dsl/toIndexBase.ts'
 import { toWebhookProjectionBase } from '@/dsl/webhook/toWebhookProjectionBase.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { ModelProjectionConstructorArgs } from '@/dsl/model/types.ts'
+import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
+import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
@@ -102,7 +105,7 @@ const ShapeBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'shapes',
   toIdentifierName: ({ ref }) => `${ref.refName}Shape`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 /** The models whose shape throws when it is rendered. A test adds to it and clears it. */
@@ -143,7 +146,7 @@ const CheckBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'checks',
   toIdentifierName: ({ ref }) => `${ref.refName}Check`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class Check extends CheckBase {
@@ -172,7 +175,7 @@ const CallBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `call${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`
+  toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/calls${operation.path}.txt`)
 })
 
 class Call extends CallBase {
@@ -182,12 +185,10 @@ class Call extends CallBase {
     super(args)
 
     // An operation takes the check and the shape of its response from the model generators.
-    const response = args.operation.toSuccessResponse()?.resolve().toSchema()
-
-    this.response =
-      response?.isRef() === true
-        ? [Check, Shape].map(projection => args.context.insertModel(projection, response).toName()).join(' & ')
-        : 'nothing'
+    this.response = args.operation
+      .toSuccessSchema()
+      .map(ref => [Check, Shape].map(projection => args.context.insert({ projection, ref }).toName()).join(' & '))
+      .valueOr('nothing')
   }
 
   override toString(): string {
@@ -200,7 +201,7 @@ const ListedBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'calls',
   toIdentifierName: ({ operation }) => `listed${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/calls/all.txt'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/calls/all.txt')
 })
 
 class Listed extends ListedBase {
@@ -233,7 +234,7 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       projections: [Shape],
       transform: ({ context, ref }) => {
         onTransform?.(ref.refName)
-        context.insertModel(Shape, ref)
+        context.insert({ projection: Shape, ref })
       }
     }),
     // @ts-expect-error see above
@@ -242,7 +243,7 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Check],
       transform: ({ context, ref }) => {
-        context.insertModel(Check, ref)
+        context.insert({ projection: Check, ref })
       }
     }),
     // @ts-expect-error see above
@@ -252,8 +253,8 @@ const run = ({ onArtifact, onTransform, extra, inspect, postPass, input, operati
       projections: [Call, Listed, Check, Shape],
       transform: ({ context, operation }) => {
         onTransform?.(operation.path)
-        context.insertOperation({ projection: Call, operation })
-        context.insertOperation({ projection: Listed, operation })
+        context.insert({ projection: Call, operation })
+        context.insert({ projection: Listed, operation })
       }
     }),
     ...(extra === undefined
@@ -386,7 +387,7 @@ Deno.test('toArtifacts - a generator that writes to a file that was given fails 
     onArtifact: sink.onArtifact,
     extra: ({ context, ref }) => {
       if (ref.refName === 'Zed') {
-        context.insertModel(Shape, toSchemaComponentRef('Tag' as RefName))
+        context.insert({ projection: Shape, ref: toSchemaComponentRef('Tag' as RefName) })
       }
     }
   })
@@ -403,7 +404,7 @@ Deno.test('toArtifacts - the same generator does no harm in a plain run', () => 
   const result = run({
     extra: ({ context, ref }) => {
       if (ref.refName === 'Zed') {
-        context.insertModel(Shape, toSchemaComponentRef('Tag' as RefName))
+        context.insert({ projection: Shape, ref: toSchemaComponentRef('Tag' as RefName) })
       }
     }
   })
@@ -469,7 +470,7 @@ Deno.test('toArtifacts - a run with attribution.postPass gives every file at the
 // and writes nothing, fails the run as a write does.
 Deno.test('toArtifacts - a generator that reads a file that was given fails the run, and the error names the file', () => {
   const lookups = [
-    (context: GenerateContextType) => context.getFile('@/models/Tag.generated.txt'),
+    (context: GenerateContextType) => context.getFile(normalizeWorkspacePath('@/models/Tag.generated.txt')),
     (context: GenerateContextType) =>
       context.getFileByWorkspacePath(normalizeWorkspacePath('@/models/Tag.generated.txt'))
   ]
@@ -548,7 +549,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
     id: 'every',
     toIdentifierName: ({ ref }) => `${ref.refName}Every`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/models/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/models/all.txt')
   })
 
   class Every extends EveryBase {
@@ -564,11 +565,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Every],
       transform: ({ context, operation }) => {
-        const response = operation.toSuccessResponse()?.resolve().toSchema()
-
-        if (response?.isRef() === true) {
-          context.insertModel(Every, response)
-        }
+        operation.toSuccessSchema().map(ref => context.insert({ projection: Every, ref }))
       }
     }),
     // @ts-expect-error see `run`
@@ -577,7 +574,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Every],
       transform: ({ context, ref }) => {
-        context.insertModel(Every, ref)
+        context.insert({ projection: Every, ref })
       }
     })
   })
@@ -618,7 +615,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'routes',
     toIdentifierName: ({ operation }) => `route${operation.path.replaceAll('/', '_')}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/all.txt')
   })
 
   class Route extends RouteBase {
@@ -631,7 +628,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
     id: 'hooks',
     toIdentifierName: ({ webhook }) => `hook_${webhook.name}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: () => '@/handlers/all.txt'
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/all.txt')
   })
 
   class Hook extends HookBase {
@@ -657,7 +654,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Hook],
       transform: ({ context, webhook }) => {
-        context.insertWebhook({ projection: Hook, webhook })
+        context.insert({ projection: Hook, webhook })
       }
     }),
     // @ts-expect-error see `run`
@@ -666,7 +663,7 @@ Deno.test('toArtifacts - a webhook generator that is listed before an operation 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Route],
       transform: ({ context, operation }) => {
-        context.insertOperation({ projection: Route, operation })
+        context.insert({ projection: Route, operation })
       }
     })
   })
@@ -778,4 +775,201 @@ Deno.test('toArtifacts - a removed component with a `/` in its name leaves no ex
   assertEquals(failed, [])
   assertEquals(plain, [modelFile('Fine')])
   assertEquals(released, plain)
+})
+
+/** A model in the one file that the service below is in too. */
+class ApiModel extends toModelProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'api-models',
+  toIdentifierName: ({ ref }) => ref.refName,
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/api.ts')
+}) {
+  override toString(): string {
+    return 'model()'
+  }
+}
+
+/** A method of the service: it has no file of its own. */
+class ServiceMethod extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: ({ operation }) => `${operation.method}Pets`,
+  toIdentifierType: () => ({ type: 'entity' })
+}) {
+  override toString(): string {
+    return `${this.operation.method} ${this.operation.path}`
+  }
+}
+
+/** The Index of the methods. An entry does not list it in `projections`. */
+class PetsService extends toIndexBase<ServiceMethod>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: () => 'PetsService',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/api.ts')
+}) {
+  override toString(): string {
+    return `service(${this.definitions.join(', ')})`
+  }
+}
+
+/** A method of the service with a file of its own: the Index imports it. */
+class FiledMethod extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: ({ operation }) => `${operation.method}Pets`,
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/ops/${operation.method}.ts`)
+}) {
+  override toString(): string {
+    return `${this.operation.method} ${this.operation.path}`
+  }
+}
+
+type RunServiceArgs = {
+  /** The projections that the entry of the service lists. */
+  projections: DeclaredProjection[]
+  transform: (args: { context: GenerateContextType; operation: OasOperation }) => void
+  /** Called with the subject before each `transform`. */
+  onTransform?: (subject: string) => void
+  /** The methods that the service takes; each one when absent. */
+  methods?: string[]
+}
+
+/** A run with `onArtifact` of the models above and a service. The last operation names no model. */
+const runService = ({ projections, transform, onTransform, methods }: RunServiceArgs) => {
+  const pets = toDocumentObject(
+    {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {
+        '/pets': { get: { responses: { '200': json('Pet') } } },
+        '/pets/{id}': { delete: { responses: { '204': { description: 'Done' } } } }
+      },
+      components: { schemas: { Pet: { type: 'object' } } }
+    },
+    'pets document'
+  )
+
+  const stack = {
+    'api-models': toModelEntry({
+      id: 'api-models',
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections: [ApiModel],
+      transform: ({ context, ref }) => {
+        context.insert({ projection: ApiModel, ref })
+      }
+    }),
+    service: toOasOperationEntry({
+      id: 'service',
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections,
+      isSupported: ({ operation }) => methods?.includes(operation.method) ?? true,
+      transform: ({ context, operation }) => {
+        onTransform?.(operation.method)
+        transform({ context, operation })
+      }
+    })
+  }
+
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
+  const generators = <E = undefined>(): GeneratorsMapContainer<E> => stack
+
+  const sink = toSink()
+  const result = toArtifacts({
+    traceId: 'trace',
+    spanId: 'span',
+    document: { type: 'oas', value: pets },
+    settings: { basePath: './src' },
+    toGeneratorConfigMap: generators,
+    startAt: 0,
+    silent: true,
+    stackTrail: new StackTrail(['TEST']),
+    onArtifact: (path, content) => {
+      onTransform?.(`give ${path}`)
+      sink.onArtifact(path, content)
+    }
+  })
+
+  return { failed: toRunFailed(result), given: sink.given }
+}
+
+Deno.test('toArtifacts - a file that an Index shares with a listed projection waits for each operation that can insert into the Index', () => {
+  const { failed, given } = runService({
+    projections: [ServiceMethod, ApiModel],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(given, {
+    'src/api.generated.ts': 'def Pet = model()\n\ndef PetsService = service(def getPets = get /pets, def deletePets = delete /pets/{id})'
+  })
+})
+
+// The trap: each listed projection has a file, so the plan has `@/api.ts`
+// complete after the last operation that names a model. The next operation
+// still inserts into the Index in it.
+Deno.test('toArtifacts - a file with an Index waits for the end of the run when the members of the Index have their own files', () => {
+  const events: string[] = []
+  const { failed, given } = runService({
+    projections: [FiledMethod, ApiModel],
+    onTransform: event => events.push(event),
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: FiledMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(sortedKeys(given), ['src/api.generated.ts', 'src/ops/delete.generated.ts', 'src/ops/get.generated.ts'])
+  assert(given['src/api.generated.ts'].includes('def deletePets = delete /pets/{id}'), given['src/api.generated.ts'])
+  // A file that has no Index is still given as soon as it is complete.
+  assertEquals(events, [
+    'get',
+    'give src/ops/get.generated.ts',
+    'delete',
+    'give src/ops/delete.generated.ts',
+    'give src/api.generated.ts'
+  ])
+})
+
+// The service takes only the operation that names no model. `@/api.ts` is
+// complete before it, and then the first insert of the Index comes. With a
+// listed member that has no file, the plan holds each file until then.
+Deno.test('toArtifacts - a listed member with no file holds the file of an Index that a late operation inserts first', () => {
+  const { failed, given } = runService({
+    projections: [ServiceMethod, ApiModel],
+    methods: ['delete'],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(given, {
+    'src/api.generated.ts': 'def Pet = model()\n\ndef PetsService = service(def deletePets = delete /pets/{id})'
+  })
+})
+
+// The one case left: the members have files, so nothing says before the
+// first insert that an Index comes.
+Deno.test('toArtifacts - the first insert of an Index into a file that was given fails the run, and the error names both', () => {
+  const { failed } = runService({
+    projections: [FiledMethod, ApiModel],
+    methods: ['delete'],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: FiledMethod, operation })
+    }
+  })
+
+  assertEquals(failed.length, 1)
+
+  const [{ message }] = failed
+
+  assert(
+    message.includes(
+      `File '@/api.generated.ts' was complete and given to the host before the first insert of 'PetsService'.`
+    ),
+    message
+  )
+  assert(message.includes(`In its 'toExportPath', give 'PetsService' a file that no projection`), message)
 })

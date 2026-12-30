@@ -27,7 +27,7 @@ Deno.test('OperationGenerator - toOperationMod generates correct mod.ts content'
   assertStringIncludes(result, 'toEnrichmentSchema: () => emptyEnrichmentSchema')
   assertStringIncludes(result, 'isSupported({ operation })')
   assertStringIncludes(result, 'return true')
-  assertStringIncludes(result, 'context.insertOperation({ projection: UserOperations, operation })')
+  assertStringIncludes(result, 'context.insert({ projection: UserOperations, operation })')
 })
 
 Deno.test('OperationGenerator - toOasOperationProjectionBase generates correct base.ts content', () => {
@@ -48,7 +48,7 @@ Deno.test('OperationGenerator - toOasOperationProjectionBase generates correct b
   assertStringIncludes(result, "id: '@skmtc/product-ops'")
   assertStringIncludes(result, 'toIdentifierName({ operation }): string')
   assertStringIncludes(result, 'toIdentifierType(): TsIdentifierType')
-  assertStringIncludes(result, 'toExportPath({ operation, enrichments, variant }): string')
+  assertStringIncludes(result, 'toExportPath({ operation, enrichments, variant, toWorkspacePath }): WorkspacePath')
   assertStringIncludes(
     result,
     "import { camelCase, capitalize, toMethodVerb } from '@skmtc/core'"
@@ -58,7 +58,7 @@ Deno.test('OperationGenerator - toOasOperationProjectionBase generates correct b
     "import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'"
   )
   // The export path is a template literal; the scaffold pulls in no path library.
-  assertStringIncludes(result, 'return `@/${name}.tsx`')
+  assertStringIncludes(result, 'return toWorkspacePath(`@/${name}.tsx`)')
   assertEquals(result.includes('@std/path'), false)
   // The base states the type of the enrichments. Only the entry has the schema.
   assertEquals(result.includes('toEnrichmentSchema:'), false)
@@ -77,13 +77,13 @@ Deno.test('OperationGenerator - toOperationMainModule generates correct main mod
 
   assertStringIncludes(
     result,
-    "import type { OasOperationProjectionConstructorArgs } from '@skmtc/core'"
+    "import type { EmptyEnrichments, OasOperationProjectionConstructorArgs } from '@skmtc/core'"
   )
   assertStringIncludes(result, "import { OrderOpsBase } from './base.ts'")
   assertStringIncludes(result, 'export class OrderOps extends OrderOpsBase')
   assertStringIncludes(
     result,
-    'constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs)'
+    'constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs<EmptyEnrichments>)'
   )
   assertStringIncludes(result, 'super({ context, operation, settings })')
   assertStringIncludes(result, 'override toString()')
@@ -219,7 +219,7 @@ Deno.test('OperationGenerator - toOasOperationProjectionBase includes identifier
   assertStringIncludes(result, 'toIdentifierType(): TsIdentifierType')
 })
 
-Deno.test('OperationGenerator - scaffolded base.ts typechecks against the workspace', async () => {
+Deno.test('OperationGenerator - the scaffold typechecks against the workspace', async () => {
   const generator = Generator.create({
     projectName: 'compile-probe',
     scopeName: '@local',
@@ -227,26 +227,19 @@ Deno.test('OperationGenerator - scaffolded base.ts typechecks against the worksp
     version: '0.0.1'
   })
 
-  // base.ts is the only scaffolded file that is self-contained — the Entry
-  // (mod.ts) and Projection reference a value module the user authors, so
-  // they can't compile standalone. This catches `toTsOasOperationProjectionBase`
-  // config drift (e.g. the required `toEnrichmentSchema`); the Entry's own
-  // required fields are guarded by the string assertions above. The temp file
-  // must live inside the deno workspace so `@skmtc/core` /
+  // This catches drift between the scaffold and core: the entry and its
+  // `insert` (mod.ts), the projection base (base.ts) and the projection. The
+  // temp files must live inside the deno workspace so `@skmtc/core` /
   // `@skmtc/lang-typescript` resolve to the workspace members — the same
   // resolution a generated project gets via its pins.
   const workspaceDir = join(dirname(fromFileUrl(import.meta.url)), '..', '..')
   const tempDir = await Deno.makeTempDir({ dir: workspaceDir, prefix: '.scaffold-check-' })
 
   try {
-    const basePath = join(tempDir, 'base.ts')
-    await Deno.writeTextFile(
-      basePath,
-      new OperationGenerator(generator).toOasOperationProjectionBase('CurlCmd')
-    )
+    await new OperationGenerator(generator).createOperationFiles(tempDir)
 
     const check = await new Deno.Command('deno', {
-      args: ['check', '--quiet', basePath],
+      args: ['check', '--quiet', join(tempDir, 'src', 'mod.ts')],
       cwd: workspaceDir,
       env: { NO_COLOR: '1' },
       stdout: 'piped',
@@ -254,7 +247,7 @@ Deno.test('OperationGenerator - scaffolded base.ts typechecks against the worksp
     }).output()
 
     const output = new TextDecoder().decode(check.stderr)
-    assertEquals(check.code, 0, `scaffolded operation base.ts does not typecheck:\n${output}`)
+    assertEquals(check.code, 0, `the scaffolded operation generator does not typecheck:\n${output}`)
   } finally {
     await Deno.remove(tempDir, { recursive: true })
   }

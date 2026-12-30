@@ -1,8 +1,7 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasUnknown } from './Unknown.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('OasUnknown - constructor with no arguments creates empty unknown instance', () => {
@@ -14,7 +13,7 @@ Deno.test('OasUnknown - constructor with no arguments creates empty unknown inst
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, nothing)
-  assertEquals(unknown.nullable, undefined)
+  assertEquals(unknown.nullable, false)
 })
 
 Deno.test('OasUnknown - constructor with title field sets title correctly', () => {
@@ -27,7 +26,7 @@ Deno.test('OasUnknown - constructor with title field sets title correctly', () =
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, nothing)
-  assertEquals(unknown.nullable, undefined)
+  assertEquals(unknown.nullable, false)
 })
 
 Deno.test('OasUnknown - constructor with description field sets description correctly', () => {
@@ -40,7 +39,7 @@ Deno.test('OasUnknown - constructor with description field sets description corr
   assertEquals(unknown.description, new Present('A type that is not specified'))
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, nothing)
-  assertEquals(unknown.nullable, undefined)
+  assertEquals(unknown.nullable, false)
 })
 
 Deno.test('OasUnknown - constructor with all fields', () => {
@@ -370,7 +369,7 @@ Deno.test('OasUnknown - the optional fields can be undefined, and the Maybe inpu
   assertEquals(unknown.description, nothing)
   assertEquals(unknown.extensionFields, {})
   assertEquals(unknown.example, nothing)
-  assertEquals(unknown.nullable, undefined)
+  assertEquals(unknown.nullable, false)
 })
 
 Deno.test('OasUnknown - nullable flag can be true, false, or undefined', () => {
@@ -380,7 +379,7 @@ Deno.test('OasUnknown - nullable flag can be true, false, or undefined', () => {
 
   assertEquals(unknownTrue.nullable, true)
   assertEquals(unknownFalse.nullable, false)
-  assertEquals(unknownUndefined.nullable, undefined)
+  assertEquals(unknownUndefined.nullable, false)
 })
 
 Deno.test('OasUnknown - typical usage for unspecified schema type', () => {

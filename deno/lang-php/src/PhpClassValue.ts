@@ -1,17 +1,18 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpBlock } from '@/src/PhpBlock.ts'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** The interfaces of a class, with the keyword before them: ` implements JsonSerializable`. */
 class PhpImplements {
-  interfaces: PhpList<string>
+  interfaces: List<string>
 
   constructor(interfaces: string[]) {
-    this.interfaces = PhpList.toArguments(interfaces)
+    this.interfaces = new List(interfaces)
   }
 
   toString(): string {
-    return this.interfaces.values.length === 0 ? '' : ` implements ${this.interfaces}`
+    return this.interfaces.isNothing() ? '' : ` implements ${this.interfaces}`
   }
 }
 
@@ -19,8 +20,8 @@ class PhpImplements {
 export type PhpClassValueArgs = {
   /** The interfaces that the class implements, as the file names them. */
   interfaces?: string[]
-  /** The constructor and the methods. `undefined` and `null` are absent members. */
-  members: PhpListItem<Stringable>[]
+  /** The constructor and the methods. A `Nothing` is an absent member. */
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

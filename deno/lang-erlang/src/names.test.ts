@@ -1,3 +1,6 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { Present } from '@skmtc/core/Nothing'
+import { fillers } from '@skmtc/core/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { ErlangAtom } from '@/src/ErlangAtom.ts'
 import { ErlangBinary } from '@/src/ErlangBinary.ts'
@@ -151,8 +154,16 @@ Deno.test('every model name is in one scope, whatever its folder', () => {
   assertEquals(erlang.toNameScope?.({ path: '@/api/pet_model.erl' }), MODULE_SCOPE)
 })
 
+Deno.test('a file renders custom content in place of the notice', () => {
+  const file = new ErlangFile({ path: normalizeWorkspacePath('@/order_model.erl'), settings: fillers.RunSettings })
+
+  file.custom = new Present('%% Written by hand.')
+
+  assertEquals(`${file}`.startsWith('%% Written by hand.\n-module(order_model).\n'), true)
+})
+
 Deno.test('a file is the module that its name says', () => {
-  const file = new ErlangFile({ path: '@/order_model.erl', settings: undefined })
+  const file = new ErlangFile({ path: normalizeWorkspacePath('@/order_model.erl'), settings: fillers.RunSettings })
 
   assertEquals(file.moduleName, 'order_model')
   assertEquals(

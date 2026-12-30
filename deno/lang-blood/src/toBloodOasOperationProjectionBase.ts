@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toOasOperationProjectionBase } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionBaseConfig } from '@skmtc/core/toOasOperationProjectionBase'
 import { BloodSnippet } from '@/src/BloodSnippet.ts'
@@ -43,7 +44,7 @@ export const toBloodOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: BloodRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: BloodRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

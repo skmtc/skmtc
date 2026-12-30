@@ -11,13 +11,13 @@ export type ExampleFields = {
   /** Longer description of the example */
   description: Maybe<string>
   /** The example value — absent when the example is given as an `externalValue` */
-  value?: unknown
+  value: Maybe<unknown>
   /** The example as data that is valid against its schema (OpenAPI 3.2) */
-  dataValue?: unknown
+  dataValue: Maybe<unknown>
   /** The example in its serialized form (OpenAPI 3.2) */
-  serializedValue?: string
+  serializedValue: Maybe<string>
   /** The external value of the example */
-  externalValue?: string
+  externalValue: Maybe<string>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
 }
@@ -35,7 +35,8 @@ export const SINGULAR_EXAMPLE_KEY = '_default'
  *
  * The example is in `value`, or `externalValue` has its URL, which core does
  * not read. In OpenAPI 3.2, it can also be in `dataValue`, or in its serialized
- * form in `serializedValue`.
+ * form in `serializedValue`. Each of the four is `nothing` when the document
+ * leaves it out. An example of `null` is a present `null`.
  */
 export class OasExample {
   /** Static identifier property for OasExample */
@@ -43,10 +44,10 @@ export class OasExample {
   /** @internal */
   summary: Maybe<string>
   description: Maybe<string>
-  value?: unknown
-  dataValue?: unknown
-  serializedValue?: string
-  externalValue?: string
+  value: Maybe<unknown>
+  dataValue: Maybe<unknown>
+  serializedValue: Maybe<string>
+  externalValue: Maybe<string>
   extensionFields: Readonly<Record<string, unknown>>
 
   constructor(fields: ExampleFields) {

@@ -24,6 +24,7 @@ import type {
   PreviewModule,
   WebhookSource
 } from '@/types/Preview.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /** A generator entry, the run's context and one variant: what a subject is asked with. */
 type AskArgs<EntryType> = {
@@ -42,6 +43,8 @@ type ToExportPathArgs = {
   /** The entry of the projection's generator. */
   entry: GeneratorEntry<unknown>
   context: GenerateContextType
+  /** What the projection's `toExportPath` gets to make its path. */
+  toWorkspacePath: ToWorkspacePath
   variant: string
 }
 
@@ -60,7 +63,7 @@ export type PlannedSubject = {
    * The export path a declared projection gives it for one variant, as the
    * projection's statics say it. `undefined` for a projection of another kind.
    */
-  toExportPath(args: ToExportPathArgs): string | undefined
+  toExportPath(args: ToExportPathArgs): WorkspacePath | undefined
   /**
    * The keys of the models it names: for a model, its own key; for any other
    * subject, the models its `$ref`s give (`Reach.namedByOperation`, `Reach.namedByWebhook`). It can get to
@@ -190,7 +193,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
     return entry.toPreviewModule?.({ context, operation: this.operation, variant })
   }
 
-  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, toWorkspacePath, variant }: ToExportPathArgs): WorkspacePath | undefined {
     if (projection.type !== 'oasOperation') {
       return undefined
     }
@@ -201,7 +204,7 @@ export class OasOperationSubject implements Subject<OasOperationEntry, IncludePa
 
     const enrichments = entry.toEnrichments({ context, operation: this.operation, variant })
 
-    return projection.toExportPath({ operation: this.operation, enrichments, variant })
+    return projection.toExportPath({ operation: this.operation, toWorkspacePath, enrichments, variant })
   }
 
   toNamedModels(reach: Reach): readonly string[] {
@@ -253,7 +256,7 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
     return entry.toPreviewModule?.({ context, webhook: this.webhook, variant })
   }
 
-  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, toWorkspacePath, variant }: ToExportPathArgs): WorkspacePath | undefined {
     if (projection.type !== 'webhook') {
       return undefined
     }
@@ -264,7 +267,7 @@ export class WebhookSubject implements Subject<WebhookEntry, IncludePaths | Skip
 
     const enrichments = entry.toEnrichments({ context, webhook: this.webhook, variant })
 
-    return projection.toExportPath({ webhook: this.webhook, enrichments, variant })
+    return projection.toExportPath({ webhook: this.webhook, toWorkspacePath, enrichments, variant })
   }
 
   toNamedModels(reach: Reach): readonly string[] {
@@ -320,7 +323,7 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
     return entry.toPreviewModule?.({ context, ref: this.ref, variant })
   }
 
-  toExportPath({ context, projection, entry, variant }: ToExportPathArgs): string | undefined {
+  toExportPath({ context, projection, entry, toWorkspacePath, variant }: ToExportPathArgs): WorkspacePath | undefined {
     if (projection.type !== 'model') {
       return undefined
     }
@@ -331,7 +334,7 @@ export class ModelSubject implements Subject<ModelEntry, IncludeModelRefs | Skip
 
     const enrichments = entry.toEnrichments({ context, ref: this.ref, variant })
 
-    return projection.toExportPath({ ref: this.ref, enrichments, variant })
+    return projection.toExportPath({ ref: this.ref, toWorkspacePath, enrichments, variant })
   }
 
   toNamedModels(): readonly string[] {

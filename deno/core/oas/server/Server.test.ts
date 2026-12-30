@@ -1,9 +1,8 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasServer } from './Server.ts'
 import { OasServerVariable } from '../serverVariable/ServerVariable.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // Helper to create a mock server variable for testing
@@ -30,6 +29,7 @@ Deno.test('OasServer - constructor with only required field (url)', () => {
 
 Deno.test('OasServer - constructor with description field', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api.example.com/v1',
     description: new Present('Production API server')
   })
@@ -93,6 +93,7 @@ Deno.test('OasServer - constructor with extensionFields', () => {
 
 Deno.test('OasServer - constructor with all fields', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://{environment}.example.com/{version}',
     description: new Present('Configurable API server'),
     variables: {
@@ -111,7 +112,7 @@ Deno.test('OasServer - constructor with all fields', () => {
 
 Deno.test('OasServer - oasType property is always "server"', () => {
   const server1 = new OasServer({ ...fillers.OasServer, url: 'https://api1.example.com' })
-  const server2 = new OasServer({ url: 'https://api2.example.com', description: new Present('Test') })
+  const server2 = new OasServer({ ...fillers.OasServer, url: 'https://api2.example.com', description: new Present('Test') })
   const server3 = new OasServer({
     ...fillers.OasServer,
     url: 'https://api3.example.com',
@@ -125,7 +126,7 @@ Deno.test('OasServer - oasType property is always "server"', () => {
 
 Deno.test('OasServer - isRef() always returns false', () => {
   const server1 = new OasServer({ ...fillers.OasServer, url: 'https://api.example.com' })
-  const server2 = new OasServer({ url: 'https://api.example.com', description: new Present('Test') })
+  const server2 = new OasServer({ ...fillers.OasServer, url: 'https://api.example.com', description: new Present('Test') })
   const server3 = new OasServer({
     ...fillers.OasServer,
     url: 'https://api.example.com',
@@ -139,6 +140,7 @@ Deno.test('OasServer - isRef() always returns false', () => {
 
 Deno.test('OasServer - resolve() returns itself', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api.example.com',
     description: new Present('Test server')
   })
@@ -179,6 +181,7 @@ Deno.test('OasServer - toJsonSchema() with minimal fields (only url)', () => {
 
 Deno.test('OasServer - toJsonSchema() with description', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api.example.com',
     description: new Present('Production API')
   })
@@ -196,7 +199,7 @@ Deno.test('OasServer - toJsonSchema() emits the 3.2 name when set', () => {
   const server = new OasServer({
     ...fillers.OasServer,
     url: 'https://api.example.com',
-    name: 'production'
+    name: new Present('production')
   })
 
   assertEquals(toJsonSchema(server, { resolve: false }), {
@@ -226,6 +229,7 @@ Deno.test('OasServer - toJsonSchema() with variables', () => {
 
 Deno.test('OasServer - toJsonSchema() with all fields', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://{environment}.example.com/{version}',
     description: new Present('Configurable server'),
     variables: {
@@ -299,10 +303,12 @@ Deno.test('OasServer - empty extensionFields object', () => {
 
 Deno.test('OasServer - multiple instances are independent', () => {
   const server1 = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api1.example.com',
     description: new Present('Server 1')
   })
   const server2 = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api2.example.com',
     description: new Present('Server 2')
   })
@@ -386,6 +392,7 @@ Deno.test('OasServer - extensionFields supports various value types', () => {
 
 Deno.test('OasServer - typical production server', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://api.example.com/v1',
     description: new Present('Production API server')
   })
@@ -401,6 +408,7 @@ Deno.test('OasServer - typical production server', () => {
 
 Deno.test('OasServer - multi-environment server with variables', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://{environment}.example.com',
     description: new Present('Multi-environment API'),
     variables: {
@@ -420,6 +428,7 @@ Deno.test('OasServer - multi-environment server with variables', () => {
 
 Deno.test('OasServer - server with URL templating for environment and version', () => {
   const server = new OasServer({
+    ...fillers.OasServer,
     url: 'https://{environment}.example.com/{version}',
     description: new Present('Configurable API server'),
     variables: {

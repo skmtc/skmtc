@@ -1,3 +1,4 @@
+import { toTestWorkspacePath } from '@/test/toTestWorkspacePath.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -39,7 +40,7 @@ class SuffixedModel extends toModelProjectionBase<Enrichments, IdentifierType, S
     id: '@test/suffixed',
     toIdentifierName: ({ ref, options }) => `${ref.refName}${options.suffix}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ ref, options }) => `@/models/${ref.refName}${options.suffix}.ts`
+    toExportPath: ({ ref, options, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}${options.suffix}.ts`)
   }
 ) {}
 
@@ -48,14 +49,14 @@ class PlainModel extends toModelProjectionBase(NeutralSnippet, {
   id: '@test/plain',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.ts`)
 }) {}
 
 class Handler extends toOasOperationProjectionBase(NeutralSnippet, {
   id: '@test/handler',
   toIdentifierName: () => 'handler',
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: () => '@/handlers/handler.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/handlers/handler.ts')
 }) {}
 
 // The trap: projection classes differ in their enrichment and option types,
@@ -107,7 +108,13 @@ Deno.test('DeclaredProjection - a declared class gives a subject its file from s
   const ref = toSchemaComponentRef('Pet' as RefName)
 
   assertEquals(
-    declared.toExportPath({ ref, enrichments: undefined, variant: 'main', options: undefined }),
+    declared.toExportPath({
+      ref,
+      toWorkspacePath: toTestWorkspacePath,
+      enrichments: undefined,
+      variant: 'main',
+      options: undefined
+    }),
     '@/models/Pet.ts'
   )
 })

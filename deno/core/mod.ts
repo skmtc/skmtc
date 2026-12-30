@@ -9,7 +9,7 @@
  * - The entries and the projection bases of models, operations and webhooks:
  *   {@link toModelEntry}, {@link toModelProjectionBase},
  *   {@link toOasOperationEntry}, {@link toOasOperationProjectionBase},
- *   {@link toOasOperationIndexBase}, {@link toWebhookEntry} and
+ *   {@link toIndexBase}, {@link toWebhookEntry} and
  *   {@link toWebhookProjectionBase}.
  * - The parsed OpenAPI document: {@link OasDocument}, {@link OasOperation},
  *   {@link OasWebhook}, and the schema classes, such as {@link OasObject}.
@@ -48,7 +48,6 @@ export * from './dsl/ImportBase.ts'
 export * from './dsl/ReExportBase.ts'
 export * from './dsl/JsonFile.ts'
 export * from './dsl/MarkdownFile.ts'
-export * from './dsl/GeneratedValueList.ts'
 export * from './dsl/IdentifierBase.ts'
 export * from './dsl/IdentifierType.ts'
 export * from './dsl/Inserted.ts'
@@ -60,7 +59,8 @@ export * from './dsl/model/toModelEntry.ts'
 export * from './dsl/model/types.ts'
 export * from './dsl/operation/oas/OasOperationDriver.ts'
 export * from './dsl/operation/oas/toOasOperationProjectionBase.ts'
-export * from './dsl/operation/oas/toOasOperationIndexBase.ts'
+export * from './dsl/toParamsProjectionBase.ts'
+export * from './dsl/toIndexBase.ts'
 export * from './dsl/operation/oas/toOasOperationEntry.ts'
 export * from './dsl/operation/oas/types.ts'
 export * from './dsl/webhook/WebhookDriver.ts'
@@ -163,6 +163,7 @@ export * from './types/DenoJson.ts'
 export * from './types/EnrichmentRequest.ts'
 export * from './types/Enrichments.ts'
 export * from './dsl/GeneratedValue.ts'
+export * from './dsl/Documented.ts'
 export * from './dsl/GeneratorKeys.ts'
 export * from './types/GeneratorType.ts'
 export * from './types/Logger.ts'
@@ -178,6 +179,7 @@ export * from './types/LogLine.ts'
 export * from './enrichments/toEnrichmentDescriptor.ts'
 export * from './enrichments/validateConfig.ts'
 export * from './enrichments/readEnrichments.ts'
+export * from './enrichments/setting.ts'
 export * from './enrichments/EnrichmentWarning.ts'
 export * from './types/FormatterConfig.ts'
 export * from './enrichments/findUnknownKeys.ts'

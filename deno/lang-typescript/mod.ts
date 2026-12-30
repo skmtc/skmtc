@@ -10,9 +10,9 @@
  *   {@link TsFile}, {@link TsImport}, {@link TsDefinition}, the `register`
  *   functions ({@link register} and {@link defineAndRegister}) and the
  *   projection bases: {@link toTsModelProjectionBase},
- *   {@link toTsOasOperationProjectionBase}, {@link toTsOasOperationIndexBase}
+ *   {@link toTsOasOperationProjectionBase}, {@link toTsIndexBase}
  *   and {@link toTsWebhookProjectionBase}.
- * - Producers for TypeScript syntax: {@link List}, {@link FunctionParameter},
+ * - Producers for TypeScript syntax: {@link FunctionParameter},
  *   {@link PathParams} and {@link TsClass}. Each is a class that stores its
  *   parts and renders them in `toString()`.
  * - Names: {@link TsIdentifier}, the `create` functions such as
@@ -44,11 +44,13 @@ export {
   type TsOasOperationProjectionInstance,
   type TsOasOperationProjectionBaseClass
 } from './src/toTsOasOperationProjectionBase.ts'
+export { toTsIndexBase, type TsIndexBaseClass, type TsIndexInstance } from './src/toTsIndexBase.ts'
 export {
-  toTsOasOperationIndexBase,
-  type TsOasOperationIndexInstance,
-  type TsOasOperationIndexBaseClass
-} from './src/toTsOasOperationIndexBase.ts'
+  toTsParamsProjectionBase,
+  type TsParamsProjectionBaseClass,
+  type TsParamsProjectionInstance
+} from './src/toTsParamsProjectionBase.ts'
+export { TsTypeAnnotation, type TsTypeAnnotationArgs } from './src/TsTypeAnnotation.ts'
 export { TsMethodValue, type TsMethodValueArgs } from './src/TsMethodValue.ts'
 export {
   toTsWebhookProjectionBase,
@@ -81,8 +83,6 @@ export {
 } from './src/TsIdentifier.ts'
 
 // TypeScript syntax helpers + naming layer (moved from @skmtc/core — F5/F6)
-export * from './src/List.ts'
-export { NextList } from './src/NextList.ts'
 export * from './src/FunctionParameter.ts'
 export * from './src/PathParams.ts'
 export * from './src/toPathParams.ts'

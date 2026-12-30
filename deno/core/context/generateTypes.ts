@@ -19,14 +19,15 @@ import type { ModelProjection, NormalizedModelProjection } from '@/dsl/model/typ
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
-import type { SchemaToNonRef, TypeSystemOutput } from '@/types/TypeSystem.ts'
+import type { TypeSystemOutput } from '@/types/TypeSystem.ts'
 import type { FileBase } from '@/dsl/FileBase.ts'
 import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
-import type { IdentifierPath, IndexPath } from '@/dsl/Index.ts'
-import type { ClientSettings } from '@/types/Settings.ts'
+import type { IdentifierPath, Index, IndexPath } from '@/dsl/Index.ts'
+import type { ParamsProjection, ParamsProjectionInstance } from '@/dsl/toParamsProjectionBase.ts'
+import type { RunSettings } from '@/types/Settings.ts'
 import type { StackTrail } from './StackTrail.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
@@ -36,14 +37,14 @@ import type { EnrichmentWarning } from '@/enrichments/EnrichmentWarning.ts'
 import type { CaptureSink } from '@/anchors/CaptureSink.ts'
 import type { Sidecar } from '@/anchors/sidecar.ts'
 import type { GenerationMapEntry } from '@/anchors/generationMap.ts'
-import type { ProjectionOptionsArg, ProjectionOptionsRest } from '@/types/ProjectionOptions.ts'
-import type { InsertOptions, PeerInsertOptions } from '@/types/InsertOptions.ts'
+import type { ProjectionOptionsArg } from '@/types/ProjectionOptions.ts'
+import type { InsertOptions } from '@/types/InsertOptions.ts'
 
 /** Options for inserting an operation: {@link InsertOptions} under its historical name. */
 export type InsertOperationOptions<ProjectionOptions = undefined> = InsertOptions<ProjectionOptions>
 
 /**
- * Arguments for `GenerateContext.insertOperation`.
+ * Arguments of the form of `insert` for an operation.
  *
  * @template V - Generated value type
  * @template EnrichmentType - Optional enrichment data type
@@ -58,7 +59,23 @@ export type InsertOasOperationArgs<
   projection: OasOperationProjection<V, EnrichmentType, ProjectionOptions>
   /** The OpenAPI operation to process */
   operation: OasOperation
+  /** The Index to insert into. An Index passes itself: call `insert` on the Index. */
+  index?: IndexTarget
 } & InsertOperationOptions<ProjectionOptions>
+
+/** An Index as an insert sees it: where it is, and what it holds. */
+export type IndexTarget = Index & { settings: ContentSettings<unknown> }
+
+/** Arguments for `GenerateContext.insert`. `params` is left out for a projection that has none. */
+export type InsertParamsArgs<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined> =
+  & {
+    projection: ParamsProjection<V, Params>
+    /** The Index to insert into. An Index passes itself: call `insert` on the Index. */
+    index?: IndexTarget
+    /** The file that uses the definition. It gets the import when it is another file. */
+    destinationPath?: WorkspacePath
+  }
+  & (undefined extends Params ? { params?: Params } : { params: Params })
 
 export type InsertOperationArgs<
   V extends GeneratedValue,
@@ -66,7 +83,7 @@ export type InsertOperationArgs<
   ProjectionOptions = undefined
 > = InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
 
-/** Arguments for `GenerateContext.insertWebhook`. */
+/** Arguments of the form of `insert` for a webhook. */
 export type InsertWebhookArgs<
   V extends GeneratedValue,
   EnrichmentType = undefined,
@@ -76,7 +93,88 @@ export type InsertWebhookArgs<
   projection: WebhookProjection<V, EnrichmentType, ProjectionOptions>
   /** The OpenAPI 3.1 webhook to process */
   webhook: OasWebhook
+  /** The Index to insert into. An Index passes itself: call `insert` on the Index. */
+  index?: IndexTarget
 } & InsertOperationOptions<ProjectionOptions>
+
+/** Arguments for `GenerateContext.insert` with a model projection. */
+export type InsertModelArgs<
+  V extends GeneratedValue,
+  EnrichmentType = undefined,
+  ProjectionOptions = undefined
+> = {
+  /** The model projection to insert */
+  projection: ModelProjection<V, EnrichmentType, ProjectionOptions>
+  /** The ref of the model */
+  ref: RefParts
+  /** The Index to insert into. An Index passes itself: call `insert` on the Index. */
+  index?: IndexTarget
+} & InsertModelOptions<ProjectionOptions>
+
+/**
+ * Arguments of the form of `insert` for a schema that a generator builds
+ * itself, such as `operation.toParametersObject()`, or `OasVoid.empty()`
+ * for a response with no content. The schema of a body or of a response
+ * is a ref: insert it with `ref`.
+ */
+export type InsertSchemaArgs<
+  Schema extends OasSchema | OasVoid,
+  V extends GeneratedValue = GeneratedValue,
+  EnrichmentType = undefined,
+  ProjectionOptions = undefined
+> = {
+  /** The model projection whose router renders the schema */
+  projection: NormalizedModelProjection<V, EnrichmentType, ProjectionOptions>
+  /** The schema. It has no component, so it has no name of its own. */
+  schema: Schema
+  /** The name of the definition */
+  name: string
+  /** The file that gets the definition */
+  destinationPath: WorkspacePath
+  /** Write the definition with no `export` */
+  noExport?: boolean
+}
+
+/** What the schema form of `insert` gives: the value is what the router of the projection gives for the type of the schema. */
+export type InsertedSchema<Schema extends OasSchema | OasVoid> = Inserted<TypeSystemOutput<Schema['type']>, undefined>
+
+/**
+ * `GenerateContext.insert`: one function for each kind of projection. What
+ * says which definition it is goes beside the projection: `params`,
+ * `operation`, `ref` or `webhook`.
+ *
+ * Each form gives an {@link Inserted}: the name, the file and the value of
+ * the definition. `toValue()` gives the value, such as an Index to insert
+ * into.
+ */
+export type Insert = {
+  <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  <V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  <V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertModelArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  <V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
+    args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>
+  ): Inserted<V, EnrichmentType>
+  <
+    Schema extends OasSchema | OasVoid,
+    V extends GeneratedValue = GeneratedValue,
+    EnrichmentType = undefined,
+    ProjectionOptions = undefined
+  >(
+    args: InsertSchemaArgs<Schema, V, EnrichmentType, ProjectionOptions>
+  ): InsertedSchema<Schema>
+}
+
+/** The arguments of any one form of {@link Insert}, as its implementation reads them. */
+export type AnyInsertArgs =
+  | InsertParamsArgs<ParamsProjectionInstance<unknown>, unknown>
+  | InsertOasOperationArgs<GeneratedValue, unknown, unknown>
+  | InsertModelArgs<GeneratedValue, unknown, unknown>
+  | InsertWebhookArgs<GeneratedValue, unknown, unknown>
+  | InsertSchemaArgs<OasSchema | OasVoid, GeneratedValue, unknown, unknown>
 
 /**
  * Type representing the three phases of the SKMTC pipeline.
@@ -335,7 +433,7 @@ export type GenerateResult = {
  */
 export type RegisterJsonArgs = {
   /** The destination file path where the JSON should be written */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The JSON object to write to the file */
   json: Record<string, unknown>
 }
@@ -348,7 +446,7 @@ export type RegisterJsonArgs = {
  */
 export type RegisterMarkdownArgs = {
   /** The destination file path where the Markdown should be written */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The Markdown content to write to the file */
   markdown: Stringable
 }
@@ -373,11 +471,12 @@ export type ContextRegisterArgs = {
   /**
    * Free-form content set on the destination file's neutral `custom` slot
    * ({@link FileBase.custom}) — a codegen banner on a code file, or the
-   * body of an ad-hoc non-code file. Last non-`undefined` write wins.
+   * body of an ad-hoc non-code file. Last write wins; a write of
+   * `undefined` or `nothing` changes nothing.
    */
   custom?: Stringable
   /** The destination file path. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /**
    * The path to an Index IN that file to insert the definitions into, rather
    * than the file's Index — a class or interface body. Every step must
@@ -388,33 +487,8 @@ export type ContextRegisterArgs = {
   into?: IndexPath
 }
 
-/**
- * Arguments for inserting a normalized model into the generation context.
- *
- * Used to process and register OpenAPI schema objects as normalized
- * model definitions with fallback naming when schema names are unavailable.
- *
- * @template Schema - The schema type (OasSchema, OasRef, or OasVoid)
- */
-export type InsertNormalizedModelArgs<Schema extends OasSchema | OasRef<'schema'> | OasVoid> = {
-  /** Fallback name to use if the schema doesn't have a name */
-  fallbackName: string
-  /** The OpenAPI schema to normalize and insert */
-  schema: Schema
-  /** The destination file path for the model */
-  destinationPath: string
-}
-
 /** Options for inserting a model: {@link InsertOptions} under its historical name. */
 export type InsertModelOptions<ProjectionOptions = undefined> = InsertOptions<ProjectionOptions>
-
-/**
- * Options for inserting a normalized model. `variant` and `options` reach
- * the `$ref` branch only; the inline branch constructs no projection, so
- * bake what distinguishes it into `fallbackName`.
- */
-export type InsertNormalizedModelOptions<ProjectionOptions = undefined> =
-  PeerInsertOptions<ProjectionOptions>
 
 /**
  * Arguments for picking a specific export from a generator module.
@@ -426,7 +500,7 @@ export type PickArgs = {
   /** The name of the export to pick from the generator module */
   name: string
   /** The file path where the export should be made available */
-  exportPath: string
+  exportPath: WorkspacePath
 }
 
 /**
@@ -437,7 +511,14 @@ export type PickArgs = {
  * `into` be passed there and silently ignored — returning nothing, or an
  * unrelated file-level declaration that happens to share the name.
  */
-export type FindDefinitionArgs = PickArgs & {
+export type FindDefinitionArgs = Omit<PickArgs, 'name'> & {
+  /** The name of the definition. Give this or `key`. */
+  name?: string
+  /**
+   * The declaration key of the identifier of the definition. An insert
+   * gives it: two definitions of one name and two keys are two definitions.
+   */
+  key?: string
   /**
    * The path to an Index in that file to look inside, rather than the
    * file's Index. A definition in a class and one at the file level may
@@ -492,16 +573,15 @@ export type ToOasOperationSettingsFields<
   /**
    * The file to use instead of the projection's own `toExportPath`.
    *
-   * The Driver passes the Index's path when the projection declared a
-   * `toIndex`: the definition is declared inside its Index, so it has no
-   * file of its own to compute, and restating one is a way for the two to
-   * disagree. It is the Index's `ContentSettings.exportPath`, used as it
-   * is: the suffix was applied when that was made.
+   * The Driver passes the path of the Index for a projection with no file
+   * of its own: the definition is written inside the Index that it is
+   * inserted into. It is the Index's `ContentSettings.exportPath`, used as
+   * it is: the suffix was applied when that was made.
    */
   exportPath?: WorkspacePath
   /**
-   * The identifiers that lead to the Index the definition goes in, when the
-   * projection declared a `toIndex`. Becomes `ContentSettings.indexPath`.
+   * The identifiers that lead to the Index the definition goes in, for a
+   * projection with no file of its own. Becomes `ContentSettings.indexPath`.
    */
   indexPath?: IdentifierPath
 }
@@ -524,7 +604,7 @@ export type ParseEnrichmentsArgs<EnrichmentType> = {
    */
   subjectPath: readonly string[]
   /** The schema of the generator's entry, for `{ subject, generator, stack }`. */
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 }
 
 /** Arguments for `GenerateContext.claimInlineName`. */
@@ -532,7 +612,7 @@ export type ClaimInlineNameArgs = {
   /** The name the generator asks for. */
   name: string
   /** The file that declares the definition. */
-  destinationPath: string
+  destinationPath: WorkspacePath
   /** The language of the definition: its `toNameScope` gives the scope of the name. */
   lang: Lang
   /**
@@ -568,24 +648,6 @@ export type ToWebhookSettingsArgs<
 } & ProjectionOptionsArg<NoInfer<ProjectionOptions>>
 
 /**
- * Return type for inserting a normalized model.
- *
- * Provides type-safe return values based on the schema type being processed.
- * Returns different Definition types depending on whether the schema is a
- * reference or a concrete schema.
- *
- * @template V - The generated value type
- * @template Schema - The schema type being processed
- */
-export type InsertNormalizedModelReturn<
-  V extends GeneratedValue,
-  Schema extends OasSchema | OasRef<'schema'> | OasVoid
-> =
-  Schema extends OasRef<'schema'>
-    ? DefinitionBase<V>
-    : DefinitionBase<TypeSystemOutput<SchemaToNonRef<Schema>['type']>>
-
-/**
  * The type of the `context` that `transform`, projections and snippets
  * receive. Use it as the type of a `context` argument in a generator.
  *
@@ -593,7 +655,8 @@ export type InsertNormalizedModelReturn<
  * does with the context.
  */
 export type GenerateContextType = {
-  settings: ClientSettings | undefined
+  /** The settings of the run: each one that generation reads has a value, also when the host gives none. */
+  settings: RunSettings
   /**
    * The run's logger. A line logged inside a transform carries the
    * subject's stack trail, and a `warn` or `error` line sets the
@@ -634,48 +697,16 @@ export type GenerateContextType = {
   registerMarkdown: ({ destinationPath, markdown }: RegisterMarkdownArgs) => void
   register: (args: ContextRegisterArgs) => void
   /** Look up an existing file by path (no creation); the neutral read primitive. Throws for a file given to the host by `onArtifact`. */
-  getFile: (filePath: string) => FileBase | undefined
+  getFile: (filePath: WorkspacePath) => FileBase | undefined
   /** Look up an existing file by its normalized path, which is its key: a miss is not normalized again. Throws for a file given to the host by `onArtifact`. */
   getFileByWorkspacePath: (path: WorkspacePath) => FileBase | undefined
   /** Read-only view of every file generated so far, without those given to the host by `onArtifact` — an inspection/tooling seam (not coordination). */
   inspectedFiles: ReadonlyMap<string, FileBase>
   /** Store a language-constructed file; the neutral write primitive. Returns the stored file. */
   addFile: <File extends FileBase>(file: File) => File
-  insertOperation: <
-    V extends GeneratedValue,
-    EnrichmentType = undefined,
-    ProjectionOptions = undefined
-  >(
-    args: InsertOperationArgs<V, EnrichmentType, ProjectionOptions>
-  ) => Inserted<V, EnrichmentType>
-  insertNormalizedModel: <
-    V extends GeneratedValue,
-    Schema extends OasSchema | OasRef<'schema'> | OasVoid,
-    EnrichmentType,
-    ProjectionOptions = undefined
-  >(
-    projection: NormalizedModelProjection<V, EnrichmentType, ProjectionOptions>,
-    { schema, fallbackName, destinationPath }: InsertNormalizedModelArgs<Schema>,
-    ...rest: ProjectionOptionsRest<
-      InsertNormalizedModelOptions<ProjectionOptions>,
-      ProjectionOptions
-    >
-  ) => InsertNormalizedModelReturn<V, Schema>
-  insertModel: <V extends GeneratedValue, EnrichmentType, ProjectionOptions = undefined>(
-    projection: ModelProjection<V, EnrichmentType, ProjectionOptions>,
-    ref: RefParts,
-    ...rest: ProjectionOptionsRest<InsertModelOptions<ProjectionOptions>, ProjectionOptions>
-  ) => Inserted<V, EnrichmentType>
   toOperationContentSettings: <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: ToOperationSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
-  insertWebhook: <
-    V extends GeneratedValue,
-    EnrichmentType = undefined,
-    ProjectionOptions = undefined
-  >(
-    args: InsertWebhookArgs<V, EnrichmentType, ProjectionOptions>
-  ) => Inserted<V, EnrichmentType>
   toWebhookContentSettings: <V extends GeneratedValue, EnrichmentType, ProjectionOptions>(
     args: ToWebhookSettingsArgs<V, EnrichmentType, ProjectionOptions>
   ) => ContentSettings<EnrichmentType>
@@ -702,6 +733,20 @@ export type GenerateContextType = {
     settings: { identifier: { name: string }; counter?: number },
     construct: () => Result
   ) => Result
+  /**
+   * Inserts the definition of a projection of any kind.
+   *
+   * With `params`: the definition of a projection with params, such as an
+   * Index. The first call builds it and puts it into its file. Each later
+   * call with the same params gives the same one.
+   *
+   * With `operation`, `ref` or `webhook`: the definition of that subject.
+   */
+  insert: Insert
+  /** The identifier and the export path of a projection with params. It builds nothing. */
+  toParamsContentSettings: <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(
+    args: InsertParamsArgs<V, Params>
+  ) => ContentSettings
   /** The Definition named `name` in `exportPath` (or inside the declaration `into`), or `undefined`. */
   findDefinition: ({ name, exportPath, into }: FindDefinitionArgs) => DefinitionBase | undefined
   /**

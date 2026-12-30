@@ -2,17 +2,10 @@ import { normalize } from '@std/path/posix/normalize'
 import { isAbsolute as isPosixAbsolute } from '@std/path/posix/is-absolute'
 import { isAbsolute as isWindowsAbsolute } from '@std/path/windows/is-absolute'
 import { toWorkspacePath } from '@/helpers/toWorkspacePath.ts'
-import type { Brand } from '@/types/Brand.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { applyGeneratedSuffix } from '@/helpers/applyGeneratedSuffix.ts'
 
-/**
- * A workspace path in its one spelling. Only this module makes one:
- * {@link normalizeWorkspacePath}, and
- * {@link applyGeneratedSuffixToWorkspacePath} for one with the suffix
- * inserted. The engine keys files by it, so a value of this type finds its
- * file without being normalized again.
- */
-export type WorkspacePath = Brand<string, 'WorkspacePath'>
+export type { WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /**
  * `Path`, unless it is already a {@link WorkspacePath}: normalizing one

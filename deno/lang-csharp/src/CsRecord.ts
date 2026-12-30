@@ -1,6 +1,6 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsBlock } from '@/src/CsBlock.ts'
-import type { CsListItem } from '@/src/CsList.ts'
 
 /**
  * The body of a record or a class: what follows the name in
@@ -21,7 +21,7 @@ import type { CsListItem } from '@/src/CsList.ts'
 export class CsRecord {
   body: CsBlock
 
-  constructor(members: CsListItem<Stringable>[]) {
+  constructor(members: (Stringable | Maybe<Stringable>)[]) {
     this.body = new CsBlock(members)
   }
 

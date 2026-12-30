@@ -1,11 +1,12 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaObject}. */
 export type ScalaObjectArgs = {
   name: string
-  members: ScalaListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -26,7 +27,7 @@ export class ScalaObject {
 
   constructor({ name, members }: ScalaObjectArgs) {
     this.name = name
-    this.members = new ScalaIndented(ScalaList.toParagraphs(members))
+    this.members = new ScalaIndented(new List(members, '\n\n'))
   }
 
   toString(): string {

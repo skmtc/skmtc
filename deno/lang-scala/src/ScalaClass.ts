@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaMembers } from '@/src/ScalaMembers.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /** Constructor arguments for {@link ScalaClass}. */
 export type ScalaClassArgs = {
   /** The parameters of the constructor: `client: Client`. */
-  parameters: ScalaListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** The members of the class: the `definitions` of its Index. */
-  members: ScalaListItem<Stringable>[]
+  members: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -25,11 +26,11 @@ export type ScalaClassArgs = {
  * the members arrive after the constructor.
  */
 export class ScalaClass {
-  parameters: ScalaList
+  parameters: List
   members: ScalaMembers
 
   constructor({ parameters, members }: ScalaClassArgs) {
-    this.parameters = ScalaList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.members = new ScalaMembers(members)
   }
 

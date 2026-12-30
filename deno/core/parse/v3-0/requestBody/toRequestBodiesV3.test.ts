@@ -1,3 +1,5 @@
+import { Present } from '@/dsl/Nothing.ts'
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toRequestBodyV3 } from './toRequestBodiesV3.ts'
 import { assertEquals } from '@std/assert/equals'
@@ -28,8 +30,9 @@ Deno.test('toRequestBodyV3 - undefined request body', () => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })

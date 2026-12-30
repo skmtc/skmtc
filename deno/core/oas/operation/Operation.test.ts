@@ -1,7 +1,8 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
-import { assertEquals, assertExists } from '@std/assert'
+import { assert, assertEquals, assertExists } from '@std/assert'
 import { OasOperation } from './Operation.ts'
 import { OasParameter } from '../parameter/Parameter.ts'
 import { OasRequestBody } from '../requestBody/RequestBody.ts'
@@ -34,8 +35,8 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
-        operationId: 'getUser',
+        pathItem: nothing,
+        operationId: new Present('getUser'),
         summary: new Present('Get user by ID'),
         tags: ['users', 'accounts'],
         description: new Present('Retrieves a single user by their unique identifier'),
@@ -45,21 +46,22 @@ Deno.test('OasOperation', async t => {
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           })
         ],
-        requestBody: new OasRequestBody({
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           description: new Present('User data'),
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
             })
           }
-        }),
+        })),
         responses: {
           '200': new OasResponse({
             ...fillers.OasResponse,
@@ -68,10 +70,10 @@ Deno.test('OasOperation', async t => {
         },
         security: nothing,
         deprecated: false,
-        externalDocs: new OasExternalDocs({
+        externalDocs: new Present(new OasExternalDocs({
           ...fillers.OasExternalDocs,
           url: 'https://docs.example.com'
-        }),
+        })),
         extensionFields: { 'x-custom': 'value' },
         servers: new Present([
           new OasServer({
@@ -84,16 +86,16 @@ Deno.test('OasOperation', async t => {
       assertEquals(operation.oasType, 'operation')
       assertEquals(operation.path, '/users/{id}')
       assertEquals(operation.method, 'get')
-      assertEquals(operation.operationId, 'getUser')
+      assertEquals(operation.operationId, new Present('getUser'))
       assertEquals(operation.summary, new Present('Get user by ID'))
       assertEquals(operation.tags, ['users', 'accounts'])
       assertEquals(operation.description, new Present('Retrieves a single user by their unique identifier'))
       assertEquals(operation.parameters?.length, 1)
-      assertExists(operation.requestBody)
+      assert(Present.is(operation.requestBody))
       assertEquals(Object.keys(operation.responses).length, 1)
       assertEquals(operation.security, nothing)
       assertEquals(operation.deprecated, false)
-      assertExists(operation.externalDocs)
+      assertEquals(operation.externalDocs.isNothing(), false)
       assertEquals(operation.extensionFields, { 'x-custom': 'value' })
       assertEquals(omitNothing(operation.servers)?.length, 1)
     })
@@ -105,7 +107,7 @@ Deno.test('OasOperation', async t => {
           ...fillers.OasOperation,
           path: '/health',
           method: 'get',
-          pathItem: undefined,
+          pathItem: nothing,
           responses: {}
         })
 
@@ -113,15 +115,15 @@ Deno.test('OasOperation', async t => {
         assertEquals(operation.path, '/health')
         assertEquals(operation.method, 'get')
         assertEquals(operation.responses, {})
-        assertEquals(operation.operationId, undefined)
+        assertEquals(operation.operationId, nothing)
         assertEquals(operation.summary, nothing)
         assertEquals(operation.tags, [])
         assertEquals(operation.description, nothing)
         assertEquals(operation.parameters, [])
-        assertEquals(operation.requestBody, undefined)
+        assertEquals(operation.requestBody, nothing)
         assertEquals(operation.security, nothing)
-        assertEquals(operation.deprecated, undefined)
-        assertEquals(operation.externalDocs, undefined)
+        assertEquals(operation.deprecated, false)
+        assertEquals(operation.externalDocs, nothing)
         assertEquals(operation.extensionFields, {})
         assertEquals(operation.servers, nothing)
       }
@@ -132,15 +134,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/products',
         method: 'post',
-        pathItem: undefined,
-        operationId: 'createProduct',
+        pathItem: nothing,
+        operationId: new Present('createProduct'),
         summary: new Present('Create a product'),
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('Created') })
         }
       })
 
-      assertEquals(operation.operationId, 'createProduct')
+      assertEquals(operation.operationId, new Present('createProduct'))
       assertEquals(operation.summary, new Present('Create a product'))
       assertEquals(operation.description, nothing)
       assertEquals(operation.tags, [])
@@ -151,15 +153,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/search',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'q',
             location: 'query',
             required: false,
-            schema: new OasString(fillers.OasString),
-            style: 'form',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('form'),
             explode: true
           }),
           new OasParameter({
@@ -167,8 +169,8 @@ Deno.test('OasOperation', async t => {
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(fillers.OasInteger),
-            style: 'form',
+            schema: new Present(new OasInteger(fillers.OasInteger)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -187,26 +189,27 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           required: true,
           description: new Present('User to create'),
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
             })
           }
-        }),
+        })),
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('Created') })
         }
       })
 
-      assertExists(operation.requestBody)
-      assertEquals(operation.requestBody.resolve().required, true)
-      assertEquals(operation.requestBody.resolve().description, new Present('User to create'))
+      assert(Present.is(operation.requestBody))
+      assertEquals(operation.requestBody.inner.resolve().required, true)
+      assertEquals(operation.requestBody.inner.resolve().description, new Present('User to create'))
     })
 
     await t.step('should handle responses object with multiple status codes', () => {
@@ -214,7 +217,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('Success') }),
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') }),
@@ -233,7 +236,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/admin/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         security: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('OK') })
@@ -254,7 +257,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/api/resource',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         extensionFields,
         responses: {}
       })
@@ -275,7 +278,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '204': response204,
           '200': response200,
@@ -284,7 +287,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const successResponse = operation.toSuccessResponse()
-      assertEquals(successResponse, response200)
+      assertEquals(successResponse, new Present(response200))
     })
 
     await t.step('should handle multiple 2xx responses correctly', () => {
@@ -292,7 +295,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('Created') }),
           '202': new OasResponse({ ...fillers.OasResponse, description: new Present('Accepted') }),
@@ -301,7 +304,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const successResponse = operation.toSuccessResponse()
-      assertEquals(successResponse?.resolve().description, new Present('Created'))
+      assertEquals(successResponse.map(response => response.resolve().description), new Present('Created'))
     })
 
     await t.step('should fall back to "default" response when no 2xx exists', () => {
@@ -311,7 +314,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '400': new OasResponse({ ...fillers.OasResponse, description: new Present('Bad Request') }),
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') }),
@@ -320,15 +323,15 @@ Deno.test('OasOperation', async t => {
       })
 
       const successResponse = operation.toSuccessResponse()
-      assertEquals(successResponse, defaultResponse)
+      assertEquals(successResponse, new Present(defaultResponse))
     })
 
-    await t.step('should return undefined when no success or default response', () => {
+    await t.step('should return nothing when no success or default response', () => {
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'delete',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') }),
           '500': new OasResponse({ ...fillers.OasResponse, description: new Present('Server Error') })
@@ -336,7 +339,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const successResponse = operation.toSuccessResponse()
-      assertEquals(successResponse, undefined)
+      assertEquals(successResponse, nothing)
     })
 
     await t.step('should handle only error responses (4xx, 5xx)', () => {
@@ -344,7 +347,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '400': new OasResponse({ ...fillers.OasResponse, description: new Present('Bad Request') }),
           '401': new OasResponse({ ...fillers.OasResponse, description: new Present('Unauthorized') }),
@@ -354,7 +357,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const successResponse = operation.toSuccessResponse()
-      assertEquals(successResponse, undefined)
+      assertEquals(successResponse, nothing)
     })
   })
 
@@ -364,14 +367,14 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('OK') })
         }
       })
 
       const code = operation.toSuccessResponseCode()
-      assertEquals(code, '200')
+      assertEquals(code, new Present('200'))
     })
 
     await t.step('should handle multiple 2xx codes (200, 201, 204)', () => {
@@ -379,7 +382,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '204': new OasResponse({ ...fillers.OasResponse, description: new Present('No Content') }),
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('OK') }),
@@ -388,7 +391,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const code = operation.toSuccessResponseCode()
-      assertEquals(code, '200')
+      assertEquals(code, new Present('200'))
     })
 
     await t.step('should return "default" when no 2xx exists', () => {
@@ -396,7 +399,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '400': new OasResponse({ ...fillers.OasResponse, description: new Present('Bad Request') }),
           default: new OasResponse({ ...fillers.OasResponse, description: new Present('Default') })
@@ -404,7 +407,7 @@ Deno.test('OasOperation', async t => {
       })
 
       const code = operation.toSuccessResponseCode()
-      assertEquals(code, 'default')
+      assertEquals(code, new Present('default'))
     })
 
     await t.step('should return undefined when no responses match', () => {
@@ -412,14 +415,14 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') })
         }
       })
 
       const code = operation.toSuccessResponseCode()
-      assertEquals(code, undefined)
+      assertEquals(code, nothing)
     })
 
     await t.step('should ignore 4xx and 5xx codes', () => {
@@ -427,7 +430,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '400': new OasResponse({ ...fillers.OasResponse, description: new Present('Bad Request') }),
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') }),
@@ -437,27 +440,30 @@ Deno.test('OasOperation', async t => {
       })
 
       const code = operation.toSuccessResponseCode()
-      assertEquals(code, undefined)
+      assertEquals(code, nothing)
     })
   })
 
   await t.step('toRequestBody() method', async t => {
     await t.step('should map request body schema using provided function', () => {
-      const schema = new OasString({ ...fillers.OasString, minLength: new Present(1) })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasString({ ...fillers.OasString, minLength: new Present(1) })
+      })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema
+              schema: new Present(schema)
             })
           }
-        }),
+        })),
         responses: {}
       })
 
@@ -465,25 +471,28 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       })
 
-      assertEquals(result, 'string')
+      assertEquals(result, new Present('string'))
     })
 
     await t.step('should use "application/json" as default media type', () => {
-      const schema = new OasInteger({ ...fillers.OasInteger, minimum: new Present(0) })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasInteger({ ...fillers.OasInteger, minimum: new Present(0) })
+      })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema
+              schema: new Present(schema)
             })
           }
-        }),
+        })),
         responses: {}
       })
 
@@ -491,25 +500,26 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       })
 
-      assertEquals(result, 'integer')
+      assertEquals(result, new Present('integer'))
     })
 
     await t.step('gives a schema that OasObject.addProperty takes', () => {
-      const schema = new OasString(fillers.OasString)
+      const schema = toSchemaRefs(() => ({ Body: new OasString(fillers.OasString) })).ref('Body')
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema
+              schema: new Present(schema)
             })
           }
-        }),
+        })),
         responses: {}
       })
 
@@ -517,8 +527,9 @@ Deno.test('OasOperation', async t => {
         OasObject.empty().addProperty({ name: 'body', schema, required: true })
       )
 
-      assertEquals(result?.properties.body, schema)
-      assertEquals(result?.required, ['body'])
+      assert(Present.is(result))
+      assertEquals(result.inner.properties.body, schema)
+      assertEquals(result.inner.required, ['body'])
     })
 
     await t.step('should handle custom media types', () => {
@@ -527,16 +538,17 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/xml': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/xml',
-              schema
+              schema: new Present(schema)
             })
           }
-        }),
+        })),
         responses: {}
       })
 
@@ -544,17 +556,20 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       }, 'application/xml')
 
-      assertEquals(result, 'object')
+      assertEquals(result, new Present('object'))
     })
 
     await t.step('should resolve OasRef references', () => {
-      const schema = new OasString({ ...fillers.OasString, pattern: new Present('^[A-Z]+$') })
+      const schema = toSchemaRefs(() => ({
+        Body: new OasString({ ...fillers.OasString, pattern: new Present('^[A-Z]+$') })
+      })).ref('Body')
       const requestBody = new OasRequestBody({
         ...fillers.OasRequestBody,
         content: {
           'application/json': new OasMediaType({
+            ...fillers.OasMediaType,
             mediaType: 'application/json',
-            schema
+            schema: new Present(schema)
           })
         }
       })
@@ -563,8 +578,8 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody,
+        pathItem: nothing,
+        requestBody: new Present(requestBody),
         responses: {}
       })
 
@@ -572,15 +587,15 @@ Deno.test('OasOperation', async t => {
         return requestBody.required ?? false
       })
 
-      assertEquals(result, false)
+      assertEquals(result, new Present<false>(false))
     })
 
-    await t.step('should return undefined when no request body', () => {
+    await t.step('should return nothing when no request body', () => {
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
 
@@ -588,24 +603,25 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       })
 
-      assertEquals(result, undefined)
+      assertEquals(result, nothing)
     })
 
-    await t.step('should return undefined when media type not found', () => {
+    await t.step('should return nothing when media type not found', () => {
       const operation = new OasOperation({
         ...fillers.OasOperation,
         path: '/test',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
             })
           }
-        }),
+        })),
         responses: {}
       })
 
@@ -613,7 +629,7 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       }, 'application/xml')
 
-      assertEquals(result, undefined)
+      assertEquals(result, nothing)
     })
   })
 
@@ -623,15 +639,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -639,8 +655,8 @@ Deno.test('OasOperation', async t => {
             name: 'fields',
             location: 'query',
             required: false,
-            schema: new OasString(fillers.OasString),
-            style: 'form',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -658,15 +674,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -674,8 +690,8 @@ Deno.test('OasOperation', async t => {
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(fillers.OasInteger),
-            style: 'form',
+            schema: new Present(new OasInteger(fillers.OasInteger)),
+            style: new Present('form'),
             explode: true
           }),
           new OasParameter({
@@ -683,8 +699,8 @@ Deno.test('OasOperation', async t => {
             name: 'offset',
             location: 'query',
             required: false,
-            schema: new OasInteger(fillers.OasInteger),
-            style: 'form',
+            schema: new Present(new OasInteger(fillers.OasInteger)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -702,15 +718,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -718,8 +734,8 @@ Deno.test('OasOperation', async t => {
             name: 'Authorization',
             location: 'header',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -727,8 +743,8 @@ Deno.test('OasOperation', async t => {
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(fillers.OasInteger),
-            style: 'form',
+            schema: new Present(new OasInteger(fillers.OasInteger)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -746,7 +762,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/health',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [],
         responses: {}
       })
@@ -761,7 +777,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/health',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
 
@@ -780,8 +796,8 @@ Deno.test('OasOperation', async t => {
             location,
             description: new Present(description),
             required: location === 'path',
-            schema: new OasString(fillers.OasString),
-            style: location === 'path' ? 'simple' : 'form',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present(location === 'path' ? 'simple' : 'form'),
             explode: location === 'query'
           })
 
@@ -790,7 +806,7 @@ Deno.test('OasOperation', async t => {
           path: '/apps/{app_id}/streams',
           method: 'get',
           // The trap: an operation that has parameters of its own still takes the path item's.
-          pathItem: new OasPathItem({
+          pathItem: new Present(new OasPathItem({
             ...fillers.OasPathItem,
             parameters: [
               parameter('app_id', 'path', 'shared'),
@@ -798,7 +814,7 @@ Deno.test('OasOperation', async t => {
               // Same name, another location: not replaced.
               parameter('status', 'path', 'shared')
             ]
-          }),
+          })),
           parameters: [parameter('limit', 'query', 'own'), parameter('status', 'query', 'own')],
           responses: {}
         })
@@ -826,15 +842,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -842,8 +858,8 @@ Deno.test('OasOperation', async t => {
             name: 'fields',
             location: 'query',
             required: false,
-            schema: new OasString(fillers.OasString),
-            style: 'form',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -862,15 +878,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -878,8 +894,8 @@ Deno.test('OasOperation', async t => {
             name: 'optional',
             location: 'query',
             required: false,
-            schema: new OasString(fillers.OasString),
-            style: 'form',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -918,8 +934,8 @@ Deno.test('OasOperation', async t => {
           name: parameterName,
           location: 'path',
           required: true,
-          schema,
-          style: 'simple',
+          schema: new Present(schema),
+          style: new Present('simple'),
           explode: false
         })
 
@@ -927,7 +943,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/accounts/{account_id}/zones/{zone_id}/records/{name}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           toParameter('account_id', new OasRef({ refType: 'schema', $ref: '#/components/schemas/Identifier' }, context)),
           toParameter('zone_id', new OasString({ ...fillers.OasString, readOnly: true })),
@@ -969,8 +985,8 @@ Deno.test('OasOperation', async t => {
           name: parameterName,
           location: 'path',
           required: true,
-          schema,
-          style: 'simple',
+          schema: new Present(schema),
+          style: new Present('simple'),
           explode: false
         })
 
@@ -978,7 +994,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/accounts/{account_id}/zones/{zone_id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [toParameter('account_id', missing), toParameter('zone_id', readOnlyMissing)],
         responses: {}
       })
@@ -1000,15 +1016,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'filter',
             location: 'query',
             required: true,
-            schema: filter,
-            style: 'deepObject',
+            schema: new Present(filter),
+            style: new Present('deepObject'),
             explode: true
           })
         ],
@@ -1023,15 +1039,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           }),
           new OasParameter({
@@ -1039,8 +1055,8 @@ Deno.test('OasOperation', async t => {
             name: 'limit',
             location: 'query',
             required: false,
-            schema: new OasInteger(fillers.OasInteger),
-            style: 'form',
+            schema: new Present(new OasInteger(fillers.OasInteger)),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -1057,7 +1073,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/health',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [],
         responses: {}
       })
@@ -1072,15 +1088,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/search',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'query',
             location: 'query',
             required: true,
-            schema: new OasString({ ...fillers.OasString, minLength: new Present(1) }),
-            style: 'form',
+            schema: new Present(new OasString({ ...fillers.OasString, minLength: new Present(1) })),
+            style: new Present('form'),
             explode: true
           }),
           new OasParameter({
@@ -1088,8 +1104,8 @@ Deno.test('OasOperation', async t => {
             name: 'page',
             location: 'query',
             required: false,
-            schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1) }),
-            style: 'form',
+            schema: new Present(new OasInteger({ ...fillers.OasInteger, minimum: new Present(1) })),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -1111,8 +1127,8 @@ Deno.test('OasOperation', async t => {
           location: 'query',
           description: new Present(description),
           required: false,
-          schema: new OasString(fillers.OasString),
-          style: 'form',
+          schema: new Present(new OasString(fillers.OasString)),
+          style: new Present('form'),
           explode: true
         })
 
@@ -1120,10 +1136,10 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/apps/{app_id}/streams',
         method: 'get',
-        pathItem: new OasPathItem({
+        pathItem: new Present(new OasPathItem({
           ...fillers.OasPathItem,
           parameters: [parameter('page', 'shared'), parameter('limit', 'shared')]
-        }),
+        })),
         parameters: [parameter('limit', 'own')],
         responses: {}
       })
@@ -1144,8 +1160,8 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
-        operationId: 'listUsers',
+        pathItem: nothing,
+        operationId: new Present('listUsers'),
         summary: new Present('List all users'),
         description: new Present('Returns a list of all users in the system'),
         tags: ['users'],
@@ -1168,8 +1184,8 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'post',
-        pathItem: undefined,
-        operationId: 'createUser',
+        pathItem: nothing,
+        operationId: new Present('createUser'),
         summary: new Present('Create user'),
         description: new Present('Create a new user'),
         tags: ['users'],
@@ -1193,15 +1209,15 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         parameters: [
           new OasParameter({
             ...fillers.OasParameter,
             name: 'id',
             location: 'path',
             required: true,
-            schema: new OasString(fillers.OasString),
-            style: 'simple',
+            schema: new Present(new OasString(fillers.OasString)),
+            style: new Present('simple'),
             explode: false
           })
         ],
@@ -1222,17 +1238,18 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           required: true,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
             })
           }
-        }),
+        })),
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('Created') })
         }
@@ -1249,7 +1266,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('Success') }),
           '404': new OasResponse({ ...fillers.OasResponse, description: new Present('Not Found') }),
@@ -1271,7 +1288,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         extensionFields: {
           'x-rate-limit': 100,
           'x-scope': 'public'
@@ -1297,7 +1314,7 @@ Deno.test('OasOperation', async t => {
           ...fillers.OasOperation,
           path: '/test',
           method,
-          pathItem: undefined,
+          pathItem: nothing,
           responses: {}
         })
 
@@ -1318,7 +1335,7 @@ Deno.test('OasOperation', async t => {
           ...fillers.OasOperation,
           path,
           method: 'get',
-          pathItem: undefined,
+          pathItem: nothing,
           responses: {}
         })
 
@@ -1331,7 +1348,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         tags: ['users', 'accounts', 'public'],
         responses: {}
       })
@@ -1347,7 +1364,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/old-endpoint',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         deprecated: true,
         responses: {}
       })
@@ -1356,7 +1373,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/new-endpoint',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         deprecated: false,
         responses: {}
       })
@@ -1370,18 +1387,19 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
-        externalDocs: new OasExternalDocs({
+        pathItem: nothing,
+        externalDocs: new Present(new OasExternalDocs({
           ...fillers.OasExternalDocs,
           url: 'https://docs.example.com/users',
           description: new Present('User API documentation')
-        }),
+        })),
         responses: {}
       })
 
-      assertExists(operation.externalDocs)
-      assertEquals(operation.externalDocs.url, 'https://docs.example.com/users')
-      assertEquals(operation.externalDocs.description, new Present('User API documentation'))
+      const externalDocs = operation.externalDocs.valueOr(undefined)
+      assertExists(externalDocs)
+      assertEquals(externalDocs.url, 'https://docs.example.com/users')
+      assertEquals(externalDocs.description, new Present('User API documentation'))
     })
 
     await t.step('should handle servers array', () => {
@@ -1389,7 +1407,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         servers: new Present([
           new OasServer({ ...fillers.OasServer, url: 'https://api.example.com' }),
           new OasServer({ ...fillers.OasServer, url: 'https://api-staging.example.com' })
@@ -1409,14 +1427,14 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/health',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('Healthy') })
         }
       })
 
       assertEquals(operation.parameters, [])
-      assertEquals(operation.requestBody, undefined)
+      assertEquals(operation.requestBody, nothing)
       assertEquals(operation.toParams().length, 0)
     })
 
@@ -1425,7 +1443,7 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/admin/dashboard',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         security: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('OK') })
@@ -1441,8 +1459,8 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/api/v1/users',
         method: 'get',
-        pathItem: undefined,
-        operationId: 'listUsers',
+        pathItem: nothing,
+        operationId: new Present('listUsers'),
         summary: new Present('List users'),
         tags: ['Users'],
         parameters: [
@@ -1450,16 +1468,16 @@ Deno.test('OasOperation', async t => {
             ...fillers.OasParameter,
             name: 'page',
             location: 'query',
-            schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), default: new Present(1) }),
-            style: 'form',
+            schema: new Present(new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), default: new Present(1) })),
+            style: new Present('form'),
             explode: true
           }),
           new OasParameter({
             ...fillers.OasParameter,
             name: 'limit',
             location: 'query',
-            schema: new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), maximum: new Present(100), default: new Present(20) }),
-            style: 'form',
+            schema: new Present(new OasInteger({ ...fillers.OasInteger, minimum: new Present(1), maximum: new Present(100), default: new Present(20) })),
+            style: new Present('form'),
             explode: true
           })
         ],
@@ -1469,8 +1487,9 @@ Deno.test('OasOperation', async t => {
             description: new Present('List of users'),
             content: {
               'application/json': new OasMediaType({
+                ...fillers.OasMediaType,
                 mediaType: 'application/json',
-                schema: new OasString(fillers.OasString)
+                schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
               })
             }
           })
@@ -1482,20 +1501,21 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/api/v1/users',
         method: 'post',
-        pathItem: undefined,
-        operationId: 'createUser',
+        pathItem: nothing,
+        operationId: new Present('createUser'),
         summary: new Present('Create user'),
         tags: ['Users'],
-        requestBody: new OasRequestBody({
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           required: true,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: new OasString(fillers.OasString)
+              schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
             })
           }
-        }),
+        })),
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('User created') }),
           '400': new OasResponse({ ...fillers.OasResponse, description: new Present('Invalid input') })
@@ -1503,7 +1523,7 @@ Deno.test('OasOperation', async t => {
       })
 
       assertEquals(listOperation.toParams().length, 2)
-      assertEquals(createOperation.toSuccessResponseCode(), '201')
+      assertEquals(createOperation.toSuccessResponseCode(), new Present('201'))
     })
 
     await t.step('should handle operations with complex nested schemas', () => {
@@ -1518,16 +1538,17 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users',
         method: 'post',
-        pathItem: undefined,
-        requestBody: new OasRequestBody({
+        pathItem: nothing,
+        requestBody: new Present(new OasRequestBody({
           ...fillers.OasRequestBody,
           content: {
             'application/json': new OasMediaType({
+              ...fillers.OasMediaType,
               mediaType: 'application/json',
-              schema: complexSchema
+              schema: new Present(complexSchema)
             })
           }
-        }),
+        })),
         responses: {
           '201': new OasResponse({ ...fillers.OasResponse, description: new Present('Created') })
         }
@@ -1537,7 +1558,7 @@ Deno.test('OasOperation', async t => {
         return schema.resolve().type
       })
 
-      assertEquals(result, 'object')
+      assertEquals(result, new Present('object'))
     })
 
     await t.step('should handle pathItem parent reference', () => {
@@ -1545,13 +1566,13 @@ Deno.test('OasOperation', async t => {
         ...fillers.OasOperation,
         path: '/users/{id}',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {
           '200': new OasResponse({ ...fillers.OasResponse, description: new Present('OK') })
         }
       })
 
-      assertEquals(operation.pathItem, undefined)
+      assertEquals(operation.pathItem, nothing)
       assertEquals(operation.path, '/users/{id}')
     })
   })

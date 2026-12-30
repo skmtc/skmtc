@@ -13,12 +13,12 @@ Deno.test('OasHttpSecurityScheme - constructor sets all fields correctly', () =>
   const scheme = new OasHttpSecurityScheme({
     description: new Present('Bearer authentication'),
     scheme: 'bearer',
-    bearerFormat: 'JWT'
+    bearerFormat: new Present('JWT')
   })
 
   assertEquals(scheme.description, new Present('Bearer authentication'))
   assertEquals(scheme.scheme, 'bearer')
-  assertEquals(scheme.bearerFormat, 'JWT')
+  assertEquals(scheme.bearerFormat, new Present('JWT'))
   assertEquals(scheme.type, 'http')
   assertEquals(scheme.oasType, 'securityScheme')
 })
@@ -31,7 +31,7 @@ Deno.test('OasHttpSecurityScheme - constructor with minimal fields', () => {
 
   assertEquals(scheme.scheme, 'basic')
   assertEquals(scheme.description, nothing)
-  assertEquals(scheme.bearerFormat, undefined)
+  assertEquals(scheme.bearerFormat, nothing)
   assertEquals(scheme.type, 'http')
 })
 
@@ -59,7 +59,7 @@ Deno.test('OasHttpSecurityScheme - toJsonSchema() with all fields', () => {
   const scheme = new OasHttpSecurityScheme({
     description: new Present('JWT Bearer'),
     scheme: 'bearer',
-    bearerFormat: 'JWT'
+    bearerFormat: new Present('JWT')
   })
 
   const jsonSchema = toJsonSchema(scheme)
@@ -193,17 +193,19 @@ Deno.test('OasApiKeySecurityScheme - toJsonSchema() does not include description
 
 Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...fillers.OasOAuth2SecurityScheme,
     description: new Present('OAuth2 authorization code flow'),
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
-        refreshUrl: 'https://example.com/oauth/refresh',
+        refreshUrl: new Present('https://example.com/oauth/refresh'),
         scopes: {
           'read:users': 'Read user data',
           'write:users': 'Write user data'
         }
-      }
+      })
     }
   })
 
@@ -211,12 +213,12 @@ Deno.test('OasOAuth2SecurityScheme - constructor with authorizationCode flow', (
   assertEquals(scheme.type, 'oauth2')
   assertEquals(scheme.oasType, 'securityScheme')
   assertEquals(
-    scheme.flows.authorizationCode?.authorizationUrl,
+    scheme.flows.authorizationCode.map(({ authorizationUrl }) => authorizationUrl).valueOr(undefined),
     'https://example.com/oauth/authorize'
   )
-  assertEquals(scheme.flows.authorizationCode?.tokenUrl, 'https://example.com/oauth/token')
-  assertEquals(scheme.flows.authorizationCode?.refreshUrl, 'https://example.com/oauth/refresh')
-  assertEquals(scheme.flows.authorizationCode?.scopes, {
+  assertEquals(scheme.flows.authorizationCode.map(({ tokenUrl }) => tokenUrl).valueOr(undefined), 'https://example.com/oauth/token')
+  assertEquals(scheme.flows.authorizationCode.map(({ refreshUrl }) => refreshUrl).valueOr(undefined), 'https://example.com/oauth/refresh')
+  assertEquals(scheme.flows.authorizationCode.map(({ scopes }) => scopes).valueOr(undefined), {
     'read:users': 'Read user data',
     'write:users': 'Write user data'
   })
@@ -226,80 +228,91 @@ Deno.test('OasOAuth2SecurityScheme - constructor with clientCredentials flow', (
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      clientCredentials: {
+      ...fillers.OasOAuth2Flows,
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {
           'api:read': 'Read API'
         }
-      }
+      })
     }
   })
 
-  assertEquals(scheme.flows.clientCredentials?.tokenUrl, 'https://example.com/oauth/token')
-  assertEquals(scheme.flows.clientCredentials?.scopes, { 'api:read': 'Read API' })
-  assertEquals(scheme.flows.clientCredentials?.refreshUrl, undefined)
+  assertEquals(scheme.flows.clientCredentials.map(({ tokenUrl }) => tokenUrl).valueOr(undefined), 'https://example.com/oauth/token')
+  assertEquals(scheme.flows.clientCredentials.map(({ scopes }) => scopes).valueOr(undefined), { 'api:read': 'Read API' })
+  assertEquals(scheme.flows.clientCredentials.map(({ refreshUrl }) => refreshUrl).valueOr(undefined), undefined)
 })
 
 Deno.test('OasOAuth2SecurityScheme - constructor with implicit flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      implicit: {
+      ...fillers.OasOAuth2Flows,
+      implicit: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         scopes: {
           openid: 'OpenID Connect'
         }
-      }
+      })
     }
   })
 
-  assertEquals(scheme.flows.implicit?.authorizationUrl, 'https://example.com/oauth/authorize')
-  assertEquals(scheme.flows.implicit?.scopes, { openid: 'OpenID Connect' })
+  assertEquals(scheme.flows.implicit.map(({ authorizationUrl }) => authorizationUrl).valueOr(undefined), 'https://example.com/oauth/authorize')
+  assertEquals(scheme.flows.implicit.map(({ scopes }) => scopes).valueOr(undefined), { openid: 'OpenID Connect' })
 })
 
 Deno.test('OasOAuth2SecurityScheme - constructor with password flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      password: {
+      ...fillers.OasOAuth2Flows,
+      password: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {}
-      }
+      })
     }
   })
 
-  assertEquals(scheme.flows.password?.tokenUrl, 'https://example.com/oauth/token')
-  assertEquals(scheme.flows.password?.scopes, {})
+  assertEquals(scheme.flows.password.map(({ tokenUrl }) => tokenUrl).valueOr(undefined), 'https://example.com/oauth/token')
+  assertEquals(scheme.flows.password.map(({ scopes }) => scopes).valueOr(undefined), {})
 })
 
 Deno.test('OasOAuth2SecurityScheme - constructor with multiple flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
         scopes: { read: 'Read access' }
-      },
-      clientCredentials: {
+      }),
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/oauth/token',
         scopes: { admin: 'Admin access' }
-      }
+      })
     }
   })
 
-  assertEquals(scheme.flows.authorizationCode?.scopes, { read: 'Read access' })
-  assertEquals(scheme.flows.clientCredentials?.scopes, { admin: 'Admin access' })
+  assertEquals(scheme.flows.authorizationCode.map(({ scopes }) => scopes).valueOr(undefined), { read: 'Read access' })
+  assertEquals(scheme.flows.clientCredentials.map(({ scopes }) => scopes).valueOr(undefined), { admin: 'Admin access' })
 })
 
 Deno.test('OasOAuth2SecurityScheme - isRef() returns false', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      implicit: {
+      ...fillers.OasOAuth2Flows,
+      implicit: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         scopes: {}
-      }
+      })
     }
   })
 
@@ -310,10 +323,12 @@ Deno.test('OasOAuth2SecurityScheme - resolve() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      implicit: {
+      ...fillers.OasOAuth2Flows,
+      implicit: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         scopes: {}
-      }
+      })
     }
   })
   const resolved = scheme.resolve()
@@ -325,10 +340,12 @@ Deno.test('OasOAuth2SecurityScheme - resolveOnce() returns itself', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      implicit: {
+      ...fillers.OasOAuth2Flows,
+      implicit: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         scopes: {}
-      }
+      })
     }
   })
   const resolved = scheme.resolveOnce()
@@ -338,13 +355,16 @@ Deno.test('OasOAuth2SecurityScheme - resolveOnce() returns itself', () => {
 
 Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with single flow', () => {
   const scheme = new OasOAuth2SecurityScheme({
+    ...fillers.OasOAuth2SecurityScheme,
     description: new Present('OAuth2'),
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
         scopes: { read: 'Read' }
-      }
+      })
     }
   })
 
@@ -370,23 +390,28 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with all flows', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {}
-      },
-      clientCredentials: {
+      }),
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {}
-      },
-      implicit: {
+      }),
+      implicit: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         scopes: {}
-      },
-      password: {
+      }),
+      password: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {}
-      }
+      })
     }
   })
 
@@ -481,7 +506,7 @@ Deno.test('OasOpenIdSecurityScheme - toJsonSchema() with minimal fields', () => 
 })
 
 Deno.test('OasHttpSecurityScheme - multiple instances are independent', () => {
-  const scheme1 = new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'bearer', bearerFormat: 'JWT' })
+  const scheme1 = new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'bearer', bearerFormat: new Present('JWT') })
   const scheme2 = new OasHttpSecurityScheme({ ...fillers.OasHttpSecurityScheme, scheme: 'basic' })
 
   assertEquals(scheme1 !== scheme2, true)
@@ -504,14 +529,16 @@ Deno.test('OasOAuth2SecurityScheme - empty scopes object is valid', () => {
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      clientCredentials: {
+      ...fillers.OasOAuth2Flows,
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/token',
         scopes: {}
-      }
+      })
     }
   })
 
-  assertEquals(scheme.flows.clientCredentials?.scopes, {})
+  assertEquals(scheme.flows.clientCredentials.map(({ scopes }) => scopes).valueOr(undefined), {})
 })
 
 Deno.test('All security schemes - oasType is consistently "securityScheme"', () => {
@@ -520,7 +547,8 @@ Deno.test('All security schemes - oasType is consistently "securityScheme"', () 
   const oauth2Scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      implicit: { authorizationUrl: 'https://example.com/oauth', scopes: {} }
+      ...fillers.OasOAuth2Flows,
+      implicit: new Present({ refreshUrl: nothing, authorizationUrl: 'https://example.com/oauth', scopes: {} })
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
@@ -567,13 +595,15 @@ Deno.test('OasOAuth2SecurityScheme - toJsonSchema() with the OpenAPI 3.2 fields'
   const scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     deprecated: true,
-    oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
+    oauth2MetadataUrl: new Present('https://example.com/.well-known/oauth-authorization-server'),
     flows: {
-      deviceAuthorization: {
+      ...fillers.OasOAuth2Flows,
+      deviceAuthorization: new Present({
+        refreshUrl: nothing,
         deviceAuthorizationUrl: 'https://example.com/device',
         tokenUrl: 'https://example.com/token',
-        scopes: { read: 'Read' }
-      }
+        scopes: new Present({ read: 'Read' })
+      })
     }
   })
 

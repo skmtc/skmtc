@@ -1,3 +1,5 @@
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
+import { SwiftRawValue } from '@/src/SwiftEnumCase.ts'
 import { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
 
 /** Constructor arguments for {@link SwiftStringCase}. */
@@ -26,17 +28,18 @@ export class SwiftStringCase {
   name: string
   value: string
   /** The string, where Swift does not give it from the name. */
-  rawValue: SwiftStringLiteral | undefined
+  rawValue: Maybe<SwiftRawValue>
 
   constructor({ name, value }: SwiftStringCaseArgs) {
     this.name = name
     this.value = value
-    this.rawValue = name.replaceAll('`', '') === value ? undefined : new SwiftStringLiteral(value)
+
+    this.rawValue = name.replaceAll('`', '') === value
+      ? nothing
+      : new Present(new SwiftRawValue(new SwiftStringLiteral(value)))
   }
 
   toString(): string {
-    return this.rawValue === undefined
-      ? `case ${this.name}`
-      : `case ${this.name} = ${this.rawValue}`
+    return `case ${this.name}${this.rawValue}`
   }
 }

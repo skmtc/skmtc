@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
 /**
@@ -12,7 +14,7 @@ import { MockFile } from '@/test/MockFile.ts'
  * the same "Registered definition mismatch" the operation Driver does.
  */
 
-import { createVariable, typescript, TsDefinition } from '@skmtc/lang-typescript'
+import { createVariable, typescript } from '@skmtc/lang-typescript'
 import { assertEquals, assertExists, assert, assertThrows } from '@std/assert'
 import { spy, assertSpyCalls, assertSpyCall } from '@std/testing/mock'
 import { WebhookDriver } from './WebhookDriver.ts'
@@ -31,6 +33,7 @@ import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 import { fillers } from '@/testing/mod.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // ============================================================================
 // Test Helpers
@@ -77,7 +80,7 @@ const createMockContext = (options?: {
     getFile: spy(() => undefined),
     // Every file the Driver asks for by its normalized path exists, so
     // findDefinition is asked: what it answers is the test's.
-    getFileByWorkspacePath: spy((path: string) => new MockFile({ path })),
+    getFileByWorkspacePath: spy((path: WorkspacePath) => new MockFile({ path })),
     addFile: spy(<File>(file: File) => file),
     // Lazy read off the mock's own `settings` so tests that assign it
     // after construction still hit the fresh value.
@@ -97,7 +100,7 @@ const createMockWebhook = (options?: { name?: string; method?: Method }): OasWeb
     ...fillers.OasWebhook,
     name: options?.name ?? 'newPet',
     method: (options?.method ?? 'post') as Method,
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -193,12 +196,12 @@ Deno.test('WebhookDriver', async t => {
         context,
         projection,
         webhook,
-        destinationPath: './custom/path.ts',
+        destinationPath: normalizeWorkspacePath('./custom/path.ts'),
         noExport: true,
         variant: 'main'
       })
 
-      assertEquals(driver.destinationPath, './custom/path.ts')
+      assertEquals(driver.destinationPath, '@/custom/path.ts')
       assertEquals(driver.noExport, true)
     })
 
@@ -263,7 +266,7 @@ Deno.test('WebhookDriver', async t => {
         context,
         projection,
         webhook,
-        destinationPath: './handlers/index.ts',
+        destinationPath: normalizeWorkspacePath('./handlers/index.ts'),
         variant: 'main'
       })
 
@@ -292,7 +295,7 @@ Deno.test('WebhookDriver', async t => {
         context,
         projection,
         webhook,
-        destinationPath: './webhooks/newPet.ts',
+        destinationPath: normalizeWorkspacePath('./webhooks/newPet.ts'),
         variant: 'main'
       })
 
@@ -311,23 +314,6 @@ Deno.test('WebhookDriver', async t => {
       assertEquals(registerSpy.calls[0].args[0].imports, undefined)
     })
 
-    await t.step('should normalize paths before comparison', () => {
-      const { context, registerSpy } = createMockContext()
-      const projection = createMockProjection({ exportPath: './webhooks//newPet.ts' })
-      const webhook = createMockWebhook()
-
-      new WebhookDriver({
-        context,
-        projection,
-        webhook,
-        destinationPath: './webhooks/newPet.ts',
-        variant: 'main'
-      })
-
-      // Same path after normalization → no import.
-      assertSpyCalls(registerSpy, 1)
-      assertEquals(registerSpy.calls[0].args[0].imports, undefined)
-    })
   })
 
   await t.step('Definition Caching', async t => {
@@ -340,7 +326,7 @@ Deno.test('WebhookDriver', async t => {
 
       assertSpyCalls(findDefinitionSpy, 1)
       assertSpyCall(findDefinitionSpy, 0, {
-        args: [{ name: 'testHook', exportPath: '@/webhooks/test.ts' }]
+        args: [{ key: 'type testHook', exportPath: '@/webhooks/test.ts' }]
       })
     })
 
@@ -418,7 +404,7 @@ Deno.test('WebhookDriver', async t => {
         webhook
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: mockContext,
         identifier: createVariable('newPet'),
         value: cachedValue
@@ -479,7 +465,7 @@ Deno.test('WebhookDriver', async t => {
 
       instantiated = false
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -520,7 +506,7 @@ Deno.test('WebhookDriver', async t => {
         webhook
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -543,7 +529,7 @@ Deno.test('WebhookDriver', async t => {
         webhook,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -658,7 +644,7 @@ Deno.test('WebhookDriver', async t => {
           webhook,
           variant: 'main'
         })
-        const cachedDef = new TsDefinition({
+        const cachedDef = toTsDefinition({
           // deno-lint-ignore no-explicit-any
           context: {} as any,
           identifier: createVariable('newPet'),

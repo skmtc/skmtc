@@ -165,6 +165,11 @@ export class SnippetBase {
     return this
   }
 
+  /** This snippet. `make` is for a `Nothing`, and does not run here. */
+  valueOrElse<U>(_make: () => U): this | U {
+    return this
+  }
+
   /** False: a snippet is present. */
   isNothing(): boolean {
     return false

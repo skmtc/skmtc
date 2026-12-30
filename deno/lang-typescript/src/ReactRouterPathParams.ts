@@ -1,5 +1,6 @@
 import type { GenerateContextType, OasOperation, GeneratorKey } from '@skmtc/core'
 import { TsSnippet } from './TsSnippet.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * Constructor arguments for {@link ReactRouterPathParams}.
@@ -12,7 +13,7 @@ type CreateArgs = {
   /** The OpenAPI operation containing path parameters */
   operation: OasOperation
   /** The destination file path for import registration */
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**

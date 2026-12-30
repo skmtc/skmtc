@@ -1,3 +1,4 @@
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toOptionalSchemaV3 } from '../schema/toSchemasV3.ts'
@@ -143,9 +144,16 @@ export const toMediaTypeItemV3 = ({
   const fields: MediaTypeFields = {
     mediaType,
     encoding,
-    schema: stackTrail.trace('schema', st =>
-      toOptionalSchemaV3({ schema, stackTrail: st, context })
-    ),
+    // The schema of a media type is a ref: the parser makes it a component, whatever its kind.
+    schema: stackTrail.trace('schema', st => {
+      const value = toOptionalSchemaV3({ schema, stackTrail: st, context })
+
+      return schema === undefined || value === undefined
+        ? nothing
+        : new Present(context.extractMediaTypeSchema({ value, schema, stackTrail: st }))
+    }),
+    itemSchema: nothing,
+    itemEncoding: nothing,
     // toExamplesV3 traces `examples` (or `example`) itself.
     examples: toExamplesV3({
       example,

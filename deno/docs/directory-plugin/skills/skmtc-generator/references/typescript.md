@@ -1,9 +1,8 @@
 # The TypeScript layer (`@skmtc/lang-typescript`)
 
-What a generator that writes TypeScript takes from its lang package:
-base factories, `TsSnippet`, the register calls, identifier kinds,
-import forms, `List` and the helpers for strings from the document. Read
-the section for the work in hand.
+What a generator that writes TypeScript takes from its lang package: base
+factories, `TsSnippet`, register calls, identifier kinds, import forms and
+helpers. Read the section for the work in hand.
 
 ## 1. Declaring the language
 
@@ -18,31 +17,40 @@ export const MyBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName({ ref }) { return sanitizeIdentifier(decapitalize(camelCase(ref.refName))) },
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath({ ref, enrichments, variant }) {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant })
-    return `@/types/${name}.generated.ts`   // '@/' is basePath; always forward slashes
+    return toWorkspacePath(`@/types/${name}.generated.ts`)   // '@/' is basePath; always forward slashes
   }
 })
 ```
 
-The model statics receive the model's `ref` (`{ refName, refPath }`).
+The model statics receive the model's `ref` (`{ refName, refPath, origin }`).
 `refPath` is `#/components/schemas` for a component, and the pointer
 before `refName` for a ref into a `$defs` entry, a property or
 `#/paths/…`. The example names by `ref.refName` alone; read
 `ref.refPath` too when your documents have two deep targets with one
 `refName`.
 
-Factories: `toTsModelProjectionBase`, `toTsOasOperationProjectionBase`
-(+ `toTsWebhookProjectionBase`). Snippets extend `TsSnippet` directly. Casing
+Factories:
+
+| Factory | For |
+|---|---|
+| `toTsModelProjectionBase`, `toTsOasOperationProjectionBase`, `toTsWebhookProjectionBase` | One definition for each subject |
+| `toTsParamsProjectionBase<Params>` | A definition with no subject, which its params name |
+| `toTsIndexBase<Member, Params>` | An Index: a definition that holds other definitions (`engine.md`, "Shapes of generator") |
+
+Snippets extend `TsSnippet` directly. Casing
 helpers (`camelCase`, `capitalize`, `decapitalize`) and `toEndpointName`
 come from `@skmtc/core`. An export path is `@/` plus a forward-slash path
-relative to `basePath`; write it as a template literal, never with a
-path-library `join`, which would use the host's separator (backslashes on
-Windows) inside generated import text.
+relative to `basePath`. Write it as a template literal, and give it to
+`toWorkspacePath`, which returns the `WorkspacePath` that `toExportPath`
+must return. The function adds the suffix of generated files when the
+path does not have it. Type each `destinationPath` as `WorkspacePath`,
+from `@skmtc/core/WorkspacePath`.
 
-The veneers take two type parameters: `EnrichmentType` and
-`ProjectionOptions`, the caller options a peer passes as `{ options }`
-on an insert (`engine.md`, "Enrichments and options"). Declare the second to accept
+The factories for a subject take two type parameters: `EnrichmentType` and
+`ProjectionOptions`. A peer passes the second as `options` on an insert
+(`engine.md`, "Enrichments and options"). Declare the second to accept
 options; `toIdentifierName` / `toExportPath` then receive `options`
 and the instance stores it as `this.options`:
 
@@ -55,18 +63,19 @@ export const MyBase = toTsModelProjectionBase<EnrichmentSchema, ShapeOptions>({
   id: denoJson.name,
   toIdentifierName({ ref, options }) { return `${camelCase(ref.refName)}${options.suffix}` },
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath({ ref, enrichments, variant, options }) {
+  toExportPath({ ref, enrichments, variant, options, toWorkspacePath }) {
     const name = this.toIdentifierName({ ref, enrichments, variant, options })
-    return `@/types/${name}.generated.ts`
+    return toWorkspacePath(`@/types/${name}.generated.ts`)
   }
 })
 ```
 
-Consuming a peer that declares options needs nothing from this layer:
-`this.insertModel(Peer, ref, { options })`.
+A peer that declares options needs nothing from this layer:
+`this.insert({ projection: Peer, ref, options })`.
 
-A projection consumable by peers via `insertNormalizedModel` also needs
-two statics: `schemaToValueFn` (your router) and `createIdentifier`.
+A peer can insert a schema that it builds
+(`insert({ projection, schema, name })`) only when your projection has
+two more statics: `schemaToValueFn` (your router) and `createIdentifier`.
 
 ## 2. The three register shapes
 
@@ -76,10 +85,11 @@ two statics: `schemaToValueFn` (your router) and `createIdentifier`.
 | Projection | `this.registerInto(path, args)` | explicit file |
 | Snippet | `this.register({ ...args, destinationPath })` | required — snippets own no file |
 
-Free functions for transform-level code: `register(context, args)`;
-`defineAndRegister(context, { identifier, value, destinationPath })` —
-no cache check (pair with `context.findDefinition` for the accumulator
-get-or-create idiom). Args:
+To make a definition once and use it from many subjects, insert a
+projection with params (`toTsParamsProjectionBase`). `insert` builds the
+definition the first time and finds it after that.
+
+Free function for transform-level code: `register(context, args)`. Args:
 `{ imports?: Record<module, ImportNameArg[]>, reExports?, definitions?,
 custom? }`. `register` creates the file on first write and drops
 self-imports, so register imports unconditionally — per-leaf
@@ -95,11 +105,12 @@ TypeScript output has seven entity kinds — `TsEntityType = 'variable' |
 factories `createVariable(name, { typeName? })`, `createType`,
 `createClass`, `createInterface`, `createNamespace`, `createProperty`,
 `createMethod`. No `'function'` kind: a generated function is a
-`variable` whose value renders as an arrow function. `property` and
-`method` are members of a class Index (`toTsOasOperationIndexBase`).
-Insert a member only through a projection with `toIndex`. The member
-projection is the definition's value; its `toString()` renders a
-`TsMethodValue`. The engine's identifier `type` is
+`variable` whose value renders as an arrow function.
+
+`property` and `method` are members of a class Index (`toTsIndexBase`). Insert a member
+through the Index: `index.toValue().insert({ projection, operation })`. The
+base of the member has no `toExportPath`. The member projection is the
+definition's value; its `toString()` renders a `TsMethodValue`. The engine's identifier `type` is
 an opaque string; `isTsEntityType` narrows it to the seven above. `ContentSettings.identifier` is the neutral
 `IdentifierBase`; `toTsIdentifier(identifier)` narrows it back to the
 `TsIdentifier` a `reExports` entry needs (a barrel:
@@ -136,20 +147,30 @@ type-only header import is fine.
 
 All are `Stringable`, and all join at render.
 
-- `List` is for a real list: items of one kind, in a number the
-  document sets (properties, parameters, entries, steps). Use it in
-  place of `array.join` over producers. A fixed set of different parts
-  is a template over named fields (`producers.md`, rule 5).
-  `List.toObject/toArray/toParams/toLines/toKeyValue`,
-  `List.fromKeys(record).toObject(fn)`, `new List(values, { separator,
-  bookends, skipEmpty })`. Build a `List` in the constructor: the lint
-  rule `skmtc/tostring-purity` reports `new List(…)` in `toString()`.
-  A `List` leaves out an item that is `undefined` or `nothing`, with its
-  separator. It keeps an item that renders `''`, and `skipEmpty` acts on
-  an empty list only.
+- `List` comes from `@skmtc/core/List`, and not from this package. It is
+  for a real list: items of one kind, in a number the document sets
+  (properties, parameters, entries, steps). Use it in place of
+  `array.join` over producers. A fixed set of different parts is a
+  template over named fields (`producers.md`, rule 5).
+  - `new List(items)` puts `, ` between the items. Pass another separator
+    as the second argument: `new List(items, '\n')`, `new List(items, ' | ')`.
+  - An item is a value or a `Maybe` of it, never `undefined` or `null`.
+    `List` leaves out an item that is `nothing`, with its separator. It
+    keeps an item that renders `''`.
+  - `List` writes no brackets. The producer that owns the list writes
+    them in its template. An object is `` `{${this.fields}}` ``. An array is
+    `` `[${this.items}]` ``. Parameters are `` `(${this.parameters})` ``.
+  - `List.from(schema.enums, toItem, separator)` makes a list from a
+    `Maybe` of an array.
+  - `list.isNothing()` is true when no item is present. To leave out the
+    brackets of an empty list, use `Group.from(list, '[', ']')` from
+    `@skmtc/core/Group`. It gives `nothing` for an empty list.
+  - Build a `List` in the constructor: the lint rule
+    `skmtc/tostring-purity` reports `new List(…)` in `toString()`.
 - `FunctionParameter({ typeDefinition, destructure, required, skipEmpty })`
   — one object, four readings: `toString()` (declaration), `toInbound()`
-  (call site), `toPropertyList()` (the variables), `hasProperty(name)`.
+  (call site), `toPropertyNames()` (an array of the variables),
+  `hasProperty(name)`.
   Destructured, a property whose name cannot be a variable is renamed with
   `toParameterVariable`: `{'user-id': userId, export: exportValue}`.
 - `toPathTemplate('/users/{id}')` → `` /users/${id} ``, the body of a template
@@ -159,7 +180,9 @@ All are `Stringable`, and all join at render.
   template.
 - `keyValues`, `withDescription`, `handleKey`, `handlePropertyName`;
   `TsClass`/`TsHeritage` for class syntax (`TsHeritage` registers its own
-  heritage imports).
+  heritage imports). The `description` of `withDescription`, and each part
+  of a class or a method that can be absent, is a `Maybe`. Pass `nothing`
+  for no `returnType`, `body`, `heritage` or `accessibility`.
 
 ## 6. Sanitizing emitted names
 
@@ -170,8 +193,8 @@ hand-roll keyword lists yourself:
 
 | Where the string lands | Helper |
 |---|---|
-| the name of a type or a class | `sanitize(name, { type: 'type' }).name` inside `toIdentifierName`, and on a `fallbackName` for a type (`string` → `stringValue`) |
-| the name of a variable or a function (`export const <name>`) | `sanitizeIdentifier(name)` inside `toIdentifierName`, and on a `fallbackName` built from schema text (`default` → `defaultValue`, `2fa` → `_2fa`). A `TsIdentifier` stores the name as given, so the name you return is the name peers insert and `findDefinition` finds. |
+| the name of a type or a class | `sanitize(name, { type: 'type' }).name` inside `toIdentifierName`, and on the `name` of an insert for a type (`string` → `stringValue`) |
+| the name of a variable or a function (`export const <name>`) | `sanitizeIdentifier(name)` inside `toIdentifierName`, and on the `name` of an insert that you build from schema text (`default` → `defaultValue`, `2fa` → `_2fa`). A `TsIdentifier` stores the name as given, so the name you return is the name that `insert` finds. |
 | the variable of an operation parameter | `toParameterVariable(name)` (`user-id` → `userId`, `export` → `exportValue`): the name `FunctionParameter` and `toPathTemplate` use. |
 | an object key | `handleKey(key)`: quotes it only when needed. In an object literal that can have the key `__proto__`, use `sanitize(key, { type: 'property' })`, which keeps its value. |
 | a property access | `handlePropertyName(name, parent)` |
@@ -223,9 +246,8 @@ this.properties[key] = toMyValue({ schema: propSchema, required, destinationPath
 
 A field can hold a plain string that is a fact: an identifier name, an
 export path, a module specifier, a literal, the name of a peer's
-definition. Read a peer's name from the result of the insert:
-`definition.identifier.name` from `insertNormalizedModel`, or
-`.toName()` from the `Inserted` handle of `insertModel`. Modifiers
+definition. Read a peer's name from the result of the insert, with
+`.toName()`. Modifiers
 (`applyModifiers`) run in `toString()`, and never build a stored field.
 
 ## 9. TypeScript pitfalls
@@ -234,6 +256,6 @@ definition. Read a peer's name from the result of the insert:
 |---|---|
 | TS1484 in consumers | Identifier kind `type`/`interface`; concise imports need `type: 'type'` |
 | Interface import emitted as value | Tag it `type: 'type'` (known concise-form gap) |
-| TS7022/7024 on recursive schemas | Set `settings.identifier.typeName` (e.g. `z.ZodType<X>`) post-construction; the *name* stays stable |
+| TS7022/7024 on recursive schemas | Set `settings.identifier.typeName` (e.g. `new Present('z.ZodType<X>')`; the field is a `Maybe`) post-construction; the *name* stays stable |
 | Provenance holes under some nodes | `toString` must be a prototype method, never an arrow field |
 | Doubled `?`/modifiers | One owner: apply modifiers once, at the leaf's render |

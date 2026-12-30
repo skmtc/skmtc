@@ -9,13 +9,14 @@ import { OasInteger } from '@/oas/integer/Integer.ts'
 import { OasBoolean } from '@/oas/boolean/Boolean.ts'
 import { OasArray } from '@/oas/array/Array.ts'
 import { OasObject } from '@/oas/object/Object.ts'
+import { toWrittenAdditionalProperties } from '@/oas/object/writtenAdditionalProperties.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { OasUnion } from '@/oas/union/Union.ts'
 import { OasRef } from '@/oas/ref/Ref.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 const realContext = (): ParseContext =>
@@ -897,7 +898,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 type arrays', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 
   await t.step('a multi-member type array becomes a union (CASE 2 — native 3.1)', () => {
@@ -1235,7 +1236,7 @@ Deno.test('toSchemaV3 - single-member combinator collapse (CASE 1)', async t => 
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })
 
@@ -1283,7 +1284,7 @@ Deno.test('toSchemaV3 - single-member nullable reference collapse', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasRef)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })
 
@@ -1305,8 +1306,9 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
     )
 
     assert(fromUnevaluated instanceof OasObject)
-    assert(fromUnevaluated.additionalProperties instanceof OasRef)
-    assertEquals(fromUnevaluated.additionalProperties.$ref, '#/components/schemas/ChangeDelta')
+    const value = fromUnevaluated.additionalProperties.valueOr(undefined)
+    assert(value instanceof OasRef)
+    assertEquals(value.$ref, '#/components/schemas/ChangeDelta')
     assertEquals(fromUnevaluated, fromAdditional)
   })
 
@@ -1315,7 +1317,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
     const fromAdditional = parse('{"type":"object","additionalProperties":true}')
 
     assert(fromUnevaluated instanceof OasObject)
-    assertEquals(fromUnevaluated.additionalProperties, true)
+    assertEquals(toWrittenAdditionalProperties(fromUnevaluated), new Present(true))
     assertEquals(fromUnevaluated, fromAdditional)
   })
 
@@ -1327,7 +1329,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
     )
 
     assert(result instanceof OasObject)
-    assert(result.additionalProperties instanceof OasInteger)
+    assert(result.additionalProperties.valueOr(undefined) instanceof OasInteger)
     assertEquals(context.issues, [])
   })
 
@@ -1348,7 +1350,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
       const result = parse(json, context)
 
       assert(result instanceof OasObject)
-      assertEquals(result.additionalProperties, undefined)
+      assertEquals(toWrittenAdditionalProperties(result), nothing)
       assert(
         context.issues.some(
           issue =>
@@ -1403,7 +1405,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 unevaluatedProperties', async t => {
       assert(objects.length > 0)
       objects.forEach(object => {
         assert(object instanceof OasObject)
-        assertEquals(object.additionalProperties, undefined)
+        assertEquals(toWrittenAdditionalProperties(object), nothing)
       })
 
       const warnings = context.issues.filter(issue => issue.type === 'UNEXPECTED_PROPERTY')

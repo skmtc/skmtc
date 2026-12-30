@@ -5,6 +5,7 @@ import { register, type GoRegisterArgs } from '@/src/register.ts'
 import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { GoProjectionRegister } from '@/src/GoProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Go base class, on `this`. */
 export interface GoModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -38,7 +39,7 @@ export const toGoModelProjectionBase = <EnrichmentType = undefined, ProjectionOp
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: GoRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: GoRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

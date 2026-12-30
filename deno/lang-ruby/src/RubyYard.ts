@@ -1,23 +1,23 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
+import { toProse } from '@skmtc/core/toProse'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList } from '@/src/RubyList.ts'
 
 /**
- * The text of a YARD tag, after its type: a space and the text, or
- * nothing for no text. YARD reads a line that is indented as more text
- * of the tag above it, so each line after the first is one level deeper.
+ * The text of a YARD tag, after its type: a space and the text. A tag
+ * with no text holds a `Nothing` in place of it. YARD reads a line that
+ * is indented as more text of the tag above it, so each line after the
+ * first is one level deeper.
  */
 export class RubyYardText {
-  text: string | undefined
+  text: RubyIndented
 
-  constructor(text: string | undefined) {
-    this.text = text
+  constructor(text: string) {
+    this.text = new RubyIndented(text)
   }
 
   toString(): string {
-    const text = (this.text ?? '').trim()
-
-    return text === '' ? '' : ` ${`${new RubyIndented(text)}`.trimStart()}`
+    return ` ${`${this.text}`.trimStart()}`
   }
 }
 
@@ -26,7 +26,8 @@ export type RubyYardParamArgs = {
   name: string
   /** The type as YARD writes it: `String`, `Array<Pet>`, `String, nil`. */
   type: Stringable
-  description?: string
+  /** The text after the type, or `nothing` for a tag with none. */
+  description: Maybe<string>
 }
 
 /**
@@ -36,12 +37,16 @@ export type RubyYardParamArgs = {
 export class RubyYardParam {
   name: string
   type: Stringable
-  text: RubyYardText
+  /** `nothing` for a description that is absent or empty. */
+  text: Maybe<RubyYardText>
 
   constructor({ name, type, description }: RubyYardParamArgs) {
     this.name = name
     this.type = type
-    this.text = new RubyYardText(description)
+
+    this.text = description
+      .map(text => toProse(text))
+      .map(text => new RubyYardText(text))
   }
 
   toString(): string {
@@ -53,7 +58,8 @@ export class RubyYardParam {
 export type RubyYardReturnArgs = {
   /** The type as YARD writes it. */
   type: Stringable
-  description?: string
+  /** The text after the type, or `nothing` for a tag with none. */
+  description: Maybe<string>
 }
 
 /**
@@ -62,11 +68,15 @@ export type RubyYardReturnArgs = {
  */
 export class RubyYardReturn {
   type: Stringable
-  text: RubyYardText
+  /** `nothing` for a description that is absent or empty. */
+  text: Maybe<RubyYardText>
 
   constructor({ type, description }: RubyYardReturnArgs) {
     this.type = type
-    this.text = new RubyYardText(description)
+
+    this.text = description
+      .map(text => toProse(text))
+      .map(text => new RubyYardText(text))
   }
 
   toString(): string {
@@ -79,7 +89,8 @@ export type RubyYardAttributeArgs = {
   name: string
   /** The type as YARD writes it. */
   type: Stringable
-  description?: string
+  /** The text after the type, or `nothing` for a tag with none. */
+  description: Maybe<string>
 }
 
 /**
@@ -167,6 +178,6 @@ export class RubyYardUnion {
   }
 
   toString(): string {
-    return `${RubyList.toArguments(Array.from(new Set(this.types.map(type => `${type}`))))}`
+    return Array.from(new Set(this.types.map(type => `${type}`))).join(', ')
   }
 }

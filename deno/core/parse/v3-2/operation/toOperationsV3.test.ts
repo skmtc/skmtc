@@ -16,7 +16,7 @@ import { OasRef } from '@/oas/ref/Ref.ts'
 import { OasSecurityRequirement } from '@/oas/securityRequirement/SecurityRequirement.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // `OasRef` now takes the SkmtcParsedDocument wrapper, but
@@ -49,18 +49,19 @@ Deno.test({
             path: '/store/inventory',
             method: 'get',
             description: new Present('Returns a map of status codes to quantities'),
-            operationId: 'getInventory',
-            pathItem: new OasPathItem(fillers.OasPathItem),
+            operationId: new Present('getInventory'),
+            pathItem: new Present(new OasPathItem(fillers.OasPathItem)),
             responses: {
               '200': new OasResponse({
                 ...fillers.OasResponse,
                 content: {
                   'application/json': new OasMediaType({
+                    ...fillers.OasMediaType,
                     mediaType: 'application/json',
-                    schema: new OasRef(
+                    schema: new Present(new OasRef(
                       { refType: 'schema', $ref: '#/components/schemas/GetApiStoreInventoryResponse' },
                       fakeParsedDoc
-                    )
+                    ))
                   })
                 },
                 description: new Present('successful operation')
@@ -84,57 +85,61 @@ Deno.test({
             path: '/store/order',
             method: 'post',
             description: new Present('Place a new order in the store'),
-            operationId: 'placeOrder',
-            pathItem: new OasPathItem(fillers.OasPathItem),
-            requestBody: new OasRequestBody({
+            operationId: new Present('placeOrder'),
+            pathItem: new Present(new OasPathItem(fillers.OasPathItem)),
+            requestBody: new Present(new OasRequestBody({
               ...fillers.OasRequestBody,
               content: {
                 'application/json': new OasMediaType({
+                  ...fillers.OasMediaType,
                   mediaType: 'application/json',
-                  schema: new OasRef(
+                  schema: new Present(new OasRef(
                     {
                       refType: 'schema',
                       $ref: '#/components/schemas/Order'
                     },
                     fakeParsedDoc
-                  )
+                  ))
                 }),
                 'application/xml': new OasMediaType({
+                  ...fillers.OasMediaType,
                   mediaType: 'application/xml',
-                  schema: new OasRef(
+                  schema: new Present(new OasRef(
                     {
                       refType: 'schema',
                       $ref: '#/components/schemas/Order'
                     },
                     fakeParsedDoc
-                  )
+                  ))
                 }),
                 'application/x-www-form-urlencoded': new OasMediaType({
+                  ...fillers.OasMediaType,
                   mediaType: 'application/x-www-form-urlencoded',
-                  schema: new OasRef(
+                  schema: new Present(new OasRef(
                     {
                       refType: 'schema',
                       $ref: '#/components/schemas/Order'
                     },
                     fakeParsedDoc
-                  )
+                  ))
                 })
               }
-            }),
+            })),
             responses: {
               '200': new OasResponse({
                 ...fillers.OasResponse,
                 description: new Present('successful operation'),
                 content: {
                   'application/json': new OasMediaType({
+                    ...fillers.OasMediaType,
                     mediaType: 'application/json',
-                    schema: new OasRef(
+                    schema: new Present(new OasRef(
                       {
                         refType: 'schema',
                         $ref: '#/components/schemas/Order'
                       },
                       fakeParsedDoc
-                    )
+                    ))
                   })
                 }
               }),
@@ -152,7 +157,7 @@ Deno.test({
             method: 'get',
             description:
               new Present('For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.'),
-            operationId: 'getOrderById',
+            operationId: new Present('getOrderById'),
             parameters: [
               new OasParameter({
                 ...fillers.OasParameter,
@@ -160,39 +165,41 @@ Deno.test({
                 location: 'path',
                 description: new Present('ID of order that needs to be fetched'),
                 required: true,
-                style: 'simple',
+                style: new Present('simple'),
                 explode: false,
-                schema: new OasInteger({
+                schema: new Present(new OasInteger({
                   ...fillers.OasInteger,
                   format: new Present('int64'),
                   nullable: undefined
-                })
+                }))
               })
             ],
-            pathItem: new OasPathItem(fillers.OasPathItem),
+            pathItem: new Present(new OasPathItem(fillers.OasPathItem)),
             responses: {
               '200': new OasResponse({
                 ...fillers.OasResponse,
                 content: {
                   'application/xml': new OasMediaType({
+                    ...fillers.OasMediaType,
                     mediaType: 'application/xml',
-                    schema: new OasRef(
+                    schema: new Present(new OasRef(
                       {
                         refType: 'schema',
                         $ref: '#/components/schemas/Order'
                       },
                       fakeParsedDoc
-                    )
+                    ))
                   }),
                   'application/json': new OasMediaType({
+                    ...fillers.OasMediaType,
                     mediaType: 'application/json',
-                    schema: new OasRef(
+                    schema: new Present(new OasRef(
                       {
                         refType: 'schema',
                         $ref: '#/components/schemas/Order'
                       },
                       fakeParsedDoc
-                    )
+                    ))
                   })
                 },
                 description: new Present('successful operation')
@@ -214,7 +221,7 @@ Deno.test({
             description:
               new Present('For valid response try integer IDs with value < 1000. Anything above 1000 or nonintegers will generate API errors'),
             method: 'delete',
-            operationId: 'deleteOrder',
+            operationId: new Present('deleteOrder'),
             parameters: [
               new OasParameter({
                 ...fillers.OasParameter,
@@ -222,18 +229,18 @@ Deno.test({
                 location: 'path',
                 description: new Present('ID of the order that needs to be deleted'),
                 required: true,
-                style: 'simple',
+                style: new Present('simple'),
                 explode: false,
-                schema: new OasInteger({
+                schema: new Present(new OasInteger({
                   ...fillers.OasInteger,
                   format: new Present('int64'),
                   nullable: undefined
-                })
+                }))
               })
             ],
             path: '/store/order/{orderId}',
-            pathItem: new OasPathItem(fillers.OasPathItem),
-            requestBody: undefined,
+            pathItem: new Present(new OasPathItem(fillers.OasPathItem)),
+            requestBody: nothing,
             responses: {
               '400': new OasResponse({
                 ...fillers.OasResponse,

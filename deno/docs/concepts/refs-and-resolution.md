@@ -107,14 +107,14 @@ the same. The engine keys any other target by its whole pointer. In
 (`"#/components/schemas/ChatResponse/properties/result": { "main": … }`).
 
 The model API takes a model's ref as one value, `ref: RefParts`
-(`{ refName, refPath }`), never a bare `refName`. An `OasRef` has both
-fields and fits it as it is. A component's `refPath` is
+(`{ refName, refPath, origin }`), never a bare `refName`. An `OasRef` has
+these fields and fits it as it is. A component's `refPath` is
 `#/components/schemas`. Code that holds only a component's name builds
 its ref with `toSchemaComponentRef(refName)`.
 
-Pass the `ref` as it is: to `insertModel(Peer, ref)`, to
+Pass the `ref` as it is: to `insert({ projection: Peer, ref })`, to
 `toModelRef({ …, ref })`, and to `resolveSchemaRefOnce(ref)` in the
-projection. The two parts travel together, so no call can drop one.
+projection. The parts travel together, so no call can drop one.
 
 The model generator's identity statics receive the `ref` too. The name
 is the generator's: `ref.refName` alone repeats across positions, as two
@@ -123,6 +123,39 @@ that must tell such targets apart reads `ref.refPath`, or calls
 `toModelName(ref)`, as the `skmtc create` scaffolds do. It names a
 component by its `refName`, and any other target by its whole pointer
 (`Order_items`, `Pet_properties_tag`).
+
+## Where a model comes from: `origin`
+
+The parser makes a component of some inline schemas, and puts a ref in
+their place. The `origin` of a ref says where its model comes from:
+
+| `origin` | The model |
+| --- | --- |
+| `'document'` | The document has it in `components.schemas`. |
+| `'structure'` | The parser made it from an inline object, union, intersection or enum, at any place of the document. |
+| `'root'` | The parser made it from an array or a scalar, because it is the `schema` of a media type: of a body, of a response, or of the `content` of a parameter or a header. |
+
+The `schema` of each media type is thus a ref.
+`operation.toRequestBodySchema()` and `operation.toSuccessSchema()` give
+that ref as a `Maybe<OasRef<'schema'>>`.
+
+An array or a scalar with a name of its own is useful to a validator,
+such as a Zod schema. A typed language usually writes `[]Pet` in place,
+with no name. A generator for such a language does two things:
+
+- The model generator does not write root models:
+
+  ```ts fragment
+  isSupported({ ref }) {
+    return ref.origin !== 'root'
+  }
+  ```
+
+- The SDK generator reads a root schema in place:
+
+  ```ts fragment
+  const schema = ref.origin === 'root' ? ref.resolve() : ref
+  ```
 
 ## The forward-ref problem
 
@@ -224,6 +257,9 @@ version follows that version's rules:
 - **OpenAPI 3.1 and 3.2** apply keywords beside `$ref` together with
   the target, as JSON Schema 2020-12 does. The parser reads
   `{ $ref, maxLength: 3 }` the same as the `allOf` form.
+
+You read a keyword from the reference as you read it from a schema:
+`ref.description` and `ref.maxLength` are `Maybe` values.
 
 A `oneOf` or an `anyOf` with one `$ref` member reads the same as the
 one-member `allOf`, in every version. A `null` member does not count.
@@ -404,7 +440,8 @@ merge the members of an `allOf`, so a generator does not see them.
 sets which of them core keeps as `OasRef`s, as members of an
 [`OasIntersection`](../reference/api/oas-schema-variants.md#oasintersection--type-intersection).
 By default core keeps each one that closes a cycle, because to merge it
-would copy the schema into itself. A kept `$ref` that names nothing is a
+would copy the schema into itself. With `merge`, core keeps none, and the
+inner position gets an `OasRef` to the schema that it is in. A kept `$ref` that names nothing is a
 `schema` ref. `allOfMember` does not apply to it.
 
 A member that leads into a loop of `$ref`s also names nothing.

@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 
 /** Constructor arguments for {@link PyCall}. */
 export type PyCallArgs = {
   /** What is called: `Field`, `self._client.request`. */
   callee: Stringable
   /** The arguments, in order. An absent argument is left out. */
-  args: PyListItem<Stringable>[]
+  args: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -16,11 +17,11 @@ export type PyCallArgs = {
  */
 export class PyCall {
   callee: Stringable
-  args: PyList
+  args: List
 
   constructor({ callee, args }: PyCallArgs) {
     this.callee = callee
-    this.args = PyList.toArguments(args)
+    this.args = new List(args)
   }
 
   toString(): string {

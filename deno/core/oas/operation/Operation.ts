@@ -1,5 +1,5 @@
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
-import { type Maybe, nothing } from '@/dsl/Nothing.ts'
+import { type Built, Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
@@ -19,6 +19,7 @@ import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasServer } from '../server/Server.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFlag } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toEffectiveParameters } from '@/oas/operation/toEffectiveParameters.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -35,8 +36,8 @@ export type OperationFields = {
   path: string
   /** The HTTP method for this operation */
   method: Method
-  /** The parent path item containing this operation */
-  pathItem: OasPathItem | undefined
+  /** What the path item says for each of its operations, or `nothing` when it says nothing: the path item of this operation */
+  pathItem: Maybe<OasPathItem>
   /**
    * The document that holds this operation. It gives the root `security` and
    * `servers` that {@link OasOperation.toEffectiveSecurity} and
@@ -44,7 +45,7 @@ export type OperationFields = {
    */
   document?: OasDocument | undefined
   /** Unique identifier for the operation */
-  operationId?: string | undefined
+  operationId: Maybe<string>
   /** Brief summary of the operation */
   summary: Maybe<string>
   /** Tags for organizing operations in documentation */
@@ -54,7 +55,7 @@ export type OperationFields = {
   /** Parameters accepted by this operation */
   parameters?: readonly (OasParameter | OasRef<'parameter'>)[] | undefined
   /** Request body specification for this operation */
-  requestBody?: OasRequestBody | OasRef<'requestBody'> | undefined
+  requestBody: Maybe<OasRequestBody | OasRef<'requestBody'>>
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /** Security requirements for this operation */
@@ -62,7 +63,7 @@ export type OperationFields = {
   /** Whether this operation is deprecated */
   deprecated?: boolean | undefined
   /** External documentation for this operation */
-  externalDocs?: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** OpenAPI specification extensions */
   extensionFields?: Readonly<Record<string, unknown>>
   servers: Maybe<OasServer[]>
@@ -72,7 +73,8 @@ export type OperationFields = {
  * Arguments passed to request body mapping functions.
  */
 export type ToRequestBodyMapArgs = {
-  schema: OasFlatSchema | OasRef<'schema'>
+  /** The ref of the schema of the body: the parser makes that schema a component. */
+  schema: OasRef<'schema'>
   requestBody: OasRequestBody
   /** The `content` key the schema was read from. */
   mediaType: string
@@ -122,7 +124,7 @@ const toCopyWithoutReadOnly = (schema: OasFlatSchema | OasRef<'schema'>): OasFla
   const copy = target.clone()
 
   if ('readOnly' in copy) {
-    copy.readOnly = undefined
+    copy.readOnly = false
   }
 
   return copy
@@ -145,10 +147,10 @@ export class OasOperation extends OasBase {
   path: string
   /** The HTTP method for this operation */
   method: Method
-  /** The parent path item containing this operation */
-  pathItem: OasPathItem | undefined
-  /** Unique identifier for the operation */
-  operationId: string | undefined
+  /** What the path item says for each of its operations, or `nothing` when it says nothing: the path item of this operation */
+  pathItem: Maybe<OasPathItem>
+  /** Unique identifier for the operation. `nothing` when the document gives none. */
+  operationId: Maybe<string>
   /** Brief summary of the operation */
   summary: Maybe<string>
   /** Tags for organizing operations in documentation */
@@ -157,8 +159,8 @@ export class OasOperation extends OasBase {
   description: Maybe<string>
   /** Parameters accepted by this operation */
   parameters: readonly (OasParameter | OasRef<'parameter'>)[]
-  /** Request body specification for this operation */
-  requestBody: OasRequestBody | OasRef<'requestBody'> | undefined
+  /** Request body specification for this operation. `nothing` when it has none. */
+  requestBody: Maybe<OasRequestBody | OasRef<'requestBody'>>
   /** Response specifications mapped by status code */
   responses: Record<string, OasResponse | OasRef<'response'>>
   /**
@@ -167,10 +169,10 @@ export class OasOperation extends OasBase {
    * {@link OasOperation.toEffectiveSecurity} for the requirements that apply.
    */
   security: Maybe<OasSecurityRequirement[]>
-  /** Whether this operation is deprecated */
-  deprecated: boolean | undefined
-  /** External documentation for this operation */
-  externalDocs: OasExternalDocs | undefined
+  /** Whether this operation is deprecated. The default is `false`. */
+  deprecated: boolean
+  /** External documentation for this operation. `nothing` when it has none. */
+  externalDocs: Maybe<OasExternalDocs>
   /** OpenAPI specification extensions */
   extensionFields: Readonly<Record<string, unknown>>
   /**
@@ -180,6 +182,9 @@ export class OasOperation extends OasBase {
    */
   servers: Maybe<OasServer[]>
   #document: OasDocument | undefined
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
+
   /**
    * Creates a new OasOperation instance from operation field data.
    *
@@ -199,10 +204,11 @@ export class OasOperation extends OasBase {
     this.requestBody = fields.requestBody
     this.responses = fields.responses
     this.security = fields.security
-    this.deprecated = fields.deprecated
+    this.deprecated = fields.deprecated ?? false
     this.externalDocs = fields.externalDocs
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.servers = fields.servers
+    this[leftOutFlags] = toLeftOutFlags(fields, ['deprecated'])
   }
 
   /**
@@ -210,12 +216,32 @@ export class OasOperation extends OasBase {
    *
    * Looks for the lowest numbered 2xx response code and returns its response definition.
    *
-   * @returns Success response object or undefined if none found
+   * @returns Success response object, or `nothing` if none found
    */
-  toSuccessResponse(): OasResponse | OasRef<'response'> | undefined {
-    const successCode = this.toSuccessResponseCode()
+  toSuccessResponse(): Maybe<OasResponse | OasRef<'response'>> {
+    return this.toSuccessResponseCode().map(code => Maybe.fromUndefined(this.responses[code]))
+  }
 
-    return successCode ? this.responses[successCode] : undefined
+  /**
+   * The ref of the schema of the success response, for a generator to
+   * build from with `map`. `nothing` when the operation has no success
+   * response, or that response has no schema for the media type.
+   *
+   * @param mediaType - As for `OasResponse.toSchema`.
+   */
+  toSuccessSchema(mediaType?: string): Maybe<OasRef<'schema'>> {
+    return this.toSuccessResponse().map(response => response.resolve().toSchema(mediaType))
+  }
+
+  /**
+   * The ref of the schema of the request body, for a generator to build
+   * from with `map`. `nothing` when the operation has no body, or the body
+   * has no schema for the media type.
+   *
+   * @param mediaType - As for {@link toRequestBody}.
+   */
+  toRequestBodySchema(mediaType?: string): Maybe<OasRef<'schema'>> {
+    return this.toRequestBody(({ schema }) => schema, mediaType)
   }
 
   /**
@@ -223,9 +249,9 @@ export class OasOperation extends OasBase {
    *
    * Finds the lowest numbered 2xx status code in the responses.
    *
-   * @returns Success status code as string or undefined if none found
+   * @returns Success status code as a string, or `nothing` if none found
    */
-  toSuccessResponseCode(): string | undefined {
+  toSuccessResponseCode(): Maybe<string> {
     return toPrimaryResponseCode(this.responses)
   }
 
@@ -234,31 +260,27 @@ export class OasOperation extends OasBase {
    *
    * @param map - Function to transform the request body schema and metadata
    * @param mediaType - Media type to extract schema from, an exact lookup. Omitted: the media type `OasRequestBody.toJsonContent` picks.
-   * @returns Mapped value or undefined if no request body schema found
+   * @returns A `Maybe` of the mapped value, or `nothing` if no request body schema found. When `map` gives a `Maybe`, that `Maybe` is the result.
    */
   toRequestBody<V>(
     map: ({ schema, requestBody }: ToRequestBodyMapArgs) => V,
     mediaType?: string
-  ): V | undefined {
-    const requestBody = this.requestBody?.resolve()
+  ): Built<V> | Nothing {
+    return this.#toRequestBodyMapArgs(mediaType).map(map)
+  }
 
-    if (!requestBody) {
-      return undefined
-    }
+  #toRequestBodyMapArgs(mediaType: string | undefined): Maybe<ToRequestBodyMapArgs> {
+    return this.requestBody.map(body => {
+      const requestBody = body.resolve()
 
-    const chosen =
-      mediaType === undefined
-        ? requestBody.toJsonContent()
-        : { mediaType, contentType: mediaType, schema: requestBody.toSchema(mediaType) }
-
-    return chosen?.schema
-      ? map({
-          schema: chosen.schema,
-          requestBody,
-          mediaType: chosen.mediaType,
-          contentType: chosen.contentType
-        })
-      : undefined
+      return mediaType === undefined
+        ? requestBody
+            .toJsonContent()
+            .map(({ schema, ...chosen }) => schema.map(ref => ({ ...chosen, schema: ref, requestBody })))
+        : requestBody
+            .toSchema(mediaType)
+            .map(schema => ({ schema, requestBody, mediaType, contentType: mediaType }))
+    })
   }
 
   /**
@@ -277,21 +299,16 @@ export class OasOperation extends OasBase {
   traverse(path: SchemaPath, mediaType?: string): OasSchema | OasRef<'schema'> {
     const [root, ...rest] = path
 
-    let rootSchema: OasFlatSchema | OasRef<'schema'> | undefined
-    switch (root) {
-      case 'SuccessResponse':
-        rootSchema = this.toSuccessResponse()?.resolve().toSchema(mediaType)
-        break
-      case 'RequestBody':
-        rootSchema = this.toRequestBody(({ schema }) => schema, mediaType)
-        break
-      default:
-        throw new Error(
-          `Operation schema path must start with "SuccessResponse" or "RequestBody", got "${root}"`
-        )
+    if (root !== 'SuccessResponse' && root !== 'RequestBody') {
+      throw new Error(
+        `Operation schema path must start with "SuccessResponse" or "RequestBody", got "${root}"`
+      )
     }
 
-    if (!rootSchema) {
+    const rootSchema =
+      root === 'SuccessResponse' ? this.toSuccessSchema(mediaType) : this.toRequestBodySchema(mediaType)
+
+    if (Nothing.is(rootSchema)) {
       const label = root === 'SuccessResponse' ? 'success response' : 'request body'
       const mediaTypeLabel =
         mediaType === undefined ? 'a JSON media type' : `media type "${mediaType}"`
@@ -300,7 +317,7 @@ export class OasOperation extends OasBase {
       )
     }
 
-    return traverseSchema(rootSchema, rest)
+    return traverseSchema(rootSchema.inner, rest)
   }
 
   /**
@@ -317,7 +334,7 @@ export class OasOperation extends OasBase {
    * @returns the parameters, path item's first
    */
   toEffectiveParameters(): (OasParameter | OasRef<'parameter'>)[] {
-    return toEffectiveParameters({ own: this.parameters, shared: this.pathItem?.parameters })
+    return toEffectiveParameters({ own: this.parameters, shared: this.pathItem.map(({ parameters }) => parameters).valueOr(emptyArray) })
   }
 
   /**
@@ -342,7 +359,7 @@ export class OasOperation extends OasBase {
    * @returns the servers that apply
    */
   toEffectiveServers(): OasServer[] {
-    return this.servers.or(this.pathItem?.servers ?? nothing).valueOr(this.#document?.servers ?? [])
+    return this.servers.or(this.pathItem.map(({ servers }) => servers)).valueOr(this.#document?.servers ?? [])
   }
 
   /**
@@ -390,12 +407,12 @@ export class OasOperation extends OasBase {
       tags: omitEmpty(this.tags),
       summary: omitNothing(this.summary),
       description: omitNothing(this.description),
-      operationId: this.operationId,
+      operationId: omitNothing(this.operationId),
       parameters: omitEmpty(this.parameters),
-      requestBody: this.requestBody,
+      requestBody: omitNothing(this.requestBody),
       responses: this.responses,
       security: omitNothing(this.security),
-      deprecated: this.deprecated,
+      deprecated: toWrittenFlag(this, 'deprecated'),
       ...this.extensionFields
     }
   }

@@ -42,18 +42,19 @@ projection base states only the type, as its type argument.
 
 ### Add Valibot fields under `subject`
 
-Put the fields users can set per item under `subject`. Use
-`v.optional(...)` for fields they can omit. Keep `generator` and
+Put the fields users can set per item under `subject`. Wrap each
+field they can omit in `setting(...)`. Keep `generator` and
 `stack` as `v.undefined()` unless you use those scopes:
 
 ```ts
 import * as v from 'valibot'
+import { setting } from '@skmtc/core/setting'
 
 // The per-item leaf — what a user writes for one model/operation.
-export const zodSubject = v.optional(
+export const zodSubject = setting(
   v.object({
-    description: v.optional(v.string()),
-    strict: v.optional(v.boolean())
+    description: setting(v.string()),
+    strict: setting(v.boolean())
   })
 )
 
@@ -67,6 +68,14 @@ export const enrichmentSchema = v.object({
 export type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>
 export const toEnrichmentSchema = () => enrichmentSchema
 ```
+
+`setting(schema)` changes only what the generator gets. The user can
+leave the key out of `skmtc.config.json`, or write a plain value. The
+generator gets a [`Maybe`](../../reference/glossary.md#maybe): a
+`Present` with the value, or `nothing`. The key is always there.
+
+For a field with a default value, write `v.optional(schema, value)`.
+The generator then gets a plain value, because the field is never absent.
 
 `gen-zod` is built on `toTsModelProjectionBase`, so the subject
 routing path is `enrichments[generatorId][refName][variant]`. The
@@ -96,23 +105,33 @@ for the routing details.
 ### Consume in the Projection
 
 `this.settings.enrichments` is the parsed umbrella. Read your per-item
-options off its `subject` scope:
+options off its `subject` scope in the constructor:
 
 ```ts
 // In ZodProjection.ts
+constructor({ context, ref, settings }: ModelProjectionArgs<EnrichmentSchema>) {
+  super({ context, ref, settings })
+
+  const { subject } = this.settings.enrichments
+
+  // The definition writes the `description` of its projection as JSDoc.
+  this.description = subject.map(({ description }) => description)
+  this.isStrict = subject.map(({ strict }) => strict).valueOr(false)
+}
+
 override toString(): string {
-  const { description, strict } = this.settings.enrichments.subject ?? {}
-
-  const objectCall = strict ? 'z.strictObject' : 'z.object'
-  const jsdoc = description ? `/** ${description} */\n` : ''
-
-  return `${jsdoc}${objectCall}({ ... })`
+  return `z.${this.isStrict ? 'strictObject' : 'object'}({ ... })`
 }
 ```
 
-Default to a sensible fallback when the enrichment is absent. (The
-`generator` and `stack` scopes, if you declared them, read the same
+`subject` is a `Maybe`, and so is each `setting` in it. `map` reads
+through both, and `valueOr` gives the fallback for an absent setting.
+(The `generator` and `stack` scopes, if you declared them, read the same
 way — `this.settings.enrichments.generator` / `.stack`.)
+
+Do not test a setting with `if (strict)`, `strict ?? false` or
+`subject?.strict`. A `Maybe` is an object, so these tests can compile and
+give the wrong answer. For a yes or no, call `isNothing()`.
 
 ### Optional companions on the entry
 
@@ -182,7 +201,8 @@ appear above the declaration.
   doesn't match. The run writes no files, and the files of the last
   good run stay. `skmtc generate` prints the error, and the message
   names each wrong value's place in `skmtc.config.json`. Use
-  `v.optional(...)` for everything that can reasonably default.
+  `setting(...)`, or `v.optional(schema, value)`, for everything that
+  can reasonably default.
 - **Changes not visible after edit** — Check that you edited the
   clone the project's `deno.json` points at. `generate` builds the
   bundle again when a file of that source changed.
@@ -206,24 +226,27 @@ member describes the leaf at that scope; unused scopes are declared
 ```ts
 // gen-shadcn-form/src/enrichments.ts
 import * as v from "valibot";
-import { lensInputModuleType, moduleSelect } from "@skmtc/core";
+import { lensInputModuleType, moduleSelect, setting } from "@skmtc/core";
+
+// Text that the output shows. An empty text is a value, so the schema refuses it.
+const shownText = v.pipe(v.string(), v.minLength(1));
 
 export const formFieldItem = v.object({
   // `moduleSelect` is the field binding: `schemaPath` (the join key) plus an
   // optional consumer component bound to the field's lens.
   moduleSelect: v.pipe(moduleSelect(lensInputModuleType), v.title("Input")),
-  label: v.optional(v.string()),
-  placeholder: v.optional(v.string()),
-  references: v.optional(v.string()),
+  label: setting(shownText),
+  placeholder: setting(v.string()),
+  references: setting(v.string()),
 });
 
 // The subject-scoped leaf — the per-operation form override.
-export const formSchema = v.optional(
+export const formSchema = setting(
   v.object({
-    title: v.optional(v.string()),
-    description: v.optional(v.string()),
-    submitLabel: v.optional(v.string()),
-    fields: v.optional(v.array(formFieldItem)),
+    title: setting(shownText),
+    description: setting(shownText),
+    submitLabel: setting(shownText),
+    fields: setting(v.array(formFieldItem)),
   }),
 );
 
@@ -315,30 +338,44 @@ are no new type parameters per scope.
 Inside a Projection, the validated three-scope umbrella is available as
 `this.settings.enrichments`. Read the scope you want — `.subject`, `.generator`,
 or `.stack` — each typed (and `undefined` when the generator declares nothing
-for that scope):
+for that scope). The constructor turns each `setting` into a producer or a
+plain value, and `toString()` writes the fields:
 
 ```ts
 // gen-shadcn-form/src/ShadcnForm.ts
-override toString(): string {
-  const { title, description, submitLabel } = this.settings.enrichments.subject ?? {}
+// In the constructor:
+const { subject } = settings.enrichments
 
+this.title = subject.map(({ title }) => title).map((text) => new FormTitle({ context, text }))
+this.formDescription = subject
+  .map(({ description }) => description)
+  .map((text) => new FormDescription({ context, text }))
+this.submitLabel = subject.map(({ submitLabel }) => submitLabel).valueOr('Submit')
+
+// The template:
+override toString(): string {
   return `(${this.parameter}) => {
     return (
       <Form>
-        ${title ? `<h2>${title}</h2>` : ''}
-        ${description ? `<p>${description}</p>` : ''}
+        ${this.title}
+        ${this.formDescription}
         ${this.fields}
-        <Button>${submitLabel || 'Submit'}</Button>
+        <Button>${this.submitLabel}</Button>
       </Form>
     )
   }`
 }
 ```
 
+`FormTitle` writes the `<h2>` around the text, so the tag goes away with the
+setting. The field is not `description`, because the definition writes a
+field of that name as its JSDoc.
+
 The enrichments are pre-validated by the engine using the generator's declared
 composite Valibot schema, so the Projection can assume the shape is correct.
 Unknown keys are stripped, and reported as `UNKNOWN_ENRICHMENT_KEY` on
-`manifest.enrichmentWarnings`; missing optional keys arrive as `undefined`.
+`manifest.enrichmentWarnings`. A `setting` that the consumer leaves out arrives
+as `nothing`.
 
 #### Reading scopes outside a Projection
 
@@ -364,7 +401,7 @@ over the reserved keys. (There is no `subject` reader here: the subject scope is
 per-item and is resolved by the engine into `ContentSettings`.)
 
 Declare the scope on the umbrella as well (`generator: generatorSchema`,
-`stack: v.optional(stackSchema)`): the engine parses every projection's
+`stack: setting(stackSchema)`): the engine parses every projection's
 umbrella against the same `_generator` / `_stack` values, and a scope left
 `v.undefined()` rejects any value at that key. For `_stack` that holds for
 every generator in the run, so a stack value can only be set once each of
@@ -389,7 +426,10 @@ isSupported({ context, operation }) {
 // ✅ Right — declare capability; let skmtc.config.json gate intent
 isSupported({ operation }) {
   return ['post', 'put', 'patch'].includes(operation.method) &&
-    operation.requestBody?.resolve()?.toSchema()?.resolve().type === 'object'
+    operation
+      .toRequestBodySchema()
+      .map(schema => schema.resolve().type === 'object')
+      .valueOr(false)
 }
 ```
 
@@ -414,8 +454,8 @@ Two places per-field metadata can live:
 
 - **OpenAPI `x-*` extensions** — written into the schema document itself,
   exposed on every `Oas*` variant as
-  `extensionFields?: Record<string, unknown>`. Travel with the schema through
-  Parse untouched.
+  `extensionFields: Record<string, unknown>`. Travel with the schema through
+  Parse untouched. A schema with no extension has `{}`.
 - **Enrichments** — declared per-generator in `enrichments.ts`, supplied by the
   consumer in `.settings/skmtc.config.json`.
 
@@ -446,7 +486,11 @@ components:
 
 ```ts
 // In a generator: read the extension off the parsed schema
-const label = resolved.properties["firstName"]?.extensionFields?.["x-label"];
+const property = resolved.properties["firstName"];
+// A custom value has no extension fields
+const label = property?.type === "custom"
+  ? undefined
+  : property?.extensionFields["x-label"];
 ```
 
 ```ts
@@ -481,13 +525,18 @@ shape (`core/types/EnrichmentRequest.ts`):
 type EnrichmentRequest<EnrichmentType> = {
   prompt: string;
   enrichmentSchema: v.BaseSchema<
-    EnrichmentType,
+    unknown,
     EnrichmentType,
     v.BaseIssue<unknown>
   >;
   content: string;
 };
 ```
+
+The input type is `unknown`, because the input and the output differ: a
+`setting` takes a plain value and gives a `Maybe`. An LLM writes the input.
+Thus a tool that converts the schema to JSON Schema must convert the input
+type (`typeMode: 'input'` in `@valibot/to-json-schema`).
 
 A generator can implement `toEnrichmentRequest(ref)` on its entry config.
 The function returns either a request descriptor (prompt + schema + content to

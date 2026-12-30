@@ -2,12 +2,14 @@ import invariant from 'tiny-invariant'
 import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { RubyFile } from '@/src/RubyFile.ts'
 import { RubyImport, type RubyImportArg } from '@/src/RubyImport.ts'
 import { RubyDefinition } from '@/src/RubyDefinition.ts'
 import type { RubyIdentifier } from '@/src/RubyIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Ruby generator can register in a file.
@@ -42,13 +44,13 @@ export type RubyRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: RubyRegisterArgs & { destinationPath: string }
+  args: RubyRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
       new RubyFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -78,22 +80,22 @@ export const register = (
 export type RubyDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: RubyIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
  * Makes a {@link RubyDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: RubyDefineAndRegisterArgs<Value>
 ): RubyDefinition<Value> => {
-  const definition = new RubyDefinition({ context, identifier, value })
+  const definition = new RubyDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

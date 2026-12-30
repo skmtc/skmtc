@@ -278,13 +278,13 @@ export const toParsedString = <Nullable extends boolean | undefined>({
 
   // JSON Schema ignores `contentSchema` without `contentMediaType`. What is not read is reported.
   const hasMediaType = typeof contentMediaType === 'string'
-  const content = hasMediaType && isPlainObject(contentSchema) ? contentSchema : undefined
+  const content = Maybe.fromUndefined(hasMediaType && isPlainObject(contentSchema) ? contentSchema : undefined)
 
   const extensionFields = toSpecificationExtensionsV3({
     skipped: {
       ...skipped,
       ...(contentMediaType === undefined || hasMediaType ? {} : { contentMediaType }),
-      ...(contentSchema === undefined || content ? {} : { contentSchema })
+      ...(contentSchema === undefined || !content.isNothing() ? {} : { contentSchema })
     },
     parent: value,
     context,
@@ -312,15 +312,15 @@ export const toParsedString = <Nullable extends boolean | undefined>({
           minLength: Maybe.fromUndefined(minLength),
           pattern: Maybe.fromUndefined(pattern),
           contentMediaType: Maybe.fromUndefined(hasMediaType ? contentMediaType : undefined),
-          contentSchema: content
-            ? stackTrail.trace('contentSchema', st =>
-                context.extractSchema({
-                  value: toSchemaV3({ schema: content, stackTrail: st, context }),
-                  schema: content,
-                  stackTrail: st
-                })
-              )
-            : undefined,
+          contentSchema: content.map(schema =>
+            stackTrail.trace('contentSchema', st =>
+              context.extractSchema({
+                value: toSchemaV3({ schema, stackTrail: st, context }),
+                schema,
+                stackTrail: st
+              })
+            )
+          ),
           readOnly,
           writeOnly,
           default: Maybe.fromUndefined(defaultValue),

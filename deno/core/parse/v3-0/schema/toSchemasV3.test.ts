@@ -272,7 +272,7 @@ Deno.test('toSchemaV3 - allOf', async t => {
 
     assert(result instanceof OasRef)
     assertEquals(result.readOnly, true)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 
   await t.step('a one-member allOf of a $ref with no use-site keyword is the bare reference', () => {
@@ -286,7 +286,7 @@ Deno.test('toSchemaV3 - allOf', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasRef)
-    assertEquals(result.readOnly, undefined)
+    assertEquals(result.readOnly, false)
   })
 
   await t.step('should use StackTrail.trace for allOf', () => {
@@ -1039,7 +1039,7 @@ Deno.test('toSchemaV3 - single-member combinator collapse (CASE 1)', async t => 
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })
 
@@ -1087,6 +1087,6 @@ Deno.test('toSchemaV3 - single-member nullable reference collapse', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasRef)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })

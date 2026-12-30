@@ -38,6 +38,7 @@ class ParseContext {
 
   // Inline schemas: an object, enum, union or intersection becomes a component
   extractSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasFlatSchema | OasRef<'schema'>
+  extractMediaTypeSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasRef<'schema'>   // the `schema` of a media type becomes a component, whatever its kind
   get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref` to a new component, in the order of the parse, without the schemas that the parser removed
 
   // Issue logging surface

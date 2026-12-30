@@ -11,6 +11,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'
 import type { RefName } from '@skmtc/core/RefName'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { JavaAnnotation } from '@/src/JavaAnnotation.ts'
 import { JavaDoc } from '@/src/JavaDoc.ts'
@@ -27,8 +28,10 @@ const StatusBase = toJavaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/enums/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+
+    return toWorkspacePath(`@/enums/${name}.java`)
   }
 })
 
@@ -41,6 +44,7 @@ class StatusModel extends StatusBase {
 
     this.declaration = new JavaEnum({
       name: args.settings.identifier.name,
+      javadoc: nothing,
       constants: [new JavaEnumConstant({ name: 'AVAILABLE' }), new JavaEnumConstant({ name: 'SOLD' })]
     })
   }
@@ -54,8 +58,10 @@ const PetBase = toJavaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => new JavaName(ref.refName).toTypeName(),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/models/${this.toIdentifierName({ ref, enrichments, variant })}.java`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    const name = this.toIdentifierName({ ref, enrichments, variant })
+
+    return toWorkspacePath(`@/models/${name}.java`)
   }
 })
 
@@ -75,16 +81,16 @@ class PetModel extends PetBase {
       qualifiedName: 'com.fasterxml.jackson.annotation.JsonProperty'
     })
 
-    const status = this.insertModel(StatusModel, toSchemaComponentRef('pet_status' as RefName))
+    const status = this.insert({ projection: StatusModel, ref: toSchemaComponentRef('pet_status' as RefName) })
 
     this.declaration = new JavaRecord({
       name: settings.identifier.name,
-      javadoc: new JavaDoc({ text: 'A pet.' }),
+      javadoc: new Present(new JavaDoc({ text: new Present('A pet.'), returns: nothing })),
       components: [
         new JavaComponent({
           name: 'id',
           type: new JavaTypeName({ context, destinationPath, qualifiedName: 'java.lang.Long' }),
-          annotations: [new JavaAnnotation({ name: jsonProperty, arguments: new JavaStringLiteral('id') })]
+          annotations: [new JavaAnnotation({ name: jsonProperty, arguments: new Present(new JavaStringLiteral('id')) })]
         }),
         new JavaComponent({
           name: 'tags',
@@ -106,7 +112,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   projections: [PetModel, StatusModel],
   transform({ context, ref }) {
     if (ref.refName === 'pet') {
-      context.insertModel(PetModel, ref)
+      context.insert({ projection: PetModel, ref })
     }
   }
 })

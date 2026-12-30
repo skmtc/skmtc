@@ -1,10 +1,11 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ErlangString } from '@/src/ErlangString.ts'
 
 /** Constructor arguments for {@link ErlangDoc}. */
 export type ErlangDocArgs = {
-  /** The text, or a producer of it. It is read when the documentation renders. */
-  text: Stringable | undefined
+  /** The text, or a producer of it, or `nothing`. It is read when the documentation renders. */
+  text: Maybe<Stringable>
   /** `doc` is above a type or a function. `moduledoc` is for the module. Defaults to `doc`. */
   attribute?: 'doc' | 'moduledoc'
 }
@@ -19,10 +20,10 @@ export type ErlangDocArgs = {
  * ```
  *
  * The shell shows it (`h(order_model, t).`), and so does ExDoc. Text that
- * is `undefined` or empty renders nothing.
+ * is `nothing` or empty renders nothing.
  */
 export class ErlangDoc {
-  text: Stringable | undefined
+  text: Maybe<Stringable>
   attribute: 'doc' | 'moduledoc'
 
   constructor({ text, attribute = 'doc' }: ErlangDocArgs) {
@@ -31,7 +32,7 @@ export class ErlangDoc {
   }
 
   toString(): string {
-    const text = `${this.text ?? ''}`.trim()
+    const text = `${this.text}`.trim()
 
     return text === '' ? '' : `-${this.attribute} ${new ErlangString(text)}.\n`
   }

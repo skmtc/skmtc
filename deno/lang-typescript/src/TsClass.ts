@@ -1,44 +1,57 @@
-import { type Stringable, Maybe } from '@skmtc/core'
-import { withDescription } from './withDescription.ts'
-import { List } from './List.ts'
+import type { Stringable } from '@skmtc/core'
+import { Group } from '@skmtc/core/Group'
+import { List } from '@skmtc/core/List'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { TsHeritage } from './TsHeritage.ts'
+import { TsTypeAnnotation } from './TsTypeAnnotation.ts'
+import { withDescription } from './withDescription.ts'
 
 /**
  * Member accessibility — the leading `public` / `private` / `protected`
- * keyword. Omit for the default (public, no keyword). The `#`-private form is
+ * keyword. `nothing` is the default (public, no keyword). The `#`-private form is
  * spelled in the member `name` itself (`'#encoder'`), so it needs no entry
  * here.
  */
 export type TsAccessibility = 'public' | 'private' | 'protected'
 
-/** Join the active member modifiers into a space-separated prefix (with a
- *  trailing space when non-empty). */
-const toModifierPrefix = (modifiers: (string | false | undefined)[]): string => {
-  const active = modifiers.filter((modifier): modifier is string => Boolean(modifier))
-  return active.length ? `${active.join(' ')} ` : ''
+/** The keywords before a member's name, with a space after each: `protected static `. */
+type TsMemberModifiers = Group<string>
+
+/** Constructor arguments for {@link TsInitializer}. */
+type TsInitializerArgs = {
+  /** The value. */
+  value: Stringable
 }
 
-/** Render a method/constructor body block — `{<body>}`, or `{}` when empty. No
- *  newlines or indentation; the consumer's formatter expands and indents the
- *  body. */
-const toBodyBlock = (body: Stringable | undefined): string => ` {${body ?? ''}}`
+/** The value that a property starts with: ` = 600000`. */
+class TsInitializer {
+  value: Stringable
+
+  constructor({ value }: TsInitializerArgs) {
+    this.value = value
+  }
+
+  toString(): string {
+    return ` = ${this.value}`
+  }
+}
 
 /**
  * Constructor arguments for {@link TsProperty}.
  */
 export type TsClassPropertyArgs = {
   name: string
-  /** The property's type annotation (`: <type>`). Any `Stringable`. */
-  type?: Stringable
-  /** The initializer (`= <value>`). Any `Stringable`. */
-  value?: Stringable
+  /** The property's type annotation (`: <type>`). Any `Stringable`, or `nothing`. */
+  type: Maybe<Stringable>
+  /** The initializer (`= <value>`). Any `Stringable`, or `nothing`. */
+  value: Maybe<Stringable>
   /** Renders the optional marker (`name?`). */
   optional?: boolean
   readonly?: boolean
   static?: boolean
-  accessibility?: TsAccessibility
+  accessibility: Maybe<TsAccessibility>
   /** JSDoc rendered above the property. */
-  description?: string
+  description: Maybe<string>
 }
 
 /**
@@ -48,37 +61,37 @@ export type TsClassPropertyArgs = {
  */
 export class TsProperty {
   name: string
-  type: Stringable | undefined
-  value: Stringable | undefined
+  modifiers: Maybe<TsMemberModifiers>
+  type: Maybe<TsTypeAnnotation>
+  value: Maybe<TsInitializer>
   isOptional: boolean
-  isReadonly: boolean
-  isStatic: boolean
-  accessibility: TsAccessibility | undefined
-  description: string | undefined
+  description: Maybe<string>
 
   constructor(args: TsClassPropertyArgs) {
     this.name = args.name
-    this.type = args.type
-    this.value = args.value
+    this.modifiers = Group.from(
+      new List<string>(
+        [
+          args.accessibility,
+          args.static ? 'static' : nothing,
+          args.readonly ? 'readonly' : nothing
+        ],
+        ' '
+      ),
+      '',
+      ' '
+    )
+    this.type = args.type.map(type => new TsTypeAnnotation({ type }))
+    this.value = args.value.map(value => new TsInitializer({ value }))
     this.isOptional = args.optional ?? false
-    this.isReadonly = args.readonly ?? false
-    this.isStatic = args.static ?? false
-    this.accessibility = args.accessibility
     this.description = args.description
   }
 
   toString(): string {
-    const prefix = toModifierPrefix([
-      this.accessibility,
-      this.isStatic && 'static',
-      this.isReadonly && 'readonly'
-    ])
     const optional = this.isOptional ? '?' : ''
-    const annotation = this.type === undefined ? '' : `: ${this.type}`
-    const initializer = this.value === undefined ? '' : ` = ${this.value}`
 
-    return withDescription(`${prefix}${this.name}${optional}${annotation}${initializer};`, {
-      description: Maybe.fromUndefined(this.description)
+    return withDescription(`${this.modifiers}${this.name}${optional}${this.type}${this.value};`, {
+      description: this.description
     })
   }
 }
@@ -89,16 +102,16 @@ export class TsProperty {
 export type TsMethodArgs = {
   name: string
   /** Parameters, each already rendered (`'model: string'`, `'options?: RequestOptions'`). */
-  parameters?: Stringable[]
+  parameters?: (Stringable | Maybe<Stringable>)[]
   /** The return-type annotation (`: <returnType>`). */
-  returnType?: Stringable
+  returnType: Maybe<Stringable>
   /** The method body — statements without the braces. */
-  body?: Stringable
+  body: Maybe<Stringable>
   /** JSDoc rendered above the method. */
-  description?: string
+  description: Maybe<string>
   async?: boolean
   static?: boolean
-  accessibility?: TsAccessibility
+  accessibility: Maybe<TsAccessibility>
 }
 
 /**
@@ -107,36 +120,36 @@ export type TsMethodArgs = {
  */
 export class TsMethod {
   name: string
-  parameters: Stringable[]
-  returnType: Stringable | undefined
-  body: Stringable | undefined
-  description: string | undefined
-  isAsync: boolean
-  isStatic: boolean
-  accessibility: TsAccessibility | undefined
+  modifiers: Maybe<TsMemberModifiers>
+  parameters: List
+  returnType: Maybe<TsTypeAnnotation>
+  body: Maybe<Stringable>
+  description: Maybe<string>
 
   constructor(args: TsMethodArgs) {
     this.name = args.name
-    this.parameters = args.parameters ?? []
-    this.returnType = args.returnType
+    this.modifiers = Group.from(
+      new List<string>(
+        [
+          args.accessibility,
+          args.static ? 'static' : nothing,
+          args.async ? 'async' : nothing
+        ],
+        ' '
+      ),
+      '',
+      ' '
+    )
+    this.parameters = new List(args.parameters ?? [])
+    this.returnType = args.returnType.map(type => new TsTypeAnnotation({ type }))
     this.body = args.body
     this.description = args.description
-    this.isAsync = args.async ?? false
-    this.isStatic = args.static ?? false
-    this.accessibility = args.accessibility
   }
 
   toString(): string {
-    const prefix = toModifierPrefix([
-      this.accessibility,
-      this.isStatic && 'static',
-      this.isAsync && 'async'
-    ])
-    const annotation = this.returnType === undefined ? '' : `: ${this.returnType}`
-
     return withDescription(
-      `${prefix}${this.name}${List.toParams(this.parameters)}${annotation}${toBodyBlock(this.body)}`,
-      { description: Maybe.fromUndefined(this.description) }
+      `${this.modifiers}${this.name}(${this.parameters})${this.returnType} {${this.body}}`,
+      { description: this.description }
     )
   }
 }
@@ -145,10 +158,10 @@ export class TsMethod {
  * Constructor arguments for {@link TsConstructor}.
  */
 export type TsConstructorArgs = {
-  parameters?: Stringable[]
-  body?: Stringable
-  description?: string
-  accessibility?: TsAccessibility
+  parameters?: (Stringable | Maybe<Stringable>)[]
+  body: Maybe<Stringable>
+  description: Maybe<string>
+  accessibility: Maybe<TsAccessibility>
 }
 
 /**
@@ -157,27 +170,22 @@ export type TsConstructorArgs = {
  * return type.
  */
 export class TsConstructor {
-  parameters: Stringable[]
-  body: Stringable | undefined
-  description: string | undefined
-  accessibility: TsAccessibility | undefined
+  modifiers: Maybe<TsMemberModifiers>
+  parameters: List
+  body: Maybe<Stringable>
+  description: Maybe<string>
 
-  constructor(args: TsConstructorArgs = {}) {
-    this.parameters = args.parameters ?? []
+  constructor(args: TsConstructorArgs) {
+    this.modifiers = Group.from(new List<string>([args.accessibility]), '', ' ')
+    this.parameters = new List(args.parameters ?? [])
     this.body = args.body
     this.description = args.description
-    this.accessibility = args.accessibility
   }
 
   toString(): string {
-    const prefix = toModifierPrefix([this.accessibility])
-
-    return withDescription(
-      `${prefix}constructor${List.toParams(this.parameters)}${toBodyBlock(this.body)}`,
-      {
-        description: Maybe.fromUndefined(this.description)
-      }
-    )
+    return withDescription(`${this.modifiers}constructor(${this.parameters}) {${this.body}}`, {
+      description: this.description
+    })
   }
 }
 
@@ -187,10 +195,10 @@ export class TsConstructor {
 export type TsClassArgs = {
   /** The heritage — a {@link TsHeritage} entity composing the `extends` /
    *  `implements` clauses (which each own their rendering and imports). */
-  heritage?: TsHeritage
+  heritage: Maybe<TsHeritage>
   /** The single constructor. Named `classConstructor` (not `constructor`) so it
    *  can't collide with `Object.prototype.constructor` when read off the args. */
-  classConstructor?: TsConstructor
+  classConstructor: Maybe<TsConstructor>
 }
 
 /**
@@ -211,35 +219,25 @@ export type TsClassArgs = {
  * never registers; `toString()` is a pure render of the accumulated members.
  */
 export class TsClass {
-  heritage: TsHeritage | undefined
+  heritage: Maybe<TsHeritage>
 
   /** Properties keyed by name; first write for a name wins. */
   properties: Map<string, TsProperty> = new Map()
+  /** The items of the property block of the body: {@link properties}, in order. */
+  #propertyItems: TsProperty[] = []
   /** The single constructor, supplied at construction. */
-  classConstructor: TsConstructor | undefined
+  classConstructor: Maybe<TsConstructor>
   /** Methods keyed by name; first write for a name wins. */
   methods: Map<string, TsMethod> = new Map()
+  /** The items of the method block of the body: {@link methods}, in order. */
+  #methodItems: TsMethod[] = []
+  /** What the braces hold. A block with no member is nothing, so the body leaves it out. */
+  body: List<List<TsProperty> | TsConstructor | List<TsMethod>>
 
-  constructor(args: TsClassArgs = {}) {
+  constructor(args: TsClassArgs) {
     this.heritage = args.heritage
     this.classConstructor = args.classConstructor
-  }
 
-  /** Add a property; a no-op if one of the same name is already present. */
-  addProperty(property: TsProperty): void {
-    if (!this.properties.has(property.name)) {
-      this.properties.set(property.name, property)
-    }
-  }
-
-  /** Add a method; a no-op if one of the same name is already present. */
-  addMethod(method: TsMethod): void {
-    if (!this.methods.has(method.name)) {
-      this.methods.set(method.name, method)
-    }
-  }
-
-  toString(): string {
     // Properties render as one flush block (no blank line between sub-resource
     // fields); the constructor and each method are blank-line-separated. That
     // separation is NOT formatting the consumer's formatter can restore —
@@ -248,16 +246,33 @@ export class TsClass {
     // flush, the only diff from byte-exact openai-node; see note 42). A method
     // body's *internal* whitespace stays the formatter's job (`{return x;}`
     // renders inline). An empty class renders `{\n\n}`.
-    const propertyBlock = this.properties.size
-      ? List.toLines([...this.properties.values()])
-      : undefined
+    //
+    // A `List` reads its items when it renders, so it has the members added later.
+    this.body = new List<List<TsProperty> | TsConstructor | List<TsMethod>>(
+      [new List(this.#propertyItems, '\n'), this.classConstructor, new List(this.#methodItems, '\n\n')],
+      '\n\n'
+    )
+  }
 
-    const body = new List([propertyBlock, this.classConstructor, ...this.methods.values()], {
-      separator: '\n\n'
-    })
+  /** Add a property; a no-op if one of the same name is already present. */
+  addProperty(property: TsProperty): void {
+    if (!this.properties.has(property.name)) {
+      this.properties.set(property.name, property)
+      this.#propertyItems.push(property)
+    }
+  }
 
+  /** Add a method; a no-op if one of the same name is already present. */
+  addMethod(method: TsMethod): void {
+    if (!this.methods.has(method.name)) {
+      this.methods.set(method.name, method)
+      this.#methodItems.push(method)
+    }
+  }
+
+  toString(): string {
     // `this.heritage` renders the `extends … implements …` clause (with its
     // trailing space); a missing one contributes nothing.
-    return `${this.heritage ?? ''}{\n${body}\n}`
+    return `${this.heritage}{\n${this.body}\n}`
   }
 }

@@ -65,7 +65,7 @@ const ModelBase = toModelProjectionBase<Label, IdentifierType>(NeutralSnippet, {
     return toName(ref)
   },
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${toName(ref)}.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${toName(ref)}.ts`)
 })
 
 /** A model that inserts each property that is a ref as a model of its own. */
@@ -83,7 +83,7 @@ class RefModel extends ModelBase {
     this.properties = schema.isRef() || schema.type !== 'object'
       ? []
       : Object.values(schema.properties ?? {}).flatMap(property =>
-          property.isRef() ? [this.insertModel(RefModel, property).toName()] : []
+          property.isRef() ? [this.insert({ projection: RefModel, ref: property }).toName()] : []
         )
   }
 
@@ -96,7 +96,7 @@ const entry = toModelEntry<Label>({
   id: '@test/ref-path',
   toEnrichmentSchema: () => labelSchema,
   transform: ({ context, ref }) => {
-    context.insertModel(RefModel, ref)
+    context.insert({ projection: RefModel, ref })
   }
 })
 
@@ -156,7 +156,7 @@ const generate = (settings: ClientSettings | undefined) => {
   return { toDefinition }
 }
 
-const deepName = toName({ refName: 'result' as RefName, refPath: '#/components/schemas/ChatResponse/properties' })
+const deepName = toName({ refName: 'result' as RefName, refPath: '#/components/schemas/ChatResponse/properties', origin: 'document' })
 
 Deno.test('ref path - toIdentifierName receives the ref, with refPath #/components/schemas for a component', () => {
   generate(undefined)
@@ -190,8 +190,8 @@ Deno.test("ref path - a component's enrichments are read by its name, a deep tar
 Deno.test('ref path - two deep targets that share a refName build two models, when the generator names them apart', () => {
   // The trap: render.com refers to two different schemas called `disk`.
   const { toDefinition } = generate(undefined)
-  const first = toName({ refName: 'disk' as RefName, refPath: '#/components/schemas/diskWithCursor/properties' })
-  const second = toName({ refName: 'disk' as RefName, refPath: '#/components/schemas/webServiceDetails/properties' })
+  const first = toName({ refName: 'disk' as RefName, refPath: '#/components/schemas/diskWithCursor/properties', origin: 'document' })
+  const second = toName({ refName: 'disk' as RefName, refPath: '#/components/schemas/webServiceDetails/properties', origin: 'document' })
 
   assertEquals(String(toDefinition('Disks').value), `${first}, ${second}`)
   assertEquals(toDefinition(first).generatorKey, '@test/ref-path|#/components/schemas/diskWithCursor/properties/disk|main')

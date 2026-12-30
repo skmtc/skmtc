@@ -21,7 +21,7 @@ concrete-`class` kind, the `KtConstructed` value protocol (primary
 constructors), parameter visibility, and expression-bodied methods —
 the generated-controller idiom (spec
 `notes/lang/25-kotlin-controller-service-architecture.md`). 0.5.0 added
-the `KtDocumented` KDoc value protocol, signature-level KDoc, and
+the KDoc value protocol (now `Documented` in core), signature-level KDoc, and
 function-parameter defaults (`verbose: Boolean? = null` — the
 service-seam ergonomics) — the production-polish arc (specs
 `notes/lang/28`/`29`). The gen-kotlin-sdk arc (note `32`) added the
@@ -49,9 +49,8 @@ the current model).
   `registerInto(path, args)`). Veneers are demand-driven: the model
   veneer came with `gen-kotlin`, the OAS operation veneer with
   `gen-kotlin-sdk`'s Response models.
-- **`toKtOasOperationIndexBase`** — an Index for a class or interface
-  body. Each operation inserts a `fun` through a projection with
-  `toIndex`; the engine creates the body on the first one.
+- **`toKtIndexBase`** — an Index for a class or interface body. The
+  entry inserts the Index, and then a `fun` for each operation into it.
 - **`register` / `defineAndRegister`** functions +
   **`KtRegisterArgs`** — the concise vocabulary. Deliberately **no
   `reExports` field**: Kotlin has none, so the absence is compile-time.
@@ -80,8 +79,10 @@ the current model).
   at the `KtLang.toDefinition` boundary. Two protocols remain on the
   value because
   they render above the declaration: class-level annotations
-  (**`KtAnnotated`**) and KDoc (**`KtDocumented`**, rendered with
-  `withDescription`; constructor `description` wins) — mirror protocol
+  (**`KtAnnotated`**) and KDoc (**`Documented`** of
+  `@skmtc/core/Documented`, rendered with
+  `withDescription`: a `Maybe` of the text; constructor
+  `description` wins) — mirror protocol
   getters on the projection: the Driver wraps the projection, not the
   value.
 - **`KtParameterList`** (parentheses included) / **`KtPrimaryConstructor`**
@@ -98,7 +99,7 @@ the current model).
   given a `packageName` it self-registers its class's import into
   `destinationPath`, so annotation and import are one statement;
   same-package imports are suppressed centrally by `KtFile`.
-  Default-scope annotations (`@Deprecated`) pass no `packageName`.
+  Default-scope annotations (`@Deprecated`) pass `packageName: nothing`.
   `toKtAnnotations(value)` collects a value's `KtAnnotated` protocol
   field into a `KtAnnotations` block (empty renders nothing). *Which*
   annotation to emit is generator policy.

@@ -1,8 +1,11 @@
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
+import type { SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
  * projection that is a struct with a comment, one that is a type alias
  * with an import, and the definition that a snippet registers.
  */
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
@@ -11,7 +14,6 @@ import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { createEnum } from '@/src/createIdentifier.ts'
 import { SwiftAttributes, SwiftDeprecated } from '@/src/SwiftAttributes.ts'
-import { SwiftComment } from '@/src/SwiftComment.ts'
 import { SwiftEnumCase } from '@/src/SwiftEnumCase.ts'
 import { SwiftName } from '@/src/SwiftName.ts'
 import { SwiftFileTypes } from '@/src/SwiftTypeScope.ts'
@@ -26,8 +28,8 @@ const ID = '@test/gen-swift'
 const ModelBase = toSwiftModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
-  toIdentifierType: ({ refName }) => ({ type: refName === 'Timestamp' ? 'typealias' : 'struct' }),
-  toExportPath: ({ ref }) => `@/Models/${ref.refName}.swift`
+  toIdentifierType: (): SwiftIdentifierType => ({ type: 'struct' }),
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/Models/${ref.refName}.swift`)
 })
 
 /** The kind of a pet: a snippet that declares an enum in a file of its own. */
@@ -39,12 +41,12 @@ class PetKind extends SwiftSnippet {
 
     this.value = new SwiftTypeBody({
       inherits: ['String', 'Codable'],
-      members: [new SwiftEnumCase({ name: 'cat', rawValue: '"cat"' })]
+      members: [new SwiftEnumCase({ name: 'cat', rawValue: new Present('"cat"'), payload: nothing })]
     })
 
     new SwiftFileTypes({
       context,
-      destinationPath: '@/Models/PetKind.swift',
+      destinationPath: normalizeWorkspacePath('@/Models/PetKind.swift'),
       toTypeName: text => new SwiftName(text).toType(),
       parts: ['Pet']
     })
@@ -57,30 +59,28 @@ class PetKind extends SwiftSnippet {
   }
 }
 
-class Model extends ModelBase {
-  comment: SwiftComment
-  value: SwiftTypeBody | 'Date'
+/** An object schema: a struct. */
+class StructModel extends ModelBase {
+  description: Maybe<string>
+  value: SwiftTypeBody
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.comment = new SwiftComment('description' in schema ? schema.description : undefined)
+    this.description = 'description' in schema ? schema.description : nothing
 
-    this.value =
-      args.ref.refName === 'Timestamp'
-        ? 'Date'
-        : new SwiftTypeBody({
-            inherits: ['Codable'],
-            members: [
-              new SwiftProperty({ name: 'bornAt', type: 'Timestamp' }),
-              new SwiftProperty({ name: 'kind', type: 'PetKind' })
-            ]
-          })
+    this.value = new SwiftTypeBody({
+      inherits: ['Codable'],
+      members: [
+        new SwiftProperty({ name: 'bornAt', type: 'Timestamp', description: nothing }),
+        new SwiftProperty({ name: 'kind', type: 'PetKind', description: nothing })
+      ]
+    })
 
     // A file of the same module: Swift reads its names with no import.
-    this.register({ imports: args.ref.refName === 'Timestamp' ? ['Foundation'] : ['@/Models/Timestamp.swift'] })
+    this.register({ imports: ['@/Models/Timestamp.swift'] })
   }
 
   override toString(): string {
@@ -88,12 +88,41 @@ class Model extends ModelBase {
   }
 }
 
+/** A string schema: a type alias. */
+class AliasModel extends ModelBase {
+  // The base states the usual kind. This class overrides it.
+  static override toIdentifierType = (): SwiftIdentifierType => ({ type: 'typealias' })
+
+  description: Maybe<string>
+  value = 'Date'
+
+  constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
+    super(args)
+
+    const schema = args.context.resolveSchemaRefOnce(args.ref)
+
+    this.description = 'description' in schema ? schema.description : nothing
+
+    this.register({ imports: ['Foundation'] })
+  }
+
+  override toString(): string {
+    return this.value
+  }
+}
+
 const entry = toModelEntry<EmptyEnrichments>({
   id: ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
-  projections: [Model],
+  projections: [StructModel, AliasModel],
   transform({ context, ref }) {
-    context.insertModel(Model, ref)
+    const schema = context.resolveSchemaRefOnce(ref)
+
+    if (schema.type === 'object') {
+      context.insert({ projection: StructModel, ref })
+    } else {
+      context.insert({ projection: AliasModel, ref })
+    }
 
     new PetKind({ context, owner: 'Pet' })
   }
@@ -188,17 +217,17 @@ public enum PetKind: String, Codable {
   )
 })
 
-Deno.test('a description argument comes before the comment of the value', () => {
+Deno.test('a description argument comes before the description of the value', () => {
   const identifier = swift.toIdentifier({ name: 'Pet', type: 'typealias' })
   // A definition reads one field of the context when it is made.
   const context = { capturesRender: false } as never
 
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: 'String', description: 'A pet.' })}`,
+    `${swift.toDefinition({ context, identifier, value: 'String', description: new Present('A pet.') })}`,
     '/// A pet.\npublic typealias Pet = String'
   )
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment('From the value.'), toString: () => 'Int' } })}`,
+    `${swift.toDefinition({ context, identifier, value: { description: new Present('From the value.'), toString: () => 'Int' }, description: nothing })}`,
     '/// From the value.\npublic typealias Pet = Int'
   )
 })
@@ -209,18 +238,18 @@ Deno.test('a definition writes the attributes of its value between the comment a
   const context = { capturesRender: false } as never
 
   const value = {
-    comment: new SwiftComment('List the pets.'),
-    attributes: new SwiftAttributes([new SwiftDeprecated(), undefined]),
+    description: new Present('List the pets.'),
+    attributes: new SwiftAttributes([new SwiftDeprecated(nothing), nothing]),
     toString: () => '() {}'
   }
 
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value })}`,
+    `${swift.toDefinition({ context, identifier, value, description: nothing })}`,
     '/// List the pets.\n@available(*, deprecated)\npublic func listPets() {}'
   )
-  assertEquals(`${new SwiftAttributes([undefined])}`, '')
+  assertEquals(`${new SwiftAttributes([nothing])}`, '')
   assertEquals(
-    `${new SwiftDeprecated('Do not use "old".')}`,
+    `${new SwiftDeprecated(new Present('Do not use "old".'))}`,
     '@available(*, deprecated, message: "Do not use \\"old\\".")'
   )
 })
@@ -230,8 +259,9 @@ Deno.test('the lang refuses an identifier of another language', () => {
     () =>
       swift.toDefinition({
         context: undefined as never,
-        identifier: { name: 'Pet', exported: true, declarationKey: () => 'Pet' },
-        value: 'String'
+        identifier: { name: 'Pet', typeName: nothing, exported: true, declarationKey: () => 'Pet' },
+        value: 'String',
+        description: nothing
       }),
     Error,
     'got a foreign identifier'

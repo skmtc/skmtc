@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
-import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 
 /**
  * The fields of a case class: what follows the name in
@@ -19,8 +20,8 @@ import { ScalaList, type ScalaListItem } from '@/src/ScalaList.ts'
 export class ScalaCaseClass {
   fields: ScalaIndented
 
-  constructor(fields: ScalaListItem<Stringable>[]) {
-    this.fields = new ScalaIndented(ScalaList.toParameters(fields))
+  constructor(fields: (Stringable | Maybe<Stringable>)[]) {
+    this.fields = new ScalaIndented(new List(fields, ',\n'))
   }
 
   toString(): string {

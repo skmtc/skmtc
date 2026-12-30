@@ -1,19 +1,20 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
-import type { JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaClass}. */
 export type JavaClassArgs = {
   /** The name of the class: the name of its identifier. */
   name: string
   /** The doc comment above the class: a `JavaDoc`. */
-  javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  javadoc: Maybe<Stringable>
+  annotations?: (Stringable | Maybe<Stringable>)[]
   /**
    * What the class declares, in order: fields, a constructor, methods.
-   * An item that is a list can grow after the class is made: the
-   * `definitions` of an Index.
+   * An item is one member, or a `List` of members, and never an array.
+   * The methods of an Index arrive after the class is made, so they are a
+   * `List` on its array: `new List(this.definitions, '\n\n')`.
    */
   members: JavaBlockItem[]
 }
@@ -40,11 +41,11 @@ export type JavaClassArgs = {
  */
 export class JavaClass {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   body: JavaBlock
 
-  constructor({ name, javadoc = '', annotations = [], members }: JavaClassArgs) {
+  constructor({ name, javadoc, annotations = [], members }: JavaClassArgs) {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)

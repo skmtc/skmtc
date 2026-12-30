@@ -37,7 +37,8 @@ const ShapeBase = toModelProjectionBase<Enrichments>(PlainSnippet, {
   id: "shapes",
   toIdentifierName: ({ ref }) => `${ref.refName}Shape`,
   toIdentifierType: () => ({ type: "entity" }),
-  toExportPath: ({ ref }) => `@/shapes/${ref.refName}.txt`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/shapes/${ref.refName}.txt`),
 });
 
 class Shape extends ShapeBase {
@@ -50,7 +51,8 @@ const CheckBase = toModelProjectionBase<Enrichments>(PlainSnippet, {
   id: "checks",
   toIdentifierName: ({ ref }) => `${ref.refName}Check`,
   toIdentifierType: () => ({ type: "entity" }),
-  toExportPath: ({ ref }) => `@/checks/${ref.refName}.txt`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/checks/${ref.refName}.txt`),
 });
 
 class Check extends CheckBase {
@@ -64,7 +66,7 @@ const shapes = toModelEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Shape],
   transform({ context, ref }: TransformModelArgs): void {
-    context.insertModel(Shape, ref);
+    context.insert({ projection: Shape, ref });
   },
 });
 
@@ -73,7 +75,7 @@ const checks = toModelEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Check],
   transform({ context, ref }: TransformModelArgs): void {
-    context.insertModel(Check, ref);
+    context.insert({ projection: Check, ref });
   },
 });
 
@@ -83,7 +85,10 @@ const unlisted = toModelEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, ref }: TransformModelArgs): void {
     if (ref.refName === "Zed") {
-      context.insertModel(Shape, toSchemaComponentRef("Tag" as RefName));
+      context.insert({
+        projection: Shape,
+        ref: toSchemaComponentRef("Tag" as RefName),
+      });
     }
   },
 });
@@ -295,7 +300,8 @@ const KindBase = toModelProjectionBase<Enrichments>(PlainSnippet, {
   id: "kinds",
   toIdentifierName: ({ ref }) => `${ref.refName}Kind`,
   toIdentifierType: () => ({ type: "entity" }),
-  toExportPath: ({ ref }) => `@/kinds/${ref.refName}.txt`,
+  toExportPath: ({ ref, toWorkspacePath }) =>
+    toWorkspacePath(`@/kinds/${ref.refName}.txt`),
 });
 
 /** Its text comes from the schema, not from its name only. */
@@ -310,7 +316,7 @@ const kinds = toModelEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Kind],
   transform({ context, ref }: TransformModelArgs): void {
-    context.insertModel(Kind, ref);
+    context.insert({ projection: Kind, ref });
   },
 });
 
@@ -318,7 +324,8 @@ const CallBase = toOasOperationProjectionBase<Enrichments>(PlainSnippet, {
   id: "calls",
   toIdentifierName: ({ operation }) => `${operation.method}Call`,
   toIdentifierType: () => ({ type: "entity" }),
-  toExportPath: ({ operation }) => `@/calls${operation.path}.txt`,
+  toExportPath: ({ operation, toWorkspacePath }) =>
+    toWorkspacePath(`@/calls${operation.path}.txt`),
 });
 
 /** Its text comes from the path item, not from its path only. */
@@ -335,7 +342,7 @@ const calls = toOasOperationEntry<Enrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Call],
   transform({ context, operation }: TransformOasOperationArgs): void {
-    context.insertOperation({ projection: Call, operation });
+    context.insert({ projection: Call, operation });
   },
 });
 

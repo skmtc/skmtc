@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaAnnotation}. */
 export type JavaAnnotationArgs = {
@@ -8,16 +9,16 @@ export type JavaAnnotationArgs = {
   /**
    * What is between the parentheses: a `JavaStringLiteral`, a
    * {@link JavaElementValue}, a `JavaMember`, a {@link JavaElementArray},
-   * or a `JavaList` of arguments for several elements. With none, the
+   * or a `List` of arguments for several elements. With none, the
    * annotation has no parentheses.
    */
-  arguments?: Stringable
+  arguments: Maybe<Stringable>
 }
 
 /**
  * One annotation: `@JsonValue`, or `@JsonProperty("id")`.
  *
- * An argument that is `undefined` or `null` is absent. Every other value
+ * An argument that is a `Nothing` is absent. Every other value
  * renders, `0`, `false` and `''` too.
  *
  * A generator makes a class for each annotation it writes, on this one:
@@ -26,17 +27,28 @@ export type JavaAnnotationArgs = {
  */
 export class JavaAnnotation {
   name: Stringable
-  arguments: Stringable | undefined
+  arguments: Maybe<JavaAnnotationArguments>
 
   constructor({ name, arguments: annotationArguments }: JavaAnnotationArgs) {
     this.name = name
-    this.arguments = annotationArguments
+    this.arguments = annotationArguments.map(value => new JavaAnnotationArguments(value))
   }
 
   toString(): string {
-    return this.arguments === undefined || this.arguments === null
-      ? `@${this.name}`
-      : `@${this.name}(${this.arguments})`
+    return `@${this.name}${this.arguments}`
+  }
+}
+
+/** What follows the name of an annotation, in its parentheses: `("id")`. */
+class JavaAnnotationArguments {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return `(${this.value})`
   }
 }
 
@@ -67,14 +79,14 @@ export class JavaElementValue {
  * `{"a", "b"}`. It reads its values when it renders.
  */
 export class JavaElementArray {
-  values: JavaListItem<Stringable>[]
+  values: List
 
-  constructor(values: JavaListItem<Stringable>[]) {
-    this.values = values
+  constructor(values: (Stringable | Maybe<Stringable>)[]) {
+    this.values = new List(values)
   }
 
   toString(): string {
-    return `{${JavaList.toArguments(this.values)}}`
+    return `{${this.values}}`
   }
 }
 
@@ -92,27 +104,23 @@ export class JavaElementArray {
  * renders.
  */
 export class JavaAnnotations {
-  items: JavaListItem<Stringable>[]
-  separator: string
+  items: List
 
-  constructor(items: JavaListItem<Stringable>[], { separator }: { separator: string }) {
-    this.items = items
-    this.separator = separator
+  constructor(items: (Stringable | Maybe<Stringable>)[], { separator }: { separator: string }) {
+    this.items = new List(items, separator)
   }
 
   /** Each annotation on a line of its own, above a declaration. */
-  static toLines(items: JavaListItem<Stringable>[]): JavaAnnotations {
+  static toLines(items: (Stringable | Maybe<Stringable>)[]): JavaAnnotations {
     return new JavaAnnotations(items, { separator: '\n' })
   }
 
   /** Each annotation with a space after it, before a component or a parameter. */
-  static toInline(items: JavaListItem<Stringable>[]): JavaAnnotations {
+  static toInline(items: (Stringable | Maybe<Stringable>)[]): JavaAnnotations {
     return new JavaAnnotations(items, { separator: ' ' })
   }
 
   toString(): string {
-    const items = new JavaList(this.items, { separator: this.separator })
-
-    return items.values.length === 0 ? '' : `${items}${this.separator}`
+    return this.items.isNothing() ? '' : `${this.items}${this.items.separator}`
   }
 }

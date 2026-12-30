@@ -1,3 +1,4 @@
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertThrows } from '@std/assert'
 import {
   createVariable,
@@ -16,7 +17,7 @@ Deno.test('createVariable - creates untyped variable', () => {
   const identifier = createVariable('userName')
 
   assertEquals(identifier.name, 'userName')
-  assertEquals(identifier.typeName, undefined)
+  assertEquals(identifier.typeName, nothing)
   assertEquals(identifier.type, 'variable')
   assertEquals(identifier.exported, true)
   assertEquals(identifier.toString(), 'userName')
@@ -25,7 +26,7 @@ Deno.test('createVariable - creates untyped variable', () => {
 Deno.test('createVariable - creates typed variable', () => {
   const identifier = createVariable('userId', { typeName: 'string' })
 
-  assertEquals(identifier.typeName, 'string')
+  assertEquals(identifier.typeName, new Present('string'))
   assertEquals(identifier.type, 'variable')
 })
 
@@ -39,7 +40,7 @@ Deno.test('createType - creates type identifier', () => {
   const identifier = createType('User')
 
   assertEquals(identifier.name, 'User')
-  assertEquals(identifier.typeName, undefined)
+  assertEquals(identifier.typeName, nothing)
   assertEquals(identifier.type, 'type')
   assertEquals(identifier.toString(), 'User')
 })

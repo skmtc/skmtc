@@ -1,7 +1,7 @@
 import { assertEquals } from '@std/assert'
 import { PathParams } from './PathParams.ts'
 import type { GenerateContext } from '@skmtc/core'
-import { nothing } from '@skmtc/core'
+import { nothing, Present } from '@skmtc/core'
 import type { TypeSystemObject, TypeSystemString } from '@skmtc/core'
 
 // Mock helper to create a simple GenerateContext
@@ -30,10 +30,10 @@ const createTypeSystemObject = (
   properties: Record<string, TypeSystemString | ReturnType<typeof mockNumberType>>
 ): TypeSystemObject => ({
   type: 'object',
-  recordProperties: null,
-  objectProperties: {
+  recordProperties: nothing,
+  objectProperties: new Present({
     properties
-  },
+  }),
   modifiers: { required: true, nullable: false }
 })
 

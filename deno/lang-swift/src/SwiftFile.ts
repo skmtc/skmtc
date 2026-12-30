@@ -1,15 +1,18 @@
+import { isNothing } from '@skmtc/core/Nothing'
+import { List } from '@skmtc/core/List'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
+import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftImport } from '@/src/SwiftImport.ts'
 import { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
-import { SwiftList } from '@/src/SwiftList.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link SwiftFile}: the `Lang.createFile` shape. */
 export type SwiftFileArgs = {
-  path: string
+  path: WorkspacePath
 }
 
 /** The first line of a generated file. */
@@ -27,6 +30,74 @@ type SwiftImportFields = {
 
 const hasSwiftImportFields = (entry: object): entry is SwiftImportFields =>
   'module' in entry && typeof entry.module === 'string'
+
+/**
+ * The top of a file: its `custom` content, or {@link GENERATED_NOTICE} with
+ * none. It reads the file when it renders, because the content is set after
+ * the file is made.
+ */
+class SwiftFileHead {
+  #file: CodeFileBase
+
+  constructor(file: CodeFileBase) {
+    this.#file = file
+  }
+
+  /** Whether the content is a producer that renders nothing. */
+  isNothing(): boolean {
+    return isNothing(this.#file.custom.valueOr(GENERATED_NOTICE))
+  }
+
+  toString(): string {
+    return `${this.#file.custom.valueOr(GENERATED_NOTICE)}`
+  }
+}
+
+/**
+ * The import lines of a file, sorted, so the bytes do not depend on the
+ * order of registration. It holds the map of the file, so it has each
+ * import that arrives later.
+ */
+class SwiftFileImports {
+  imports: Map<string, SwiftImport>
+
+  constructor(imports: Map<string, SwiftImport>) {
+    this.imports = imports
+  }
+
+  /** The imports that render: a file of the project needs none. */
+  get modules(): SwiftImport[] {
+    return Array.from(this.imports.values()).filter(importEntry => !importEntry.isProjectFile)
+  }
+
+  isNothing(): boolean {
+    return this.modules.length === 0
+  }
+
+  toString(): string {
+    return this.modules.map(importEntry => `${importEntry}`).toSorted().join('\n')
+  }
+}
+
+/**
+ * The definitions of a file, with a blank line between them. It holds the
+ * index of the file, so it has each definition that arrives later.
+ */
+class SwiftFileDefinitions {
+  index: FileIndex<DefinitionBase>
+
+  constructor(index: FileIndex<DefinitionBase>) {
+    this.index = index
+  }
+
+  isNothing(): boolean {
+    return this.index.definitions.size === 0
+  }
+
+  toString(): string {
+    return Array.from(this.index.definitions.values()).join('\n\n')
+  }
+}
 
 /**
  * Swift's code file: one file of a module.
@@ -52,8 +123,17 @@ export class SwiftFile extends CodeFileBase {
   /** Imports by {@link SwiftImport.mergeKey}. */
   imports: Map<string, SwiftImport> = new Map()
 
+  /** The parts of the file. Each one reads what the file holds when it renders. */
+  sections: List
+
   constructor({ path }: SwiftFileArgs) {
     super({ path })
+
+    this.sections = new List<Stringable>([
+      new SwiftFileHead(this),
+      new SwiftFileImports(this.imports),
+      new SwiftFileDefinitions(this.index)
+    ], '\n\n')
   }
 
   override addImports(incoming: ImportBase[]): void {
@@ -78,17 +158,6 @@ export class SwiftFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const modules = Array.from(this.imports.values())
-      .filter(importEntry => !importEntry.isProjectFile)
-      .map(importEntry => importEntry.toString())
-      .toSorted()
-
-    const sections = SwiftList.toParagraphs([
-      this.custom ?? GENERATED_NOTICE,
-      modules.length === 0 ? undefined : SwiftList.toLines(modules),
-      ...this.index.definitions.values()
-    ])
-
-    return `${sections}\n`
+    return `${this.sections}\n`
   }
 }

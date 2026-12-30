@@ -28,7 +28,7 @@ Deno.test('toObject - parses externalDocs', () => {
     oasObject,
     new OasObject({
       ...fillers.OasObject,
-      externalDocs: new OasExternalDocs({ url: 'https://docs.example.com', description: new Present('More') })
+      externalDocs: new Present(new OasExternalDocs({ url: 'https://docs.example.com', description: new Present('More') }))
     })
   )
 })

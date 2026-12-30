@@ -18,9 +18,10 @@ import type { GenerateContextType, InsertWebhookArgs } from '@/context/generateT
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 
 /**
- * The `insertWebhook` call plus the context. The Driver defaults `variant`
+ * The `insert` call plus the context. The Driver defaults `variant`
  * to `'main'` and `noExport` to `false`, and reads the caller's options
  * once for the identity statics and the constructor.
  */
@@ -33,7 +34,7 @@ type CreateWebhookArgs<
 }
 
 type ApplyArgs = {
-  destinationPath?: string
+  destinationPath?: WorkspacePath
 }
 
 type GetDefinitionArgs = {
@@ -59,11 +60,11 @@ export class WebhookDriver<
   projection: WebhookProjection<V, EnrichmentType, ProjectionOptions>
   webhook: OasWebhook
   settings: ContentSettings<EnrichmentType>
-  destinationPath?: string
+  destinationPath?: WorkspacePath
   definition: GeneratedDefinition<V>
   noExport: boolean
   variant: string
-  /** The caller's options, as passed to `insertWebhook`. */
+  /** The caller's options, as passed to `insert`. */
   options: ProjectionOptions
 
   constructor(args: CreateWebhookArgs<V, EnrichmentType, ProjectionOptions>) {
@@ -134,7 +135,7 @@ export class WebhookDriver<
   private getDefinition({ identifier, exportPath }: GetDefinitionArgs): DefinitionBase<V> {
     const cachedDefinition = findDefinitionAt({
       context: this.context,
-      name: identifier.name,
+      key: identifier.declarationKey(),
       exportPath
     })
 
@@ -153,7 +154,8 @@ export class WebhookDriver<
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
 
     this.ensureFile(exportPath)

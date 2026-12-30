@@ -1,6 +1,8 @@
 import { IdentifierBase } from '@skmtc/core'
 import type { IdentifierBaseArgs, IdentifierType } from '@skmtc/core'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { PyEntityType } from '@/src/createIdentifier.ts'
+import { PyAnnotation } from '@/src/PyAnnotation.ts'
 
 /**
  * What a Python projection's `toIdentifierType` returns: core's
@@ -39,18 +41,20 @@ const pyDeclarationKeywords = {
  */
 export class PyIdentifier extends IdentifierBase {
   type: PyEntityType
+  /** Only a variable has one: `class Pet: T` is not Python. */
+  annotation: Maybe<PyAnnotation>
 
   constructor({ name, typeName, exported, type }: PyIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
+
+    this.annotation = type === 'variable'
+      ? this.typeName.map(typeName => new PyAnnotation(typeName))
+      : nothing
   }
 
   override toString(): string {
-    // Only a variable has an annotation after its name: `class Pet: T` is not Python.
-    const annotation =
-      this.type === 'variable' && this.typeName !== undefined ? `: ${this.typeName}` : ''
-
-    return `${pyDeclarationKeywords[this.type]}${this.name}${annotation}`
+    return `${pyDeclarationKeywords[this.type]}${this.name}${this.annotation}`
   }
 }
 

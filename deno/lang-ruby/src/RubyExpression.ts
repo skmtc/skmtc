@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 import { RubyReceiver } from '@/src/RubyReceiver.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
@@ -64,10 +65,10 @@ export class RubyHashRead {
 
 /** The arguments of a call on one line: `(value)`, `(hash, key)`. */
 export class RubyInlineArguments {
-  values: RubyList
+  values: List
 
-  constructor(values: RubyListItem<Stringable>[]) {
-    this.values = RubyList.toArguments(values)
+  constructor(values: (Stringable | Maybe<Stringable>)[]) {
+    this.values = new List(values)
   }
 
   toString(): string {
@@ -86,9 +87,9 @@ export type RubySendArgs = {
    * What follows the name of the method: a
    * {@link RubyInlineArguments}, or a
    * {@link import('@/src/RubyArguments.ts').RubyArguments} for one
-   * argument on each line. With none, the call has no parentheses.
+   * argument on each line. With `nothing`, the call has no parentheses.
    */
-  arguments?: Stringable
+  arguments: Maybe<Stringable>
 }
 
 /**
@@ -98,9 +99,9 @@ export type RubySendArgs = {
 export class RubySend {
   receiver: RubyReceiver
   method: string
-  arguments: Stringable
+  arguments: Maybe<Stringable>
 
-  constructor({ subject, nilable = false, method, arguments: values = '' }: RubySendArgs) {
+  constructor({ subject, nilable = false, method, arguments: values }: RubySendArgs) {
     this.receiver = new RubyReceiver({ subject, nilable })
     this.method = method
     this.arguments = values

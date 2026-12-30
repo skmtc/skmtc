@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { PhpList, type PhpListItem } from '@/src/PhpList.ts'
 
 /** Constructor arguments for {@link PhpDocTag}. */
 export type PhpDocTagArgs = {
@@ -54,10 +55,13 @@ export class PhpDocParam {
 
 /** Constructor arguments for {@link PhpDocBlock}. */
 export type PhpDocBlockArgs = {
-  /** The text of the comment: a string of the document, or a producer that renders the text. */
-  description?: Stringable
-  /** The tags below the text. `undefined` and `null` are absent tags. */
-  tags?: PhpListItem<PhpDocTag>[]
+  /**
+   * The text of the comment, a string of the document or a producer that renders the text, or
+   * `nothing` for a comment with tags only.
+   */
+  description: Maybe<Stringable>
+  /** The tags below the text. A `Nothing` is an absent tag. */
+  tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
 
 /**
@@ -80,23 +84,20 @@ export type PhpDocBlockArgs = {
  */
 export class PhpDocBlock {
   /** The text and the tags, with a blank line between them. */
-  paragraphs: PhpList
+  paragraphs: List
   body: PhpDocLines
 
   constructor({ description, tags = [] }: PhpDocBlockArgs) {
-    const text = new PhpDocText(description)
-    const tagLines = PhpList.toLines(tags)
-
-    this.paragraphs = PhpList.toParagraphs([
-      text.isEmpty ? undefined : text,
-      tagLines.values.length === 0 ? undefined : tagLines,
-    ])
+    this.paragraphs = new List<Stringable>([
+      new PhpDocText(description),
+      new List(tags, '\n'),
+    ], '\n\n')
 
     this.body = new PhpDocLines(this.paragraphs)
   }
 
   toString(): string {
-    return this.paragraphs.values.length === 0 ? '' : `/**
+    return this.paragraphs.isNothing() ? '' : `/**
 ${this.body}
  */
 `
@@ -106,20 +107,25 @@ ${this.body}
 /**
  * The text of a doc comment. The two characters that end a comment are
  * written with a space between them, so text of the document cannot end
- * the comment.
+ * the comment. A `List` leaves out a text that is absent or empty.
+ *
+ * The text can be a producer that gets its value later, so it is read when
+ * the comment renders.
  */
 export class PhpDocText {
-  text: string
-  /** Whether there is no text to write. */
-  isEmpty: boolean
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable = '') {
-    this.text = `${text}`.replaceAll('*/', '* /').trim()
-    this.isEmpty = this.text === ''
+  constructor(text: Maybe<Stringable>) {
+    this.text = text
+  }
+
+  /** Whether there is no text to write. */
+  isNothing(): boolean {
+    return `${this}` === ''
   }
 
   toString(): string {
-    return this.text
+    return `${this.text}`.replaceAll('*/', '* /').trim()
   }
 }
 

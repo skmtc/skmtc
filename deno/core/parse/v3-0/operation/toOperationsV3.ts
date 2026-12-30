@@ -23,7 +23,7 @@ import { toPassOneOperations } from '@/parse/toPassOneOperations.ts'
 type OperationInfo = {
   method: Method
   path: string
-  pathItem: OasPathItem | undefined
+  pathItem: Maybe<OasPathItem>
 }
 
 export type ToOperationV3Args = {
@@ -104,7 +104,7 @@ export const toOperationV3 = ({
           document: context.oasDocument,
           path,
           method,
-          operationId,
+          operationId: Maybe.fromUndefined(operationId),
           summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
           tags: parsedTags,
           description: toProse(toDescriptiveText({
@@ -114,7 +114,7 @@ export const toOperationV3 = ({
             context
           })),
           parameters: parsedParameters,
-          requestBody: parsedRequestBody,
+          requestBody: Maybe.fromUndefined(parsedRequestBody),
           responses: parsedResponses,
           deprecated,
           security: Maybe.fromUndefined(parsedSecurity),
@@ -213,7 +213,7 @@ export const toPathOperationsV3 = ({
   const pathItemResult = !isEmpty(cleaned.rest)
     ? toPathItemV3({ pathItem: cleaned.rest, stackTrail: pathStack, context })
     : undefined
-  const pathItemObject = pathItemResult?.pathItem
+  const pathItemObject = Maybe.fromUndefined(pathItemResult?.pathItem)
   const brokenParameters = pathItemResult?.brokenParameters ?? []
 
   return Object.entries(cleaned.methodObject)

@@ -14,9 +14,9 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | Group | Exports |
 |---|---|
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
-| Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftOasOperationIndexBase` |
+| Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftList`, `SwiftStringLiteral`, `SwiftComment`, `SwiftAttributes`, `SwiftDeprecated` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftRawValue`, `SwiftPayload`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftEffects`, `SwiftResult`, `SwiftCall`, `SwiftArgument`, `SwiftArgumentLabel`, `SwiftChain`, `SwiftChainedCall`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftStringLiteral`, `SwiftComment`, `SwiftCommentLine`, `SwiftAttributes`, `SwiftDeprecated`, `SwiftDeprecatedMessage` |
 | Type scopes | `SwiftOwnType`, `SwiftNestedTypes`, `SwiftFileTypes` |
 | Names | `SwiftName`, `SwiftNameScope`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 
@@ -51,12 +51,12 @@ import { toSwiftModelProjectionBase } from '@skmtc/lang-swift/toSwiftModelProjec
   - `SwiftFileTypes` declares it in the file of a function or a type
     alias.
   - `SwiftOwnType` makes it the declaration of a model.
-- **A comment and an attribute are above their declaration.** A value
-  with a `comment` field that holds a `SwiftComment` gives it to its
-  definition. The definition writes it as a documentation comment
-  (`///`). A value with an `attributes` field that holds a
-  `SwiftAttributes` gives its attributes in the same way
-  (`@available(*, deprecated)`).
+- **A comment and an attribute are above their declaration.** A
+  definition reads the `description` field of its value and writes it
+  as a documentation comment (`///`). The field is a `Maybe`:
+  `new Present('A pet.')`, or `nothing`. A value with an `attributes`
+  field that holds a `SwiftAttributes` gives its attributes to its
+  definition too (`@available(*, deprecated)`).
 - **Only a `toString()` method writes Swift code.** Each piece of syntax
   is a producer. A generator stores producers and names, and writes no
   Swift text in a constructor.

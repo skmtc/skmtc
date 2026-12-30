@@ -52,7 +52,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${ref.refName}.txt`)
 })
 
 class Model extends ModelBase {}
@@ -70,7 +70,7 @@ const toGenerators =
           throw new Error(`cannot generate ${ref.refName}`)
         }
 
-        context.insertModel(Model, ref)
+        context.insert({ projection: Model, ref })
       }
     }),
     // @ts-expect-error see above

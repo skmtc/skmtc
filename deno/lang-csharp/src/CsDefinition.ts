@@ -1,5 +1,7 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
+import { toValueDescription } from '@skmtc/core/Documented'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { CsAttributes } from '@/src/CsAttribute.ts'
@@ -13,7 +15,7 @@ export type CsDefinitionArgs<Value extends GeneratedValue> = {
   identifier: CsIdentifier
   value: Value
   /** The comment above the declaration. With none, it is the `description` of the value. */
-  description?: string
+  description: Maybe<string>
 }
 
 /**
@@ -32,10 +34,10 @@ export type CsDefinitionArgs<Value extends GeneratedValue> = {
  * carries them.
  */
 export type CsDeclared = {
-  description?: Stringable
-  remarks?: Stringable
+  description?: Maybe<Stringable>
+  remarks?: Maybe<Stringable>
   attributes?: CsAttributes
-  returnType?: Stringable
+  returnType?: Maybe<Stringable>
 }
 
 /** Whether a definition's value can carry the parts of {@link CsDeclared}. */
@@ -79,12 +81,19 @@ export class CsDefinition<
 
     const declared: CsDeclared = isCsDeclared(value) ? value : {}
 
-    this.comment = new CsDocComment(description ?? declared.description, declared.remarks)
-    this.attributes = declared.attributes ?? new CsAttributes([])
-    this.head =
-      identifier.type !== 'method' || declared.returnType === undefined
-        ? identifier
-        : new CsMethodHead({ identifier, returnType: declared.returnType })
+    this.comment = new CsDocComment({
+      summary: description.or(toValueDescription(value)),
+      remarks: Maybe.fromUndefined(declared.remarks)
+    })
+    this.attributes = Maybe.fromUndefined(declared.attributes).valueOrElse(() => new CsAttributes([]))
+
+    const returnType = Maybe.fromUndefined(declared.returnType)
+
+    this.head = returnType
+      .map(() =>
+        identifier.type === 'method' ? new CsMethodHead({ identifier, returnType }) : nothing
+      )
+      .valueOr(identifier)
   }
 
   override toString(): string {

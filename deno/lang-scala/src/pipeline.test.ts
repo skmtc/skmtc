@@ -1,3 +1,5 @@
+import type { ToModelExportPathArgs } from '@skmtc/core/modelTypes'
+import type { ScalaIdentifierType } from '@/src/ScalaIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
  * generator of this test, with a projection that is a case class with a
@@ -9,43 +11,38 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OpenAPIV3 } from 'openapi-types'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
-import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import { ScalaParameter } from '@/src/ScalaParameter.ts'
 import { ScalaEnum, ScalaEnumCase } from '@/src/ScalaEnum.ts'
 import { scala } from '@/src/ScalaLang.ts'
-import { createType, type ScalaEntityType } from '@/src/createIdentifier.ts'
+import { createType } from '@/src/createIdentifier.ts'
 import { toScalaModelProjectionBase } from '@/src/toScalaModelProjectionBase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 const ID = '@test/gen-scala'
 
-const KINDS = new Map<string, ScalaEntityType>([
-  ['Pet', 'caseClass'],
-  ['PetStatus', 'enum'],
-])
-
 const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
   id: ID,
   toIdentifierName: ({ ref }) => ref.refName,
-  toIdentifierType: ({ refName }) => ({ type: KINDS.get(refName) ?? 'type' }),
-  toExportPath: ({ ref }) => `@/${ref.refName === 'Money' ? 'shared/' : ''}${ref.refName}.scala`,
+  toIdentifierType: (): ScalaIdentifierType => ({ type: 'caseClass' }),
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/${ref.refName}.scala`),
 })
 
 type Args = ModelProjectionConstructorArgs<EmptyEnrichments>
 
 class PetModel extends ModelBase {
-  doc = new ScalaDoc({ description: 'A pet.' })
+  description = new Present('A pet.')
   value: ScalaCaseClass
 
   constructor(args: Args) {
     super(args)
 
     this.value = new ScalaCaseClass([
-      new ScalaParameter({ name: 'id', type: 'UUID' }),
-      new ScalaParameter({ name: 'status', type: 'PetStatus' }),
-      new ScalaParameter({ name: 'price', type: 'Money' }),
+      new ScalaParameter({ name: 'id', type: 'UUID', defaultValue: nothing }),
+      new ScalaParameter({ name: 'status', type: 'PetStatus', defaultValue: nothing }),
+      new ScalaParameter({ name: 'price', type: 'Money', defaultValue: nothing }),
     ])
 
     this.register({
@@ -65,6 +62,9 @@ class PetModel extends ModelBase {
 }
 
 class PetStatusModel extends ModelBase {
+  // The base states the usual kind. This class overrides it.
+  static override toIdentifierType = (): ScalaIdentifierType => ({ type: 'enum' })
+
   value: ScalaEnum
 
   constructor(args: Args) {
@@ -88,6 +88,12 @@ class PetStatusModel extends ModelBase {
 }
 
 class MoneyModel extends ModelBase {
+  // The base states the usual kind and folder. This class overrides both.
+  static override toIdentifierType = (): ScalaIdentifierType => ({ type: 'type' })
+
+  static override toExportPath = ({ ref, toWorkspacePath }: ToModelExportPathArgs<EmptyEnrichments>) =>
+    toWorkspacePath(`@/shared/${ref.refName}.scala`)
+
   override toString(): string {
     return 'BigDecimal'
   }
@@ -107,7 +113,7 @@ const entry = toModelEntry<EmptyEnrichments>({
     const model = MODELS.get(ref.refName)
 
     if (model !== undefined) {
-      context.insertModel(model, ref)
+      context.insert({ projection: model, ref })
     }
   },
 })

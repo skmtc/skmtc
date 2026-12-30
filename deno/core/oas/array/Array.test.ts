@@ -1,10 +1,9 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import { OasArray } from './Array.ts'
 import { OasUnknown } from '@/oas/unknown/Unknown.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('OasArray', async t => {
@@ -55,7 +54,7 @@ Deno.test('OasArray', async t => {
       assertEquals(array.items, items)
       assertEquals(array.title, nothing)
       assertEquals(array.description, nothing)
-      assertEquals(array.nullable, undefined)
+      assertEquals(array.nullable, false)
       assertEquals(array.uniqueItems, false)
       assertEquals(array.extensionFields, {})
       assertEquals(array.example, nothing)
@@ -63,9 +62,9 @@ Deno.test('OasArray', async t => {
       assertEquals(array.minItems, nothing)
       assertEquals(array.enums, nothing)
       assertEquals(array.defaultValue, nothing)
-      assertEquals(array.readOnly, undefined)
-      assertEquals(array.writeOnly, undefined)
-      assertEquals(array.deprecated, undefined)
+      assertEquals(array.readOnly, false)
+      assertEquals(array.writeOnly, false)
+      assertEquals(array.deprecated, false)
     })
 
     await t.step('should handle optional properties correctly', () => {
@@ -81,7 +80,7 @@ Deno.test('OasArray', async t => {
       assertEquals(array.title, new Present('String Array'))
       assertEquals(array.maxItems, new Present(10))
       assertEquals(array.description, nothing)
-      assertEquals(array.nullable, undefined)
+      assertEquals(array.nullable, false)
     })
 
     await t.step('should set oasType to schema and type to array', () => {

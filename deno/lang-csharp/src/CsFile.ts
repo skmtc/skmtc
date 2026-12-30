@@ -3,17 +3,17 @@ import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { CsIdentifier } from '@/src/CsIdentifier.ts'
 import { CsImport } from '@/src/CsImport.ts'
-import { CsList } from '@/src/CsList.ts'
 import { CsUsings } from '@/src/CsUsing.ts'
 import { toNamespaceName } from '@/src/toNamespaceName.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** Constructor arguments for {@link CsFile}: the `Lang.createFile` shape. */
 export type CsFileArgs = {
-  path: string
-  settings: ClientSettings | undefined
+  path: WorkspacePath
+  settings: RunSettings
 }
 
 /**
@@ -60,7 +60,7 @@ const hasCsImportFields = (entry: object): entry is CsImportFields =>
  */
 export class CsFile extends CodeFileBase {
   namespaceName: string
-  settings: ClientSettings | undefined
+  settings: RunSettings
   notice: CsGeneratedNotice
   usings: CsUsings
   declarations: CsDeclarations
@@ -100,7 +100,7 @@ export class CsFile extends CodeFileBase {
   }
 
   override toString(): string {
-    return `${this.custom ?? this.notice}
+    return `${this.custom.valueOr(this.notice)}
 
 ${this.usings}namespace ${this.namespaceName};
 
@@ -121,8 +121,6 @@ class CsDeclarations {
   }
 
   toString(): string {
-    // The list is made here, and not in the constructor: the definitions
-    // arrive after the constructor.
-    return `${CsList.toParagraphs(Array.from(this.index.definitions.values()))}`
+    return Array.from(this.index.definitions.values()).join('\n\n')
   }
 }

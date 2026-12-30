@@ -1,11 +1,15 @@
 import type { Stringable } from '@skmtc/core'
-import { List, type ListParams } from '@/src/List.ts'
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import { TsTypeAnnotation } from './TsTypeAnnotation.ts'
 
 /** Constructor arguments for {@link TsMethodValue}. */
 export type TsMethodValueArgs = {
-  parameters?: Stringable[]
-  returnType?: Stringable
-  body?: Stringable
+  parameters?: (Stringable | Maybe<Stringable>)[]
+  /** The return type, or `nothing` for a method with no annotation. */
+  returnType: Maybe<Stringable>
+  /** The statements, or `nothing` for an empty body. */
+  body: Maybe<Stringable>
 }
 
 /**
@@ -15,19 +19,17 @@ export type TsMethodValueArgs = {
  * identifier's ({@link import('./createIdentifier.ts').createMethod}).
  */
 export class TsMethodValue {
-  parameters: ListParams<Stringable>
-  returnType: Stringable | undefined
-  body: Stringable | undefined
+  parameters: List
+  returnType: Maybe<TsTypeAnnotation>
+  body: Maybe<Stringable>
 
   constructor({ parameters = [], returnType, body }: TsMethodValueArgs) {
-    this.parameters = List.toParams(parameters)
-    this.returnType = returnType
+    this.parameters = new List(parameters)
+    this.returnType = returnType.map(type => new TsTypeAnnotation({ type }))
     this.body = body
   }
 
   toString(): string {
-    const returns = this.returnType === undefined ? '' : `: ${this.returnType}`
-
-    return `${this.parameters}${returns} {${this.body ?? ''}}`
+    return `(${this.parameters})${this.returnType} {${this.body}}`
   }
 }

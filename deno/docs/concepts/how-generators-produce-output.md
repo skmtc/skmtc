@@ -3,9 +3,9 @@
 > Two facts that flip the default mental model from other codegen
 > tools: `transform` is a fire-and-forget hook (its return value
 > does not produce artifacts), and Projection classes are
-> instantiated *on demand* by `insert*` calls (writing a Projection
+> instantiated *on demand* by `insert` calls (writing a Projection
 > class does not, by itself, cause it to run). Output is produced by
-> side-effect through `context.register` and `context.insert*`.
+> side-effect through `context.register` and `context.insert`.
 
 The whole mechanism in one page:
 [Definitions and files](definitions-and-files.md). This page deepens
@@ -25,9 +25,8 @@ no-output bugs no error message will ever explain.
 and calls `entry.transform({ context, operation | webhook | ref,
 variant })` on each. **`transform` returns `void` — the engine does
 nothing with a return value.** All artifact production happens through
-side effects on `context` — `register`, `insertOperation`,
-`insertWebhook`, `insertModel`, `insertNormalizedModel`. A Projection
-class is instantiated only when one of the `insert*` calls reaches its Driver;
+side effects on `context` — `register` and `insert`. The engine
+constructs a Projection only when an `insert` call asks for it;
 a Projection that nobody asks for is never constructed.
 
 ## What `GenerateContext.toArtifacts` actually does
@@ -88,7 +87,7 @@ Notice what is **not** here:
   *result status* (`'success'` / `'skipped'` / …), never a value.
 
 Output is whatever `transform` did to `context` during its
-execution. If `transform` didn't call `register` or `insert*`,
+execution. If `transform` didn't call `register` or `insert`,
 nothing is produced. The item is still marked `'success'` in the
 manifest — successful execution, no artifact.
 
@@ -98,12 +97,12 @@ manifest — successful execution, no artifact.
 for map/fold-shaped tools, the instinct is to *return* your output and
 let the engine write it — here, nothing you `return` reaches the
 output. Everything a generator produces, it produces by calling
-`register` / `insert*` on `context`. Cross-item state, if a generator
+`register` / `insert` on `context`. Cross-item state, if a generator
 needs it, lives on the generator's own module scope or on `context`.
 
 ## Where output actually comes from
 
-Three channels on `GenerateContext`, all called via side effect:
+Two channels on `GenerateContext`, both called via side effect:
 
 ### `context.register({ destinationPath, imports?, definitions?, reExports? })`
 
@@ -126,17 +125,27 @@ for primary artifacts — they go through the projection-base
 wrappers — but they often register raw `imports` for peer
 dependencies.
 
-### `context.insertOperation({ projection, operation })` and `context.insertModel(MyProjection, ref)`
+### `context.insert({ projection, … })`
 
-(`insertOperation` takes a single object argument; `insertModel` is
-positional — `insertModel(projection, ref, args?)`, where `ref` is the
-model's `{ refName, refPath }` (an `OasRef` fits) and the
-trailing `args` carries `{ destinationPath?, noExport?, variant?, options }`.
-`options` is the peer's caller options: required when the peer declares
-an options type, refused when it does not.)
+The cross-generator coordination API. It takes one object. What says
+which definition you want goes beside the projection:
 
-The cross-generator coordination APIs. Both delegate to a Driver
-class (`OasOperationDriver`, `ModelDriver`)
+- `operation` — an operation.
+- `ref` — a model. An `OasRef` fits, and so does the `ref` that a model
+  entry gets.
+- `webhook` — a webhook.
+- `params`, or nothing — a projection with params, or an
+  [Index](projections-and-snippets.md#an-index-and-its-members).
+- `schema`, `name` and `destinationPath` — a schema that the generator
+  builds itself.
+
+The first three forms also take `destinationPath?`, `noExport?`,
+`variant?` and `options`. `options` is the peer's caller options:
+required when the peer declares an options type, refused when it does
+not.
+
+For an operation, a model and a webhook, `insert` delegates to a Driver
+class (`OasOperationDriver`, `ModelDriver`, `WebhookDriver`)
 that:
 
 1. Computes `settings = { identifier, exportPath, enrichments }`.
@@ -147,9 +156,9 @@ that:
    enrichments, and the call's `variant` and `options`.
 2. Looks up `(identifier.name, exportPath)` in the file's Index, the
    cache.
-3. **On cache miss:** constructs `new MyProjection({ context,
-   operation/ref, settings, destinationPath, options })` — this is
-   where the Projection class is actually instantiated — wraps the
+3. **On cache miss:** calls `new MyProjection(...)`. The constructor
+   gets `context`, the subject, `settings` and `options`. A model
+   projection also gets `destinationPath`. The Driver then wraps the
    value in a `Definition`, and registers it.
 4. **On cache hit:** runs `affirmDefinition` integrity check
    (matches `generatorKey`, `value instanceof projection`); returns
@@ -157,18 +166,32 @@ that:
 5. Stitches an import into `destinationPath` if it differs from
    `settings.exportPath`.
 
-Both return an `Inserted` carrying `settings` and `definition`. The
-calling generator typically uses `inserted.toName()` to splice the
-peer's identifier name into its own template. (`insertNormalizedModel`,
-below, returns the underlying `Definition` instead — it has
-`.identifier` / `.value`, not `.toName()`.)
+Each form returns an `Inserted`. The calling generator typically uses
+`inserted.toName()` to splice the peer's identifier name into its own
+template. `toValue()` gives the value, such as an Index to insert into.
 
-### `context.insertNormalizedModel(MyProjection, { schema, fallbackName, destinationPath })`
+#### A schema that the generator builds
 
-For inline schemas (not addressable by `$ref`). If the schema is
-a `$ref`, delegates to `insertModel`; otherwise registers a one-off
-`Definition` under `fallbackName` via the projection's
-`schemaToValueFn` (`core/context/GenerateContext.ts`).
+`context.insert({ projection, schema, name, destinationPath })` is for a
+schema that is not in the document, such as
+`operation.toParametersObject()`. It has no ref, so the caller gives the
+name and the file. The engine builds the value with the projection's
+`schemaToValueFn`, and registers a `Definition` with that name
+(`core/context/GenerateContext.ts`).
+
+The schema of a body or of a response is always a ref. Insert it with
+`ref`: `operation.toRequestBodySchema()` and
+`operation.toSuccessSchema()` give a `Maybe` of that ref.
+
+#### `insert` of a projection
+
+A model, operation or webhook projection has `this.insert(...)`, with the
+same forms. It always uses the file of the projection, so you do not pass
+`destinationPath`.
+
+A projection from the params base has no `insert`: call
+`this.context.insert` with a `destinationPath`. The `insert` of an Index
+is different: it puts the definition into the Index.
 
 ## Projections are pull-based
 
@@ -190,7 +213,7 @@ export default toOasOperationEntry({
   transform: ({ context, operation, variant }) => {
     // This call is what causes MyProjection's constructor to fire.
     // Without it, MyProjection is a class that the engine never instantiates.
-    context.insertOperation({
+    context.insert({
       projection: MyProjection,
       operation
     })
@@ -201,10 +224,10 @@ export default toOasOperationEntry({
 The same Projection class can be instantiated from multiple
 directions:
 
-- Your own `transform` calls `insertOperation({ projection: MyProjection, operation })`.
-- A *peer* generator's `transform` calls `insertOperation({ projection: MyProjection, operation })`
+- Your own `transform` calls `context.insert({ projection: MyProjection, operation })`.
+- A *peer* generator's `transform` calls `context.insert({ projection: MyProjection, operation })`
   because it needs your output (cross-generator coordination).
-- Another Projection's constructor calls `this.insertOperation({ projection: MyProjection, operation })`
+- Another Projection's constructor calls `this.insert({ projection: MyProjection, operation })`
   recursively.
 
 Whichever call is *first* hits the cache miss and triggers the
@@ -219,10 +242,9 @@ error message; you have to *know* to check.
 
 ### "I wrote a Projection, generation succeeded, no file appeared"
 
-The `transform` didn't call `insertOperation` / `insertModel` /
-`insertNormalizedModel`. The Projection class is defined; the
-engine has no reason to construct it. Add the `insert*` call in
-`transform`.
+The `transform` didn't call `insert`. The Projection class is
+defined; the engine has no reason to construct it. Add the `insert`
+call in `transform`.
 
 The manifest will show `'success'` for the item (transform
 executed without throwing) and an empty (or missing) entry for the
@@ -239,7 +261,7 @@ transform: ({ context, operation, variant }) => {
 
 `transform` returns `void`; the return value is ignored, not used for
 output. Replace with `register({ definitions: [...], destinationPath: ... })`
-or `insertOperation(...)`.
+or `insert(...)`.
 
 ### "Imports show up in the file body, not at the top"
 
@@ -273,7 +295,7 @@ keeps its first name and export path for the run. See
 
 A Driver hit the cache, looked up `(identifier.name, exportPath)`,
 found a Definition whose `generatorKey` doesn't match what the
-current `insert*` call computed. Two different generators landed
+current `insert` call computed. Two different generators landed
 on the same `(name, exportPath)` pair. Either rename one or change
 its export path so the keys differ. See
 `core/dsl/model/ModelDriver.ts` for the check.
@@ -345,8 +367,8 @@ Yes. A generator whose `transform` calls the language package's
 `register(context, { definitions: [new TsDefinition({...})],
 destinationPath })` produces output without ever defining a Projection
 class. Projections give you (a) cross-generator coordination via the
-`(name, exportPath)` cache and (b) the `insertOperation` /
-`insertModel` convenience for peers. If you need neither, that
+`(name, exportPath)` cache and (b) the `insert` convenience for
+peers. If you need neither, that
 function is enough.
 
 ### What if I throw from `transform`?
@@ -359,28 +381,28 @@ with a `RUN_FAILED` issue, and the run writes no files.
 
 ### What if I throw from a Projection's constructor?
 
-The throw propagates out of the `new MyProjection(...)` call
-inside the Driver, up through `insertOperation` / `insertModel`,
-into whatever `transform` called it — and is caught by
-`toArtifacts`'s outer try/catch. Same outcome: `toArtifacts` marks
+The throw goes from the `new MyProjection(...)` call
+in the Driver, up through `insert`,
+to the `transform` that called it. The try/catch of
+`toArtifacts` catches it. Same outcome: `toArtifacts` marks
 the item `'error'`, the other items still run, and then the run fails.
 
 ### What's the order of operations within one `transform` call?
 
 ```
 transform({ context, operation, variant }) {
-  context.insertOperation({ projection: MyProjection, operation })
+  context.insert({ projection: MyProjection, operation })
     └─ Driver computes settings (calls projection.toIdentifierName, toExportPath)
        └─ Cache lookup on (name, exportPath)
-          └─ MISS: new MyProjection({ context, operation, settings, destinationPath })
-             └─ Projection constructor runs; may call insertNormalizedModel,
-                register({ imports }), or recursive insertOperation
+          └─ MISS: new MyProjection({ context, operation, settings, options })
+             └─ Projection constructor runs; may call register({ imports })
+                and insert for its own dependencies
              └─ Projection's value is wrapped in Definition
              └─ context.register({ definitions: [definition], destinationPath: exportPath })
           └─ HIT: affirmDefinition integrity check, return cached
        └─ If destinationPath !== exportPath, stitch an import into destinationPath
     └─ Returns Inserted<V, EnrichmentType>
-  // nothing returned — output was produced by the insertOperation side effect
+  // nothing returned — output was produced by the insert side effect
 }
 ```
 
@@ -416,8 +438,8 @@ wants.
   and the `generatorKey` integrity check that surfaces
   "Registered definition mismatch"
 - [The type system](the-type-system.md) — the
-  `schemaToValueFn` contract that `insertNormalizedModel` invokes
-  for inline schemas
+  `schemaToValueFn` contract that `insert` invokes for a schema that
+  the generator builds
 - [Cross-generator coordination](cross-generator-coordination.md)
   — how the `(name, exportPath)` cache makes generator order
   irrelevant
@@ -434,7 +456,6 @@ wants.
   — the pattern walked end-to-end via `gen-shadcn-form` and
   `gen-shadcn-table`
 - [API: GenerateContext](../reference/api/generate-context.md) —
-  full method signatures for `register`, `insertOperation`,
-  `insertModel`, `insertNormalizedModel`
+  full method signatures for `register` and `insert`
 - [API: Projection bases](../reference/api/projection-bases.md) —
-  the factory pattern for the three Projection base classes
+  the factory pattern for the Projection base classes

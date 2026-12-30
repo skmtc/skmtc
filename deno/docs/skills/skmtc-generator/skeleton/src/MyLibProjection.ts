@@ -1,9 +1,10 @@
-import { camelCase, capitalize, isReferencedBack } from '@skmtc/core'
+import { camelCase, capitalize, isReferencedBack, Present } from '@skmtc/core'
 import type {
   ContentSettings,
   GenerateContextType,
   RefParts,
   TypeSystemValue,
+  WorkspacePath,
 } from '@skmtc/core'
 import { createVariable } from '@skmtc/lang-typescript'
 import { toMyLibValue } from './MyLib.ts'
@@ -12,7 +13,7 @@ import type { EnrichmentSchema } from './enrichments.ts'
 
 type ConstructorArgs = {
   context: GenerateContextType
-  destinationPath: string
+  destinationPath: WorkspacePath
   ref: RefParts
   settings: ContentSettings<EnrichmentSchema>
 }
@@ -45,14 +46,14 @@ export class MyLibProjection extends MyLibBase {
       // SLOT(recursion-annotation): a type expression that breaks the
       // cycle, valid in the emitted file (zod: `z.ZodType<Order>`, with
       // the type supplied by a peer type generator).
-      this.settings.identifier.typeName = `MyLibSchema<${
-        capitalize(camelCase(ref.refName))
-      }>`
+      this.settings.identifier.typeName = new Present(
+        `MyLibSchema<${capitalize(camelCase(ref.refName))}>`,
+      )
     }
   }
 
-  // These two statics make the projection consumable by PEER generators
-  // via insertNormalizedModel — keep them.
+  // With these two statics a PEER generator can insert a schema that it
+  // builds: `insert({ projection: MyLibProjection, schema, name })`. Keep them.
   static schemaToValueFn = (...args: Parameters<typeof toMyLibValue>) => {
     return toMyLibValue(...args)
   }

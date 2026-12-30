@@ -1,4 +1,5 @@
 import type { Lang } from '@skmtc/core/Lang'
+import { Present } from '@skmtc/core/Nothing'
 import invariant from 'tiny-invariant'
 import { dirname } from '@std/path/posix/dirname'
 import { JavaFile } from '@/src/JavaFile.ts'
@@ -30,7 +31,7 @@ export const java: Lang = {
   },
 
   // Java imports one type: the name of the definition, in the package of its file.
-  toImport: ({ identifier, module }) => new JavaImport({ name: identifier.name, path: module }),
+  toImport: ({ identifier, module }) => new JavaImport({ name: identifier.name, path: new Present(module) }),
 
   toIdentifier: ({ name, type, typeName, exported }) =>
     new JavaIdentifier({ name, typeName, exported, type: toJavaEntityType(type) }),

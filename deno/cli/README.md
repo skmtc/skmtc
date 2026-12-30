@@ -96,8 +96,8 @@ const FetchBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ operation, enrichments, variant }) {
-    return `@/api/${this.toIdentifierName({ operation, enrichments, variant })}.generated.ts`
+  toExportPath({ operation, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(`@/api/${this.toIdentifierName({ operation, enrichments, variant })}.ts`)
   }
 })
 
@@ -124,7 +124,7 @@ export default toOasOperationEntry<EmptyEnrichments>({
   // This generator takes no settings from its consumer.
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform({ context, operation, variant }) {
-    context.insertOperation({ projection: FetchEndpoint, operation, variant })
+    context.insert({ projection: FetchEndpoint, operation, variant })
   }
 })
 ```

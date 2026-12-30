@@ -1,3 +1,4 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import { assertEquals, assertExists, assertThrows, assertStrictEquals } from '@std/assert'
 import { OasRef } from './Ref.ts'
@@ -348,8 +349,9 @@ Deno.test('OasRef', async t => {
         ...fillers.OasRequestBody,
         content: {
           'application/json': new OasMediaType({
+            ...fillers.OasMediaType,
             mediaType: 'application/json',
-            schema: new OasString(fillers.OasString)
+            schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
           })
         }
       })
@@ -380,7 +382,7 @@ Deno.test('OasRef', async t => {
     await t.step('should resolve example reference', () => {
       const userExample = new OasExample({
         ...fillers.OasExample,
-        value: { id: 1, name: 'John' }
+        value: new Present({ id: 1, name: 'John' })
       })
 
       const components = new OasComponents({
@@ -409,7 +411,7 @@ Deno.test('OasRef', async t => {
     await t.step('should resolve header reference', () => {
       const apiKeyHeader = new OasHeader({
         ...fillers.OasHeader,
-        schema: new OasString(fillers.OasString)
+        schema: new Present(new OasString(fillers.OasString))
       })
 
       const components = new OasComponents({
@@ -1220,7 +1222,7 @@ Deno.test('OasRef', async t => {
         ...fillers.OasParameter,
         name: 'page',
         location: 'query',
-        schema: new OasNumber(fillers.OasNumber)
+        schema: new Present(new OasNumber(fillers.OasNumber))
       })
 
       const components = new OasComponents({

@@ -80,7 +80,7 @@ const ModelBase = toModelProjectionBase<Enrichments>(NeutralSnippet, {
   id: 'models',
   toIdentifierName: ({ ref }) => `${ref.refName}Model`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ ref }) => `@/models/${ref.refName}.txt`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/models/${ref.refName}.txt`)
 })
 
 class ModelDump extends ModelBase {
@@ -115,7 +115,7 @@ const OperationBase = toOasOperationProjectionBase<Enrichments>(NeutralSnippet, 
   id: 'operations',
   toIdentifierName: ({ operation }) => `${operation.method}${operation.path.replaceAll('/', '_')}`,
   toIdentifierType: () => ({ type: 'entity' }),
-  toExportPath: ({ operation }) => `@/operations${operation.path}.${operation.method}.txt`
+  toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/operations${operation.path}.${operation.method}.txt`)
 })
 
 class OperationDump extends OperationBase {
@@ -125,13 +125,15 @@ class OperationDump extends OperationBase {
     super(args)
 
     const { operation, context } = args
-    const response = operation.toSuccessResponse()?.resolve().toSchema()
-    const pathParameters = (operation.pathItem?.parameters ?? []).map(parameter =>
+    const pathParameters = operation.pathItem.map(({ parameters }) => parameters).valueOr([]).map(parameter =>
       parameter.isRef() ? parameter.$ref : `${parameter.name} in ${parameter.location}`
     )
 
     // The operation inserts the model of its response, so the plan holds the model's file for it.
-    const model = response?.isRef() === true ? context.insertModel(ModelDump, response).toName() : 'none'
+    const model = operation
+      .toSuccessSchema()
+      .map(ref => context.insert({ projection: ModelDump, ref }).toName())
+      .valueOr('none')
 
     this.text = [
       operation.stackTrail.toString(),
@@ -158,10 +160,10 @@ const toResponsesDump = (onExportPath: (operation: OasOperation) => void) => {
     id: 'responses',
     toIdentifierName: ({ operation }) => `responses_${operation.method}${operation.path.replaceAll('/', '_')}`,
     toIdentifierType: () => ({ type: 'entity' }),
-    toExportPath: ({ operation }) => {
+    toExportPath: ({ operation, toWorkspacePath }) => {
       onExportPath(operation)
 
-      return `@/responses/${operation.toSuccessResponseCode() ?? 'none'}.txt`
+      return toWorkspacePath(`@/responses/${operation.toSuccessResponseCode().valueOr('none')}.txt`)
     }
   })
 
@@ -218,7 +220,7 @@ export const toTransformArgs = ({
       projections: [ModelDump],
       transform: ({ context, ref }) => {
         onModel?.({ ref, context })
-        context.insertModel(ModelDump, ref)
+        context.insert({ projection: ModelDump, ref: ref })
       }
     }),
     // @ts-expect-error see above
@@ -228,7 +230,7 @@ export const toTransformArgs = ({
       projections: [OperationDump, ModelDump],
       transform: ({ context, operation }) => {
         onOperation?.({ id: 'operations', operation, context })
-        context.insertOperation({ projection: OperationDump, operation })
+        context.insert({ projection: OperationDump, operation })
       }
     }),
     // @ts-expect-error see above
@@ -248,7 +250,7 @@ export const toTransformArgs = ({
             toEnrichmentSchema: () => emptyEnrichmentSchema,
             projections: [ResponsesDump],
             transform: ({ context, operation }) => {
-              context.insertOperation({ projection: ResponsesDump, operation })
+              context.insert({ projection: ResponsesDump, operation })
             }
           })
         })

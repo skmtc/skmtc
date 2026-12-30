@@ -3,7 +3,7 @@ import { ModelSubject, type PlannedSubject } from '@/context/Subject.ts'
 import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
 import type { GeneratorEntry } from '@/types/GeneratorType.ts'
 import { fromModelKey } from '@/helpers/refFns.ts'
-import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 import { toVariantList } from '@/helpers/toVariantList.ts'
 import type { Reach } from '@/parse/Reach.ts'
 
@@ -15,7 +15,9 @@ type FilePlanArgs = {
   projections: readonly DeclaredProjection[]
   reach: Reach
   /** Makes an export path a projection gives into the path of a file of the run. */
-  toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
+  toFilePath: (exportPath: WorkspacePath) => WorkspacePath
+  /** What the `toExportPath` of a projection of a generator gets to make its path. */
+  toWorkspacePath: (generatorId: string) => ToWorkspacePath
   /** Finds the entry of a projection's generator. Throws when the stack has none. */
   findEntry: (generatorId: string) => GeneratorEntry<unknown>
 }
@@ -51,6 +53,10 @@ const haveSameAnswers = (first: DeclaredProjection, second: DeclaredProjection):
   first === second ||
   (first.id === second.id && first.toExportPath === second.toExportPath)
 
+/** Whether the projection has no file of its own: it is written in an Index, which no entry lists. */
+const isIndexMember = (projection: DeclaredProjection): boolean =>
+  projection.type === 'oasOperation' && projection.hasFile === false
+
 /** Groups the declared projections of one kind. The groups keep the order of their first projections. */
 const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => {
   const asked = projections.filter(
@@ -74,6 +80,16 @@ const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => 
  * - the file is one that a declared model projection maps a model to, and
  *   the subject names that model or a model that reaches it.
  *
+ * A declared projection with no file of its own is written in an Index, and
+ * the plan does not know the file of that Index: only the insert names it.
+ * It can be any file of the plan. So each subject of that projection holds
+ * every file, until the last of those subjects has run.
+ *
+ * The plan says nothing of an Index whose members have their own files. The
+ * run keeps the file of each Index from its first insert (`#keepToEnd` in
+ * `GenerateContext`). That does not replace the hold above: the first
+ * insert can come after the plan has the file complete.
+ *
  * When the last subject that holds a file has run, the file is complete.
  * {@link finish} gives those files.
  *
@@ -88,9 +104,16 @@ const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => 
  */
 export class FilePlan {
   #context: GenerateContextType
-  /** The declared projections, by the kind of subject they take. */
+  /** The declared projections with a file, by the kind of subject they take. */
   #projections: Map<DeclaredProjection['type'], DeclaredOfType>
-  #toFilePath: (exportPath: string, generatorId: string) => WorkspacePath
+  /** The kinds of subject that a declared projection with no file of its own takes. */
+  #memberTypes: Set<DeclaredProjection['type']>
+  /** How many subjects of those kinds are left to run. */
+  #membersLeft: number
+  /** The files that only the subjects in `#membersLeft` hold still. */
+  #waiting: WorkspacePath[] = []
+  #toFilePath: (exportPath: WorkspacePath) => WorkspacePath
+  #toWorkspacePath: (generatorId: string) => ToWorkspacePath
   #findEntry: (generatorId: string) => GeneratorEntry<unknown>
   #paths: WorkspacePath[] = []
   #indexes = new Map<WorkspacePath, number>()
@@ -112,15 +135,31 @@ export class FilePlan {
    */
   unanswered = 0
 
-  constructor({ context, subjects, projections, reach, toFilePath, findEntry }: FilePlanArgs) {
+  constructor({
+    context,
+    subjects,
+    projections,
+    reach,
+    toFilePath,
+    toWorkspacePath,
+    findEntry
+  }: FilePlanArgs) {
     this.#context = context
+    this.#memberTypes = new Set(projections.filter(isIndexMember).map(({ type }) => type))
+    this.#membersLeft = subjects.filter(({ type }) => this.#memberTypes.has(type)).length
     this.#projections = new Map(
-      [...Map.groupBy(projections, projection => projection.type)].map(([type, ofType]) => [
+      [
+        ...Map.groupBy(
+          projections.filter(projection => !isIndexMember(projection)),
+          projection => projection.type
+        )
+      ].map(([type, ofType]) => [
         type,
         toDeclaredOfType(ofType)
       ])
     )
     this.#toFilePath = toFilePath
+    this.#toWorkspacePath = toWorkspacePath
     this.#findEntry = findEntry
 
     subjects.forEach(subject => {
@@ -154,7 +193,7 @@ export class FilePlan {
     return this.#indexes.has(path)
   }
 
-  /** The files `subject` holds, while it is left to run. */
+  /** The files that a declared projection or a named model gives `subject`, while it is left to run. */
   filesOf(subject: PlannedSubject): WorkspacePath[] {
     const held = this.#held.get(subject)
 
@@ -180,6 +219,10 @@ export class FilePlan {
 
     this.#held.delete(subject)
 
+    if (this.#memberTypes.has(subject.type)) {
+      this.#membersLeft -= 1
+    }
+
     const released = held.models.flatMap(key => {
       const namedLeft = (this.#namedLeft.get(key) ?? 0) - 1
 
@@ -188,11 +231,15 @@ export class FilePlan {
       return namedLeft === 0 ? (this.#filesBehind.get(key) ?? []) : []
     })
 
-    return [...held.files, ...released].flatMap(file => {
+    const complete = [...held.files, ...released].flatMap(file => {
       this.#left[file] -= 1
 
       return this.#left[file] === 0 ? [this.#paths[file]] : []
     })
+
+    this.#waiting.push(...complete)
+
+    return this.#membersLeft === 0 ? this.#waiting.splice(0) : []
   }
 
   /** The files of every model a named model reaches, read one time for each named model. */
@@ -258,10 +305,11 @@ export class FilePlan {
           context: this.#context,
           projection,
           entry: this.#findEntry(projection.id),
+          toWorkspacePath: this.#toWorkspacePath(projection.id),
           variant
         })
 
-        return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath, projection.id))]
+        return exportPath === undefined ? [] : [this.#toIndex(this.#toFilePath(exportPath))]
       } catch {
         this.unanswered += size
 

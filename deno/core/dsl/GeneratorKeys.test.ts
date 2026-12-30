@@ -1,3 +1,5 @@
+import { nothing } from '@/dsl/Nothing.ts'
+import type { RefParts } from '@/helpers/refFns.ts'
 import {
   toOasOperationGeneratorKey,
   toWebhookGeneratorKey,
@@ -35,7 +37,7 @@ Deno.test('toWebhookGeneratorKey - extracts name and method from an OasWebhook',
     ...fillers.OasWebhook,
     name: 'newPet',
     method: 'post',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -128,7 +130,7 @@ Deno.test('toOasOperationGeneratorKey - creates key from operation object', () =
     ...fillers.OasOperation,
     path: '/products/{id}',
     method: 'post',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -418,7 +420,7 @@ for (const key of ['id|query|getUser|main', 'gen|mutation|query|main']) {
 Deno.test('model key - a deep ref whose pointer holds | round-trips to the same ref', () => {
   // The trap: a pointer can hold `|` (a property named `a|b`), and an
   // unescaped `|` adds a segment, so the key stops parsing as a model key.
-  const ref = { refName: 'a|b' as RefName, refPath: '#/components/schemas/A/properties' }
+  const ref: RefParts = { refName: 'a|b' as RefName, refPath: '#/components/schemas/A/properties', origin: 'document' }
   const key = toModelGeneratorKey({ generatorId: 'gen', ref, variant: 'main' })
 
   assertEquals(isModelGeneratorKey(key), true)
@@ -432,7 +434,7 @@ Deno.test('model key - a component key keeps its bare name', () => {
   assertEquals(fromGeneratorKey(key), {
     type: 'model',
     generatorId: 'gen',
-    ref: { refName: 'User' as RefName, refPath: '#/components/schemas' },
+    ref: { refName: 'User' as RefName, refPath: '#/components/schemas', origin: 'document' },
     variant: 'main'
   })
 })

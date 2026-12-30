@@ -4,7 +4,6 @@ import type { EnrichmentRequest } from '@/types/EnrichmentRequest.ts'
 import type {
   TransformModelArgs,
   ToModelPreviewModuleArgs,
-  ToModelMappingArgs,
   ToModelEnrichmentsArgs,
   IsSupportedModelArgs
 } from './types.ts'
@@ -26,7 +25,7 @@ type ToModelEntryArgs<EnrichmentType = undefined> = {
    * The schema of the generator's enrichments. A generator with none gives
    * {@link emptyEnrichmentSchema}.
    */
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   /**
    * Whether the generator supports a model. One that it does not is recorded
    * as `notSupported`, and `transform` is not called for it. Resolve the schema
@@ -73,7 +72,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
   isSupported: (args: IsSupportedModelArgs) => boolean
   supportsVariant: () => boolean
   toPreviewModule?: ({ context, ref, variant }: ToModelPreviewModuleArgs) => PreviewModule
-  toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>
   /**
    * The generator's enrichments for one model and variant, parsed with
    * {@link toEnrichmentSchema}. The factory makes it: it is not a config key.
@@ -112,7 +111,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
  *   projections: [MyProjection],
  *   toEnrichmentSchema: () => emptyEnrichmentSchema,
  *   transform({ context, ref, variant }) {
- *     context.insertModel(MyProjection, ref, { variant })
+ *     context.insert({ projection: MyProjection, ref, variant })
  *   }
  * })
  * ```

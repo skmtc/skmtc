@@ -1,6 +1,7 @@
+import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import { toJsonSchema, type ToJsonSchemaOptions } from '@/test/toJsonSchema.ts'
-import { nothing } from '@/dsl/Nothing.ts'
-import { assertEquals, assertExists } from '@std/assert'
+import { nothing, Present } from '@/dsl/Nothing.ts'
+import { assert, assertEquals, assertExists } from '@std/assert'
 import { OasRequestBody } from './RequestBody.ts'
 import { OasMediaType } from '../mediaType/MediaType.ts'
 import { OasRef } from '../ref/Ref.ts'
@@ -11,7 +12,6 @@ import { OasDocument } from '../document/Document.ts'
 import { OasInfo } from '../info/Info.ts'
 import { toOasParsedDocument } from '@/types/SkmtcDocument.ts'
 import { toRefParseContextStub } from '@/test/mockParseContext.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 import { fillers } from '@/testing/mod.ts'
 
@@ -26,8 +26,9 @@ Deno.test('OasRequestBody - Constructor', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -35,7 +36,7 @@ Deno.test('OasRequestBody - Constructor', async t => {
     assertEquals(requestBody.oasType, 'requestBody')
     assertExists(requestBody.content)
     assertEquals(requestBody.description, nothing)
-    assertEquals(requestBody.required, undefined)
+    assertEquals(requestBody.required, false)
     assertEquals(requestBody.extensionFields, {})
   })
 
@@ -46,8 +47,9 @@ Deno.test('OasRequestBody - Constructor', async t => {
       description: new Present('User creation request'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: ref('User')
+          schema: new Present(ref('User'))
         })
       },
       required: true,
@@ -70,16 +72,19 @@ Deno.test('OasRequestBody - Constructor', async t => {
       description: new Present('Multi-format request'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         }),
         'application/xml': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/xml',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         }),
         'application/x-www-form-urlencoded': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/x-www-form-urlencoded',
-          schema: ref('Form')
+          schema: new Present(ref('Form'))
         })
       },
       required: true
@@ -97,8 +102,9 @@ Deno.test('OasRequestBody - Constructor', async t => {
       description: new Present('Optional request'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       required: false
@@ -112,8 +118,9 @@ Deno.test('OasRequestBody - Constructor', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       extensionFields: {}
@@ -129,8 +136,9 @@ Deno.test('OasRequestBody - Type Methods', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -142,8 +150,9 @@ Deno.test('OasRequestBody - Type Methods', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -155,8 +164,9 @@ Deno.test('OasRequestBody - Type Methods', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -166,54 +176,66 @@ Deno.test('OasRequestBody - Type Methods', async t => {
 
 Deno.test('OasRequestBody - toSchema()', async t => {
   await t.step('should extract schema for default application/json media type', () => {
-    const schema = new OasString({ ...fillers.OasString, description: new Present('Test schema') })
+    // The schema of a body or a response is a ref: the parser makes it a component.
+    const { ref } = toSchemaRefs(() => ({
+      Text: new OasString({ ...fillers.OasString, description: new Present('Test schema') })
+    }))
+    const schema = ref('Text')
     const requestBody = new OasRequestBody({
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema
+          schema: new Present(schema)
         })
       }
     })
 
     const extractedSchema = requestBody.toSchema()
-    assertEquals(extractedSchema, schema)
+    assertEquals(extractedSchema, new Present(schema))
   })
 
   await t.step('should extract schema for custom media type', () => {
-    const jsonSchema = new OasString({ ...fillers.OasString, description: new Present('JSON schema') })
-    const xmlSchema = new OasString({ ...fillers.OasString, description: new Present('XML schema') })
+    const { ref } = toSchemaRefs(() => ({
+      Json: new OasString({ ...fillers.OasString, description: new Present('JSON schema') }),
+      Xml: new OasString({ ...fillers.OasString, description: new Present('XML schema') })
+    }))
+    const jsonSchema = ref('Json')
+    const xmlSchema = ref('Xml')
     const requestBody = new OasRequestBody({
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: jsonSchema
+          schema: new Present(jsonSchema)
         }),
         'application/xml': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/xml',
-          schema: xmlSchema
+          schema: new Present(xmlSchema)
         })
       }
     })
 
-    assertEquals(requestBody.toSchema('application/json'), jsonSchema)
-    assertEquals(requestBody.toSchema('application/xml'), xmlSchema)
+    assertEquals(requestBody.toSchema('application/json'), new Present(jsonSchema))
+    assertEquals(requestBody.toSchema('application/xml'), new Present(xmlSchema))
   })
 
-  await t.step('should return undefined for missing media type', () => {
+  await t.step('should return nothing for missing media type', () => {
     const requestBody = new OasRequestBody({
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
 
-    assertEquals(requestBody.toSchema('application/xml'), undefined)
+    assertEquals(requestBody.toSchema('application/xml'), nothing)
   })
 
   await t.step('should handle OasRef as schema', () => {
@@ -232,27 +254,29 @@ Deno.test('OasRequestBody - toSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: schemaRef
+          schema: new Present(schemaRef)
         })
       }
     })
 
     const extractedSchema = requestBody.toSchema()
-    assertEquals(extractedSchema, schemaRef)
+    assertEquals(extractedSchema, new Present(schemaRef))
   })
 
-  await t.step('should return undefined when media type has no schema', () => {
+  await t.step('should return nothing when media type has no schema', () => {
     const requestBody = new OasRequestBody({
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json'
         })
       }
     })
 
-    assertEquals(requestBody.toSchema(), undefined)
+    assertEquals(requestBody.toSchema(), nothing)
   })
 
   await t.step('should extract schema for multipart/form-data', () => {
@@ -270,13 +294,14 @@ Deno.test('OasRequestBody - toSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'multipart/form-data': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'multipart/form-data',
-          schema: formSchema
+          schema: new Present(formSchema)
         })
       }
     })
 
-    assertEquals(requestBody.toSchema('multipart/form-data'), formSchema)
+    assertEquals(requestBody.toSchema('multipart/form-data'), new Present(formSchema))
   })
 })
 
@@ -289,8 +314,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       description: new Present('User creation'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       required: true
@@ -308,8 +334,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -327,16 +354,19 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       description: new Present('Multi-format'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         }),
         'application/xml': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/xml',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         }),
         'text/plain': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'text/plain',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -354,8 +384,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       required: true
@@ -370,8 +401,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       required: false
@@ -386,8 +418,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -401,8 +434,9 @@ Deno.test('OasRequestBody - toJsonSchema()', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -433,12 +467,14 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: true,
       content: {
         'multipart/form-data': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'multipart/form-data',
-          schema: ref('Upload')
+          schema: new Present(ref('Upload'))
         }),
         'application/octet-stream': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/octet-stream',
-          schema: new OasString({ ...fillers.OasString, format: new Present('binary') })
+          schema: new Present(toSchemaRef(new OasString({ ...fillers.OasString, format: new Present('binary') })))
         })
       }
     })
@@ -449,9 +485,9 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
     assertExists(requestBody.content['application/octet-stream'])
 
     const schema = requestBody.toSchema('multipart/form-data')
-    assertExists(schema)
-    assertEquals(schema.oasType, 'ref')
-    assertEquals(schema.resolve(), schemas.Upload)
+    assert(Present.is(schema))
+    assertEquals(schema.inner.oasType, 'ref')
+    assertEquals(schema.inner.resolve(), schemas.Upload)
   })
 
   await t.step('should handle request body with OasRef schema', () => {
@@ -473,8 +509,9 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: true,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: schemaRef
+          schema: new Present(schemaRef)
         })
       }
     })
@@ -490,8 +527,9 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       description: new Present('Extended request'),
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       },
       extensionFields: {
@@ -525,16 +563,17 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: true,
       content: {
         'application/x-www-form-urlencoded': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/x-www-form-urlencoded',
-          schema: ref('Login')
+          schema: new Present(ref('Login'))
         })
       }
     })
 
     const schema = requestBody.toSchema('application/x-www-form-urlencoded')
-    assertExists(schema)
-    assertEquals(schema.oasType, 'ref')
-    assertEquals(schema.resolve(), schemas.Login)
+    assert(Present.is(schema))
+    assertEquals(schema.inner.oasType, 'ref')
+    assertEquals(schema.inner.resolve(), schemas.Login)
   })
 
   await t.step('should handle complex nested request body schema', () => {
@@ -553,16 +592,17 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: true,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: ref('Order')
+          schema: new Present(ref('Order'))
         })
       }
     })
 
     const schema = requestBody.toSchema()
-    assertExists(schema)
-    assertEquals(schema.oasType, 'ref')
-    assertEquals(schema.resolve(), schemas.Order)
+    assert(Present.is(schema))
+    assertEquals(schema.inner.oasType, 'ref')
+    assertEquals(schema.inner.resolve(), schemas.Order)
 
     const jsonSchema = toJsonSchema(requestBody, options)
     assertEquals(jsonSchema.required, true)
@@ -579,8 +619,9 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: false,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: ref('UserPatch')
+          schema: new Present(ref('UserPatch'))
         })
       }
     })
@@ -595,8 +636,9 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       ...fillers.OasRequestBody,
       content: {
         'application/json': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/json',
-          schema: new OasString(fillers.OasString)
+          schema: new Present(toSchemaRef(new OasString(fillers.OasString)))
         })
       }
     })
@@ -618,16 +660,19 @@ Deno.test('OasRequestBody - Integration Tests', async t => {
       required: true,
       content: {
         'application/octet-stream': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/octet-stream',
-          schema: new OasString({ ...fillers.OasString, format: new Present('binary') })
+          schema: new Present(toSchemaRef(new OasString({ ...fillers.OasString, format: new Present('binary') })))
         }),
         'image/png': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'image/png',
-          schema: new OasString({ ...fillers.OasString, format: new Present('binary') })
+          schema: new Present(toSchemaRef(new OasString({ ...fillers.OasString, format: new Present('binary') })))
         }),
         'application/pdf': new OasMediaType({
+          ...fillers.OasMediaType,
           mediaType: 'application/pdf',
-          schema: new OasString({ ...fillers.OasString, format: new Present('binary') })
+          schema: new Present(toSchemaRef(new OasString({ ...fillers.OasString, format: new Present('binary') })))
         })
       }
     })

@@ -79,7 +79,9 @@ Make `deno/lang-<x>` in this repository. Copy the layout and the
 language package owns.
 
 1. Write the `Lang` object (`src/<X>Lang.ts`) with `createFile`,
-   `toDefinition`, `toImport` and `toIdentifier`.
+   `toDefinition`, `toImport` and `toIdentifier`. `createFile` gets the
+   `path` and the `settings` of the run. The settings are `RunSettings`,
+   from `@skmtc/core/Settings`, and are never absent.
 2. Add `toNameScope` when a name is one definition in a folder, as in a
    package or a namespace. Return `dirname(path)`. When a name is one
    definition in a file, leave it out.
@@ -91,14 +93,31 @@ language package owns.
    - the definition;
    - the snippet base `<X>Snippet`, with the static `lang`;
    - `register.ts`.
-4. Write the three projection bases: `to<X>ModelProjectionBase`,
-   `to<X>OasOperationProjectionBase` and `to<X>OasOperationIndexBase`.
+4. Write the projection bases. Each one puts `<X>Snippet` and
+   `register` on the factory of core:
+   - `to<X>ModelProjectionBase`, on `toModelProjectionBase`;
+   - `to<X>OasOperationProjectionBase`, on `toOasOperationProjectionBase`;
+   - `to<X>IndexBase`, on `toIndexBase`. An Index holds other
+     definitions, such as a class with one method for each operation. It
+     is not only for operations. A language that has no such declaration
+     needs no Index base: `lang-erlang` has none.
+   - `to<X>ParamsProjectionBase`, on `toParamsProjectionBase`, when a
+     generator writes a definition that is for no operation and no
+     model. A generator inserts it to make a definition once and use it
+     from many subjects. `lang-go` and `lang-rust` have one.
+
    Give each one a named return type, as `lang-go` does. Write an
    interface for the class (`<X>ModelProjectionBaseClass`). Write an
    interface for its instance (`<X>ModelProjectionInstance`). Put `register` and
    `registerInto` in `<X>ProjectionRegister`. The reference on
    docs.skmtc.dev cannot show a function that returns a class with no
    name.
+
+   The type of each file path is `WorkspacePath`, from
+   `@skmtc/core/WorkspacePath`. Use it for `destinationPath` in
+   `register`, in `registerInto` and in the arguments of the file class.
+   Do not use `string`, and do not cast a string to it: a path comes from
+   the `toExportPath` of a projection.
 5. Write the names:
    - `<X>Name` makes a type name and a member name from a schema name;
    - `<X>NameScope` holds the names of one declaration;
@@ -107,8 +126,18 @@ language package owns.
 6. Write the producers that both generators share: blocks, indentation,
    doc comments, declarations and methods. Each producer is a class. It
    keeps its parts in fields and renders them in `toString()`. For a list,
-   use `List` from `@skmtc/core/List`. Do not write a list class for the
-   language.
+   use `List` from `@skmtc/core/List`. A language package has no list
+   class of its own. `List` writes no brackets: the producer that owns
+   the list writes them in its template (`` `{${this.fields}}` ``).
+
+   An argument for a part that can be absent is a required `Maybe<T>`,
+   such as `description: Maybe<string>`. Do not make it optional. A
+   generator then passes the `Maybe` of core as it is.
+
+   The definition class reads the doc comment from the `description` of
+   the value that it holds. Read it with `toValueDescription` from
+   `@skmtc/core/Documented`. Use the name `description`, as each language
+   package does. A value with a plain string there is an error.
 7. In `mod.ts`, export `langId`, `fileExtensions` and each module.
 8. In `deno.json`, give each module its own export path, as `lang-java`
    does.
@@ -193,12 +222,19 @@ HTTP client generator on it.
 2. Copy the shape, the names and the order of the twins:
    - `src/base.ts` for names and export paths;
    - one router;
+   - `isSupported({ ref })` in the model entry, which returns
+     `ref.origin !== 'root'`. The body `[]Pet` then has no model of its
+     own;
+   - in the client, `ref.origin === 'root' ? ref.resolve() : ref` for the
+     schema of a body or of a response;
    - `test/`;
    - `base-files/` for the hand-written runtime of the client.
 3. The client generator inserts each schema from the model generator. It
    uses the router of the model generator. Pin the model generator at its
    exact version (`"jsr:@skmtc/gen-java-jackson@0.1.0"`).
-4. Pin `@skmtc/core` at the root pin of skmtc-generators.
+4. Pin `@skmtc/core` at the root pin of skmtc-generators. The stock
+   generators use exact pins, and one test keeps them equal. A generator
+   outside that repository uses caret ranges (`^0.85.0`).
 5. Pin `@skmtc/lang-<x>` at the exact version in
    `deno/lang-<x>/deno.json` (`"jsr:@skmtc/lang-java@0.1.0"`).
 6. While JSR does not have `lang-<x>`, add a `links` line to the root

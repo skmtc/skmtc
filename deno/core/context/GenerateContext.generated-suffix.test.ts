@@ -15,6 +15,7 @@
  * injected suffix, and the config overrides.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -44,7 +45,7 @@ const HookBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   toIdentifierName: () => 'useListPets',
   toIdentifierType: () => ({ type: 'variable' }),
   // Suffix-less by design: the engine injects the suffix.
-  toExportPath: () => '@/services/useListPets.ts'
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/services/useListPets.ts')
 })
 
 class HookProjection extends HookBase {
@@ -61,7 +62,22 @@ class HookProjection extends HookBase {
   }
 }
 
-const buildContext = (settings: ClientSettings | undefined) => {
+/** A projection whose file has a fixed name, as Rust's `mod.rs` has. */
+class FixedFileProjection extends toTsOasOperationProjectionBase<EmptyEnrichments>({
+  id: '@test/suffix-hook',
+  toIdentifierName: () => 'useListPets',
+  toIdentifierType: () => ({ type: 'variable' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/src/mod.rs', { suffix: false })
+}) {
+  override toString() {
+    return `() => fetch('/pets')`
+  }
+}
+
+const buildContext = (
+  settings: ClientSettings | undefined,
+  projection: typeof HookProjection | typeof FixedFileProjection = HookProjection
+) => {
   const doc = new OasDocument({
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
@@ -70,7 +86,7 @@ const buildContext = (settings: ClientSettings | undefined) => {
         ...fillers.OasOperation,
         path: '/pets',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]
@@ -82,15 +98,11 @@ const buildContext = (settings: ClientSettings | undefined) => {
     id: '@test/suffix-hook',
     toEnrichmentSchema: () => emptyEnrichmentSchema,
     transform: ({ context, operation }) => {
-      context.insertOperation({ projection: HookProjection, operation })
+      context.insert({ projection, operation })
     },
     toPreviewModule: ({ context, operation, variant }) => ({
       name: 'useListPets',
-      exportPath: HookProjection.toExportPath({
-        operation,
-        enrichments: entry.toEnrichments({ context, operation, variant }),
-        variant
-      }),
+      exportPath: context.toOperationContentSettings({ projection, operation, variant }).exportPath,
       group: 'services'
     })
   })
@@ -121,6 +133,14 @@ Deno.test('generated suffix - preview export paths carry the suffix too', () => 
   const preview = previews['useListPets']
   assertExists(preview)
   assertEquals(preview.module.exportPath, '@/services/useListPets.generated.ts')
+})
+
+Deno.test('generated suffix - the preview of a file with a fixed name points at that file', () => {
+  const context = buildContext(undefined, FixedFileProjection)
+  const { files, previews } = context.toArtifacts(new StackTrail(['test']))
+
+  assertEquals([...files.keys()], ['@/src/mod.rs'])
+  assertEquals(previews['useListPets']?.module.exportPath, '@/src/mod.rs')
 })
 
 Deno.test('generated suffix - custom generatedSuffix is honored', () => {

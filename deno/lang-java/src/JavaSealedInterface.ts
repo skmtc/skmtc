@@ -1,18 +1,18 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
 import { JavaClause } from '@/src/JavaClause.ts'
-import type { JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaSealedInterface}. */
 export type JavaSealedInterfaceArgs = {
   /** The name of the interface: the name of its identifier. */
   name: string
   /** The doc comment above the interface: a `JavaDoc`. */
-  javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  javadoc: Maybe<Stringable>
+  annotations?: (Stringable | Maybe<Stringable>)[]
   /** Each type that implements the interface. A sealed interface has one or more. */
-  permits: JavaListItem<Stringable>[]
+  permits: (Stringable | Maybe<Stringable>)[]
   /** What the interface declares: a type. */
   members?: JavaBlockItem[]
 }
@@ -35,12 +35,12 @@ export type JavaSealedInterfaceArgs = {
  */
 export class JavaSealedInterface {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   permits: JavaClause
   body: JavaBlock
 
-  constructor({ name, javadoc = '', annotations = [], permits, members = [] }: JavaSealedInterfaceArgs) {
+  constructor({ name, javadoc, annotations = [], permits, members = [] }: JavaSealedInterfaceArgs) {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)

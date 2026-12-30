@@ -1,5 +1,5 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { SwiftList } from '@/src/SwiftList.ts'
 
 /**
  * A documentation comment above a declaration or a member, with a line
@@ -12,25 +12,24 @@ import { SwiftList } from '@/src/SwiftList.ts'
  * ```
  *
  * Xcode and DocC read a comment of three slashes as the documentation of
- * the declaration below it. The text is a string or a producer, and it is
- * read when the comment renders. Text that is `undefined` or empty renders
+ * the declaration below it. The text is a `Maybe` of a string or of a producer, and it is
+ * read when the comment renders. Text that is absent or empty renders
  * nothing, so a declaration with no description has no empty comment
  * above it. A NUL is left out: Swift refuses one in a source file.
  */
 export class SwiftComment {
-  text: Stringable | undefined
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    const text = String(this.text ?? '').replaceAll('\0', '').trim()
+    const text = `${this.text}`.replaceAll('\0', '').trim()
 
-    // The text is read here, so its lines are made here.
     return text === ''
       ? ''
-      : `${SwiftList.toLines(text.split(/\r?\n/).map(line => new SwiftCommentLine(line)))}
+      : `${text.split(/\r?\n/).map(line => new SwiftCommentLine(line)).join('\n')}
 `
   }
 }

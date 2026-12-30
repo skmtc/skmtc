@@ -77,6 +77,6 @@ Deno.test('TsImport merge unions specifiers, dedup on encoded form', () => {
   const merged = first.merge(second)
 
   // Same module merges to one statement; the duplicate `User` collapses.
-  // (List.toObject emits `{a, b}` with no inner padding — matching the engine.)
+  // (The braces have no inner padding: `{a, b}`.)
   assertEquals(merged.toString(), `import {User, Order} from '@/models'`)
 })

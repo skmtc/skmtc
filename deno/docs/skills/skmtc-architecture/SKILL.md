@@ -180,7 +180,7 @@ producing an immutable artifact the next consumes:
   depth. Generate can trust every surviving item.
 - **Generate** — walk the configured generators over the parsed
   document, producing an in-memory `Map<path, File>`. Generators
-  produce output via side effects (`register` / `insert*`), never by
+  produce output via side effects (`register` / `insert`), never by
   return value. Memoized **Drivers** dedupe and coordinate (§6).
 - **Render** — serialize each `File` to a string by joining
   re-exports, imports, and definitions. **No formatter runs.** Output
@@ -246,8 +246,8 @@ dependency graph and no topological sort.** Coordination is
 **memoization**:
 
 - A generator that needs a peer's output calls
-  `this.insertOperation(PeerProjection, op)` (or `insertModel` /
-  `insertNormalizedModel`).
+  `this.insert({ projection: PeerProjection, operation })`, or gives
+  `ref` for a model.
 - A **Driver** (`OasOperationDriver`, `ModelDriver`) computes a cache key `(identifier.name, exportPath)`
   — both pure functions of `(operation, enrichments, variant, options)`
   via the peer's static methods. `options` is typed data the caller
@@ -304,7 +304,7 @@ you should recognize the vocabulary (defer authoring to
   still coordinate through the cache (§6). The steps are in
   [`concepts/enrichments.md`](../../concepts/enrichments.md#from-the-config-to-a-projection).
 - The entry's `transform` hook runs once per matched operation/model
-  and produces output by calling `register` / `insert*` — its return
+  and produces output by calling `register` / `insert` — its return
   value is discarded.
 - A **Projection** is a *named, file-scope* artifact (`export const
   X = …`), wrapped in a `Definition`, cached by `(name, exportPath)`,

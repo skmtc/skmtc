@@ -8,6 +8,7 @@ import { toCrossProductSide, withMergedExamples } from '@/parse/mergedExamples.t
 import { toMemberList, toPlacedMembers, withMergedSteps, type PlacedMember } from '@/parse/unionMemberSteps.ts'
 import { mergeIntersection } from './merge-intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
+import { RecursiveMergeError } from '@/parse/recursiveMerge.ts'
 type MergeUnionArgs = {
   schema: SchemaObject
   getRef: GetRefFn
@@ -128,7 +129,7 @@ const mergePairs = ({ pairs, merge, system }: MergePairsArgs): Placed[] => {
       try {
         return [{ member: merge([first.member, second.member], pairSystem), steps: [...first.steps, ...second.steps] }]
       } catch (error) {
-        if (DanglingRefError.is(error)) {
+        if (DanglingRefError.is(error) || RecursiveMergeError.is(error)) {
           throw error
         }
 

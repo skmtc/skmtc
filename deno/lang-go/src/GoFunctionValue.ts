@@ -1,12 +1,13 @@
+import { List } from '@skmtc/core/List'
+import { isNothing, type Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoBlock } from '@/src/GoBlock.ts'
-import { GoList, type GoListItem } from '@/src/GoList.ts'
 
 /** Constructor arguments for {@link GoFunctionValue}. */
 export type GoFunctionValueArgs = {
-  parameters: GoListItem<Stringable>[]
-  results: GoListItem<Stringable>[]
-  statements: GoListItem<Stringable>[]
+  parameters: (Stringable | Maybe<Stringable>)[]
+  results: (Stringable | Maybe<Stringable>)[]
+  statements: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -23,12 +24,12 @@ export type GoFunctionValueArgs = {
  * renders `func Name` or `func (s *PetsService) Name`.
  */
 export class GoFunctionValue {
-  parameters: GoList
+  parameters: List
   results: GoResults
   body: GoBlock
 
   constructor({ parameters, results, statements }: GoFunctionValueArgs) {
-    this.parameters = GoList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.results = new GoResults(results)
     this.body = new GoBlock(statements)
   }
@@ -43,18 +44,21 @@ export class GoFunctionValue {
  * or ` (*Pet, *Response, error)`. Go writes one result with no parentheses.
  */
 export class GoResults {
-  types: GoList
+  types: List
+  /** True when one result is present: Go writes it with no parentheses. */
+  isSingle: boolean
 
-  constructor(types: GoListItem<Stringable>[]) {
-    this.types = GoList.toArguments(types)
+  constructor(types: (Stringable | Maybe<Stringable>)[]) {
+    this.types = new List(types)
+    this.isSingle = types.filter((type) => !isNothing(type)).length === 1
   }
 
   toString(): string {
-    if (this.types.values.length === 0) {
+    if (this.types.isNothing()) {
       return ''
     }
 
-    return this.types.values.length === 1 ? ` ${this.types}` : ` (${this.types})`
+    return this.isSingle ? ` ${this.types}` : ` (${this.types})`
   }
 }
 

@@ -26,7 +26,7 @@ The entry is identical to `gen-zod` and `gen-valibot`:
 export const arktypeEntry = toModelEntry({
   id: denoJson.name,
   transform({ context, ref }) {
-    context.insertModel(ArktypeProjection, ref)
+    context.insert({ projection: ArktypeProjection, ref })
   }
 })
 ```

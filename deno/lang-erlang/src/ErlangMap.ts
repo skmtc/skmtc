@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ErlangIndented } from '@/src/ErlangIndented.ts'
-import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
 
 /**
  * A map, with one association on each line. It is a map type, and a map
@@ -15,20 +16,20 @@ import { ErlangList, type ErlangListItem } from '@/src/ErlangList.ts'
  *
  * In a type, `:=` is a key that the map must have, and `=>` is one that it
  * can have: {@link import('@/src/ErlangAssociation.ts').ErlangAssociation}.
- * An absent association (`undefined`, `null`) is left out. A map with no
+ * An absent association (a `Nothing`) is left out. A map with no
  * association is `#{}`.
  */
 export class ErlangMap {
-  entries: ErlangList
+  entries: List
   associations: ErlangIndented
 
-  constructor(associations: ErlangListItem<Stringable>[]) {
-    this.entries = ErlangList.toSequence(associations)
+  constructor(associations: (Stringable | Maybe<Stringable>)[]) {
+    this.entries = new List(associations, ',\n')
     this.associations = new ErlangIndented(this.entries)
   }
 
   toString(): string {
-    return this.entries.values.length === 0 ? '#{}' : `#{
+    return this.entries.isNothing() ? '#{}' : `#{
 ${this.associations}
 }`
   }

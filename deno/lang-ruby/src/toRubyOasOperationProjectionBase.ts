@@ -8,6 +8,7 @@ import type { RubyIdentifierType } from '@/src/RubyIdentifier.ts'
 import type { OasOperationProjectionInstance, OasOperationProjectionBaseClass } from '@skmtc/core/toOasOperationProjectionBase'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { RubyProjectionRegister } from '@/src/RubyProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What an OAS operation projection gets from its Ruby base class, on `this`. */
 export interface RubyOasOperationProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -45,7 +46,7 @@ export const toRubyOasOperationProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: RubyRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: RubyRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

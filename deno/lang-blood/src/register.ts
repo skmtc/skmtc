@@ -1,8 +1,9 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import invariant from 'tiny-invariant'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
-import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { BloodDefinition } from '@/src/BloodDefinition.ts'
 import { BloodFile } from '@/src/BloodFile.ts'
@@ -33,12 +34,12 @@ export type BloodRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  { definitions, custom, destinationPath }: BloodRegisterArgs & { destinationPath: string }
+  { definitions, custom, destinationPath }: BloodRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(destinationPath) ??
     context.addFile(
-      new BloodFile({ path: normalizeWorkspacePath(destinationPath), settings: context.settings })
+      new BloodFile({ path: destinationPath, settings: context.settings })
     )
 
   invariant(
@@ -53,22 +54,22 @@ export const register = (
 export type BloodDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: BloodIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
  * Makes a {@link BloodDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection with params and
+ * call `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: BloodDefineAndRegisterArgs<Value>
 ): BloodDefinition<Value> => {
-  const definition = new BloodDefinition({ context, identifier, value })
+  const definition = new BloodDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

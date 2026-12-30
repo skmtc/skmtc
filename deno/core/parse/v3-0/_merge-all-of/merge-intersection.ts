@@ -3,6 +3,7 @@ import type { GetRefFn, SchemaOrReference, SchemaObject, MergeSystem } from './t
 import { mergeSchemasOrRefs } from './merge.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { splitOwnKeywords, withOwnKeywords } from '@/parse/keptIntersection.ts'
+import { mergeOnce } from '@/parse/recursiveMerge.ts'
 import { splitOwnExamples, withPlaceNullable } from '@/parse/mergedExamples.ts'
 
 type MergeIntersectionArgs = {
@@ -22,15 +23,17 @@ export const mergeIntersection = ({ schema, getRef, system }: MergeIntersectionA
     return decomposed[0]
   }
 
-  const dereffed = decomposed.map(decomposed => {
-    return '$ref' in decomposed && !system.keptRefs?.has(decomposed) ? getRef(decomposed) : decomposed
+  const result = mergeOnce({
+    steps: system.steps,
+    step: { allOf: system.allOf, schemas: [schema] },
+    merge: () =>
+      decomposed
+        .map(member => ('$ref' in member && !system.keptRefs?.has(member) ? getRef(member) : member))
+        .reduce<SchemaOrReference>(
+          (acc, member) => mergeSchemasOrRefs({ first: acc, second: member, getRef, system }),
+          {}
+        )
   })
-
-  const result = dereffed.reduce<SchemaOrReference>((acc, decomposed) => {
-    const merged = mergeSchemasOrRefs({ first: acc, second: decomposed, getRef, system })
-
-    return merged
-  }, {} as SchemaObject)
 
   return withOwnKeywords(withPlaceNullable(result, rest), own)
 }

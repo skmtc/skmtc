@@ -48,9 +48,10 @@ The full-citizen class for unit-of-output:
   the schema of the generator's entry, and the Projection gets the result
 - Has instance properties: `settings: ContentSettings` (= identifier +
   exportPath + enrichments), plus `context` and `generatorKey`
-- Has instance methods inherited from the base: `insertOperation`,
-  `insertModel`, `insertNormalizedModel` (these auto-fill `destinationPath` from
-  `this.settings.exportPath`)
+- Has the instance method `insert`, when its base is for a model, an operation or
+  a webhook. It has the forms of `context.insert`, and always uses the file of
+  the projection (`this.settings.exportPath`). The other two bases
+  [are different](#the-projection-base-factories)
 
 Drivers wrap a Projection's output value in a `Definition`, which produces the
 `export const NAME = VALUE;` statement. The Projection's `toString()` produces
@@ -77,36 +78,79 @@ many projection bases, and many Projections can extend one base.
 
 | Generator | Entry | Bases and Projections |
 | --- | --- | --- |
-| `gen-kotlin-spring` | Its default export | Six bases, with one Projection on each. `SpringControllerMethod` is a method in the controller of its tag. `SpringControllerClass` is that controller, an Index |
+| `gen-kotlin-spring` | Its default export | Eight bases, with one Projection on each: three for operations, three Indexes and two with params. `SpringControllerMethod` is a method in the controller of its tag. `SpringControllerClass` is that controller, an Index |
 | `gen-shadcn-select` | `ShadcnSelectApiEntry` | One base, `ShadcnSelectApiBase`, with three Projections: `ShadcnSelectInput`, `ShadcnSelectField` and `PathParams` |
 
 A name does not show if a class is an Entry. `TopEntry` in `gen-md-docs` is
 a Projection: it is an entry on a contents page.
 
-The `id` of each base is the `id` of the Entry, and the `type` of each base
-is the `type` of the Entry. In the two examples, the Entry and all the bases
-are for operations. A generator that needs models inserts them from a model
-generator, such as `gen-zod`. Core refuses a Projection that has a different
-type from the Entry of its generator. This is because an Entry knows where to
+The `id` of each base is the `id` of the Entry. A base for a model, an
+operation or a webhook also has the `type` of the Entry. In the two examples,
+the Entry and these bases are for operations. A base with params, such as an
+Index, has no subject, so a generator of each type can have one.
+
+A generator that needs models inserts them from a model generator, such as
+`gen-zod`. Core refuses a Projection for a different kind of subject from the
+Entry of its generator. This is because an Entry knows where to
 find the enrichments of its own kind of subject only. See
 [enrichments](enrichments.md#from-the-config-to-a-projection).
 
-### The two projection-base factories
+### The projection-base factories
 
 | Factory (lang veneer)              | Source unit                           | When                                             |
 | ---------------------------------- | ------------------------------------- | ------------------------------------------------ |
 | `toTsModelProjectionBase`          | An OAS schema component (a `refName`) | Generators that produce one file per type/schema |
 | `toTsOasOperationProjectionBase`   | An OAS operation (path + method)      | Generators that produce one file per endpoint    |
+| `toTsWebhookProjectionBase`        | An OpenAPI webhook (name + method)    | Generators that produce one file per webhook     |
+| `toTsParamsProjectionBase`         | Params that the caller gives          | A definition that is for no subject              |
+| `toTsIndexBase`                    | Params that the caller gives          | A definition that holds other definitions        |
 
 Each factory takes the generator's config (`id`, `toIdentifierName`,
 `toIdentifierType`, `toExportPath`, …) and returns the
 class to extend — there is no subclassable `ModelProjectionBase` class to
 import.
 
-Each base provides the `insertOperation` / `insertModel` /
-`insertNormalizedModel` methods with `destinationPath` auto-filled from
-`this.settings.exportPath` — a convenience over calling the underlying methods
-on `context` directly.
+`toExportPath` receives `toWorkspacePath`, and returns the `WorkspacePath` that
+it gives: `toWorkspacePath('@/models/user.ts')`. The option `{ suffix: false }`
+keeps a fixed file name, such as `mod.rs`.
+
+A projection class can extend its base and override a static: `toExportPath`,
+`toIdentifierName` or `toIdentifierType`. Thus a second Projection on one base
+can have a name and a file of its own.
+
+The model, operation and webhook bases have `this.insert(...)`. It is
+`context.insert` for the file of the projection, so you do not pass
+`destinationPath`. The other two bases are different:
+
+- A base from `toTsParamsProjectionBase` has no `insert`. Call
+  `this.context.insert` with `destinationPath: this.settings.exportPath`.
+- The `insert` of an Index puts the definition into the Index. To use a peer
+  that is not a member, call `this.context.insert` in the same way.
+
+### An Index and its members
+
+An Index is a Projection that holds definitions, each under its identifier. An
+example is the service of an SDK with one method for each operation. The Index
+is only a container. It has no rule for what it accepts, and it knows nothing
+about operations or models.
+
+- An Index base comes from `toIndexBase<Member, Params>` in core, through the
+  factory of the language: `toTsIndexBase`, `toGoIndexBase`.
+- `Member` is the type of the values that the Index holds. `Params` says which
+  Index it is, such as the tag of a service.
+- A member has a normal projection base. A base with no `toExportPath` has no
+  file, so its definition is only in the Index. A base with `toExportPath` has a
+  file of its own. The Index then holds the definition, and its file imports it.
+
+The entry connects the two. It inserts the Index, and then inserts the member
+into it:
+
+```ts fragment
+context
+  .insert({ projection: Service, params: toServiceParams(operation) })
+  .toValue()
+  .insert({ projection: ServiceMethod, operation, variant })
+```
 
 ## Snippets
 
@@ -167,8 +211,10 @@ class CreateUserForm extends ShadcnFormBase {
   constructor(args) {
     super(args);
     this.fields = new FormFields(args);
-    this.clientName = this.insertOperation(TanstackQuery, args.operation)
-      .toName();
+    this.clientName = this.insert({
+      projection: TanstackQuery,
+      operation: args.operation,
+    }).toName();
   }
 
   override toString() {
@@ -235,15 +281,20 @@ File. It also fails on three framework guarantees:
 | Guarantee                                                                          | Why it fails                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cache-key identity is `(Producer.toIdentifierName(op), Producer.toExportPath(op))`** | A Snippet has no static `toIdentifierName` / `toExportPath`. The Definition is keyed by whatever name string the caller built. `context.findDefinition({ name, exportPath })` works only for callers who know the exact name string — there's no Producer class to drive the lookup. |
-| **`insertOperation(Producer, op)` requires a Projection class as the first arg**   | There is no class to pass. The Definition is unreachable through the operation-reference protocol; future generators that want this same type must re-derive the name string at their own call site.                                                                             |
+| **`insert({ projection: Producer, operation })` requires a Projection class**      | There is no class to pass. The Definition is unreachable through the operation-reference protocol; future generators that want this same type must re-derive the name string at their own call site.                                                                             |
 | **Rename safety**                                                                  | The identifier name lives at the caller (`${name}Values`). Renaming the convention means editing every caller plus every consumer reading by that name. A Projection's `toIdentifierName` is one site.                                                                               |
 
 Fix: extend the appropriate projection base.
 `class FormValuesType
 extends MyFormBase { static override toIdentifierName(...) {...} override
 toString() {...} }`,
-then `insertOperation(FormValuesType, op)`. The mechanics now match the rest of
+then `insert({ projection: FormValuesType, operation })`. The mechanics now match the rest of
 cross-generator composition.
+
+A definition that is for no single operation or model, and that many subjects
+use, is a projection with params (`toTsParamsProjectionBase`). Call
+`insert({ projection, params })` from each subject. The first insert builds the
+definition, and each later insert finds it.
 
 ### Ad-hoc `{ toString: () => '…' }` returned from a helper function
 
@@ -360,14 +411,13 @@ file's import map.
 
 ### Can a Snippet reach other generators?
 
-Indirectly. A Snippet inside a Projection can call
-`this.context.insertOperation(...)` or `this.context.insertNormalizedModel(...)`
-directly (Snippets don't have the projection-base wrappers, so they use the
-methods on `context`). The returned `Inserted<V, E>` gives access to the peer's
-identifier name just like in a Projection.
+Yes. A Snippet has no `insert` of its own, so it calls
+`context.insert({ projection, ref, destinationPath })`. It passes the
+`destinationPath` that its parent gave it. The returned `Inserted` gives the
+name of the peer, as in a Projection.
 
 That said: most cross-generator coordination _happens_ in Projection
-constructors, where the projection-base wrappers auto-fill `destinationPath`.
+constructors, where `this.insert` knows the file.
 Snippets that compose generators are unusual but not forbidden.
 
 ### Why isn't `register` on Projections only?

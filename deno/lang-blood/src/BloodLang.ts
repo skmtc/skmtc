@@ -22,7 +22,12 @@ export const blood: Lang = {
       `BloodDefinition needs a BloodIdentifier to render '${identifier.name}', got a foreign identifier`
     )
 
-    return new BloodDefinition({ context, identifier, value, description })
+    return new BloodDefinition({
+      context,
+      identifier,
+      value,
+      description
+    })
   },
 
   toImport: ({ module }) => new BloodImport(module),

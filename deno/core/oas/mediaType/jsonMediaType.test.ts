@@ -2,6 +2,7 @@ import { assert, assertEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -224,12 +225,13 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   Deno.test(`${openapi} - OasResponse.toSchema() picks the JSON media type`, () => {
     const { document } = parse(openapi)
     for (const [path, expected] of Object.entries(expectedPick)) {
-      const response = toOperation(document, 'get', path).toSuccessResponse()?.resolve()
+      const response = toOperation(document, 'get', path).toSuccessResponse().valueOr(undefined)?.resolve()
       assert(response, path)
-      assertEquals(markOf(response.toSchema()), expected, path)
-      assertEquals(response.toJsonContent()?.mediaType, expected, path)
-      assertEquals(response.toJsonContent()?.contentType, toContentType(expected), path)
-      assertEquals(markOf(response.toJsonContent()?.schema), expected, path)
+      const jsonContent = response.toJsonContent().valueOr(undefined)
+      assertEquals(markOf(response.toSchema().valueOr(undefined)), expected, path)
+      assertEquals(jsonContent?.mediaType, expected, path)
+      assertEquals(jsonContent?.contentType, toContentType(expected), path)
+      assertEquals(markOf(jsonContent?.schema.valueOr(undefined)), expected, path)
     }
   })
 
@@ -237,16 +239,16 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const { document } = parse(openapi)
     for (const [path, expected] of Object.entries(expectedPick)) {
       const operation = toOperation(document, 'post', path)
-      const requestBody = operation.requestBody?.resolve()
+      const requestBody = operation.requestBody.valueOr(undefined)?.resolve()
       assert(requestBody, path)
-      assertEquals(markOf(requestBody.toSchema()), expected, path)
-      assertEquals(requestBody.toJsonContent()?.mediaType, expected, path)
-      assertEquals(markOf(operation.toRequestBody(({ schema }) => schema)), expected, path)
+      assertEquals(markOf(requestBody.toSchema().valueOr(undefined)), expected, path)
+      assertEquals(requestBody.toJsonContent().map(({ mediaType }) => mediaType), Maybe.fromUndefined(expected), path)
+      assertEquals(markOf(operation.toRequestBody(({ schema }) => schema).valueOr(undefined)), expected, path)
       assertEquals(
         operation.toRequestBody(({ mediaType, contentType }) => ({ mediaType, contentType })),
         expected === undefined
-          ? undefined
-          : { mediaType: expected, contentType: toContentType(expected) },
+          ? nothing
+          : new Present({ mediaType: expected, contentType: toContentType(expected) }),
         path
       )
     }
@@ -254,22 +256,22 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
   Deno.test(`${openapi} - an explicit media type is an exact lookup`, () => {
     const { document } = parse(openapi)
-    const text = toOperation(document, 'get', '/text').toSuccessResponse()?.resolve()
-    assertEquals(markOf(text?.toSchema('text/plain')), 'text/plain')
+    const text = toOperation(document, 'get', '/text').toSuccessResponse().valueOr(undefined)?.resolve()
+    assertEquals(markOf(text?.toSchema('text/plain').valueOr(undefined)), 'text/plain')
 
     // No normalization of the key when the caller names one.
-    const param = toOperation(document, 'get', '/param').toSuccessResponse()?.resolve()
-    assertEquals(param?.toSchema('application/json'), undefined)
-    assertEquals(markOf(param?.toSchema('application/json;v=1.0')), 'application/json;v=1.0')
+    const param = toOperation(document, 'get', '/param').toSuccessResponse().valueOr(undefined)?.resolve()
+    assertEquals(param?.toSchema('application/json'), nothing)
+    assertEquals(markOf(param?.toSchema('application/json;v=1.0').valueOr(undefined)), 'application/json;v=1.0')
 
     const wild = toOperation(document, 'post', '/wild')
-    assertEquals(markOf(wild.toRequestBody(({ schema }) => schema, '*/*')), '*/*')
+    assertEquals(markOf(wild.toRequestBody(({ schema }) => schema, '*/*').valueOr(undefined)), '*/*')
     assertEquals(
       toOperation(document, 'post', '/text').toRequestBody(
         ({ mediaType, contentType }) => ({ mediaType, contentType }),
         'text/plain'
       ),
-      { mediaType: 'text/plain', contentType: 'text/plain' }
+      new Present({ mediaType: 'text/plain', contentType: 'text/plain' })
     )
   })
 
@@ -310,7 +312,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(markOf(two?.toSchema()), 'application/vnd.filter+json')
     assertEquals(markOf(two?.toSchema('text/plain')), 'text/plain')
 
-    const headers = operation.toSuccessResponse()?.resolve().headers
+    const headers = operation.toSuccessResponse().valueOr(undefined)?.resolve().headers
     const json = headers?.['X-Json']?.resolve()
     const text = headers?.['X-Text']?.resolve()
     assertEquals(markOf(json?.toSchema()), 'application/vnd.meta+json')
@@ -377,8 +379,8 @@ for (const openapi of ['3.1.0', '3.2.0']) {
     const { document } = parse(openapi)
     const webhook = document.webhooks[0]
     assert(webhook)
-    assertEquals(markOf(webhook.toPayloadSchema()), 'application/cloudevents+json')
-    assertEquals(webhook.toPayloadSchema('application/json'), undefined)
+    assertEquals(markOf(webhook.toPayloadSchema().valueOr(undefined)), 'application/cloudevents+json')
+    assertEquals(webhook.toPayloadSchema('application/json'), nothing)
   })
 }
 
@@ -418,11 +420,11 @@ Deno.test('exact application/json documents read the same schema as before, with
     const result = context.parse(new StackTrail(['TEST']))
     assert(result.type === 'oas')
     const operation = toOperation(result.value, 'post', '/pets')
-    const response = operation.toSuccessResponse()?.resolve()
-    const requestBody = operation.requestBody?.resolve()
+    const response = operation.toSuccessResponse().valueOr(undefined)?.resolve()
+    const requestBody = operation.requestBody.valueOr(undefined)?.resolve()
 
-    assert(response?.toSchema() === response?.content?.['application/json']?.schema)
-    assert(requestBody?.toSchema() === requestBody?.content['application/json']?.schema)
+    assert(response?.toSchema().valueOr(undefined) === response?.content?.['application/json']?.schema.valueOr(undefined))
+    assert(requestBody?.toSchema().valueOr(undefined) === requestBody?.content['application/json']?.schema.valueOr(undefined))
     assertEquals(
       context.issues.filter(
         issue => issue.type === 'WILDCARD_MEDIA_TYPE' || issue.type === 'NO_JSON_MEDIA_TYPE'

@@ -1,5 +1,7 @@
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { GenerateContext, OasDocument } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
 import { assertInstanceOf } from '@std/assert/instance-of'
@@ -19,12 +21,13 @@ const toGenerateContext = (): GenerateContextType => {
 
 Deno.test('an annotation with a packageName self-registers its import (registering leaf)', () => {
   const context = toGenerateContext()
-  const destinationPath = '@/com/example/api/User.generated.kt'
+  const destinationPath = normalizeWorkspacePath('@/com/example/api/User.generated.kt')
 
   const annotation = new KtAnnotation({
     context,
     name: 'Serializable',
-    packageName: 'kotlinx.serialization',
+    target: nothing,
+    packageName: new Present('kotlinx.serialization'),
     destinationPath
   })
 
@@ -37,12 +40,13 @@ Deno.test('an annotation with a packageName self-registers its import (registeri
 
 Deno.test('a same-package annotation registers harmlessly — KtFile suppresses at render', () => {
   const context = toGenerateContext()
-  const destinationPath = '@/com/example/api/User.generated.kt'
+  const destinationPath = normalizeWorkspacePath('@/com/example/api/User.generated.kt')
 
   new KtAnnotation({
     context,
     name: 'LocalMarker',
-    packageName: 'com.example.api',
+    target: nothing,
+    packageName: new Present('com.example.api'),
     destinationPath
   })
 
@@ -57,8 +61,10 @@ Deno.test('an annotation without a packageName renders only (default-scope annot
   const annotation = new KtAnnotation({
     context,
     name: 'Deprecated',
+    target: nothing,
+    packageName: nothing,
     args: ['"use v2"'],
-    destinationPath: '@/com/example/api/User.generated.kt'
+    destinationPath: normalizeWorkspacePath('@/com/example/api/User.generated.kt')
   })
 
   assertEquals(`${annotation}`, '@Deprecated("use v2")')
@@ -67,13 +73,13 @@ Deno.test('an annotation without a packageName renders only (default-scope annot
 
 Deno.test('a use-site target renders as @target:Name; the import stays the bare symbol', () => {
   const context = toGenerateContext()
-  const destinationPath = '@/com/example/api/User.generated.kt'
+  const destinationPath = normalizeWorkspacePath('@/com/example/api/User.generated.kt')
 
   const annotation = new KtAnnotation({
     context,
     name: 'JsonAnySetter',
-    target: 'field',
-    packageName: 'com.fasterxml.jackson.annotation',
+    target: new Present('field'),
+    packageName: new Present('com.fasterxml.jackson.annotation'),
     destinationPath
   })
 
@@ -90,9 +96,10 @@ Deno.test('a use-site target composes with args', () => {
   const annotation = new KtAnnotation({
     context,
     name: 'Suppress',
-    target: 'file',
+    target: new Present('file'),
+    packageName: nothing,
     args: ['"unused"'],
-    destinationPath: '@/com/example/api/User.generated.kt'
+    destinationPath: normalizeWorkspacePath('@/com/example/api/User.generated.kt')
   })
 
   assertEquals(`${annotation}`, '@file:Suppress("unused")')

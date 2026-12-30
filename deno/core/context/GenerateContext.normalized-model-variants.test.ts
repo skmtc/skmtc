@@ -1,12 +1,13 @@
 /**
- * Variant-bound `fallbackName` composition through `insertNormalizedModel`.
+ * The name of a schema that a projection inserts with `insert`, for a variant.
  *
  * The canonical pattern in `gen-shadcn-form`'s `ShadcnForm.ts`:
  *
  * ```ts
- * this.insertNormalizedModel(TsProjection, {
- *   schema: inlineBodySchema,
- *   fallbackName: `${capitalize(settings.identifier.name)}Body`
+ * this.insert({
+ *   projection: TsProjection,
+ *   schema: operation.toParametersObject(),
+ *   name: `${capitalize(settings.identifier.name)}Props`
  * })
  * ```
  *
@@ -23,6 +24,7 @@
  * variant suffix.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -64,7 +66,7 @@ const FormBase = toTsOasOperationProjectionBase({
   id: '@test/form',
   toIdentifierName: ({ variant }) => withVariant('EditQuotesForm', variant),
   toIdentifierType: () => ({ type: 'variable' }),
-  toExportPath: ({ variant }) => `@/forms/${withVariant('EditQuotesForm', variant)}.tsx`
+  toExportPath: ({ variant, toWorkspacePath }) => toWorkspacePath(`@/forms/${withVariant('EditQuotesForm', variant)}.tsx`)
 })
 
 class FormProjection extends FormBase {
@@ -84,7 +86,7 @@ class FormProjection extends FormBase {
     const fallbackName = `${args.settings.identifier.name}Body`
 
     // Use defineAndRegister directly with a stub value: simulates what
-    // insertNormalizedModel does for the inline-schema branch
+    // the schema form of `insert` does
     // (`projection.schemaToValueFn(...)` produces the body), without
     // pulling a real ModelProjection into the test. The contract we're
     // pinning is the same: the Definition lands under the variant-bound
@@ -92,7 +94,9 @@ class FormProjection extends FormBase {
     defineAndRegister(this.context, {
       identifier: createType(fallbackName),
       value: { toString: () => `type ${fallbackName} = { /* body */ }` },
-      destinationPath: this.settings.exportPath
+      destinationPath: this.settings.exportPath,
+      description: nothing,
+      leadingComment: nothing
     })
 
     this.bodyName = fallbackName
@@ -112,7 +116,7 @@ Deno.test('variant-bound fallbackName - each variant produces a distinct body De
         ...fillers.OasOperation,
         path: '/quotes/{id}',
         method: 'patch',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]
@@ -122,7 +126,7 @@ Deno.test('variant-bound fallbackName - each variant produces a distinct body De
     id: '@test/form',
     toEnrichmentSchema: () => variantEnrichmentSchema,
     transform: ({ context, operation, variant }) => {
-      context.insertOperation({ projection: FormProjection, operation, variant })
+      context.insert({ projection: FormProjection, operation, variant })
     }
   })
 

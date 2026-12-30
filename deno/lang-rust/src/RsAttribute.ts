@@ -1,13 +1,14 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import { RsList, type RsListItem } from '@/src/RsList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /** Constructor arguments for {@link RsAttribute}. */
 export type RsAttributeArgs = {
   /** The name of the attribute: `derive`, `serde`. */
   name: string
-  /** What is in its brackets. `undefined` and `null` are absent items. */
-  arguments: RsListItem<Stringable>[]
+  /** What is in its brackets. A `Nothing` is an absent item. */
+  arguments: (Stringable | Maybe<Stringable>)[]
 }
 
 /**
@@ -24,15 +25,15 @@ export type RsAttributeArgs = {
  */
 export class RsAttribute {
   name: string
-  arguments: RsList
+  arguments: List
 
   constructor({ name, arguments: items }: RsAttributeArgs) {
     this.name = name
-    this.arguments = RsList.toArguments(items)
+    this.arguments = new List(items)
   }
 
   toString(): string {
-    return this.arguments.values.length === 0 ? '' : `#[${this.name}(${this.arguments})]\n`
+    return this.arguments.isNothing() ? '' : `#[${this.name}(${this.arguments})]\n`
   }
 }
 
@@ -65,10 +66,10 @@ export class RsNameValue {
  * With no attribute it renders nothing.
  */
 export class RsAttributes {
-  attributes: RsList
+  attributes: List
 
-  constructor(attributes: RsListItem<Stringable>[] = []) {
-    this.attributes = RsList.toSequence(attributes)
+  constructor(attributes: (Stringable | Maybe<Stringable>)[] = []) {
+    this.attributes = new List(attributes, '')
   }
 
   toString(): string {

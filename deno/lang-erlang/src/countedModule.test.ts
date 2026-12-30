@@ -24,7 +24,7 @@ const ModelBase = toErlangModelProjectionBase<EmptyEnrichments>({
   toIdentifierName: ({ ref }) => `${new ErlangName(ref.refName).toAtom()}_model`,
   toIdentifierType: () => ({ type: 'module' }),
   // The path is built from `name`, the name that the run gave the model.
-  toExportPath: ({ name }) => `@/${name}.erl`,
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.erl`),
 })
 
 class Model extends ModelBase {
@@ -42,7 +42,7 @@ const entry = toModelEntry<EmptyEnrichments>({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [Model],
   transform({ context, ref }) {
-    context.insertModel(Model, ref)
+    context.insert({ projection: Model, ref })
   },
 })
 

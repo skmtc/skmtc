@@ -1,5 +1,6 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
-import { PyList, type PyListItem } from '@/src/PyList.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 
 /** Constructor arguments for {@link PyDictEntry}. */
@@ -29,10 +30,10 @@ export class PyDictEntry {
  * With no entries it renders `{}`.
  */
 export class PyDict {
-  entries: PyList<PyDictEntry>
+  entries: List<PyDictEntry>
 
-  constructor(entries: PyListItem<PyDictEntry>[]) {
-    this.entries = PyList.toArguments(entries)
+  constructor(entries: (PyDictEntry | Maybe<PyDictEntry>)[]) {
+    this.entries = new List(entries)
   }
 
   toString(): string {

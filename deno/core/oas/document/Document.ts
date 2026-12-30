@@ -1,4 +1,7 @@
+import { Maybe, nothing } from '@/dsl/Nothing.ts'
+import type { ExtractedOrigin } from '@/helpers/refFns.ts'
 import { omitEmpty } from '@/helpers/omitEmpty.ts'
+import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasTag } from '@/oas/tag/Tag.ts'
 import { type ComponentsEntry, OasComponents } from '@/oas/components/Components.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
@@ -26,9 +29,9 @@ export type DocumentFields = {
   openapi: string
   /**
    * The document's own URI (OpenAPI 3.2 `$self`). Stored only: reference
-   * resolution does not use it.
+   * resolution does not use it. Left out, it is `nothing`.
    */
-  $self?: string | undefined
+  $self?: Maybe<string>
   /** API metadata including title, version, description */
   info: OasInfo
   /** Array of server objects providing connectivity information */
@@ -54,8 +57,8 @@ export type DocumentFields = {
   security?: OasSecurityRequirement[] | undefined
   /** Custom extension fields (x-* properties) */
   extensionFields?: Record<string, unknown>
-  /** External documentation for the API */
-  externalDocs?: OasExternalDocs | undefined
+  /** External documentation for the API. Left out, it is `nothing`. */
+  externalDocs?: Maybe<OasExternalDocs>
 }
 
 /**
@@ -139,9 +142,7 @@ export type DocumentFields = {
  * for (const operation of document.operations) {
  *   console.log(`${operation.method.toUpperCase()} ${operation.path}`);
  *
- *   if (operation.operationId) {
- *     console.log(`Operation ID: ${operation.operationId}`);
- *   }
+ *   console.log(`Operation ID: ${operation.operationId.valueOr('none')}`);
  * }
  * ```
  *
@@ -156,7 +157,8 @@ export type DocumentFields = {
  * ```
  */
 /**
- * The fields with an empty value for each collection the document leaves out.
+ * The fields with an empty value for each collection the document leaves out,
+ * and `nothing` for `$self` and `externalDocs`.
  */
 type DocumentState = DocumentFields & {
   servers: OasServer[]
@@ -165,6 +167,8 @@ type DocumentState = DocumentFields & {
   tags: OasTag[]
   security: OasSecurityRequirement[]
   extensionFields: Record<string, unknown>
+  $self: Maybe<string>
+  externalDocs: Maybe<OasExternalDocs>
 }
 
 const toDocumentState = (fields: DocumentFields): DocumentState => ({
@@ -174,7 +178,9 @@ const toDocumentState = (fields: DocumentFields): DocumentState => ({
   components: fields.components ?? new OasComponents(),
   tags: fields.tags ?? [],
   security: fields.security ?? [],
-  extensionFields: fields.extensionFields ?? {}
+  extensionFields: fields.extensionFields ?? {},
+  $self: fields.$self ?? nothing,
+  externalDocs: fields.externalDocs ?? nothing
 })
 
 export class OasDocument {
@@ -338,10 +344,10 @@ export class OasDocument {
   /**
    * Adds the component schemas that the parser extracted from inline
    * positions, after the ones the document has. A document with no
-   * components gets them. `OasRef.isExtracted()` is true for a reference to
-   * each of them, until {@link removeItem} removes the schema.
+   * components gets them. `OasRef.origin` is the one in `origins` for a
+   * reference to each of them, until {@link removeItem} removes the schema.
    */
-  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>): void {
+  addSchemas(schemas: Record<string, OasSchema | OasRef<'schema'>>, origins: Record<string, ExtractedOrigin>): void {
     if (!this.#fields) {
       throw new Error(`Adding a schema before fields are set`)
     }
@@ -350,7 +356,7 @@ export class OasDocument {
 
     components.addSchemas(schemas)
     this.#fields.components = components
-    recordExtractedSchemas(this, Object.keys(schemas))
+    recordExtractedSchemas(this, origins)
   }
 
   /** OpenAPI specification version */
@@ -362,8 +368,8 @@ export class OasDocument {
     return this.#fields.openapi
   }
 
-  /** The document's own URI (OpenAPI 3.2 `$self`) */
-  get $self(): string | undefined {
+  /** The document's own URI (OpenAPI 3.2 `$self`), or `nothing` */
+  get $self(): Maybe<string> {
     if (!this.#fields) {
       throw new Error(`Accessing '$self' before fields are set`)
     }
@@ -434,6 +440,20 @@ export class OasDocument {
     return this.#fields.tags
   }
 
+  /**
+   * The tag with this name: what the document says about a name in an
+   * operation's `tags`. `nothing` when the document describes no such tag. The
+   * first one, when the document has the name twice.
+   *
+   * @example The description of a tag
+   * ```ts
+   * const description = document.toTag('pets').map(tag => tag.description)
+   * ```
+   */
+  toTag(name: string): Maybe<OasTag> {
+    return Maybe.fromUndefined(this.tags.find(tag => tag.name === name))
+  }
+
   /** List of security requirements for the API */
   get security(): OasSecurityRequirement[] {
     if (!this.#fields) {
@@ -452,8 +472,8 @@ export class OasDocument {
     return this.#fields.extensionFields
   }
 
-  /** External documentation for the API */
-  get externalDocs(): OasExternalDocs | undefined {
+  /** External documentation for the API, or `nothing` */
+  get externalDocs(): Maybe<OasExternalDocs> {
     if (!this.#fields) {
       throw new Error(`Accessing 'externalDocs' before fields are set`)
     }
@@ -484,7 +504,7 @@ export class OasDocument {
   toJSON(): object {
     return {
       openapi: this.openapi,
-      ...(this.$self !== undefined ? { $self: this.$self } : {}),
+      ...this.$self.map($self => ({ $self })).valueOr({}),
       info: this.info,
       servers: omitEmpty(this.servers),
       operations: this.operations,

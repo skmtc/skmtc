@@ -1,14 +1,15 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaConstructor}. */
 export type JavaConstructorArgs = {
   /** The name of the type that the constructor makes. */
   name: string
-  annotations?: JavaListItem<Stringable>[]
-  parameters: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
+  parameters: (Stringable | Maybe<Stringable>)[]
   /** The statements, one on each line: a `JavaAssignment` for each field. */
   statements: JavaBlockItem[]
 }
@@ -25,13 +26,13 @@ export type JavaConstructorArgs = {
 export class JavaConstructor {
   name: string
   annotations: JavaAnnotations
-  parameters: JavaList
+  parameters: List
   body: JavaBlock
 
   constructor({ name, annotations = [], parameters, statements }: JavaConstructorArgs) {
     this.name = name
     this.annotations = JavaAnnotations.toLines(annotations)
-    this.parameters = JavaList.toArguments(parameters)
+    this.parameters = new List(parameters)
     this.body = JavaBlock.toLines(statements)
   }
 
@@ -44,7 +45,7 @@ export class JavaConstructor {
 export type JavaCompactConstructorArgs = {
   /** The name of the record. */
   name: string
-  annotations?: JavaListItem<Stringable>[]
+  annotations?: (Stringable | Maybe<Stringable>)[]
 }
 
 /**

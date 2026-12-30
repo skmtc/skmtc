@@ -1,7 +1,7 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsAttributes, type CsAttribute } from '@/src/CsAttribute.ts'
 import { CsBlock } from '@/src/CsBlock.ts'
-import type { CsListItem } from '@/src/CsList.ts'
 
 /**
  * The body of an enum: what follows the name in `public enum PetStatus`.
@@ -19,7 +19,7 @@ import type { CsListItem } from '@/src/CsList.ts'
 export class CsEnum {
   body: CsBlock
 
-  constructor(members: CsListItem<Stringable>[]) {
+  constructor(members: (Stringable | Maybe<Stringable>)[]) {
     this.body = new CsBlock(members, { separator: ',\n\n' })
   }
 
@@ -33,7 +33,7 @@ ${this.body}`
 export type CsEnumMemberArgs = {
   /** The C# name, in Pascal case. */
   name: string
-  attributes?: CsListItem<CsAttribute>[]
+  attributes?: (CsAttribute | Maybe<CsAttribute>)[]
 }
 
 /**

@@ -20,10 +20,10 @@ How does this work? And what invariants does it rest on?
 ## The short answer
 
 Cross-generator coordination is **memoization**. Every
-`insertOperation` / `insertModel` / `insertNormalizedModel` call
-is keyed by `(identifier.name, exportPath)`. If an entry with
-that key already exists, the existing entry is returned; if not,
-a new one is created.
+`insert` call is keyed by `(identifier.name, exportPath)`. If an entry
+with that key exists, `insert` returns it. If not, `insert` creates it.
+Both ways give an `Inserted`, so the caller cannot tell which of the
+two it got.
 
 For this to work, two invariants must hold:
 
@@ -43,11 +43,12 @@ allow order to matter.
 
 The cache key is `(identifier.name, exportPath)`. Both come from
 config fields supplied to the projection-base factory. From the
-stock `gen-zod/src/base.ts`:
+stock `gen-zod/src/base.ts`, without its options:
 
-```ts
-import { camelCase, decapitalize } from '@skmtc/core'
-import { toTsModelProjectionBase } from '@skmtc/lang-typescript'
+```ts fragment
+import { camelCase, decapitalize } from '@skmtc/core/strings'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
+import { sanitizeIdentifier, toTsModelProjectionBase } from '@skmtc/lang-typescript'
 import type { EnrichmentSchema } from './enrichments.ts'
 import denoJson from '../deno.json' with { type: 'json' }
 
@@ -55,14 +56,14 @@ export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
 
   toIdentifierName({ ref }): string {
-    return decapitalize(camelCase(ref.refName))
+    return sanitizeIdentifier(decapitalize(camelCase(ref.refName)))
   },
 
   toIdentifierType: () => ({ type: 'variable' }),
 
-  toExportPath({ ref, enrichments, variant }): string {
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }): WorkspacePath {
     const name = this.toIdentifierName({ ref, enrichments, variant })
-    return `@/types/${decapitalize(name)}.generated.ts`
+    return toWorkspacePath(`@/types/${decapitalize(name)}.generated.ts`)
   },
 })
 ```
@@ -134,11 +135,12 @@ correct value regardless of how many generators contribute it.
 Two generators, two orderings, identical output.
 
 The setup: `gen-shadcn-form` produces a form for `CreateUser`.
-Inside its `toString()`, it calls
-`insertNormalizedModel(ZodProjection, { schema: userBodySchema })`.
+The request body is a `$ref` to the component `User`. In its
+constructor, the form Projection calls
+`this.insert({ projection: ZodProjection, ref })` with that ref.
 `gen-zod` independently iterates all schemas and produces the same
-`userBody` Zod schema. We want the file to end up with one
-`userBody` definition either way.
+`user` Zod schema. We want the file to end up with one
+`user` definition either way.
 
 A run takes the model generators first, whatever the order of the
 config. Thus, in this stack, `gen-zod` always runs first, as in
@@ -149,47 +151,47 @@ which run in the order of the config.
 ### Order A: gen-zod first
 
 1. The engine iterates generators. `gen-zod` runs first.
-2. `gen-zod`'s `transform({ ref })` for `User` calls
-   `context.insertModel(ZodProjection, ref)`.
+2. `gen-zod`'s `transform({ context, ref })` for `User` calls
+   `context.insert({ projection: ZodProjection, ref })`.
 3. Driver calls `findDefinition({ name: 'user', exportPath:
    '@/types/user.generated.ts' })`. Not found.
 4. Driver creates a `ZodProjection` instance, wraps it in a
    `Definition`, and registers it. File map now contains
    `user.generated.ts → { user: Definition }`.
-5. `gen-shadcn-form` runs. Its `transform` calls `insertOperation`,
-   which constructs the form Projection.
-6. Form Projection's `toString()` calls
-   `insertNormalizedModel(ZodProjection, { schema: userBodySchema,
-   fallbackName: 'createUserBody' })`.
-7. The schema *is* a ref to the `User` component. Driver derives
+5. `gen-shadcn-form` runs. Its `transform` calls
+   `context.insert({ projection: ShadcnForm, operation })`, which
+   constructs the form Projection.
+6. The constructor of the form Projection calls
+   `this.insert({ projection: ZodProjection, ref })`.
+7. The ref names the `User` component. Driver derives
    key `('user', '@/types/user.generated.ts')`.
-8. `findDefinition` returns the existing entry from step 4. No
-   new Projection is constructed.
-9. Form Projection records the import (`import { user } from
-   '@/types/user.generated.ts'`) and references `user` in its
-   output.
+8. `findDefinition` returns the existing entry from step 4. The engine
+   constructs no new Projection.
+9. The Driver adds the import to the form's file (`import { user } from
+   '@/types/user.generated.ts'`). The form writes the name `user` in
+   its output.
 
-Final state: one `userBody` definition, imported by the form.
+Final state: one `user` definition, imported by the form.
 
 ### Order B: gen-shadcn-form first
 
 1. The engine iterates. `gen-shadcn-form` runs first.
 2. `gen-shadcn-form`'s `transform` constructs the form Projection.
-3. Form Projection's `toString()` calls
-   `insertNormalizedModel(ZodProjection, { schema: userBodySchema })`.
+3. The constructor of the form Projection calls
+   `this.insert({ projection: ZodProjection, ref })`.
 4. `findDefinition({ name: 'user', exportPath:
    '@/types/user.generated.ts' })`. Not found.
 5. Driver creates a `ZodProjection` instance, wraps it in a
    `Definition`, registers it. File map now contains
    `user.generated.ts → { user: Definition }`.
-6. Form Projection records the import.
-7. `gen-zod` runs. Its `transform({ ref })` for `User` calls
-   `context.insertModel(ZodProjection, ref)`.
+6. The Driver adds the import to the form's file.
+7. `gen-zod` runs. Its `transform({ context, ref })` for `User` calls
+   `context.insert({ projection: ZodProjection, ref })`.
 8. Driver derives key `('user', '@/types/user.generated.ts')`.
-9. `findDefinition` returns the existing entry from step 5. No
-   new Projection is constructed.
+9. `findDefinition` returns the existing entry from step 5. The engine
+   constructs no new Projection.
 
-Final state: one `userBody` definition, imported by the form.
+Final state: one `user` definition, imported by the form.
 
 ### Result: identical `#files` map
 
@@ -209,50 +211,56 @@ written and tested in isolation.
 What if two unrelated generators independently produce a `Foo`
 definition in the same file? It depends on the insertion path:
 
-- **Driver path** (`insertModel`, `insertOperation`,
-  `insertNormalizedModel`): the second writer throws
+- **Driver path** (`insert` with `ref`, `operation` or `webhook`): the
+  second writer throws
   `Registered definition mismatch` via `affirmDefinition`
   (`core/dsl/operation/oas/OasOperationDriver.ts`,
   `model/ModelDriver.ts`).
   The collision is loud. Two models or two operations with one name
   are the exception. By default the second gets a counter and a
   `DUPLICATE_NAME` warning (`settings.generate.deduplicate`).
+- **Params path** (`insert` with `params`, and an Index): a different
+  projection class throws. Different params also throw.
+- **Schema path** (`insert` with `schema` and `name`): a lookup by name
+  only. The second caller gets the definition of the first.
 - **Bare `register({ definitions })` path**: silent
   first-write-wins via `Map.has`. The second is dropped.
 
-This is a known sharp edge. Two scenarios where it happens:
+The last two are a known sharp edge. Two scenarios where it happens:
 
-1. **Two generators with overlapping scope** (e.g., two different
-   schema generators producing the same `User` definition). The
+1. **Two generators that `register` the same name** (e.g., two
+   generators that each register a `User` helper type). The
    first to run wins. The user typically doesn't want both
    anyway, so the collision is harmless if benign.
-2. **Two generators using `fallbackName` for unrelated inline
+2. **Two `insert` calls that give one `name` to unrelated
    schemas** (see below).
 
 The engine doesn't warn about same-name overwrites. A future
 improvement would add a diagnostic for this case.
 
-### Inline-schema fallback names
+### Schemas that a generator builds
 
-`insertNormalizedModel(ZodProjection, { schema, fallbackName })`
-accepts either an `OasSchema | OasRef | OasVoid`. The two cases
-differ:
+A generator gets a model in one of two ways:
 
-- **Ref**: the schema *is* a ref. The Driver routes through the
-  model cache using the ref's name. Strict integrity — multiple
-  generators referring to the same component converge.
-- **Inline schema** (no ref): there's no canonical name. The
-  Driver uses `fallbackName` to derive the cache key.
+- **`insert({ projection, ref })`**: the document has the schema, or
+  the parser made a component from it. The ref is the identity. Strict
+  integrity — all generators that insert the same ref converge. The
+  `schema` of each body and response is a ref, also when the document
+  has it inline.
+- **`insert({ projection, schema, name })`**: the generator built the
+  schema itself, for example with `operation.toParametersObject()`.
+  The schema has no place in the document, so `name` is its identity.
+  A model or an operation can have that name already. The engine then
+  gives the schema a counter.
 
-The integrity gap: two generators independently passing different
-`fallbackName`s for the *same* inline schema will produce two
-separate definitions. The system can't tell that they're "the
-same" without a name.
+The integrity gap is in the second form. Two calls with different
+names for the *same* schema produce two separate definitions. Two calls
+with one name for *different* schemas in one file get one definition.
+The engine cannot see either case, because it compares the name only.
 
 This is a known limitation — see the [status and roadmap](status-and-roadmap.md).
-The mitigation: generator authors should prefer refs when
-possible; the spec author should hoist commonly-used inline
-schemas to components.
+The mitigation: insert with `ref` when a ref exists. For a schema that
+you build, make `name` from the name of your own projection.
 
 ### Pure functions that aren't really pure
 
@@ -286,11 +294,10 @@ But the failure mode exists for generator authors who write
 - [Why three phases](why-three-phases.md) — Generate's invariant
   is one of three
 - [API: GenerateContext](../reference/api/generate-context.md) — the
-  `register`, `findDefinition`, `insertModel`, `insertOperation`
-  surface
+  `register`, `findDefinition` and `insert` surface
 - [API: ContentSettings](../reference/api/content-settings.md) — what the
   cache key is derived from
-- [Status and roadmap](status-and-roadmap.md) — the fallback-name
-  integrity gap and related known limitations
+- [Status and roadmap](status-and-roadmap.md) — the integrity
+  gap of the schema form and related known limitations
 - [Design philosophy](design-philosophy.md) — idempotency as a
   load-bearing principle

@@ -28,6 +28,10 @@ gen-x/  deno.json          name @scope/gen-*, @skmtc/* as caret ranges (^x.y.z),
 - Declare `@skmtc/*` dependencies as caret ranges, also where the
   source you cloned pins them exactly. An exact pin of core puts a
   second copy of core in the bundle when the project pins another one.
+  Name `@skmtc/core` in your own `deno.json`, and not only the language
+  package. A caret range on a version before 1.0 accepts patches only:
+  `^0.85.0` accepts `0.85.1` and refuses `0.86.0`. A minor of a `@skmtc`
+  package can break your generator, and a patch does not.
 - Change the names and paths in `base.ts` and the classes behind the
   router. Keep the rest of the shape.
 
@@ -78,31 +82,46 @@ an order, a priority or a pass before generation.
   gives the generator's own name outside a run, for a name with
   options, and when you call it away from its class
   (`const { toIdentifierName } = Peer`).
+- An operation with no file of its own can be in more than one Index. It
+  claims its name in each Index, so it can have a counter in one and none
+  in the other. The static does not say which Index it asks about, and gives the
+  name from the first. Read the name from the insert into that Index.
+- A projection with params, such as an Index, also gets a counter when
+  another definition has its name (`PetsService2`). Read its name from the
+  insert: its static gives the name with no counter.
+- `toExportPath` returns a `WorkspacePath`. Only the function
+  `toWorkspacePath`, which the engine gives it, makes one:
+  `toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath('@/models/x.ts')`.
+  It adds the suffix of generated files. For a file with a fixed name,
+  such as `mod.rs`, pass `{ suffix: false }` as the second argument.
+- A projection class can extend its base and override a static, such as
+  `toExportPath`. The barrel of `@skmtc/gen-effect-http`
+  (`EffectHttpBarrel`) does this.
 - `toExportPath` gets `name`, the name of the definition in the run.
   Build the path from `name` where the file must have the name of its
   declaration. The second `Interval` is then in `Interval2.java`. A
-  path that you build from the subject stays as it is.
+  path that you build from the subject or from `params` stays as it is.
+  This applies to a model, an operation and a projection with params.
 - An inline definition that you name yourself gets its name from the
   engine. Before you make the identifier, call
   `this.context.claimInlineName({ name, destinationPath, lang })` and
-  use the name it returns. `insertNormalizedModel` does this for its
-  `fallbackName`. The name has a counter when a model or an operation
+  use the name it returns. `insert({ projection, schema, name })` does
+  this for its `name`. The name has a counter when a model or an operation
   has it in the scope. It also has the counter of the definition that
-  the engine builds now: the body of `createApiOrders2` is
-  `CreateApiOrdersBody2`. A name that you build from
-  `settings.identifier.name` has that counter already and gets no
-  other: `CreateApiOrders2Body`. Two inline schemas that ask for one
+  the engine builds now: in `createApiOrders2`, the name
+  `CreateApiOrdersArgs` becomes `CreateApiOrdersArgs2`. A name that you
+  build from `settings.identifier.name` has that counter already and gets
+  no other: `CreateApiOrders2Args`. Two inline schemas that ask for one
   name get no counter.
 - **A hit is by name and path, never by input.** The cache returns
   what the first caller built, so everything your output depends on
   must be in the name or the path: the subject, the variant, the
   options. A model hit is checked against its generator key and its
-  options. An inline schema is not checked at all:
-  `insertNormalizedModel` reuses whatever holds `fallbackName` at that
-  path, so two different inline schemas under one `fallbackName` share
-  the first one's definition, with no error. Give each inline schema
-  its own `fallbackName`: your identifier name plus its role (`Args`,
-  `Body`, `Response`).
+  options. The engine does not check a schema that you build. The
+  `schema` form of `insert` reuses whatever holds `name` at that path. Two
+  different schemas with one `name` then share the first one's
+  definition, with no error. Give each schema its own `name`: your
+  identifier name plus its role (`Args`, `Params`).
 - **The cache lasts one run; what outlives it is a hash of your
   output.** Each run builds every file again. The CLI keeps a hash of
   each file it wrote and skips the write when the new text is the same.
@@ -115,13 +134,28 @@ an order, a priority or a pass before generation.
 
 ## Another generator's output
 
-A peer has two doors: the insert calls, and an API that the peer's
-package exports.
+A peer has two doors: `insert`, and an API that the peer's package
+exports. `insert` takes one object. What says which definition it is
+goes beside `projection`:
 
-- `insertModel(Peer, ref)` returns an **`Inserted` handle**. The name
-  is `.toName()` and the definition is `.definition`.
-- `insertNormalizedModel(Peer, { schema, fallbackName })` returns the
-  **definition**. The name is `.identifier.name`.
+| You insert | The object |
+|---|---|
+| The definition of an operation | `{ projection, operation }` |
+| A model | `{ projection, ref }` |
+| The definition of a webhook | `{ projection, webhook }` |
+| A projection with params, or an Index | `{ projection, params }` |
+| A schema that you build, such as `operation.toParametersObject()` | `{ projection, schema, name }` |
+
+- The operation, model and webhook forms also take `variant`,
+  `noExport`, and the `options` of a peer that declares them.
+- `this.insert` on a model, operation or webhook projection writes for
+  the projection's own file. From a snippet, call `context.insert` and
+  give `destinationPath`: the file that the snippet renders into.
+- A projection with params has no `insert`, and the `insert` of an Index
+  puts a member into the Index. To use a peer in one of these, call
+  `this.context.insert` with `destinationPath: this.settings.exportPath`.
+- Each form returns an **`Inserted`**: `toName()`, `toIdentifier()`,
+  `toExportPath()`, `toValue()`, `settings` and `definition`.
 - To know a peer's name and path and build nothing, call
   `context.toModelContentSettings`.
 - Import a peer's projection through its package name
@@ -153,9 +187,9 @@ form of the declaration. When it is not what you want:
 2. Do not render a wider type for a shape you know
    (`Map<String, Any?>` for a known object).
 3. Find how other code generators solve the same case. The usual
-   answer is to make a named declaration and refer to it by name: look
-   it up with `context.findDefinition`, and make it with your lang
-   package's `defineAndRegister`.
+   answer is to make a named declaration and refer to it by name. Write
+   a projection with params for it, and insert that projection. The
+   first insert builds the declaration, and each later insert finds it.
 4. Derive that name from the schema's own `stackTrail`, where you need
    it. `components/schemas/Order/properties/metadata` gives
    `OrderMetadata`. A trail that starts at an operation uses the
@@ -168,40 +202,75 @@ form of the declaration. When it is not what you want:
 ## Shapes of generator
 
 - **Projection.** One definition for each subject. The entry calls
-  `insertModel` or `insertOperation`.
+  `context.insert({ projection, operation, variant })` or
+  `context.insert({ projection, ref, variant })`.
+- **Projection with params.** One definition for each set of params, and
+  no subject. Its base comes from core's `toParamsProjectionBase`, or
+  from the form of it in your lang package (`toTsParamsProjectionBase`).
+  The statics get `params`. Two inserts with the same params give the
+  same definition. Build the name or the path from the params. Two sets
+  of params with one name in one file fail the run.
 - **Index.** Many subjects add a named member to one declaration, such
-  as a method for each operation in one class. Make the declaration an
-  Index projection with your lang package's `toXxOasOperationIndexBase`.
-  Give each member projection `toIndex: () => TheIndex` and no
-  `toExportPath`: its file is the file of its Index. The entry calls
-  `insertOperation` for the member only. The engine creates the Index
-  for the first member and uses it again for the subsequent members.
-  An Index holds only the declaration types of its language rule. It
-  holds only the definitions of the generator that made it. Other
-  generators import only the definitions at the file level. An Index
-  and its members use the enrichment schema of their generator. The
-  name of the Index decides if the variants of a subject share it: put
-  the variant in the name to get one Index for each variant. List each
-  member projection in the entry's `projections`, with every other
-  projection the generator inserts. Then the file plan knows which
-  subjects hold the file of the Index, and it gives the file out after
-  the last of them. Clone `@skmtc/gen-md-docs`: its contents pages
-  (`TopContents`, `TagGroup`, `TagContents`) are Indexes, and
-  `ContentsEntry.ts` holds their members. The smallest form is in
-  `lang-typescript/src/toTsOasOperationIndexBase.test.ts` and
-  `lang-kotlin/src/toKtOasOperationIndexBase.test.ts`.
+  as a method for each operation in one class. An Index is a projection
+  with params that also holds definitions. Make its base with your lang
+  package's Index base, such as `toTsIndexBase` or `toGoIndexBase`:
 
-  An Index gets its entries after its constructor runs. Thus build each
-  part of the Index in the constructor over the `definitions` array,
-  which grows as entries arrive. In `toString()`, only filter, sort and
+  ```ts fragment
+  // Service.ts: the container. Its params say which service it is.
+  const ServiceBase = toGoIndexBase<ServiceMethod, ServiceParams>({
+    id: denoJson.name,
+    toIdentifierName: ({ params }) => toServiceName(params.name),
+    toIdentifierType: () => ({ type: 'type' }),
+    toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(toServicePath(params.name)),
+  })
+
+  // The entry inserts the Index, and then the member into it.
+  transform({ context, operation, variant }) {
+    const service = context.insert({ projection: Service, params: toServiceParams(operation) })
+
+    service.toValue().insert({ projection: ServiceMethod, operation, variant })
+  }
+  ```
+
+  - The first type argument is the type of the members. The second is
+    the type of the params. Leave the params out when the run has one
+    such Index.
+  - The Index is only a container. It takes members of any kind: an
+    operation, a model, a webhook, or another Index.
+  - The base of the member decides its place. With no `toExportPath`, the
+    member has no file, and the engine writes it only in the Index. With
+    `toExportPath`, the member has a file of its own. The Index holds the
+    member, and the file of the Index imports it.
+  - Go lets a file have any name, so this path comes from `params`. Where
+    the file must have the name of its declaration, as in Java, build the
+    path from `name`: `({ name, toWorkspacePath }) => …`.
+  - The name of a member is unique in its Index. When two operations with
+    no file of their own have one name there, the second gets a counter.
+    With `settings.generate.deduplicate` set to `none`, it fails.
+  - The params decide if the variants of a subject share an Index. Put
+    the variant in the params and in the name to get one Index for each
+    variant.
+  - List each member projection in the entry's `projections`. An Index
+    has no subject, so it is not in that list.
+
+  Clone `@skmtc/gen-go-http`: `Services` is an Index of the services,
+  `Service` is an Index of methods, and `ServiceMethod` is the member. In
+  `@skmtc/gen-md-docs`, `TagGroup` has no file and is an Index in the
+  Index `TopContents`.
+
+  The entry inserts members after the constructor of the Index runs. The
+  Index can also insert members from its own constructor, with
+  `this.insert`. Thus build each part of the Index in the constructor over
+  the `definitions` array, which grows as members arrive. In `toString()`, only filter, sort and
   join those definitions. A count is a snippet that reads the length of
   the array when it renders. gen-md-docs' `TopContents` shows this.
-- **Accumulator.** Many subjects add to one definition. The entry does
-  `context.findDefinition(…) ?? defineAndRegister(context, { … })` and
-  then calls a method on the value that holds the items. That method is
-  the one exception to "a constructor and `toString()`".
-  `defineAndRegister` is a function of your lang package. Clone
-  `@skmtc/gen-msw` or `@skmtc/gen-express`.
+- **Accumulator.** Many subjects add to one definition, and what they add
+  has no name of its own. Make the definition a projection with params,
+  with a method that adds an item. The entry inserts the projection and
+  calls that method on `toValue()`. That method is the one exception to
+  "a constructor and `toString()`". The constructor builds each `List`
+  over an array, and the method adds to the array. This works because a
+  `List` reads its items when it renders. Clone `@skmtc/gen-express` (`ExpressApp`).
 
 ## Variants
 
@@ -210,7 +279,7 @@ can give several definitions through variants that the consumer
 declares in enrichments. `'main'` is always present.
 
 - Take `variant` in `transform({ context, operation, variant })` and
-  pass it to `insertOperation`.
+  pass it to `insert`.
 - Put it in names with `withVariant`.
 - A variant that is not passed on makes every variant `'main'`, and the
   second fails with `Registered definition mismatch`.
@@ -237,6 +306,23 @@ Your part:
 - Declare them in `enrichments.ts` as a valibot schema with three
   scopes: `subject`, `generator` and `stack`. That schema is all a
   consumer can set.
+- Wrap each key that a consumer can leave out in `setting(schema)`, from
+  `@skmtc/core/setting`. This holds for a whole scope too. The consumer
+  writes a plain value or no key, and you get a `Maybe`. For a key with a
+  default, write `v.optional(schema, value)`: you get a plain value.
+
+  ```ts
+  // enrichments.ts
+  export const subjectSchema = setting(v.object({ name: setting(v.string()) }))
+
+  // base.ts
+  toIdentifierName: ({ ref, enrichments }) =>
+    enrichments.subject.map(({ name }) => name).valueOrElse(() => toModelName(ref))
+  ```
+
+- Do not test a `setting` with `if (x)`, `x ?? y` or `x?.y`. A `Maybe` is
+  an object, so these can compile and are wrong. Use `map`, `valueOr` and
+  `isNothing()`.
 - Give the schema to the entry config as `toEnrichmentSchema`, a
   function. Each base factory takes the type of
   the schema as its type argument
@@ -244,11 +330,9 @@ Your part:
   argument on each base: a base with none has enrichments of type
   `undefined`. Core does not compare the argument with the schema, so
   take the type from the schema in `enrichments.ts`
-  (`v.InferOutput<typeof enrichmentSchema>`).
-- The skeleton of this skill pins core 0.59, where a base also takes
-  `toEnrichmentSchema`. Keep that key in the skeleton's `base.ts` while
-  your generator is on a core older than 0.61, and remove it when you
-  move to 0.61.
+  (`v.InferOutput<typeof enrichmentSchema>`). A schema that you type by
+  hand is `v.GenericSchema<unknown, EnrichmentSchema>`: with a `setting`,
+  the input and the output differ.
 - The id of a generator is the `name` in its `deno.json`. Do not set an
   `id` on a projection class. To give a clone another id, change that
   `name`.
@@ -274,7 +358,7 @@ Your part:
   `manifest.enrichmentWarnings`.
 
 **Options** come from the generator that calls you, on the insert:
-`this.insertModel(Peer, ref, { options: { suffix: 'Input' } })`.
+`this.insert({ projection: Peer, ref, options: { suffix: 'Input' } })`.
 
 - A projection declares its options type as the second type parameter
   of its base factory (`toTsModelProjectionBase<E, Options>`). The
@@ -283,20 +367,30 @@ Your part:
 - Options are identity. When the output depends on them, put them in
   `toIdentifierName`, or a second insert with other options fails with
   `Registered definition mismatch`.
-- `{ options }` is required when the peer declares options, and a type
+- `options` is required when the peer declares options, and a type
   error when it declares none. Declare `T | undefined` to make it
   optional. Pass a new object on each insert.
 - State in a module is never a channel between generators.
 
 ## A model is a `ref`
 
-`ref` is `{ refName, refPath }` (`RefParts`). `refName` is the last
+`ref` is `{ refName, refPath, origin }` (`RefParts`). `refName` is the last
 part of the pointer, and `refPath` is the pointer before it:
 `#/components/schemas` for a component, something deeper for a ref into
 a `$defs` entry, a property or `#/paths/…`. An `OasRef` fits it as it
 is.
 
-- Every model API takes the whole `ref`: `insertModel(Peer, ref)`,
+- `origin` says where the schema comes from:
+  - `'document'`: the document has it in `components.schemas`.
+  - `'structure'`: the parser made it from an inline object, enum, union
+    or intersection.
+  - `'root'`: the parser made it only because it is the schema of a body
+    or of a response. It is an array or a scalar.
+- A typed SDK writes the type of a root schema in place:
+  `ref.origin === 'root' ? ref.resolve() : ref`. A model generator of
+  such a language takes no root schema:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`.
+- Every model API takes the whole `ref`: `insert({ projection, ref })`,
   `toModelRef({ …, ref })`, `context.resolveSchemaRefOnce(ref)`,
   `toIdentifierType(ref, context)`, and the `ref` key of the statics,
   `isSupported`, `transform` and the projection constructor
@@ -346,24 +440,28 @@ rules are in `typescript.md`.
 | Symptom | Fix |
 |---|---|
 | An import is missing, or is in the middle of a file | Register it. A string held a producer |
-| A shared model has two definitions | Refer to the peer through `insertModel`, not by its name |
+| A shared model has two definitions | Refer to the peer through `insert`, not by its name |
 | `Registered definition mismatch` | Pass `variant` on. Or two generators claim one name and path |
 | A model or an operation has a name with a counter (`AuditLog2`) | Two of them have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
 | A file does not have the name of its declaration (`Interval2` in `Interval.java`) | Build the path from the argument `name` of `toExportPath` |
 | `Registered definition mismatch` that names `Cached options` | The peer's output depends on its options and its name does not. Put the options in `toIdentifierName` |
-| A peer's name is wrong in your output | Read `.identifier.name` or `.toName()` from the result of the insert |
-| `insertResult.identifier` is a type error | You hold an `Inserted` handle from `insertModel`. Use `.toName()` or `.definition` |
+| A peer's name is wrong in your output | Read `.toName()` from the result of the insert |
+| `insertResult.identifier` is a type error | Each insert returns an `Inserted`. Use `.toName()` or `.toIdentifier()` |
+| `Type 'string' is not assignable to type 'WorkspacePath'` | Return `toWorkspacePath('@/…')` from `toExportPath`. Type a `destinationPath` as `WorkspacePath`, and pass on the one that you get |
+| `The projection has no file of its own. Insert it into an Index` | The base has no `toExportPath`. Call `insert` on the Index: `index.toValue().insert({ … })`. Or give the base a `toExportPath` |
 | It works once and fails on recursion or on a ref | Build the tree in the constructor, and take references from `toModelRef` |
 | An enrichment has no effect | The routing key does not match. Read `manifest.enrichmentWarnings` |
 | Edits to the output are gone | Change the generator |
 | The router sends a custom value to the wrong class | `schema.type === 'custom'` is a real case of the router |
 | `null` passes a guard for an optional value | `!== undefined` lets `null` pass. Test both |
+| An optional setting acts as if the consumer wrote it in each run | `setting(…)` gives a `Maybe`, and the code tests it with `if (x)`, `x ?? y` or `x?.y`. Use `map` and `valueOr` |
 | A test with `=== undefined` on a field from core never matches | Core gives a value that the document leaves out as `nothing`. Use `map`, `or` or `valueOr` on the field |
+| `if (x)`, `Boolean(x)` or `x !== undefined` on a field from core is always true, or `x ?? y` never gives `y` | `nothing` is an object, not a nullish value. Use `map` or `valueOr`, or `!x.isNothing()` for a yes or no |
 | `Array.isArray(schema.enums)` or `typeof schema.format === 'string'` is always false, or a ts-pattern arm such as `{ format: 'binary' }` never matches | A value that is present is a `Present`. Use `map` or `valueOr`. In a pattern, match the value in `inner`: `{ format: { inner: 'binary' } }` |
 | `Property 'length' does not exist on type 'Present<…>'` | Read the value through `map` or `valueOr`: `schema.enums.map((values) => values.length)` |
 | `new OasString({ format: 'email' })` does not compile | The constructor needs each `Maybe` input, and a value as a `Present`. Give each input, or in a test spread the filler from `@skmtc/core/testing` first: `{ ...fillers.OasString, format: new Present('email') }` |
 | A `ref` built from a string of your own | Use the peer's two doors |
-| `DanglingRefError` from `insertModel`, `resolve()` or an accessor such as `toParams()` | A `$ref` names nothing, and `settings.parse.danglingRefs` (old name `settings.system`, deprecated) lists its kind. Catch it where you insert or resolve that kind (for parameters, resolve each entry of `operation.toEffectiveParameters()`), test it with `DanglingRefError.is(error)` (your bundle can have another copy of core, so `instanceof` can be false), throw any other error again, and render a fallback or fail the item. By default (`[]`) the parser removes what holds such a `$ref`, and you do not see it |
+| `DanglingRefError` from `insert`, `resolve()` or an accessor such as `toParams()` | A `$ref` names nothing, and `settings.parse.danglingRefs` (old name `settings.system`, deprecated) lists its kind. Catch it where you insert or resolve that kind (for parameters, resolve each entry of `operation.toEffectiveParameters()`), test it with `DanglingRefError.is(error)` (your bundle can have another copy of core, so `instanceof` can be false), throw any other error again, and render a fallback or fail the item. By default (`[]`) the parser removes what holds such a `$ref`, and you do not see it |
 | Your code reads fields of a peer's value other than its definition and name | Those fields are private to the peer and change without notice |
-| An inline schema renders as another schema's definition | Two `insertNormalizedModel` calls share a `fallbackName` at one path, and the second got the first one's definition — name each from your identifier name plus its role |
+| A schema that you build renders as another schema's definition | Two inserts with `schema` have one `name` at one path, and the second got the first one's definition. Name each from your identifier name plus its role |
 | Every file is written again on a run that changed nothing | The output reads a clock, a random value, the environment or module state — build it from the document, enrichments and generator code alone |

@@ -76,9 +76,9 @@ export const ZodBase = toTsModelProjectionBase<EnrichmentSchema>({
   toIdentifierType: (): TsIdentifierType => ({ type: 'variable' }),
 
   // House style: per-domain subdirectories
-  toExportPath: ({ ref }) => {
+  toExportPath: ({ ref, toWorkspacePath }) => {
     const domain = inferDomain(ref.refName)
-    return `/${domain}/${ref.refName}.schema.ts`
+    return toWorkspacePath(`@/${domain}/${ref.refName}.schema.ts`)
   }
 })
 

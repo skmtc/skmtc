@@ -1,6 +1,6 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyBody } from '@/src/RubyBody.ts'
-import type { RubyListItem } from '@/src/RubyList.ts'
 
 /**
  * A block of several lines, which a call takes after its arguments:
@@ -19,7 +19,7 @@ import type { RubyListItem } from '@/src/RubyList.ts'
 export class RubyDoBlock {
   body: RubyBody
 
-  constructor(statements: RubyListItem<Stringable>[]) {
+  constructor(statements: (Stringable | Maybe<Stringable>)[]) {
     this.body = new RubyBody(statements)
   }
 

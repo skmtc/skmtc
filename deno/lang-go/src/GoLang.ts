@@ -1,4 +1,5 @@
 import type { Lang } from '@skmtc/core/Lang'
+import { nothing } from '@skmtc/core/Nothing'
 import invariant from 'npm:tiny-invariant@1.3.3'
 import { dirname } from '@std/path/posix/dirname'
 import { GoFile } from '@/src/GoFile.ts'
@@ -17,7 +18,7 @@ import { toGoEntityType } from '@/src/createIdentifier.ts'
  * lower-case letter, which is the generator's naming rule. A
  * `description` is the comment above the declaration. With none, the
  * comment comes from the value
- * ({@link import('@/src/GoDefinition.ts').GoDocumented}).
+ * ({@link import('@skmtc/core/Documented').Documented}).
  */
 export const go: Lang = {
   createFile: ({ path, settings }) => new GoFile({ path, settings }),
@@ -28,11 +29,16 @@ export const go: Lang = {
       `GoDefinition needs a GoIdentifier to render '${identifier.name}', got a foreign identifier`
     )
 
-    return new GoDefinition({ context, identifier, value, description })
+    return new GoDefinition({
+      context,
+      identifier,
+      value,
+      description
+    })
   },
 
   // Go imports a package and never a name, so the identifier is not read.
-  toImport: ({ module }) => new GoImport({ path: module }),
+  toImport: ({ module }) => new GoImport({ path: module, alias: nothing }),
 
   toIdentifier: ({ name, type, typeName, exported }) =>
     new GoIdentifier({ name, typeName, exported, type: toGoEntityType(type) }),

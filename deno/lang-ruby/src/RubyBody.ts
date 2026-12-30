@@ -1,6 +1,7 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { RubyIndented } from '@/src/RubyIndented.ts'
-import { RubyList, type RubyListItem } from '@/src/RubyList.ts'
 
 /** Options for {@link RubyBody}. */
 export type RubyBodyOptions = {
@@ -24,22 +25,19 @@ export type RubyBodyOptions = {
  * renders the `end` alone.
  */
 export class RubyBody {
-  statements: RubyListItem<Stringable>[]
-  separator: string
+  statements: List
 
-  constructor(statements: RubyListItem<Stringable>[], { separator = '\n\n' }: RubyBodyOptions = {}) {
-    this.statements = statements
-    this.separator = separator
+  constructor(statements: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: RubyBodyOptions = {}) {
+    // The list holds the array itself, so it has each statement that arrives later.
+    this.statements = new List(statements, separator)
   }
 
   toString(): string {
-    const statements = new RubyList(this.statements, { separator: this.separator })
-
-    return statements.values.length === 0
+    return this.statements.isNothing()
       ? `
 end`
       : `
-${new RubyIndented(statements)}
+${new RubyIndented(this.statements)}
 end`
   }
 }

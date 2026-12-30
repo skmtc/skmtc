@@ -7,7 +7,8 @@
 A generator gets a component as a model with a `ref`. It gets an inline
 schema as a value with no name, and each generator must then make a name
 for it. After this step, an inline object, enum, union or intersection is a
-component, and each generator gets it with the same `ref`.
+component, and each generator gets it with the same `ref`. So is the root
+schema of a body or a response, whatever its kind.
 
 No host calls this step yet. `skmtc generate` and the server do not use it.
 
@@ -15,7 +16,8 @@ No host calls this step yet. `skmtc generate` and the server do not use it.
 
 The parser extracts these schemas in each run, when it reads a document.
 Thus a generator gets an object, enum, union or intersection as a model,
-with or without this step. The parser changes only the parsed document, and
+with or without this step. It also gets the `schema` of each media type as
+a model. The parser changes only the parsed document, and
 not the document that you gave.
 
 This step has no rules of its own. It runs the parser, and reads which
@@ -44,10 +46,12 @@ The step also leaves these schemas in place:
 - **A schema with a parse error at or below it.** The step then does not
   change the position of the issue. The parser removes the same operations
   and components with and without the step.
-- **An `enum` that is the schema of `*/*`.** A string or a number under
-  `*/*` is not a JSON body. The parser makes the `enum` a component, and
-  still reads the body as that string or number. In the document, a `$ref`
-  under `*/*` is a JSON body. Thus the step does not write one there.
+- **A scalar, or a schema with no type, that is the schema of `*/*`.** A
+  string, a number or a boolean under `*/*` is not a JSON body, with or
+  without an `enum`. A schema with no type (`{}`) does not say that the body
+  is JSON. The parser makes the schema a component, and still does not read
+  the body as JSON. In the document, a `$ref` under `*/*` is a JSON body. Thus the step does not
+  write one there.
 
 An issue in an extracted schema is at the position where the author wrote
 the schema.
@@ -69,15 +73,44 @@ does not move it. Its key has `merged` before its index:
 `Pet_properties_owner_anyOf_merged_1`. Thus the components are the same
 with and without the step.
 
-A generator asks
-[`OasRef.isExtracted()`](oas-ref.md#isextracted-boolean) whether the parser
-extracted the schema that a reference points at. The answer is about the
-parse of the document as it is given. A document that this step wrote has
-each moved schema in `components.schemas`, as if the author wrote it there,
-so the answer for a moved schema is `false`. The step writes no mark into
-the document. A schema that the step leaves in place, such as a schema of a
-merged `allOf`, is extracted again in each run, and the answer for it is
-`true`.
+## The origin of a moved schema
+
+A generator reads
+[`OasRef.origin`](oas-ref.md#origin-document--structure--root) to learn
+where the schema of a reference comes from. The step keeps that origin. It
+writes the extension `x-skmtc-extracted` on each schema that it moves, with
+the origin as the value:
+
+```json
+{
+  "components": {
+    "schemas": {
+      "GetApiUsersResponse": {
+        "type": "array",
+        "items": { "$ref": "#/components/schemas/GetApiUsersResponse_items" },
+        "x-skmtc-extracted": "root"
+      },
+      "GetApiUsersResponse_items": {
+        "type": "object",
+        "x-skmtc-extracted": "structure"
+      }
+    }
+  }
+}
+```
+
+| Value | The schema |
+| --- | --- |
+| `structure` | An object, a union, an intersection, or an enum of two values or more |
+| `root` | An array or a scalar that is the `schema` of a media type |
+
+The parser reads the extension. Thus a reference to a moved schema keeps
+its `origin` in a parse of the changed document. A component with no such
+extension, or with another value, has the origin `document`.
+
+The step leaves some schemas in place, such as a schema of a merged
+`allOf`. The parser extracts each of these again in each run, and gives it
+its origin.
 
 ## Source
 
@@ -118,12 +151,13 @@ A copy of the document, with each schema that the step moved as a component.
 
 An [OpenAPI Overlay](https://spec.openapis.org/overlay/v1.1.0.html) of
 version 1.1 that makes the same change to the document that you gave. It is
-`undefined` when the step moved nothing. Each schema has four actions:
+`undefined` when the step moved nothing. Each schema has five actions:
 
 1. `update` adds an empty component with the key.
 2. `copy` copies the schema into the component.
-3. `remove` removes each member of the schema in its old place.
-4. `update` puts the `$ref` in the old place.
+3. `update` writes the extension `x-skmtc-extracted` on the component.
+4. `remove` removes each member of the schema in its old place.
+5. `update` puts the `$ref` in the old place.
 
 A `$ref` can point to a place below a schema that moves. The step gives it
 the place that its target moves to:
@@ -164,10 +198,11 @@ it is. A `$ref` with keywords next to it stays a `$ref` too.
 | An `enum` with two values or more | Yes |
 | A union: `oneOf` or `anyOf` with two members or more, not counting `{ type: 'null' }` | Yes |
 | An intersection | Yes |
-| A scalar | No |
-| An array. The parser reads its `items`. | No |
-| A schema with no type and no `properties` | No |
-| An `enum` with one value, and an `enum` of booleans | No |
+| The `schema` of a media type, whatever its kind | Yes, but not a scalar or a schema with no type under `*/*` |
+| A scalar at any other place | No |
+| An array at any other place. The parser reads its `items`. | No |
+| A schema with no type and no `properties`, at any other place | No |
+| An `enum` with one value, and an `enum` of booleans, at any other place | No |
 | A `$ref`, with or without keywords next to it | No |
 | A schema in `components.schemas` itself | No |
 | A schema that a `$ref` of the document points at | No |
@@ -193,7 +228,8 @@ rule is about what the schema is, and not about how its author wrote it:
   null, and moves. So does `oneOf` or `allOf` with one object.
 - `anyOf` with a `$ref` and `{ type: 'null' }` is a `$ref`, and stays.
 - An `allOf` that the parser merges into an object is an object, and moves.
-  One that it merges into a string stays.
+  One that it merges into a string stays, unless it is the `schema` of a
+  media type.
 - A key of `settings.parse` can make the parser read a schema as another
   kind. The rule then applies to that kind.
 
@@ -247,9 +283,8 @@ rule is about what the schema is, and not about how its author wrote it:
 - A schema below a body, a response or a parameter has the key that this
   one gets. Below `CreateApiUsersBody2`, the key is
   `CreateApiUsersBody2_properties_address`.
-- A body that stays in place keeps its key too. An array stays, and its
-  items get `GetApiUsersResponse_items`. No other body then gets
-  `GetApiUsersResponse`.
+- An array body has the key of the body: `GetApiUsersResponse`. Its items
+  have a key below that one: `GetApiUsersResponse_items`.
 - A key has 120 bytes at most, as UTF-8. A generator names a file after a
   model, and a file name has 255 bytes at most.
 - A longer key keeps its first part and its last steps, as many as fit. It

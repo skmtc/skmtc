@@ -1,3 +1,4 @@
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 import { toModelProjectionBase } from '@skmtc/core/toModelProjectionBase'
 import type { ModelProjectionBaseConfig } from '@skmtc/core/toModelProjectionBase'
 import { BloodSnippet } from '@/src/BloodSnippet.ts'
@@ -38,7 +39,7 @@ export const toBloodModelProjectionBase = <EnrichmentType = undefined, Projectio
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: BloodRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: BloodRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }

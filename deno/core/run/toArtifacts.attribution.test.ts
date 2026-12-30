@@ -22,7 +22,7 @@ const ModelBase = toTsModelProjectionBase({
   id: '@test/gen-model',
   toIdentifierName: ({ ref }) => ref.refName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ ref }) => `@/types/${ref.refName}.generated.ts`
+  toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath(`@/types/${ref.refName}.generated.ts`)
 })
 
 class ModelProjection extends ModelBase {
@@ -44,7 +44,7 @@ const modelEntry = toModelEntry({
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   transform: ({ context, ref }) => {
     // deno-lint-ignore no-explicit-any
-    const inserted = context.insertModel(ModelProjection as any, ref)
+    const inserted = context.insert({ projection: ModelProjection as any, ref })
     insertedDefinitions.push(inserted.definition)
   }
 })

@@ -5,6 +5,7 @@ import { PyFile } from '@/src/PyFile.ts'
 import { PyImport, type PyImportNameArg } from '@/src/PyImport.ts'
 import { PyDefinition } from '@/src/PyDefinition.ts'
 import type { PyIdentifier } from '@/src/PyIdentifier.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
  * What a Python generator can register in a file.
@@ -44,13 +45,13 @@ export type PyRegisterArgs = {
  */
 export const register = (
   context: GenerateContextType,
-  args: PyRegisterArgs & { destinationPath: string }
+  args: PyRegisterArgs & { destinationPath: WorkspacePath }
 ): void => {
   const file =
     context.getFile(args.destinationPath) ??
     context.addFile(
       new PyFile({
-        path: normalizeWorkspacePath(args.destinationPath),
+        path: args.destinationPath,
         settings: context.settings
       })
     )
@@ -88,16 +89,16 @@ const toModuleKey = (module: string): string =>
 export type PyDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: PyIdentifier
   value: Value
-  destinationPath: string
+  destinationPath: WorkspacePath
 }
 
 /**
  * Makes a {@link PyDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

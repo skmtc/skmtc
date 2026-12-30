@@ -1,5 +1,6 @@
 import { ImportBase } from '@skmtc/core'
 import type { IdentifierBase, ModulePackage } from '@skmtc/core'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
 import { toPackageName } from './toPackageName.ts'
 
 /**
@@ -14,18 +15,33 @@ export type KtImportNameArg = string | { name: string; alias?: string }
 /** A single imported symbol on a {@link KtImport}. */
 export type KtImportSpecifier = {
   name: string
-  alias?: string
+  /** The name that the file reads it by, with its `as`, or `nothing` for its own name. */
+  alias: Maybe<KtImportAlias>
+}
+
+/** The name that a file gives to an import: ` as UserModel`. */
+export class KtImportAlias {
+  name: string
+
+  constructor(name: string) {
+    this.name = name
+  }
+
+  toString(): string {
+    return ` as ${this.name}`
+  }
 }
 
 const toSpecifier = (argument: KtImportNameArg): KtImportSpecifier => {
   return typeof argument === 'string'
-    ? { name: argument }
-    : { name: argument.name, alias: argument.alias }
+    ? { name: argument, alias: nothing }
+    : {
+        name: argument.name,
+        alias: Maybe.fromUndefined(argument.alias).map(alias => new KtImportAlias(alias))
+      }
 }
 
-const specifierKey = (specifier: KtImportSpecifier): string => {
-  return specifier.alias ? `${specifier.name} as ${specifier.alias}` : specifier.name
-}
+const specifierKey = ({ name, alias }: KtImportSpecifier): string => `${name}${alias}`
 
 /**
  * Kotlin's concrete {@link ImportBase}: one module's worth of imported
@@ -67,7 +83,7 @@ export class KtImport extends ImportBase {
    * engine holds) is all that's needed — no narrowing.
    */
   static fromIdentifier(module: string, identifier: IdentifierBase): KtImport {
-    return new KtImport(module, [{ name: identifier.name }])
+    return new KtImport(module, [{ name: identifier.name, alias: nothing }])
   }
 
   /**
@@ -115,11 +131,7 @@ export class KtImport extends ImportBase {
       )
     }
 
-    return this.specifiers.map(specifier => {
-      const alias = specifier.alias ? ` as ${specifier.alias}` : ''
-
-      return `import ${packageName}.${specifier.name}${alias}`
-    })
+    return this.specifiers.map(({ name, alias }) => `import ${packageName}.${name}${alias}`)
   }
 
   /**

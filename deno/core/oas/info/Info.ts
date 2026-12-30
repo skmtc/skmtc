@@ -1,4 +1,5 @@
 import type { Maybe } from '@/dsl/Nothing.ts'
+import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasContact } from '../contact/Contact.ts'
 import type { OasLicense } from '../license/License.ts'
 
@@ -13,13 +14,13 @@ export type InfoFields = {
   /** A description of the API */
   description: Maybe<string>
   /** A URL to the Terms of Service for the API */
-  termsOfService?: string | undefined
+  termsOfService: Maybe<string>
   /** The contact information for the exposed API */
-  contact?: OasContact | undefined
+  contact: Maybe<OasContact>
   /** The license information for the exposed API */
-  license?: OasLicense | undefined
+  license: Maybe<OasLicense>
   /** Custom extension fields (x-* properties) */
-  extensionFields?: Record<string, unknown>
+  extensionFields?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -43,9 +44,12 @@ export type InfoFields = {
  *
  * @example Basic API information
  * ```typescript
- * import { OasInfo, Present } from '@skmtc/core';
+ * import { OasInfo, Present, nothing } from '@skmtc/core';
  *
  * const apiInfo = new OasInfo({
+ *   termsOfService: nothing,
+ *   contact: nothing,
+ *   license: nothing,
  *   title: 'Pet Store API',
  *   version: '1.0.0',
  *   description: new Present('A sample API that uses a petstore as an example')
@@ -60,31 +64,34 @@ export type InfoFields = {
  *   title: 'E-Commerce Platform API',
  *   version: '2.1.0',
  *   description: new Present('Comprehensive e-commerce API for managing products, orders, and customers'),
- *   termsOfService: 'https://api.example.com/terms',
- *   contact: new OasContact({
- *     name: 'API Support Team',
- *     url: 'https://api.example.com/support',
- *     email: 'api-support@example.com'
- *   }),
- *   license: new OasLicense({
- *     name: 'MIT',
- *     url: 'https://opensource.org/licenses/MIT'
- *   })
+ *   termsOfService: new Present('https://api.example.com/terms'),
+ *   contact: new Present(new OasContact({
+ *     name: new Present('API Support Team'),
+ *     url: new Present('https://api.example.com/support'),
+ *     email: new Present('api-support@example.com')
+ *   })),
+ *   license: new Present(new OasLicense({
+ *     name: new Present('MIT'),
+ *     url: new Present('https://opensource.org/licenses/MIT')
+ *   }))
  * });
  * ```
  *
  * @example Versioned API with semantic versioning
  * ```typescript
- * import { OasContact, OasInfo, Present } from '@skmtc/core';
+ * import { OasContact, OasInfo, Present, nothing } from '@skmtc/core';
  *
  * const versionedInfo = new OasInfo({
+ *   termsOfService: nothing,
+ *   license: nothing,
  *   title: 'User Management Service',
  *   version: '3.2.1',
  *   description: new Present('RESTful API for user authentication and profile management'),
- *   contact: new OasContact({
- *     name: 'Development Team',
- *     email: 'dev@company.com'
- *   })
+ *   contact: new Present(new OasContact({
+ *     url: nothing,
+ *     name: new Present('Development Team'),
+ *     email: new Present('dev@company.com')
+ *   }))
  * });
  * ```
  */
@@ -124,27 +131,27 @@ export class OasInfo {
   /**
    * Gets the terms of service URL.
    *
-   * @returns Optional URL pointing to the API's terms of service
+   * @returns URL pointing to the API's terms of service, or `nothing`
    */
-  get termsOfService(): string | undefined {
+  get termsOfService(): Maybe<string> {
     return this.#fields.termsOfService
   }
 
   /**
    * Gets the contact information.
    *
-   * @returns Optional contact information for API support and inquiries
+   * @returns Contact information for API support and inquiries, or `nothing`
    */
-  get contact(): OasContact | undefined {
+  get contact(): Maybe<OasContact> {
     return this.#fields.contact
   }
 
   /**
    * Gets the license information.
    *
-   * @returns Optional license information governing API usage
+   * @returns License information governing API usage, or `nothing`
    */
-  get license(): OasLicense | undefined {
+  get license(): Maybe<OasLicense> {
     return this.#fields.license
   }
 
@@ -157,8 +164,8 @@ export class OasInfo {
     return this.#fields.version
   }
 
-  /** Specification Extension fields */
-  get extensionFields(): Record<string, unknown> | undefined {
-    return this.#fields.extensionFields
+  /** Specification Extension fields, empty when there are none */
+  get extensionFields(): Readonly<Record<string, unknown>> {
+    return this.#fields.extensionFields ?? emptyRecord
   }
 }

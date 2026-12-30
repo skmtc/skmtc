@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toTagsV3, type TagObjectV32 } from './toTagsV3.ts'
@@ -7,7 +7,6 @@ import { OasTag } from '@/oas/tag/Tag.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 const toContext = () =>
@@ -42,8 +41,8 @@ Deno.test('toTagsV3 - reads the 3.2 summary, parent and kind', () => {
   assertEquals(
     oasTags?.map(({ name, summary, parent, kind }) => ({ name, summary, parent, kind })),
     [
-      { name: 'pets', summary: new Present('Pets'), parent: undefined, kind: 'nav' },
-      { name: 'cats', summary: nothing, parent: 'pets', kind: 'badge' }
+      { name: 'pets', summary: new Present('Pets'), parent: nothing, kind: new Present('nav') },
+      { name: 'cats', summary: nothing, parent: new Present('pets'), kind: new Present('badge') }
     ]
   )
   assertEquals(context.issues, [])
@@ -54,7 +53,7 @@ Deno.test('toTagsV3 - a parent that is not a tag is dropped with INVALID_TAG_PAR
   const tags: TagObjectV32[] = [{ name: 'cats', summary: 'Cats', parent: 'pets' }]
   const oasTags = toTagsV3({ tags, stackTrail: new StackTrail(['TEST']), context })
 
-  assertEquals(toParents(oasTags), [{ name: 'cats', parent: undefined }])
+  assertEquals(toParents(oasTags), [{ name: 'cats', parent: nothing }])
   assertEquals(oasTags?.[0].summary, new Present('Cats'))
   assertEquals(
     context.issues.map(({ level, type, location }) => ({ level, type, location })),
@@ -74,10 +73,10 @@ Deno.test('toTagsV3 - every tag on a parent cycle loses its parent', () => {
 
   // `leaf` hangs off the cycle but is not on it, so its parent stays.
   assertEquals(toParents(oasTags), [
-    { name: 'a', parent: undefined },
-    { name: 'b', parent: undefined },
-    { name: 'self', parent: undefined },
-    { name: 'leaf', parent: 'a' }
+    { name: 'a', parent: nothing },
+    { name: 'b', parent: nothing },
+    { name: 'self', parent: nothing },
+    { name: 'leaf', parent: new Present('a') }
   ])
   assertEquals(
     context.issues.map(({ type, message }) => ({ type, message })),
@@ -106,8 +105,8 @@ Deno.test('toTagsV3 - each tag is checked against its own parent', () => {
   const oasTags = toTagsV3({ tags, stackTrail: new StackTrail(['TEST']), context })
 
   assertEquals(toParents(oasTags), [
-    { name: 'pets', parent: undefined },
-    { name: 'pets', parent: undefined }
+    { name: 'pets', parent: nothing },
+    { name: 'pets', parent: nothing }
   ])
   assertEquals(
     context.issues.map(({ message }) => message),
@@ -125,9 +124,9 @@ Deno.test('toTagsV3 - a parent chain several levels deep is valid', () => {
   const oasTags = toTagsV3({ tags, stackTrail: new StackTrail(['TEST']), context })
 
   assertEquals(toParents(oasTags), [
-    { name: 'c', parent: 'b' },
-    { name: 'b', parent: 'a' },
-    { name: 'a', parent: undefined }
+    { name: 'c', parent: new Present('b') },
+    { name: 'b', parent: new Present('a') },
+    { name: 'a', parent: nothing }
   ])
   assertEquals(context.issues, [])
 })

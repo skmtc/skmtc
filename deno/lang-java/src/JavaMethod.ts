@@ -1,8 +1,9 @@
+import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaAnnotations } from '@/src/JavaAnnotation.ts'
 import { JavaBlock, type JavaBlockItem } from '@/src/JavaBlock.ts'
 import { JavaClause } from '@/src/JavaClause.ts'
-import { JavaList, type JavaListItem } from '@/src/JavaList.ts'
 
 /** Arguments for {@link JavaParameter}. */
 export type JavaParameterArgs = {
@@ -31,13 +32,13 @@ export type JavaMethodArgs = {
   /** The name of the method: the name of its identifier. */
   name: string
   /** The doc comment above the method: a `JavaDoc`. */
-  javadoc?: Stringable
-  annotations?: JavaListItem<Stringable>[]
+  javadoc: Maybe<Stringable>
+  annotations?: (Stringable | Maybe<Stringable>)[]
   /** The type that the method returns. With none, the method is `void`. */
-  returnType?: Stringable
-  parameters?: JavaListItem<Stringable>[]
+  returnType: Maybe<Stringable>
+  parameters?: (Stringable | Maybe<Stringable>)[]
   /** The checked exceptions that the method can throw: a string, or a `JavaTypeName`. */
-  exceptions?: JavaListItem<Stringable>[]
+  exceptions?: (Stringable | Maybe<Stringable>)[]
   statements: JavaBlockItem[]
 }
 
@@ -60,18 +61,18 @@ export const VOID = 'void'
  */
 export class JavaMethod {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   returnType: Stringable
-  parameters: JavaList
+  parameters: List
   exceptions: JavaClause
   body: JavaBlock
 
   constructor({
     name,
-    javadoc = '',
+    javadoc,
     annotations = [],
-    returnType = VOID,
+    returnType,
     parameters = [],
     exceptions = [],
     statements
@@ -79,8 +80,8 @@ export class JavaMethod {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)
-    this.returnType = returnType
-    this.parameters = JavaList.toArguments(parameters)
+    this.returnType = returnType.valueOr(VOID)
+    this.parameters = new List(parameters)
     this.exceptions = new JavaClause({ keyword: 'throws', types: exceptions })
     this.body = new JavaBlock(statements)
   }

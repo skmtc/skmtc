@@ -1,4 +1,5 @@
 import type { Stringable } from '@skmtc/core'
+import type { Maybe } from '@skmtc/core/Nothing'
 
 /**
  * Arguments for {@link KtPrimaryConstructor}.
@@ -11,7 +12,7 @@ export type KtPrimaryConstructorArgs = {
    */
   parameters: Stringable
   /**
-   * Optional modifiers between the class name and the parameter list —
+   * The modifiers between the class name and the parameter list, or `nothing` —
    * constructor annotations and/or a visibility keyword
    * (`@JsonCreator(mode = JsonCreator.Mode.DISABLED) private`). When
    * present, Kotlin REQUIRES the explicit `constructor` keyword; this
@@ -19,7 +20,7 @@ export type KtPrimaryConstructorArgs = {
    * `class Name @Anno private constructor(\n…\n)`. WHAT the modifiers
    * are is generator policy.
    */
-  modifiers?: Stringable
+  modifiers: Maybe<Stringable>
 }
 
 /**
@@ -32,17 +33,28 @@ export type KtPrimaryConstructorArgs = {
  */
 export class KtPrimaryConstructor {
   parameters: Stringable
-  modifiers: Stringable | undefined
+  /** The modifiers, with the `constructor` keyword that they need. */
+  modifiers: Maybe<KtConstructorModifiers>
 
   constructor({ parameters, modifiers }: KtPrimaryConstructorArgs) {
     this.parameters = parameters
+    this.modifiers = modifiers.map(present => new KtConstructorModifiers(present))
+  }
+
+  toString(): string {
+    return `${this.modifiers}${this.parameters}`
+  }
+}
+
+/** The modifiers of a constructor, and the keyword after them: ` @Inject private constructor`. */
+class KtConstructorModifiers {
+  modifiers: Stringable
+
+  constructor(modifiers: Stringable) {
     this.modifiers = modifiers
   }
 
   toString(): string {
-    const rendered = this.modifiers === undefined ? '' : `${this.modifiers}`
-    const keyword = rendered.length ? ` ${rendered} constructor` : ''
-
-    return `${keyword}${this.parameters}`
+    return ` ${this.modifiers} constructor`
   }
 }

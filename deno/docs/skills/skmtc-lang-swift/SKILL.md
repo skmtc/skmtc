@@ -37,19 +37,23 @@ export const SwiftCodableBase = toSwiftModelProjectionBase<EnrichmentSchema>({
     return new SwiftName(toModelName(ref)).toType()
   },
   toIdentifierType: () => ({ type: 'typealias' }),
-  toExportPath({ ref, enrichments, variant }) {
-    return `@/${this.toIdentifierName({ ref, enrichments, variant })}.swift`
+  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
+    return toWorkspacePath(`@/${this.toIdentifierName({ ref, enrichments, variant })}.swift`)
   },
 })
 ```
+
+`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
+It adds the suffix of generated files. The option `{ suffix: false }`
+keeps the name of the file.
 
 The package has three factories:
 
 | Factory | For |
 |---|---|
 | `toSwiftModelProjectionBase` | One definition for each model |
-| `toSwiftOasOperationProjectionBase` | One definition for each operation: a function in a file, or a member of an Index (`toIndex`) |
-| `toSwiftOasOperationIndexBase` | A struct or a class that gets one member for each operation (section 9) |
+| `toSwiftOasOperationProjectionBase` | One definition for each operation: a function in a file, or a member of an Index (no `toExportPath`) |
+| `toSwiftIndexBase` | A struct or a class that holds other definitions, such as a method for each operation (section 9) |
 
 ## 2. The project is one module
 
@@ -122,40 +126,47 @@ The value of a `typealias` is the type.
 
 **A comment is above its declaration**, where the value cannot write
 it. The engine passes no description to a definition, so the value
-gives it. A value that implements `SwiftDocumented` has a field named
-`comment` that holds a `SwiftComment`. Its definition writes that
-comment above the head.
+gives it. A definition reads the `description` field of its value, and
+writes it as a `SwiftComment` above the head.
 
 ```ts fragment
-export class SwiftCodableProjection extends SwiftCodableBase implements SwiftDocumented {
-  comment: SwiftComment
+export class SwiftCodableProjection extends SwiftCodableBase {
+  description: Maybe<string>
   value: GeneratedValue
 
   constructor({ context, ref, settings }: ConstructorArgs) {
     super({ context, ref, settings })
 
-    this.comment = new SwiftComment(schema.description)
+    const schema = context.resolveSchemaRefOnce(ref)
+
+    this.description = 'description' in schema ? schema.description : nothing
     …
   }
 }
 ```
 
-The text of a `SwiftComment` is a string or a producer. Give it a
-producer when the comment has parts (the summary, the route and the
-parameters of a method). The comment reads the producer when the file
-renders, so no constructor renders text.
+The field is a `Maybe` of a string or of a producer.
+`schema.description` is one. Write `new Present('A pet.')` for a text of
+the generator. A plain string does not compile at `context.insert`. With
+no type check, the run throws `The 'description' of 'Cake' is not a Maybe`.
+
+Give the field a producer (`new Present(new MethodComment(…))`) when the
+comment has parts (the summary, the route and the parameters of a
+method). The comment reads the producer when the file renders, so no
+constructor renders text. The producer writes no `///`: the
+`SwiftComment` writes it on each line.
 
 **An attribute is above its declaration too**, between the comment and
 the head. A value that implements `SwiftAttributed` has a field named
 `attributes` that holds a `SwiftAttributes`. `SwiftDeprecated` is the
-attribute `@available(*, deprecated)`. Give it a message, and the
-compiler shows the message in its warning:
+attribute `@available(*, deprecated)`. Its message is a `Maybe`. Give it
+one, and the compiler shows the message in its warning:
 
 ```ts fragment
 this.attributes = new SwiftAttributes([
-  operation.deprecated === true
-    ? new SwiftDeprecated('Deprecated in the API document.')
-    : undefined,
+  operation.deprecated
+    ? new SwiftDeprecated(new Present('Deprecated in the API document.'))
+    : nothing,
 ])
 ```
 
@@ -190,13 +201,12 @@ No formatter runs. A project runs its formatter, such as
 
 | Producer | Renders |
 |---|---|
-| `SwiftList.toArguments(items)`, `.toParameters`, `.toLines`, `.toParagraphs` | `a, b`, one item on each line with a comma, one item on each line, a blank line between items |
 | `SwiftBlock(statements, { separator? })` | `{`, the statements one level deeper, `}`. `{}` for none |
 | `SwiftIndented(content)` | The content one level deeper |
 | `SwiftTypeBody({ inherits?, members })` | `: Codable, Sendable { … }`, with a blank line between members |
 | `SwiftInheritance(types)` | `: String, Codable`, or nothing |
-| `SwiftProperty({ name, type, description?, exported?, constant? })` | `public var id: String`, with its comment above. `let` for a `constant` |
-| `SwiftComputedProperty({ name, type, value, description?, exported? })` | `public var pets: PetsService { PetsService(client: self) }` |
+| `SwiftProperty({ name, type, description, exported?, constant? })` | `public var id: String`, with its comment above. `let` for a `constant` |
+| `SwiftComputedProperty({ name, type, value, description, exported? })` | `public var pets: PetsService { PetsService(client: self) }` |
 | `SwiftInitializer({ parameters, statements, exported? })` | `public init(…) { … }`, one parameter on each line |
 | `SwiftParameter({ name, type, optional? })` | `id: String`, and `notes: String? = nil` for an `optional` one |
 | `SwiftAssignment(name)` | `self.id = id` |
@@ -205,23 +215,37 @@ No formatter runs. A project runs its formatter, such as
 | `SwiftGenericType({ name, argument })` | `Indirect<Category>` |
 | `SwiftExtension({ type, members })` | `extension APIClient { … }` |
 | `SwiftStringLiteral(value)` | `"in_progress"`, with the escapes of Swift |
-| `SwiftEnumCase({ name, rawValue?, payload? })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
+| `SwiftEnumCase({ name, rawValue, payload })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
 | `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not. The backticks of a keyword are not a part of the name: `` case `class` `` |
-| `SwiftFunctionValue({ parameters, isAsync?, throws?, result?, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
+| `SwiftFunctionValue({ parameters, isAsync?, throws?, result, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
 | `SwiftCall({ callee, arguments })` | `APIRequest(method: "GET", path: "/pets")` |
-| `SwiftArgument({ label?, value })` | `method: "GET"`, or the value only |
+| `SwiftArgument({ label, value })` | `method: "GET"`, or the value only |
 | `SwiftChain({ receiver, calls })` | A value, and each call on a line of its own with a dot before it |
 | `SwiftMemberSet(members)` | The members that an Index gets, with a blank line between them |
 | `SwiftOptional({ type, optional })` | `String?`, or `String` |
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |
 | `SwiftAttributes(attributes)` | Each attribute on a line of its own above a declaration, or nothing |
-| `SwiftDeprecated(message?)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
+| `SwiftDeprecated(message)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
 
-An item that is `undefined` or `null` is absent. A producer builds its
-parts in its constructor. `SwiftMemberSet` is the one producer that
-reads its array when it renders: the members of an Index arrive after
-the constructor. A `SwiftComment` reads its text when it renders.
+A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
+`a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
+adds a comma between the lines, and `'\n\n'` puts a blank line between
+items.
+
+An item is a value or a `Maybe` of one, here and in each producer above.
+An item that is `nothing` is absent. Do not pass `undefined`: write
+`Maybe.fromUndefined(value)`.
+
+An argument for a part that can be absent is a required `Maybe`.
+Each `description` is one. A case has `rawValue` and `payload`, a function
+has `result`, and an argument has `label`. A comment has its text, and
+`SwiftDeprecated` has its message. Pass the `Maybe` that core gives as it is. Pass
+`nothing` for no part, and `new Present(value)` for a plain value.
+
+A producer builds its parts in its constructor. `SwiftMemberSet` is the
+one producer that reads its array when it renders: the members of an
+Index arrive after the constructor. A `SwiftComment` reads its text when it renders.
 
 Only a `toString()` method writes Swift code. A constructor stores
 producers and facts: a name, a path, a flag. For a piece of syntax that
@@ -232,27 +256,34 @@ is not in this table, write a class with the syntax in its
 
 Swift declares a method inside the braces of its type. A service with a
 method for each operation is an Index.
-`toSwiftOasOperationIndexBase` makes the struct. Each method is an
-operation projection with `toIndex` and no `toExportPath`.
+`toSwiftIndexBase` makes the base of the struct. Its params say which
+service it is. Each method is an operation projection with no
+`toExportPath`, so the engine writes it only in the Index.
 
 ```ts fragment
-const ServiceBase = toSwiftOasOperationIndexBase<EnrichmentSchema>({
+const ServiceBase = toSwiftIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
-  toIdentifierName: ({ operation }) => toServiceName(operation),
+  toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'struct' }),
-  toExportPath: ({ operation }) => toServicePath(operation),
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.swift`),
 })
 
 export class Service extends ServiceBase {
   body: SwiftTypeBody
 
-  constructor(args: OasOperationIndexConstructorArgs<EnrichmentSchema>) {
+  constructor(args: IndexConstructorArgs<ServiceParams>) {
     super(args)
 
     this.body = new SwiftTypeBody({
       inherits: SERVICE_PROTOCOLS,
       members: [
-        new SwiftProperty({ name: CLIENT_PROPERTY, type: CLIENT, exported: false, constant: true }),
+        new SwiftProperty({
+          name: CLIENT_PROPERTY,
+          type: CLIENT,
+          exported: false,
+          constant: true,
+          description: nothing,
+        }),
         new SwiftMemberSet(this.definitions),
       ],
     })
@@ -260,13 +291,23 @@ export class Service extends ServiceBase {
 }
 ```
 
+The entry inserts the Index, and then the member into it. The first
+insert builds the Index, and each later insert with the same params gives
+the same one:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const service = context.insert({ projection: Service, params: toServiceParams(operation) })
+
+  service.toValue().insert({ projection: ServiceMethod, operation, variant })
+}
+```
+
 - The methods arrive after the constructor of the Index. Give the
   `definitions` array itself to a `SwiftMemberSet`. Do not copy it.
 - The kind of a method is `func`. Its value is a `SwiftFunctionValue`.
-- An Index holds each kind of Swift declaration except a protocol, which
-  Swift 5.9 refuses inside a type.
-- The entry inserts the method only. The engine makes the Index for the
-  first method.
+- Do not insert a protocol into an Index: Swift 5.9 refuses one inside a
+  type.
 - A declaration can belong to the service and be outside its braces.
   An example is an `extension` of the client with a property for the
   service. Make it a part of the value of the Index, after the body: a
@@ -323,7 +364,7 @@ has one router. A **type scope** solves this:
 const own = new SwiftOwnType({ context, destinationPath, toTypeName, name: settings.identifier.name })
 const type = toSwiftCodableValue({ schema, destinationPath, required: true, context, scope: own })
 
-this.value = own.value ?? type
+this.value = own.value.valueOr(type)
 this.declareAs(own.kind)
 ```
 
@@ -332,8 +373,8 @@ this.declareAs(own.kind)
   property gets `scope.toChild(name)`. The name of a type is its parts:
   `LinesItem`.
 - A struct makes one `SwiftNestedTypes`, and gives a child of it to
-  each property. It then puts `nestedTypes.definitions` among the
-  members of its `SwiftTypeBody`.
+  each property. It then puts each of the `nestedTypes.definitions` among
+  the `members` of its `SwiftTypeBody`: `...nestedTypes.definitions`.
 - A nested type cannot meet a type of the module. Thus two schemas of
   one document do not give one name.
 - Inside its parent, a nested type hides a type of the module that has
@@ -346,6 +387,12 @@ this.declareAs(own.kind)
 - A type position never has an object, an enum or a union. From core
   0.72 the parser makes each of them a component, and the position has
   a `$ref`. Render the name of that model, as for each `$ref`.
+- The parser also makes a model of an array or a scalar that is the root
+  schema of a body or a response. Its ref has the `origin` `'root'`, and
+  the entry leaves it out:
+  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
+  `SwiftCodableType` the schema under such a ref:
+  `ref.origin === 'root' ? ref.resolve() : ref`.
 - A member of an intersection can still be an object with no `$ref`.
   `SwiftNestedTypes` and `SwiftFileTypes` stay for such a schema.
 
@@ -362,7 +409,7 @@ this.declareAs(own.kind)
 | `value of type 'String?' has no member 'id'`, in an initializer | A parameter has the name `self`. Make each name with `SwiftName.toMember()` |
 | `raw value for enum case is not unique` | Two cases have one raw value. Keep each value of the document once |
 | A property has the type of a nested type, not of the model of the same name | A nested type hides a type of the module inside its parent (section 11). Change the name of the property's type in a clone |
-| A declaration has no comment | Its value has no `comment` field that holds a `SwiftComment` (section 5) |
+| A declaration has no comment | Its value has no `description` field, or the field is `nothing` (section 5) |
 | A model has the head `typealias` and its value is a struct body | The projection did not call `declareAs` with the kind of its value (section 4) |
 | `Cannot register Swift content into '…': another language made the file` | Two generators write one path. Give the Swift file its own path in `toExportPath` |
 

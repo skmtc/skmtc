@@ -1,3 +1,4 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Constructor arguments for {@link CsParameter}. */
@@ -6,7 +7,7 @@ export type CsParameterArgs = {
   name: string
   type: Stringable
   /** The value of a parameter that the caller can leave out: `null`, `default`. */
-  defaultValue?: Stringable
+  defaultValue: Maybe<Stringable>
 }
 
 /**
@@ -19,17 +20,29 @@ export type CsParameterArgs = {
 export class CsParameter {
   name: string
   type: Stringable
-  defaultValue: Stringable | undefined
+  /** What follows the name: ` = null`. */
+  defaultValue: Maybe<CsDefaultValue>
 
   constructor({ name, type, defaultValue }: CsParameterArgs) {
     this.name = name
     this.type = type
-    this.defaultValue = defaultValue
+    this.defaultValue = defaultValue.map(value => new CsDefaultValue(value))
   }
 
   toString(): string {
-    return this.defaultValue === undefined
-      ? `${this.type} ${this.name}`
-      : `${this.type} ${this.name} = ${this.defaultValue}`
+    return `${this.type} ${this.name}${this.defaultValue}`
+  }
+}
+
+/** The default of a parameter, after its name: ` = null`. */
+class CsDefaultValue {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return ` = ${this.value}`
   }
 }

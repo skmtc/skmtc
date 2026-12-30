@@ -5,6 +5,7 @@ import { register, type JavaRegisterArgs } from '@/src/register.ts'
 import type { JavaIdentifierType } from '@/src/JavaIdentifier.ts'
 import type { ModelProjectionInstance, ModelProjectionBaseClass, ModelProjectionArgs } from '@skmtc/core/toModelProjectionBase'
 import type { JavaProjectionRegister } from '@/src/JavaProjectionRegister.ts'
+import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /** What a model projection gets from its Java base class, on `this`. */
 export interface JavaModelProjectionInstance<EnrichmentType = undefined, ProjectionOptions = undefined>
@@ -41,7 +42,7 @@ export const toJavaModelProjectionBase = <
       register(this.context, { ...args, destinationPath: this.settings.exportPath })
     }
 
-    registerInto(destinationPath: string, args: JavaRegisterArgs): void {
+    registerInto(destinationPath: WorkspacePath, args: JavaRegisterArgs): void {
       register(this.context, { ...args, destinationPath })
     }
   }
