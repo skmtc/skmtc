@@ -25,6 +25,8 @@ import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import type { Enrichments } from '@/types/Enrichments.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import type { ModelProjectionConstructorArgs } from '@/dsl/model/types.ts'
+import type { DeclaredProjection } from '@/dsl/DeclaredProjection.ts'
+import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
 import type { GeneratorsMapContainer } from '@/types/GeneratorType.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
@@ -810,8 +812,30 @@ class PetsService extends toIndexBase<ServiceMethod>(NeutralSnippet, {
   }
 }
 
-Deno.test('toArtifacts - a file that an Index shares with a listed projection waits for each operation that can insert into the Index', () => {
-  // The last operation names no model, so no listed projection gives it the file.
+/** A method of the service with a file of its own: the Index imports it. */
+class FiledMethod extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: ({ operation }) => `${operation.method}Pets`,
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ operation, toWorkspacePath }) => toWorkspacePath(`@/ops/${operation.method}.ts`)
+}) {
+  override toString(): string {
+    return `${this.operation.method} ${this.operation.path}`
+  }
+}
+
+type RunServiceArgs = {
+  /** The projections that the entry of the service lists. */
+  projections: DeclaredProjection[]
+  transform: (args: { context: GenerateContextType; operation: OasOperation }) => void
+  /** Called with the subject before each `transform`. */
+  onTransform?: (subject: string) => void
+  /** The methods that the service takes; each one when absent. */
+  methods?: string[]
+}
+
+/** A run with `onArtifact` of the models above and a service. The last operation names no model. */
+const runService = ({ projections, transform, onTransform, methods }: RunServiceArgs) => {
   const pets = toDocumentObject(
     {
       openapi: '3.0.3',
@@ -837,9 +861,11 @@ Deno.test('toArtifacts - a file that an Index shares with a listed projection wa
     service: toOasOperationEntry({
       id: 'service',
       toEnrichmentSchema: () => emptyEnrichmentSchema,
-      projections: [ServiceMethod, ApiModel],
+      projections,
+      isSupported: ({ operation }) => methods?.includes(operation.method) ?? true,
       transform: ({ context, operation }) => {
-        context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+        onTransform?.(operation.method)
+        transform({ context, operation })
       }
     })
   }
@@ -848,7 +874,7 @@ Deno.test('toArtifacts - a file that an Index shares with a listed projection wa
   const generators = <E = undefined>(): GeneratorsMapContainer<E> => stack
 
   const sink = toSink()
-  const released = toArtifacts({
+  const result = toArtifacts({
     traceId: 'trace',
     spanId: 'span',
     document: { type: 'oas', value: pets },
@@ -857,11 +883,93 @@ Deno.test('toArtifacts - a file that an Index shares with a listed projection wa
     startAt: 0,
     silent: true,
     stackTrail: new StackTrail(['TEST']),
-    onArtifact: sink.onArtifact
+    onArtifact: (path, content) => {
+      onTransform?.(`give ${path}`)
+      sink.onArtifact(path, content)
+    }
   })
 
-  assertEquals(toRunFailed(released), [])
-  assertEquals(sink.given, {
+  return { failed: toRunFailed(result), given: sink.given }
+}
+
+Deno.test('toArtifacts - a file that an Index shares with a listed projection waits for each operation that can insert into the Index', () => {
+  const { failed, given } = runService({
+    projections: [ServiceMethod, ApiModel],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(given, {
     'src/api.generated.ts': 'def Pet = model()\n\ndef PetsService = service(def getPets = get /pets, def deletePets = delete /pets/{id})'
   })
+})
+
+// The trap: each listed projection has a file, so the plan has `@/api.ts`
+// complete after the last operation that names a model. The next operation
+// still inserts into the Index in it.
+Deno.test('toArtifacts - a file with an Index waits for the end of the run when the members of the Index have their own files', () => {
+  const events: string[] = []
+  const { failed, given } = runService({
+    projections: [FiledMethod, ApiModel],
+    onTransform: event => events.push(event),
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: FiledMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(sortedKeys(given), ['src/api.generated.ts', 'src/ops/delete.generated.ts', 'src/ops/get.generated.ts'])
+  assert(given['src/api.generated.ts'].includes('def deletePets = delete /pets/{id}'), given['src/api.generated.ts'])
+  // A file that has no Index is still given as soon as it is complete.
+  assertEquals(events, [
+    'get',
+    'give src/ops/get.generated.ts',
+    'delete',
+    'give src/ops/delete.generated.ts',
+    'give src/api.generated.ts'
+  ])
+})
+
+// The service takes only the operation that names no model. `@/api.ts` is
+// complete before it, and then the first insert of the Index comes. With a
+// listed member that has no file, the plan holds each file until then.
+Deno.test('toArtifacts - a listed member with no file holds the file of an Index that a late operation inserts first', () => {
+  const { failed, given } = runService({
+    projections: [ServiceMethod, ApiModel],
+    methods: ['delete'],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+    }
+  })
+
+  assertEquals(failed, [])
+  assertEquals(given, {
+    'src/api.generated.ts': 'def Pet = model()\n\ndef PetsService = service(def deletePets = delete /pets/{id})'
+  })
+})
+
+// The one case left: the members have files, so nothing says before the
+// first insert that an Index comes.
+Deno.test('toArtifacts - the first insert of an Index into a file that was given fails the run, and the error names both', () => {
+  const { failed } = runService({
+    projections: [FiledMethod, ApiModel],
+    methods: ['delete'],
+    transform: ({ context, operation }) => {
+      context.insert({ projection: PetsService }).toValue().insert({ projection: FiledMethod, operation })
+    }
+  })
+
+  assertEquals(failed.length, 1)
+
+  const [{ message }] = failed
+
+  assert(
+    message.includes(
+      `File '@/api.generated.ts' was complete and given to the host before the first insert of 'PetsService'.`
+    ),
+    message
+  )
+  assert(message.includes(`In its 'toExportPath', give 'PetsService' a file that no projection`), message)
 })

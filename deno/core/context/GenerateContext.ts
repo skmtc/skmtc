@@ -626,6 +626,8 @@ export class GenerateContext implements GenerateContextType {
   readonly issues: ParseIssue[] = []
   /** The paths of the files that were given to the host and let go. */
   #released = new Set<string>()
+  /** The paths of the files that an Index, or another projection with params, is in. The run gives them at its end. */
+  #keptToEnd = new Set<string>()
   #previews: Record<string, Preview>
   /**
    * Parsed source document, wrapped in {@link SkmtcParsedDocument}.
@@ -1247,7 +1249,11 @@ export class GenerateContext implements GenerateContextType {
     }))
   }
 
-  /** Gives a complete file to the host and lets it go. A file that no generator wrote has nothing to give. */
+  /**
+   * Gives a complete file to the host and lets it go. A file that no
+   * generator wrote has nothing to give. A file in `#keptToEnd` stays: it
+   * goes to the host with the files that are left at the end of the run.
+   */
   *#release(
     plannedPath: WorkspacePath,
     onFile: FileRelease['onFile']
@@ -1256,7 +1262,7 @@ export class GenerateContext implements GenerateContextType {
     const path = this.#toKeptPath(plannedPath)
     const file = this.#files.get(path)
 
-    if (file === undefined) {
+    if (file === undefined || this.#keptToEnd.has(path)) {
       return
     }
 
@@ -1285,6 +1291,25 @@ export class GenerateContext implements GenerateContextType {
           `or a static of a listed projection answers differently through 'this' from one that shares it.`
       )
     }
+  }
+
+  /**
+   * Keeps the file of a projection with params, such as an Index, to the end
+   * of the run. No entry lists such a projection, so the file plan does not
+   * know its file, and any later subject can insert into it again. Only a
+   * file that was given before the first insert is too late to keep.
+   */
+  #keepToEnd({ name, exportPath }: RunIdentity, generatorId: string): void {
+    if (this.#released.has(exportPath)) {
+      throw new Error(
+        `File '${exportPath}' was complete and given to the host before the first insert of '${name}'. ` +
+          `'${name}' of '${generatorId}' is an Index or another projection with params. No entry lists it in ` +
+          `'projections', so the run learns its file only from that insert. In its 'toExportPath', give ` +
+          `'${name}' a file that no projection in a 'projections' list writes to.`
+      )
+    }
+
+    this.#keptToEnd.add(exportPath)
   }
 
   /**
@@ -2123,6 +2148,10 @@ export class GenerateContext implements GenerateContextType {
     const key = settings.identifier.declarationKey()
     // The Index that a projection with no file of its own is written in.
     const holder = this.#toHolder(projection, args.index)
+
+    if (holder === undefined) {
+      this.#keepToEnd(identity, projection.id)
+    }
 
     const existing =
       holder === undefined

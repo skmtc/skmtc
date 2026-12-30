@@ -280,9 +280,13 @@ generator of that kind.
 
 A file plan tells the run which subjects hold a file. The plan comes from
 the `projections` that each entry lists, and from the `$ref`s that the
-parser read. An entry can list an operation projection with no file of its
-own, which is a member of an Index. Each operation then holds every planned
-file, and the run gives the files after the last operation.
+parser read.
+
+No entry lists an Index, so the plan does not know its file. The run learns
+the file from the first insert of the Index, and keeps it to the end. An
+entry can also list a member of an Index that has no file of its own. Each
+operation then holds every planned file, and the run gives the files after
+the last operation.
 
 The two orders write the same files. If two generators insert into one
 file, the definitions in it can be in a different order. The order

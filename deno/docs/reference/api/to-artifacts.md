@@ -191,11 +191,22 @@ The run knows when a file is complete from the `projections` that each
 generator's entry lists. See [entry factories](entry-factories.md). The run
 gives a file of a generator with no list at the end.
 
+No entry lists an
+[Index](projection-bases.md#totsindexbasemember-paramsconfig), or another
+projection with params. The run learns the file of such a projection from its
+first insert. From then, the run keeps that file to the end, because a later
+subject can insert into it again. This does not delay the other files.
+
+The first insert can also come after the run gave the file. The run then
+fails, and the error names the file and the projection. This can happen if the
+file is also the file of a listed projection. To prevent it, give the Index a
+file that no listed projection writes to.
+
 A list can have an operation projection with no file of its own: a member of
-an [Index](projection-bases.md#totsindexbasemember-paramsconfig). The run
-cannot know the file of that Index before the insert. Thus it gives no
-planned file until the last operation has run. The run then holds more files
-in memory. A stack with no such projection does not have this delay.
+an Index. The run then knows that an Index will come, but not its file. Thus
+it gives no planned file until the last operation has run, and holds more
+files in memory. An Index can then share a file with a listed projection,
+also if its first insert is in the last operation.
 
 A generator can write to a file that the run gave earlier. This occurs if
 it inserts a projection that its entry does not list, or a model that the

@@ -85,6 +85,11 @@ const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => 
  * It can be any file of the plan. So each subject of that projection holds
  * every file, until the last of those subjects has run.
  *
+ * The plan says nothing of an Index whose members have their own files. The
+ * run keeps the file of each Index from its first insert (`#keepToEnd` in
+ * `GenerateContext`). That does not replace the hold above: the first
+ * insert can come after the plan has the file complete.
+ *
  * When the last subject that holds a file has run, the file is complete.
  * {@link finish} gives those files.
  *

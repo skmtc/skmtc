@@ -167,9 +167,15 @@ before a run which files the generator can write. The list is
 optional. In a run with [`onArtifact`](to-artifacts.md#onartifact), a list
 that does not have a projection the generator inserts can make the run fail.
 
-An operation projection with no `toExportPath` has no file of its own, and
-the list does not say which file its Index is in. A run with `onArtifact`
-thus gives the planned files only after the last operation.
+The list does not say which file an Index is in. A run with `onArtifact`
+learns that from the first insert of the Index, and then keeps the file to
+the end. If the members of the Index have their own files, that insert can
+be too late. The run fails if it gave the file before that insert. To
+prevent this, give the Index a file that no listed projection writes to.
+
+An operation projection with no `toExportPath` has no file of its own. If a
+list has one, a run with `onArtifact` gives the planned files only after the
+last operation.
 
 Projections can have the same `type`, `id` and `toExportPath` function.
 Core compares the function by reference. To find the files before the
