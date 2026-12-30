@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-java
-version: 0.2.0
+version: 0.2.1
 description: >
   The Java target-language layer for Skmtc generators (@skmtc/lang-java).
   It covers the projection base factories for a model, an operation and
@@ -45,11 +45,19 @@ export const JacksonBase = toJavaModelProjectionBase<EnrichmentSchema>({
 ```
 
 The factories are `toJavaModelProjectionBase`,
-`toJavaOasOperationProjectionBase` and `toJavaIndexBase`.
+`toJavaOasOperationProjectionBase` and `toJavaIndexBase`. The package
+has no factory for a projection with params. Use core's:
+`toParamsProjectionBase(JavaSnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. For a file with a fixed name, use
+For a file with a fixed name, use
 `toWorkspacePath('@/Api.java', { suffix: false })`.
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options". The layer does
+not read `noExport` on an insert.
 
 ## 2. A folder is a package
 
@@ -235,17 +243,40 @@ export const ServiceMethodBase = toJavaOasOperationProjectionBase<EnrichmentSche
 })
 ```
 
+The name of the method has the variant. `toMethodName` applies
+`withVariant` before `JavaName`, so that the rules of `JavaName` apply to
+the whole name:
+
+```ts fragment
+export const toMethodName = (operation: OasOperation, variant: string): string =>
+  new JavaName(withVariant(toEndpointName(operation), variant)).toMemberName()
+```
+
 The entry inserts the Index, and then the member into it. An Index can
 hold another Index:
 
 ```ts fragment
 transform({ context, operation, variant }) {
+  const { serviceName, accessorName } = new ServiceTag(toTag(operation))
   const api = context.insert({ projection: Api })
-  const service = api.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  const service = api.toValue().insert({ projection: Service, params: { serviceName } })
+
+  api.toValue().addAccessor({ accessorName, serviceName: service.toName() })
 
   service.toValue().insert({ projection: ServiceMethod, operation, variant })
 }
 ```
+
+**The client gets a method for each service.** `Api` has the method
+`addAccessor`, which adds `public PetsService pets()`. Without that
+call, the client has no method that gives the service.
+
+- Give `addAccessor` the name from the insert (`service.toName()`): a
+  service has a counter when a model has its name.
+- The entry calls `addAccessor` for each operation. Add the method only
+  for a service that the class does not have. Two tags can give one
+  class.
 
 ## 7. Absent values
 
@@ -303,15 +334,11 @@ Section 5 has the five declarations. These are the parts:
   `a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
   adds a comma between the lines, and `'\n\n'` puts a blank line between
   items.
-- An item is a value or a `Maybe` of one, here and in each producer
-  above. An item that is `nothing` is absent. Do not pass `undefined`:
-  write `Maybe.fromUndefined(value)`.
-- An argument for a part that can be absent is a required `Maybe`.
-  Examples are `javadoc`, `returnType` and the `arguments` of a
-  `JavaAnnotation`. A `JavaDoc` has `text` and `returns`, and a
-  `JavaDocParam` has `text`. Pass the `Maybe` that
-  core gives as it is. Pass `nothing` for no part, and `new Present(value)`
-  for a plain value.
+- An item of each producer above is a value or a `Maybe` of one.
+- An argument for a part that can be absent is a required `Maybe`
+  (`skmtc-generator`, "Rules that the output needs"). Examples are
+  `javadoc`, `returnType` and the `arguments` of a `JavaAnnotation`. A
+  `JavaDoc` has `text` and `returns`, and a `JavaDocParam` has `text`.
 - An item of a `JavaBlock`, and of the `members` of a record or a class,
   is one member or a `List` of members. It is never an array. For an array
   that grows later, pass `new List(array, '\n\n')`. The `List` reads the
@@ -374,15 +401,11 @@ A model that is an object with properties is a record. A model that is
 a string with an enum is a Java `enum`. In a type position, each is a
 name.
 
-- **A type position never has an object, an enum or a union.** From
-  core 0.72 the parser makes each of them a component, and the position
-  has a `$ref`. Render the name of that model, as for each `$ref`.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
-  the schema under such a ref, and gives it to the router:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- **A type position never has an object, a union, or an enum of two
+  values or more.** It has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the schema under it to the router.
 - **One router, with the position as an argument.** The router takes an
   optional `model`: the names of the model. With `model`, the producer of
   an object, a string or a union renders the declaration. With none, it
@@ -429,45 +452,7 @@ it.
 
 ## The reference SDK
 
-The style of the Java output is that of
-[line-bot-sdk-java](https://github.com/line/line-bot-sdk-java), the
-official SDK of LINE, read at commit
-`871243ca4da4b3e89af042f53b8f3f3136c1876b` (Apache-2.0, Java 17, Jackson
-2). It is the one well-known SDK whose models are records with Jackson
-annotations. Its client is on Retrofit, so the models and the method
-signatures come from it, and the method body is ours.
-
-Its conventions, and what the two generators do with each:
-
-| Convention of the reference | In our output |
-|---|---|
-| One top-level type for each file, named after the type, with a "do not edit" comment first | The same |
-| A model is a `record`, with one component for each property, in schema order | The same |
-| `PascalCase` types, `camelCase` components, and the wire name always in `@JsonProperty` | The same |
-| Optional and nullable are both a `null` reference, with no `Optional<T>`. Numbers and booleans are boxed. The record has `@JsonInclude(Include.NON_NULL)` | The same. A record does not write the `null` of an optional property |
-| Required properties do not show in the type | The same |
-| A string enum is a Java `enum` with `@JsonProperty` on each constant and an `UNDEFINED` constant with `@JsonEnumDefaultValue` last | The same. The `ObjectMapper` turns on `READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE` |
-| An inline enum is a nested enum in the record that uses it, named after the property | A type in a file of its own. The parser makes each inline enum and inline object a component |
-| A union with a discriminator is an interface with `@JsonTypeInfo` and `@JsonSubTypes`. Each member `implements` it, has `@JsonTypeName`, and has no component for the discriminator. An `Unknown` type takes a value that the interface does not know | The same, for a union that is a component. The `Unknown` type is a nested record of the interface |
-| Arrays are `List<T>` and maps are `Map<String, T>` | The same |
-| `int64` is `Long`, `int32` is `Integer`, `number` is `Double`, `uuid` is `UUID`, `date-time` is `OffsetDateTime`, a URI is `URI` | The same. An integer with no format is `Long` |
-| Javadoc from the description, on the type | The same. A record describes each component with `@param`, which the `javadoc` tool reads |
-| Parameters are plain positional arguments, in the order of the document, and the body is last. An optional parameter is a nullable reference | The same |
-| The body argument has the name of its type in `camelCase` | The same for a body that is a model. A body that is not a model is `body` |
-| The method Javadoc is the summary, then one `@param` for each argument, marked `(required)` or `(optional)` | The same, with the method and the path as a second paragraph, and a `@return` line |
-| The method returns the decoded model type, and nothing when there is no body | The same, from a blocking call |
-| One shared `ObjectMapper`, configured once in the runtime. Generated code never configures Jackson | The same: the hand-written `ApiClient` has it |
-| Every response outside 2xx becomes one exception type, with the status and the body. The exception extends `IOException` | The same: `ApiException`. Each method declares `throws IOException, InterruptedException`, as `HttpClient.send` does |
-| The hand-written runtime is small and apart from the code for each API | The same: three files in `base-files/` |
-
-Where we differ, and why:
-
-| The reference | Ours | Why |
-|---|---|---|
-| Two packages: `model` and `client` | One package | The files of one folder read each other with no import, and a project has one `basePath` |
-| One client type for each API, with methods named from `operationId` | A service class for each tag, and names from the method and the path | The rule of Skmtc for the name of an operation |
-| A plain `interface` for a union | A `sealed` interface | A `switch` over a sealed interface is complete with a case for each record |
-| No required property shows in the JSON rules | `@JsonInclude(ALWAYS)` on a property that is required and nullable | That property has no absent value, so the record must write its `null` |
-| A nested `Builder` in each record | None | It makes each model three times as long |
-| `@javax.annotation.Generated` | None | It needs a dependency. The first line of the file says it |
-| A Retrofit interface, with `CompletableFuture<Result<T>>` | A class on `java.net.http.HttpClient` that returns `T` | The JDK has the client, and a blocking call is the simple default |
+The style of the output is that of `line-bot-sdk-java`. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.

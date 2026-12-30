@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-swift
-version: 0.1.0
+version: 0.1.1
 description: >
   The Swift target-language layer for Skmtc generators
   (@skmtc/lang-swift). It covers the model, operation and Index base
@@ -43,11 +43,15 @@ export const SwiftCodableBase = toSwiftModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. The option `{ suffix: false }`
-keeps the name of the file.
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options". The layer does
+not read `noExport` on an insert.
 
-The package has three factories:
+The package has three factories. It has none for a projection with
+params: use core's `toParamsProjectionBase(SwiftSnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 | Factory | For |
 |---|---|
@@ -64,16 +68,15 @@ import, from any folder.
   import for a definition in another file. `SwiftFile` renders nothing
   for it.
 - **Each name is in the whole module.** `toNameScope` gives one scope
-  for every file. Thus the engine gives a counter to the second model
-  that claims a name (`UserGroup2`). The engine does not know which
+  for every file. Thus the engine gives a counter to the second model,
+  operation or Index that claims a name (`UserGroup2`). The engine does not know which
   folders are one module, so it reads the project as one.
 - **A model can hide a type that Swift declares.** A model named
   `Error`, `Data` or `Date` hides that type in the whole module.
   `swiftStandardTypes` lists them. Give such a model another name in
   `base.ts` (`reservedNames` in `gen-swift-codable/src/base.ts`).
-- **Two files of the module can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. `swiftc` reports
-  `invalid redeclaration`.
+- **The engine does not see a name that a generator registers itself,
+  or a hand-written file.** `swiftc` reports `invalid redeclaration`.
 
 ## 3. Register
 
@@ -233,19 +236,19 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 adds a comma between the lines, and `'\n\n'` puts a blank line between
 items.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`.
+An item of each producer above is a value or a `Maybe` of one.
 
-An argument for a part that can be absent is a required `Maybe`.
-Each `description` is one. A case has `rawValue` and `payload`, a function
-has `result`, and an argument has `label`. A comment has its text, and
-`SwiftDeprecated` has its message. Pass the `Maybe` that core gives as it is. Pass
-`nothing` for no part, and `new Present(value)` for a plain value.
+An argument for a part that can be absent is a required `Maybe`
+(`skmtc-generator`, "Rules that the output needs"). Each `description`
+is one. A case has `rawValue` and `payload`, a function has `result`,
+and an argument has `label`. A comment has its text, and
+`SwiftDeprecated` has its message.
 
-A producer builds its parts in its constructor. `SwiftMemberSet` is the
-one producer that reads its array when it renders: the members of an
-Index arrive after the constructor. A `SwiftComment` reads its text when it renders.
+A producer builds its parts in its constructor. `SwiftMemberSet`,
+`SwiftBlock` and `SwiftTypeBody` read their array when they render. Give
+the `definitions` array of an Index to a `SwiftMemberSet`: the members
+arrive after the constructor. A `SwiftComment` reads its text when it
+renders.
 
 Only a `toString()` method writes Swift code. A constructor stores
 producers and facts: a name, a path, a flag. For a piece of syntax that
@@ -306,6 +309,9 @@ transform({ context, operation, variant }) {
 - The methods arrive after the constructor of the Index. Give the
   `definitions` array itself to a `SwiftMemberSet`. Do not copy it.
 - The kind of a method is `func`. Its value is a `SwiftFunctionValue`.
+- The name of a method has the variant. Apply `withVariant` before
+  `SwiftName`, so that the rules of `SwiftName` apply to the whole name:
+  `new SwiftName(withVariant(toEndpointName(operation), variant)).toMember()`.
 - Do not insert a protocol into an Index: Swift 5.9 refuses one inside a
   type.
 - A declaration can belong to the service and be outside its braces.
@@ -384,15 +390,11 @@ this.declareAs(own.kind)
   the type in its own `base.ts`. It gives the name and the schema to a
   producer of the model generator: `SwiftCodableType` in
   `gen-swift-codable`. The model generator declares the type.
-- A type position never has an object, an enum or a union. From core
-  0.72 the parser makes each of them a component, and the position has
-  a `$ref`. Render the name of that model, as for each `$ref`.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK gives
-  `SwiftCodableType` the schema under such a ref:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives `SwiftCodableType` the schema under it.
 - A member of an intersection can still be an object with no `$ref`.
   `SwiftNestedTypes` and `SwiftFileTypes` stay for such a schema.
 
@@ -402,7 +404,7 @@ this.declareAs(own.kind)
 |---|---|
 | `cannot find type 'Date' in scope` | The producer that writes `Date` did not register `'Foundation'` |
 | `value type 'Category' cannot have a stored property that recursively contains it` | A struct holds itself in place. Hold a reference inside a cycle through a type that stores its value outside the struct |
-| `invalid redeclaration of 'Pet'` | Two files of the module declare one name. Give one of them another name in `base.ts` |
+| `invalid redeclaration of 'Pet'` | A definition that a snippet registers, or a hand-written file, has the name of another definition of the module. Give one of them another name in `base.ts` |
 | `'Data' is ambiguous for type lookup`, or a property of the wrong type | A model has the name of a type of Swift. Give it another name in `base.ts`: `swiftStandardTypes` has the names |
 | `type 'Order' does not conform to protocol 'Decodable'` | A property has a type that is not `Codable`, or a model has the name `CodingKeys` |
 | `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer in the source. Add a `SwiftInitializer` |
@@ -415,146 +417,7 @@ this.declareAs(own.kind)
 
 ## 13. The reference SDK
 
-The style reference for generated Swift is an SDK that people wrote:
-[MacPaw/OpenAI](https://github.com/MacPaw/OpenAI) at commit
-`80e60109ac16f35fa7277fd1352bfc60cfa9a84a` (2026-11-24, MIT). No Swift
-SDK for an HTTP JSON API has more stars. Its public shape is `Codable`,
-`Sendable` structs and `async throws` methods on `URLSession`. The
-second reference is the Petstore output of
-apple/swift-openapi-generator. Use it for model edge cases: recursion,
-`allOf`, and where to write `any`. Compare the output of a generator
-with these conventions before you change what it writes.
-
-### Conventions
-
-1. One SwiftPM package, one library target, sources under
-   `Sources/<Module>/` (`Package.swift:6-28`).
-2. One file for each top-level model, with the name of the type
-   (`Public/Models/EmbeddingsQuery.swift:10`).
-3. A model is a `public struct` that conforms to `Codable` and
-   `Sendable`, with `Hashable` added. Its fields are in lowerCamelCase
-   (`Public/Models/EmbeddingsResult.swift:10`).
-4. A `CodingKeys` enum maps the wire names, not a key strategy. It
-   lists every field. It gives a raw value only when the wire name
-   differs: `enum CodingKeys: String, CodingKey`
-   (`Public/Schemas/Edited/OpenAIFile.swift:108-118`).
-5. Each model has an explicit `public init` with one parameter on each
-   line. A required field has no default, and an optional field has the
-   default `nil` (`Public/Models/EmbeddingsQuery.swift:27-39`). Swift's
-   own memberwise initializer is internal.
-6. Optional and nullable both become `T?`: not required, nullable, and
-   required and nullable (`Public/Models/ModerationsResult.swift:40-41`).
-7. An inline object or enum of a field is a type inside its parent. It
-   has the name of the field in UpperCamelCase
-   (`Public/Models/EmbeddingsQuery.swift:13`, `:41`, `:78`).
-8. A string enum is `enum X: String, Codable, Sendable` with
-   lowerCamelCase cases. A case has a raw value only when the wire
-   value is not the case name
-   (`Public/Models/EmbeddingsQuery.swift:78-81`).
-9. A union (`oneOf`) is an enum with one associated value for each
-   member and a single-value container. It has both `init(from:)` and
-   `encode(to:)` (`Public/Models/ChatQuery.swift:499-522`). A union with
-   a discriminator decodes the tag first
-   (`Public/Models/AssistantsTool.swift:37-52`).
-10. Arrays are `[T]` and maps are `[String: T]`, with no wrapper types.
-11. Doc comments are `///`, directly above the field or the method, with
-    the description as plain text. A method's parameters use
-    `- Parameter name:` (`Public/Protocols/FilesEndpointAsync.swift:16-18`).
-    A deprecated member gets `@available(*, deprecated, message:)`
-    (`Public/Models/ChatQuery.swift:47`).
-12. The client holds a `Configuration` and takes a `URLSession`
-    (`OpenAI.swift:13-61`). The SDK marks it `@unchecked Sendable`. A
-    generator writes `Sendable` with no `@unchecked`, as
-    `FilesEndpoint.swift:8` does.
-13. A sub-client has the methods of one resource: `openAI.files` is a
-    `FilesEndpoint` (`OpenAI.swift:70`, `FilesEndpoint.swift:8`).
-14. A method is `public func name(...) async throws -> Result`. Its body
-    is one expression: it builds a request value and gives it to the
-    shared function that sends. The result is the decoded model, not a
-    response wrapper (`FilesEndpoint+Async.swift:13-15`).
-15. Each path parameter is an argument with a label
-    (`Public/Protocols/OpenAIAsync.swift:28-32`).
-16. The request body is the `Codable` struct, encoded with a
-    `JSONEncoder` (`Private/JSONRequest.swift:13-24`).
-17. One shared function sends and decodes: `session.data(for:)`, a check
-    of the status, then `JSONDecoder().decode`
-    (`Private/Client/AsyncClient.swift:34-42`).
-18. A status of 400 or above throws. The SDK first reads the body as a
-    typed `APIErrorResponse`. If that read fails, it throws an enum case
-    with the status code and the `HTTPURLResponse`. The case does not
-    hold the body (`Private/URLResponseHandler.swift:64-73`,
-    `APIError.swift:14-23`).
-19. People write the runtime, and it is the same for every API. It is
-    the request value, the URL builder, the send function, the
-    configuration and the error. Models, paths and methods are for each
-    API.
-
-### Where the generators differ from it, on purpose
-
-- **Async only.** The SDK also has callback and Combine forms. The
-  generated code has the `async throws` form only, and needs iOS 15 or
-  macOS 12.
-- **Each header and query parameter is an argument with a label.** The SDK has
-  one `query:` struct and no header parameter for a method. An optional
-  one has the default `nil`.
-- **Path values are percent-encoded**, also `/`. The SDK does not
-  encode them.
-- **`format: date-time` is a `Date`.** The runtime reads and writes it
-  as RFC 3339. `format: date` stays a `String`. `format: byte` is
-  `Data`.
-- **Free-form JSON is a small `JSONValue` enum** in the runtime, with a
-  `null` case. The SDK uses a type of Apple's OpenAPI runtime.
-- **A struct that holds itself** stores the value through a box of the
-  runtime (`Indirect`). An array or a dictionary of itself needs none.
-- **One error type** in the runtime, with the status, the body and the
-  response.
-- **The client is a struct** with `var` properties and an
-  `authorized(with:)` copy, not a `final class`.
-- **A response that is not an `HTTPURLResponse` throws**, and so does
-  any status outside 200 to 299. The SDK lets the first through, and
-  checks only for 400 or above.
-- **A method with no response schema returns nothing** and reads no
-  body.
-- **A base URL** in place of scheme, host, port and base path.
-- **`var` fields**, as Apple's generator writes. The SDK uses `let`.
-- **Swift 6.** Models are `Sendable` structs and enums, with no
-  `@unchecked`. An existential type has `any`: `any Encodable`.
-- **Linux.** Each file that uses `URLSession` has
-  `#if canImport(FoundationNetworking)`.
-- **Names that Swift does not allow.** A keyword takes backticks, and a
-  nested type never has the name `Type` or `Protocol`.
-- **A required property that is nullable has no default.** Its
-  parameter of the initializer is `needed: String?`. The reference
-  gives every optional field the default `nil` (convention 5). A caller
-  thus always gives a value for a property that the document requires.
-  A struct with such a property has its own `encode(to:)`, which
-  writes `null` for a `nil` value of that property. The encoder that
-  Swift writes leaves out the key.
-
-### Not for a default generator
-
-- Callback and Combine forms, streams and middleware.
-- Multipart upload, and relaxed reads for other vendors.
-- Open enums that accept unknown values.
-- Convenience overloads and pagers.
-- SSL pins and JSON Schema builders.
-- Retries, rate limits and telemetry.
-
-A closed `String` enum is the default. Know its cost: the decode of a whole response fails when the
-server adds a value. The open form is a `RawRepresentable` struct with
-static constants, and belongs in a clone.
-
-### Not yet as the reference has it
-
-- Convention 9: `gen-swift-codable` writes an enum only for a union
-  that its discriminator decides (`isDiscriminable` of the parser). It
-  writes `JSONValue` for each other `oneOf` and `anyOf`. The caller
-  reads that value into the member that it expects.
-- Convention 9: the enum of a union tries each member in order. It
-  does not decode the tag first. Core does not give the discriminator
-  strings of each member to a generator.
-- Convention 11: `gen-swift-urlsession` writes
-  `@available(*, deprecated, message:)` for a deprecated operation. A
-  deprecated property gets a line in its comment, and no attribute.
-  With the attribute, the initializer that sets the property gives a
-  warning. A deprecated parameter gets nothing.
+The style of the output follows a hand-written SDK, `MacPaw/OpenAI`.
+Read [references/reference-sdk.md](references/reference-sdk.md) before
+you change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.

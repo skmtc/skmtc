@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-csharp
-version: 0.1.0
+version: 0.1.1
 description: >
   The C# target-language layer for Skmtc generators (@skmtc/lang-csharp).
   It covers the projection base factories, CsSnippet, the register shape
@@ -20,7 +20,7 @@ Read `skmtc-generator` first. There are two worked examples.
 `@skmtc/gen-csharp-http` is an SDK on `HttpClient`, with an Index for
 each service and an Index for the client. Generated code targets
 C# 12 or later, on .NET 9 or later. The style of both follows the
-Square .NET SDK: see "The reference SDK" at the end.
+Square .NET SDK: see `references/reference-sdk.md`.
 
 ## 1. Declare the language
 
@@ -43,18 +43,27 @@ export const CsStjBase = toCsModelProjectionBase<EnrichmentSchema>({
 
     return { type: kind ?? 'record' }
   },
-  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
-    return toWorkspacePath(`@/${this.toIdentifierName({ ref, enrichments, variant })}.cs`)
-  },
+  // `name` is the name that the run gave the model, with its counter.
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.cs`),
 })
 ```
 
-The factories are `toCsModelProjectionBase`,
-`toCsOasOperationProjectionBase` and `toCsIndexBase`.
+Build the path from the `name` argument, and not from
+`toIdentifierName`. The second model of one name is `Pet2`, and its file
+is then `Pet2.cs`.
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. The option `{ suffix: false }`
-keeps the name of the file.
+The factories are `toCsModelProjectionBase`,
+`toCsOasOperationProjectionBase` and `toCsIndexBase`. The package has no
+factory for a projection with params. Use core's:
+`toParamsProjectionBase(CsSnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options". The layer does
+not read `noExport` on an insert: the head of a declaration has its
+visibility.
 
 ## 2. A folder is a namespace
 
@@ -73,7 +82,8 @@ own namespace with no `using`.
   renders nothing when the two files are in one namespace.
 - **Each name is in the whole namespace.** Two files cannot each
   declare `Pet`. The scope of a name (`toNameScope`) is the folder. Thus
-  core gives the second model of one name a counter (`Pet2`).
+  core gives the second model, operation or Index of one name a counter
+  (`Pet2`), and a `DUPLICATE_NAME` warning.
 - **A model can hide a type of .NET.** In the namespace of the models, a
   model named `Task` is the `Task` that a method returns. Real documents
   have a component `Task`, so `gen-csharp-stj` gives a model another name
@@ -206,7 +216,9 @@ export const ServiceBase = toCsIndexBase<ServiceMethod, ServiceParams>({
 
 export const ServiceMethodBase = toCsOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toIdentifierName: ({ operation, variant }) => …,
+  // `withVariant` first, so that the rules of `CsName` apply to the whole name.
+  toIdentifierName: ({ operation, variant }) =>
+    `${new CsName(withVariant(toEndpointName(operation), variant)).toPascal()}Async`,
   toIdentifierType: () => ({ type: 'method' }),
 })
 ```
@@ -222,6 +234,13 @@ transform({ context, operation, variant }) {
   service.toValue().insert({ projection: ServiceMethod, operation, variant })
 }
 ```
+
+**The client gets a property for each service.** `ClientServices`
+overrides `addDefinition`: it calls `super.addDefinition(definition)`,
+and then adds the property `Pets`, which the service holds as its
+`accessor`. The engine calls `addDefinition` again for each operation of
+a service. So add the property only when `this.definitions.length` is
+larger after the call to `super`.
 
 ## 7. Nullable types
 
@@ -276,16 +295,14 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `'\n\n'`
 puts a blank line between items, and `',\n\n'` a comma and a blank line.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `CsBlock`, `CsRecord` and `CsClassValue`
-read their array when they render.
+An item of each producer above is a value or a `Maybe` of one.
+`CsBlock`, `CsRecord` and `CsClassValue` read their array when they
+render.
 
-An argument for a part that can be absent is a required `Maybe`.
-A property has `description`, and a parameter has `defaultValue`. A
-`CsDocComment` has `summary` and `remarks`. Pass the `Maybe` that core gives
-as it is. Pass `nothing` for no part, and `new Present('default')` for a
-plain value.
+An argument for a part that can be absent is a required `Maybe`
+(`skmtc-generator`, "Rules that the output needs"). A property has
+`description`, and a parameter has `defaultValue`. A `CsDocComment` has
+`summary` and `remarks`.
 
 The package names no attribute and no type of a library. The generator
 that knows the library gives the name and registers its namespace.
@@ -339,9 +356,9 @@ argument for the position. `gen-csharp-stj` solves this as follows:
   (`@skmtc/gen-csharp-stj/CsStj`), and then it loads the router first.
   A cycle of imports through the entry then fails with
   `Cannot access … before initialization`.
-- A type position never has an object, an enum or a union. From core
-  0.72 the parser makes each of them a component, and the position has
-  a `$ref`. Render the name of that model, as for each `$ref`.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A generator that writes types of its own (the parameters of a method)
   calls `toCsStjType`. It imports that router by its own path:
   `@skmtc/gen-csharp-stj/CsStj`.
@@ -359,7 +376,7 @@ reports. A row with a compiler code is such a fault.
 | `CS0108: 'ApiClient.ToString' hides inherited member` | A tag has the name of a member of every object (`ToString`, `Equals`). Give the tag another name with an overlay |
 | `CS0101: The namespace 'Api' already contains a definition for 'Pet'` | Two files of the namespace declare one name. Change the name in `base.ts`. For a model named as a hand-written class (`ApiClient`), give the class another name in your copy of the file |
 | `CS8618: Non-nullable property must contain a non-null value` | A property with no `required` has no mark. Decide the mark in one class (section 7) |
-| `Registered definition mismatch: 'PetsService' in file '@/PetsService.generated.cs'` | A component and a service have one name, or two operations give one method name. Change the name in the document with an overlay, or in a clone of the generator |
+| A name has a counter (`PetsService2`, `GetApiPetsAsync2`) | A component and a service have one name, or two operations give one method name. The run gives the second a counter and a `DUPLICATE_NAME` warning. Change the name in the document with an overlay, or in a clone of the generator |
 | `Cannot register a re-export` | C# has none. Register the definition in the file that needs it |
 | A class renders with no methods | `CsClassValue` got a copy of `definitions`. Give it the array itself |
 | A comment is missing above a declaration | The projection has no `description` field. State it as `CsDeclared` says (section 5) |
@@ -370,151 +387,7 @@ reports. A row with a compiler code is such a fault.
 
 ## The reference SDK
 
-The output of both generators follows the Square .NET SDK, which the
-Fern C# generator writes.
-
-- Repo: https://github.com/square/square-dotnet-sdk
-- Commit: `1359a162f8d46faec24e4bf00227867429271df5` (2026-11-17)
-- License: MIT
-- Language level: C# 12, nullable enabled.
-
-It is the reference because its models are plain C# `record` types with
-`System.Text.Json` attributes, sent through a plain `HttpClient`. Paths
-are relative to `src/Square/` in the repo.
-
-### Conventions
-
-1. **One public type in each file, and the file has the name of the
-   type.** A file-scoped namespace, and `using` lines at the top
-   (`Types/Customer.cs`).
-2. **Layout.** Models are in one flat folder in the root namespace. Each
-   resource has a client class. The SDK has one copy of the shared
-   runtime.
-3. **A model is a `public record` with one property for each field.**
-   Properties are in Pascal case. Each property has
-   `[JsonPropertyName("wire_name")]` with the exact wire name, so the
-   SDK needs no naming policy.
-4. **A required field has the `required` modifier and a type with no
-   mark** (`Types/Folder.cs`).
-5. **An optional field and a nullable field are both `T?`, with no
-   `required`.** Value types become `long?` and `bool?`. The SDK does
-   not write a `null`. The SDK does not tell "absent" from "null". On
-   read, `System.Text.Json` throws when the JSON has no value for a
-   `required` property.
-6. **A string enum.** With the default settings Fern writes a C# `enum`.
-   Square sets an option that writes a `readonly record struct` around
-   the string. That struct keeps a value that the SDK does not know.
-7. **A union with a discriminator** is one record with `Type` and
-   `Value`. It has a nested converter (a non-default setting of Fern).
-8. **A union without a discriminator** is `OneOf<A, B, C>` from a
-   third-party package.
-9. **Arrays are `IEnumerable<T>`, and maps are `Dictionary<string, T>`.**
-10. **Dates.** A `date-time` field is `DateTime`, and a `date` field is
-    `DateOnly`.
-11. **Doc comments are XML `/// <summary>` blocks from the description
-    of the schema.** The SDK keeps the text as the document has it, with
-    the signs of XML as entities. A schema with no description gets no
-    comment.
-12. **A read-only field keeps its place and gets a mark.**
-13. **One root client, with one property for each resource client.** The
-    root client makes each resource client with the shared runtime
-    (`SquareClient.cs`).
-14. **Each operation is one
-    `public async Task<TResponse> <Verb>Async(…, CancellationToken cancellationToken = default)`
-    method.** The name ends in `Async`.
-15. **Path, query and body are in one request record for each
-    operation** (a non-default setting of Fern).
-16. **A path parameter is formatted into the path, and a query parameter
-    is added only when it is set.**
-17. **The request body is sent as JSON with
-    `ContentType = "application/json"`.**
-18. **Each method decodes the response with the same block**, with one
-    shared set of serializer options.
-19. **Two exception types.** One is the base of each exception of the
-    SDK. The SDK throws the other for each status that is not a success.
-    It has `StatusCode` and `Body`.
-20. **The SDK has one copy of the runtime, and the code for each API is
-    thin.**
-    The request, the send, the JSON options and the exceptions are
-    hand-written files.
-21. **Scalars.** `integer` is `int`, `int64` is `long`, `number` is
-    `double`, `boolean` is `bool`, and a schema with no type is
-    `object`.
-
-### Where the generators differ
-
-Square's SDK also builds for .NET Framework and .NET Standard, and that
-shapes some of its code. The generators target .NET 9 or later, and
-`System.Text.Json` and `HttpClient` only.
-
-- **Immutable records.** `public sealed record Customer` with
-  `{ get; init; }`, not `{ get; set; }`.
-- **Dates.** `DateTimeOffset` for `date-time` and `DateOnly` for `date`.
-  `System.Text.Json` reads and writes both as ISO 8601 with no converter.
-- **Collections.** `IReadOnlyList<T>` and
-  `IReadOnlyDictionary<string, T>`, not `IEnumerable<T>` and
-  `Dictionary`. A required array is `required IReadOnlyList<T>`. A
-  record compares a collection property by reference.
-- **Optional and nullable.** A property with no `required` has
-  `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]`. A
-  nullable property with `required` is `required T?` with
-  `[JsonIgnore(Condition = JsonIgnoreCondition.Never)]`, and the
-  serializer writes its `null`. The two attributes come before the
-  options of the caller. Thus the record writes the same JSON with any
-  serializer options.
-- **Enums.** A component that is an enum is a C# `enum` with
-  `JsonStringEnumConverter` and `[JsonStringEnumMemberName("wire")]`
-  (.NET 9 or later). A value that the enum does not have throws on
-  read.
-- **Unions.** A `oneOf` and an `anyOf` are `JsonElement`, with a
-  `discriminator` too. The generators write no union type yet. The
-  `[JsonPolymorphic]` form of .NET writes no discriminator for a member
-  that is written as its own type, and .NET 9 reads the discriminator
-  only as the first key unless the options set
-  `AllowOutOfOrderMetadataProperties`.
-- **Integers.** An `integer` with no format is `long`, because the
-  document sets no limit. `int32` is `int`.
-- **A schema with no type** is `JsonElement`, not `object`.
-- **Unknown fields.** `System.Text.Json` ignores a key that the record
-  has no property for, so a record has no `[JsonExtensionData]` member.
-  The one exception is an object with `additionalProperties` beside its
-  properties. Its record has
-  `[JsonExtensionData] public IDictionary<string, JsonElement>? AdditionalProperties { get; init; }`,
-  which keeps those keys on read and writes them back.
-- **`partial` types.** `ApiClient` and each service are
-  `sealed partial` classes. The hand-written `ApiClient` and the
-  generated `ApiClientServices` must be two parts of one class. So a
-  file of the project can add members to the client and to a service.
-- **The client makes a service once.** The client keeps each service in a field,
-  and gives the same object at each read. The constructor of a service
-  is public: a class with a primary constructor cannot make it
-  `internal`.
-- **A method comment.** The `summary` of an operation is the
-  `<summary>`, with the route below it. With a `description` too, that
-  is the `<remarks>`.
-- **The request body has a length.** The hand-written request writes
-  the JSON before it sends. Thus the request has a `Content-Length`,
-  and `HttpClient` does not send it in chunks.
-- **Parameters.** A method takes each path parameter, the body, each
-  query parameter and each header as its own parameter. There is no
-  request record.
-- **Send and decode.** The hand-written client calls `HttpClient`
-  directly, tests `response.IsSuccessStatusCode` (200 to 299), and
-  decodes with `ReadFromJsonAsync<T>` with the cancellation token.
-- **Client construction.** The client takes the `HttpClient` in its
-  constructor, so it works with `IHttpClientFactory`. It reads no token
-  from the environment.
-- **Path parameters.** Each value is percent-encoded with
-  `Uri.EscapeDataString`. Square does not do this.
-- **One options object.** The client passes one
-  `JsonSerializerOptions` to each write and each read.
-- **One exception type.** `ApiException` has the status, the body and
-  the headers of a response that is not a success.
-
-### Not for a default generator
-
-Retries, pagination helpers, per-request options, telemetry headers, an
-interface for each client, `partial` methods as hooks for hand-written
-code, `<example>` blocks in comments, the
-`Match`/`Visit` helpers on unions, typed error bodies, webhook helpers,
-multipart requests, and builds for old .NET targets.
+The output follows the Square .NET SDK. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.

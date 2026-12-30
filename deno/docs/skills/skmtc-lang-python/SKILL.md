@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-python
-version: 0.1.1
+version: 0.1.2
 description: >
   The Python target-language layer for Skmtc generators
   (@skmtc/lang-python). It covers the projection base factories,
@@ -49,12 +49,23 @@ export const PydanticBase = toPyModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. For a file with a fixed name, use
+For a file with a fixed name, use
 `toWorkspacePath('@/client.py', { suffix: false })`.
 
+The worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options".
+
+The engine keeps the names of one file apart: the second model or
+operation with one name in a file gets a counter and a `DUPLICATE_NAME`
+warning. Two files can each have the name.
+
 The factories are `toPyModelProjectionBase`,
-`toPyOasOperationProjectionBase` and `toPyIndexBase`. An Index is a
+`toPyOasOperationProjectionBase` and `toPyIndexBase`. The package has no
+factory for a projection with params. Use core's:
+`toParamsProjectionBase(PySnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator". An Index is a
 `class` that holds other definitions, such as a `def` for each operation.
 Its params say which Index it is:
 
@@ -68,17 +79,42 @@ const ResourceBase = toPyIndexBase<ResourceMethod, ResourceParams>({
 ```
 
 The projection of a `def` in a class states no `toExportPath`, so the
-engine writes it only in the Index. The entry inserts the Index, and then
-the member into it. An Index can hold another Index:
+engine writes it only in the Index. Its name has the variant:
 
 ```ts fragment
-context
-  .insert({ projection: ClientClass, params: { flavor: SYNC } })
-  .toValue()
-  .insert({ projection: Resource, params: toResourceParams(operation) })
-  .toValue()
-  .insert({ projection: ResourceMethod, operation, variant })
+toIdentifierName: ({ operation, variant }) =>
+  sanitizeIdentifier(snakeCase(withVariant(toEndpointName(operation), variant))),
 ```
+
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index. `gen-httpx-pydantic` has a blocking client and an
+async client, and does these steps one time for each:
+
+```ts fragment
+transform({ context, operation, variant }) {
+  const tag = toTag(operation)
+  const client = context.insert({ projection: ClientClass, params: { flavor: SYNC } }).toValue()
+
+  client
+    .insert({ projection: Resource, params: client.claimResource(tag) })
+    .toValue()
+    .insert({ projection: ResourceMethod, operation, variant })
+}
+```
+
+**The client gets an accessor for each resource.** `ClientClass`
+overrides `addDefinition`: it calls `super.addDefinition(definition)`,
+and then adds the accessor, unless it has one of that name. The engine
+calls `addDefinition` again for each operation of a resource.
+
+**Two tags can give one class.** The tags `OAuth2` and `OAuth 2` both
+give `OAuth2Resource`, with two accessor names, and thus two files. The
+name scope is the file, so neither gets a counter. An Index holds one
+member of a name, so the second insert into the client fails with
+`Index rule: … already added with key …`. So the client gives the
+params of a resource
+(`claimResource`): it keeps the params of the first tag for each class
+name.
 
 ## 2. An export path is a module
 
@@ -103,7 +139,8 @@ Each folder and file name of an export path is a part of a module name.
 | Snippet | `this.register({ ...args, destinationPath })` | The file you name |
 
 `args` is `{ imports?, deferredImports?, definitions?, custom? }`. There
-is no `reExports`.
+is no `reExports`. A file has no notice of generated code of its own.
+`custom` is the first content of the file: register the notice there.
 
 - `imports: { pydantic: ['BaseModel'] }` renders
   `from pydantic import BaseModel`. An alias is
@@ -204,15 +241,14 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line.
 `new List(types, ' | ')` is a union: `A | B`.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `PyParameters` writes the `*` marker only
-when a keyword-only parameter follows it.
+An item of each producer above is a value or a `Maybe` of one.
+`PyParameters` writes the `*` marker only when a keyword-only parameter
+follows it.
 
 The `type` and the `defaultValue` of a `PyParameter` are each a required
-`Maybe`. `self` has neither:
+`Maybe` (`skmtc-generator`, "Rules that the output needs"). `self` has
+neither:
 `new PyParameter({ name: 'self', type: nothing, defaultValue: nothing })`.
-Pass `new Present('None')` for a plain value.
 
 ## 8. Names and literals
 
@@ -229,7 +265,9 @@ changes one name at a time and cannot see them:
 - **Two names of the document that give one Python name.** `user-id` and
   `user_id` both give `user_id`. The producer that holds a list of names
   (the fields of a class, the parameters of a function) makes them
-  unique.
+  unique with `new PyNameScope(reserved).claim(name)`. The second claim
+  of a name gets a number (`user_id_2`). Put the names that the scope
+  has already, such as `self`, in `reserved`.
 - **A name that is also a type in the same class.** With
   `from __future__ import annotations`, an annotation is read in the
   class's own names first. In `date: date | None = None` the annotation
@@ -254,17 +292,13 @@ the position. `gen-pydantic` solves this as follows:
 - `toPydanticValue(position)` returns the router for a position.
   `toPydanticType` is the router for a type. The projection uses the
   router for a declaration.
-- A type position never has an object, an enum or a union. From core
-  0.72 the parser makes each of them a component, and the position has
-  a `$ref`. Render the name of that model, as for each `$ref`.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
-  the schema under such a ref, and gives it to `toPydanticType`:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the schema under it to `toPydanticType`.
 - A generator that writes annotations of its own (the parameters of a
   method) calls the exported `toPydanticType`. It does not call `insert`
   with a `schema`, which gives a type alias.
@@ -281,5 +315,5 @@ the position. `gen-pydantic` solves this as follows:
 | `IndentationError` in the output | A template wrote leading spaces. Put the part in a `PyBody` |
 | A class of an Index renders `pass` | The body got a copy of `definitions`. Give it the array itself |
 | `SyntaxError` at a bare `*` | Build the list with `PyParameters` |
-| `Registered definition mismatch` on a member that many operations share | That member is not an operation projection. Make it in `addDefinition` of the Index, one time for each name (`ClientClass` in `gen-httpx-pydantic`) |
+| A member that many operations share is there more than one time, with a counter (`pets`, `pets2`) | That member is not an operation projection. Make it in `addDefinition` of the Index, one time for each name (`ClientClass` in `gen-httpx-pydantic`) |
 | pydantic fails at import on `Field(discriminator=…)` | Render a plain union. A document does not promise a `Literal` discriminator on each member |
