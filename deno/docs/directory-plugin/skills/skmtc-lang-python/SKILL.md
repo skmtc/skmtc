@@ -150,7 +150,7 @@ renders it:
 ```ts fragment
 this.value = new PyClassValue({
   bases: ['BaseModel'],
-  description: objectSchema.description.valueOr(undefined),
+  description: objectSchema.description,
   members: [...this.fields, this.extraFields],
 })
 
@@ -160,7 +160,9 @@ override toString(): string {
 ```
 
 - The docstring is the first statement of a body. Pass `description`,
-  not a comment above the definition.
+  not a comment above the definition. It is a required `Maybe`, on a
+  `PyClassValue`, a `PyFunctionValue` and a `PyBody`: pass `nothing` for no
+  docstring.
 - A decorator renders above the head. The value carries them: give the
   class a `decorators` field (`decorators = ['cached_property']`).
 - A body with no statements renders `pass`.
@@ -183,9 +185,9 @@ constructor.
 | `PySubscript({ value, items })` | `list[Pet]`, `Literal["a", "b"]` |
 | `PyCall({ callee, args })`, `PyKeywordArgument({ name, value })` | `Field(alias="petId")` |
 | `PyDict(entries)`, `PyDictEntry({ key, value })` | `{"petId": pet_id}` |
-| `PyParameter({ name, type?, defaultValue? })` | `limit: int \| None = None` |
+| `PyParameter({ name, type, defaultValue })` | `limit: int \| None = None` |
 | `PyParameters({ positional, keywordOnly })` | `self, pet_id: int, *, limit: int \| None = None` |
-| `PyDocstring(text)` | `"""text"""`, or nothing |
+| `PyDocstring(text)` | `"""text"""`. For a text that can be absent: `description.map(text => new PyDocstring(text))` |
 
 A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line.
@@ -195,6 +197,11 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `PyParameters` writes the `*` marker only
 when a keyword-only parameter follows it.
+
+The `type` and the `defaultValue` of a `PyParameter` are each a required
+`Maybe`. `self` has neither:
+`new PyParameter({ name: 'self', type: nothing, defaultValue: nothing })`.
+Pass `new Present('None')` for a plain value.
 
 ## 8. Names and literals
 

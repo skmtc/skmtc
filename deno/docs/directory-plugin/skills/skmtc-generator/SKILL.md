@@ -127,7 +127,7 @@ this table.** If the job is here, use what does it.
 | Build a model once, wherever it is used | `insert({ projection, ref })`, `toModelRef` | One definition and one import for each model. You hold its name |
 | Give a body or a response a definition | `insert({ projection, ref })`. The parser makes the schema of each media type a component, so it always arrives as a ref with its own name | The model generator renders it. You hold its name |
 | Give a schema that you build (a parameters object) a definition | `insert({ projection, schema, name })` | The model generator renders it in your file, with the name that you ask for |
-| Write a definition that is for no model and no operation | A projection with params (`toTsParamsProjectionBase`), and `insert({ projection, params })` | One definition for each set of params, with a name and a file from the base |
+| Make a definition once, and use it from many subjects (a helper type, a shared schema, a list that each operation adds to) | A projection with params (`toTsParamsProjectionBase`), and `insert({ projection, params })`. A projection that takes no params needs only `insert({ projection })` | The first insert builds the definition, and each later insert finds it. You write no lookup. The name and the file come from the base |
 | Find a cycle, and the reference that must be lazy | `toModelRef` (`suspended`, `inCycle`) and `isReferencedBack` | No walk of the document and no set of visited schemas |
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |
@@ -288,14 +288,33 @@ use it. They have no exceptions.
 
 - **Each job in "What Skmtc already does" has one owner.** Register an
   import, insert a schema, and keep each name in `base.ts`.
-- **A value that the document leaves out is `nothing`.** Core gives each
-  text, keyword, `default`, `example` and `enum` as `Maybe<T>`, and never
-  as `undefined`. Build from it with `map`, and give a fallback with `or`
-  or `valueOr` (`references/producers.md`, rule 8). Do not test it with
-  `=== undefined`, `??`, `Array.isArray` or a truthiness test. `0`,
-  `false`, `''`, `null` and `[]` are values, and they render. For a value
-  of your own, such as an enrichment, `undefined` is absent: make it a
-  `Maybe` with `Maybe.fromUndefined`.
+- **A value that the document leaves out is `nothing`.** Core gives it as
+  `Maybe<T>`, and never as `undefined` or `null`. This holds for each text,
+  keyword, `default`, `example` and `enum`, also next to a `$ref`. It holds
+  for the request body, the success response, their schemas, and a union's
+  `discriminator`.
+  - **Hold a `Maybe` of a producer.** Build it with `map` in the
+    constructor, and give a fallback with `or` or `valueOr`. `toString()`
+    writes the field and has no test (`references/producers.md`, rule 8).
+  - **Never hold a string of target code in a `Maybe`.** Text that goes
+    away with the value belongs to a small producer in the `Maybe`.
+  - **Do not test a `Maybe`.** It is an object, so `if (maybe)`,
+    `Boolean(maybe)` and `maybe !== undefined` are always true, and
+    `maybe ?? x` never gives `x`. Each compiles and is wrong. For a yes or
+    no, call `isNothing()`.
+  - `0`, `false`, `''`, `null` and `[]` are values, and they render.
+  - A collection, such as `properties`, `required`, `content` or `tags`, is
+    never absent. Do not write `?? {}` or `?.` on it.
+  - A flag, such as `nullable`, `required`, `deprecated` or `explode`, is a
+    plain `boolean` with its default filled in. Do not write `=== true` or
+    `?? false` on it. Four flags of an `OasRef` keep three states:
+    `deprecated`, `uniqueItems`, `exclusiveMinimum` and `exclusiveMaximum`.
+    There, `undefined` keeps the value of the target.
+  - A producer of a language package takes the `Maybe` as it is. An argument
+    for a part that can be absent is a required `Maybe`. Pass `nothing` for
+    no part, and `new Present(x)` for a plain value.
+  - For a value of your own, such as an enrichment, `undefined` is absent:
+    make it a `Maybe` with `Maybe.fromUndefined`.
 - **Name an operation from its method and path**, with core's
   `toEndpointName`. `operationId` is the document author's and changes
   without notice.

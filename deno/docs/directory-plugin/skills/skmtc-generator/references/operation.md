@@ -37,7 +37,7 @@ a response shape) breaks the moment the schema evolves.
   author-controlled, absent in many specs, unstable across emitters.
 - **Filter**: `isSupported({ operation })` in the entry config — claim
   only what you can render (e.g. mutations require
-  `operation.toRequestBody(({ schema }) => schema)` to exist). An
+  `!operation.toRequestBodySchema().isNothing()`). An
   unfiltered entry constructs subjects it can't handle, and each one
   that throws fails the run. OpenAPI 3.2 documents add the `query` method:
   `toEndpointType` counts it as a query, like `get`, and a `switch`
@@ -61,7 +61,8 @@ a response shape) breaks the moment the schema evolves.
   `MISSING_PARAMETER_SCHEMA` warning.
 - **Request body**: `operation.toRequestBodySchema()`, a `Maybe` of a
   ref. `operation.toRequestBody(({ schema, requestBody }) => …)` also
-  gives `requestBody.required`, and `undefined` when there is no body.
+  gives `requestBody.required`, a plain `boolean`. Its result is a
+  `Maybe` too: `nothing` when there is no body.
 - **Response**: `operation.toSuccessSchema()`, a `Maybe` of a ref. It is
   `nothing` when the operation has no success response, or when the
   response has no body. Build from it with `map`, and give the fallback
