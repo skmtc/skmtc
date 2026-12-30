@@ -15,8 +15,10 @@
  *  in the UI; the engine throws at start if other variants exist without it. */
 export const MAIN_VARIANT = 'main'
 
-/** Kebab-strict variant name, matching core's `variantNameRegex`. */
-export const VARIANT_NAME_REGEX = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+/** A variant name: the pattern of core's `variantNameRegex` (core 0.88), which a
+ *  run refuses any other key by. Lowercase words and digits with one hyphen
+ *  between them, and a letter in the first word. */
+export const VARIANT_NAME_REGEX = /^[a-z0-9]*[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 /** A concrete generation subject — an operation (path + method) or a model. The
  *  `type` is authoritative (it comes from `describe`), so addressing never has to
