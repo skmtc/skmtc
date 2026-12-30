@@ -346,6 +346,8 @@ that the 3.0 form of the schema gives:
 | `exclusiveMinimum: 5` (a number) | A minimum of `5` that excludes `5` |
 | `contentMediaType: application/octet-stream` on a string with no `format` | `format: binary` |
 | `contentEncoding: base64` on a string with no `format` | `format: byte` |
+| Any other `contentMediaType` on a string | The `contentMediaType` of the string |
+| `contentSchema` on a string that has a `contentMediaType` | The `contentSchema` of the string: a schema, or a reference to one |
 | `unevaluatedProperties` with no `additionalProperties` and no `allOf`, `oneOf`, `anyOf`, `if`, `then`, `else`, `dependentSchemas` or `$dynamicRef` | `additionalProperties` with the same value |
 
 When the schema also has `additionalProperties`, the parsers keep

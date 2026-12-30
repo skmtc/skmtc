@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.83",
+    "minor": "0.84",
     "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -257,7 +257,7 @@
       "OasSecuritySchemeRefData": "c1a4c8b2112ac30c",
       "OasServer": "a70f191ed23604aa",
       "OasServerVariable": "4b8fd75c771d76b9",
-      "OasString": "4c60364176b9a7ff",
+      "OasString": "ec8ee7a3b5835b05",
       "OasStringData": "62fd6c0a1f3d0f38",
       "OasTag": "9924f758c24e3cc7",
       "OasTagData": "75bf3174f2fa6884",
@@ -340,7 +340,7 @@
       "SnippetBase": "3eb442b7a128b55c",
       "SnippetBaseArgs": "e2f41d5c5fd1e524",
       "StackTrail": "f083072a045dc6a6",
-      "StringFields": "7a675fce4db94248",
+      "StringFields": "6c594b394f0d1187",
       "StringFormat": "d086575574fe78bf",
       "Stringable": "a336b20a0ebedc9b",
       "SubjectType": "f58c5354163a4550",

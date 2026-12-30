@@ -90,6 +90,7 @@ wire form into it.
 | `exclusiveMin/Max` | boolean (+ `minimum`) | numeric bound → boolean + `minimum`/`maximum` | ✅ done |
 | Schema `examples` | `example` (singular); `examples` is an unexpected property | `examples` array → every entry in IR `examples`, and `examples[0]` as IR `example` when the schema has no `example` | ✅ done |
 | Binary / base64 string | `format: binary`/`byte` | `contentMediaType: application/octet-stream` → `format: binary`; `contentEncoding: base64` → `format: byte` | ✅ done |
+| Value inside a string | n/a; both keywords are unexpected properties | `contentMediaType` and `contentSchema` → `OasString.contentMediaType` and `contentSchema` (a schema or a ref). `contentSchema` without `contentMediaType` is an `UNEXPECTED_PROPERTY` warning, and so are both next to a `$ref` | ✅ done |
 | `paths` requiredness | required; missing or `null` → `operations: []` with a `MISSING_PATHS` warning | optional (webhooks-only docs) → `operations: []` | ✅ done |
 | Type-less object (`properties`, no `type`) | infers `object`; records `MISSING_OBJECT_TYPE` at `debug` (3.0 requires `type`) | infers `object` silently (`type` optional in 3.1) | ✅ done |
 | `$ref` siblings (`summary`/`description`) | ignored | ignored (no IR field yet) | ⏳ deferred |

@@ -4,6 +4,8 @@ import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasString } from '@/oas/string/String.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
+import { toSchemaV3 } from '@/parse/v3-2/schema/toSchemasV3.ts'
+import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { oasStringData } from '@/oas/string/string-types.ts'
 import * as v from 'valibot'
 import { parseNullable } from '../_helpers/parseNullable.ts'
@@ -164,6 +166,12 @@ export const toString = ({ context, value, stackTrail }: ToStringArgs): OasStrin
   })
 }
 
+/** The JSON Schema 2020-12 keywords for the text of a string, which the 3.0-typed schema object does not have. */
+type ContentKeywords = {
+  contentMediaType?: string
+  contentSchema?: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject
+}
+
 type ToParsedStringArgs<Nullable extends boolean | undefined> = {
   value: Omit<OpenAPIV3.SchemaObject, 'nullable' | 'example' | 'enums' | 'default'>
   context: ParseContextType
@@ -250,8 +258,12 @@ export const toParsedString = <Nullable extends boolean | undefined>({
     v.parse(oasStringData, value)
   }
 
+  const keywords: typeof value & ContentKeywords = value
+
   const {
     type: _type,
+    contentMediaType,
+    contentSchema,
     title,
     description,
     format,
@@ -262,10 +274,18 @@ export const toParsedString = <Nullable extends boolean | undefined>({
     writeOnly,
     deprecated,
     ...skipped
-  } = value
+  } = keywords
+
+  // JSON Schema ignores `contentSchema` without `contentMediaType`. What is not read is reported.
+  const hasMediaType = typeof contentMediaType === 'string'
+  const content = hasMediaType && isPlainObject(contentSchema) ? contentSchema : undefined
 
   const extensionFields = toSpecificationExtensionsV3({
-    skipped,
+    skipped: {
+      ...skipped,
+      ...(contentMediaType === undefined || hasMediaType ? {} : { contentMediaType }),
+      ...(contentSchema === undefined || content ? {} : { contentSchema })
+    },
     parent: value,
     context,
     stackTrail,
@@ -291,6 +311,16 @@ export const toParsedString = <Nullable extends boolean | undefined>({
           maxLength: Maybe.fromUndefined(maxLength),
           minLength: Maybe.fromUndefined(minLength),
           pattern: Maybe.fromUndefined(pattern),
+          contentMediaType: Maybe.fromUndefined(hasMediaType ? contentMediaType : undefined),
+          contentSchema: content
+            ? stackTrail.trace('contentSchema', st =>
+                context.extractSchema({
+                  value: toSchemaV3({ schema: content, stackTrail: st, context }),
+                  schema: content,
+                  stackTrail: st
+                })
+              )
+            : undefined,
           readOnly,
           writeOnly,
           default: Maybe.fromUndefined(defaultValue),

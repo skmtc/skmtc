@@ -9,6 +9,7 @@ import type {
 import { checkTypeConflicts } from './check-type-conflicts.ts'
 import { checkReadOnlyWriteOnlyConflicts } from './check-read-only-write-only-conflicts.ts'
 import { checkFormatConflicts } from './check-format-conflicts.ts'
+import { checkContentMediaTypeConflicts } from './content-schema.ts'
 import { checkEnumConflicts } from './check-enum-conflicts.ts'
 import { checkNumberConstraintsConflicts } from './check-number-constraints-conflicts.ts'
 import { checkArrayItemTypeConflicts } from './check-array-item-type-conflicts.ts'
@@ -225,6 +226,7 @@ const withoutContradictions = ({ first, second, normalize, replaced }: WithoutCo
   const contradictions: Contradiction[] = [
     { check: checkReadOnlyWriteOnlyConflicts, keywords: ['readOnly', 'writeOnly'] },
     { check: checkFormatConflicts, keywords: ['format'] },
+    { check: checkContentMediaTypeConflicts, keywords: ['contentMediaType', 'contentSchema'] },
     { check: checkEnumConflicts, keywords: ['enum'] },
     { check: checkNumberConstraintsConflicts, keywords: ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'] },
     { check: (a, b) => checkArrayItemTypeConflicts(a, b, normalize), keywords: ['items'] }
@@ -249,6 +251,7 @@ const mergeChecked = ({ first, second, getRef, normalize, system }: MergeArgs<Sc
   checkTypeConflicts(first, second)
   checkReadOnlyWriteOnlyConflicts(first, second)
   checkFormatConflicts(first, second)
+  checkContentMediaTypeConflicts(first, second)
   checkEnumConflicts(first, second)
   checkNumberConstraintsConflicts(first, second)
   checkArrayItemTypeConflicts(first, second, normalize)
