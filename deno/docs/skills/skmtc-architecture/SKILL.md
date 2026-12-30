@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.6
+version: 0.1.7
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -573,7 +573,8 @@ nothing else. It has **no notion of**:
   *generator configuration*, **not a tenant**. Tenancy is entirely
   yours to build.
 - **Persistence or run history.** `toArtifacts` returns a value; the
-  on-disk `manifest.json` is overwritten every run.
+  on-disk `manifest.json` is overwritten by each run that does not
+  fail.
 - **Result caching.** Determinism makes this safe and easy — cache
   `{ artifacts, manifest }` by a hash of `(schema, settings, bundle)`
   — but it is *your* layer, never the engine's.

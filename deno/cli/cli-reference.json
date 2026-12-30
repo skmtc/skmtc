@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.27.0",
+  "cliVersion": "0.27.1",
   "commands": [
     {
       "name": "init",
@@ -424,6 +424,10 @@
         {
           "id": "enrichments",
           "summary": "Give a generator the settings it declares, for one operation or model"
+        },
+        {
+          "id": "ci",
+          "summary": "Install a pinned CLI and generate in CI"
         }
       ]
     },
@@ -1101,6 +1105,10 @@
         {
           "id": "principles",
           "summary": "Where Skmtc differs from what an agent would do by default"
+        },
+        {
+          "id": "enrichments",
+          "summary": "Give a generator the settings it declares, for one operation or model"
         },
         {
           "id": "deploy",

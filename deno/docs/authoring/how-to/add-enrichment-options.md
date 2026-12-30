@@ -28,8 +28,8 @@ run-constant scopes (`generator`, `stack`) are declared
 `v.undefined()` when you don't use them.
 
 ```ts
-// A generator with no enrichments, such as the one that `skmtc create`
-// writes: it re-exports core's empty umbrella.
+// A generator with no enrichments, such as gen-msw: it re-exports
+// core's empty umbrella.
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core'
 export const toEnrichmentSchema = () => emptyEnrichmentSchema
 export type EnrichmentSchema = EmptyEnrichments
@@ -40,6 +40,10 @@ export type EnrichmentSchema = EmptyEnrichments
 entry config, and only of the entry config. The enrichments of a
 generator are under its id, so the schema is the generator's. Each
 projection base states only the type, as its type argument.
+
+`skmtc create` writes `toEnrichmentSchema: () => emptyEnrichmentSchema`
+in `src/mod.ts` and no `enrichments.ts`. Create the file, and import
+`toEnrichmentSchema` from it in `mod.ts`.
 
 ### Add Valibot fields under `subject`
 

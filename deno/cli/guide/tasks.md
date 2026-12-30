@@ -68,7 +68,9 @@ names the generators that you named and that `skip` still names.
    name, such as `Pet_properties_tag`, and that name is its key. A
    model that a `$ref` points at inside a component has the whole
    pointer as its key: `#/components/schemas/Pet/properties/tag`.
-   `config.schema.json` lists the keys that each generator takes.
+   `config.schema.json` lists the operations, webhooks and named
+   models that each generator takes. It does not list the pointer
+   keys: it accepts each key that starts with `#/`.
 3. Single-variant case (most common):
    ```jsonc
    { "@skmtc/gen-shadcn-form": { "/contacts": { "post":
@@ -100,9 +102,12 @@ takes each only when it declares that scope
 
 A value at a wrong key gives no error and has no effect. Read
 `manifest.enrichmentWarnings`, which `generate` prints: it names each
-key that no generator read, and each setting that the schema does not
-have. A value of the wrong type, and a value for a generator that
-declares no settings, fail the run.
+key that matches no generator or subject of the run, and each setting
+that the schema does not have. A value for an operation or a model
+that the generator does not support gives no warning: look for
+`notSupported` in the `results` of the manifest. A value of the wrong
+type, and a value for a generator that declares no settings, fail the
+run.
 
 <!-- topic pin-source: Store the schema source, so generate needs no schema argument -->
 ## Pinning the schema source
@@ -344,6 +349,10 @@ curl -fsSL https://skmtc.dev/install | SKMTC_VERSION=<version> sh
 #   "$HOME\.deno\bin" >> $env:GITHUB_PATH     # later steps
 # On Windows, leave out --typecheck and run tsc yourself: it can report a pass
 # when it checked nothing (skmtc/skmtc#353).
+# Optional: fail when the committed config.schema.json is missing or out
+# of date. It writes nothing. Run it before `generate`, which writes the
+# file again:
+skmtc config-schema <project> --check
 # Run (builds the project's bundle.js first):
 skmtc generate <project> --json --no-input --typecheck
 # Exit 0 on success, 1 on fatal parseIssue or typecheck failure. An error in
@@ -351,10 +360,6 @@ skmtc generate <project> --json --no-input --typecheck
 
 # Archive for forensics:
 cp <basePath>/../.skmtc/<project>/.settings/manifest.json ci-artifacts/
-
-# Optional: fail when the committed config.schema.json is missing or out
-# of date. It writes nothing:
-skmtc config-schema <project> --check
 ```
 
 `--unstable-worker-options` is required: `@skmtc/worker` constructs

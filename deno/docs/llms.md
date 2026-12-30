@@ -425,7 +425,7 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 | OAS ref class | `oas/ref/Ref.ts` |
 | OAS document model | `oas/document/Document.ts` |
 | OAS operation model | `oas/operation/Operation.ts` |
-| `allOf` merging | `parse/v3-0/_merge-all-of/merge.ts` + `parse/v3-1/_merge-all-of/merge.ts` |
+| `allOf` merging | `parse/v3-*/_merge-all-of/merge.ts` (one for each OpenAPI version: `v3-0`, `v3-1`, `v3-2`) |
 
 ### DSL — `skmtc/deno/core/dsl/`
 

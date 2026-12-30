@@ -3,11 +3,11 @@
 > The shape and contents of `manifest.json` — the canonical record of
 > every Skmtc generation run.
 
-The manifest is overwritten on every `skmtc generate` (and every
-run of `skmtc generate --watch`). It records every file written, every
+Each `skmtc generate` that does not fail overwrites the manifest (and
+each such run of `skmtc generate --watch`). It records every file written, every
 `(generator, item)` outcome, parse issues, timing, and per-projection
 previews. Treat it as the **source of truth** for what happened in
-the last run.
+the last run that did not fail.
 
 > **Two JSON shapes — read carefully.** Skmtc produces two
 > structurally different JSON outputs. This document describes the
@@ -468,8 +468,9 @@ The presence of any such entry causes the CLI to exit non-zero
 
 ## Update behavior
 
-The manifest is **overwritten** on every `generate` run, and on each
-run of `generate --watch`. The previous run's contents are not preserved.
+Each `generate` run with no `RUN_FAILED` issue **overwrites** the
+manifest, and so does each such run of `generate --watch`. The previous
+run's contents are not preserved.
 
 If you need to compare across runs:
 
@@ -477,8 +478,9 @@ If you need to compare across runs:
   `cp .skmtc/<project>/.settings/manifest.json manifest-before.json`
 - Then re-run, then `diff`
 
-In CI, archive the manifest as a build artifact for forensic
-analysis of failed runs.
+In CI, archive the output of `skmtc generate --json` and `logs.ndjson`
+for the analysis of failed runs. A run with a `RUN_FAILED` issue writes
+no manifest.
 
 ## Exit code derivation
 
