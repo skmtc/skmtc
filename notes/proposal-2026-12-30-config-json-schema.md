@@ -1,7 +1,49 @@
 # Proposal: a JSON Schema for each project's `skmtc.config.json`
 
-Status: proposal only, nothing built. Checked on core 0.82.0 and CLI
-0.23.33, on 2026-12-30.
+Status: the local part is built, in core 0.85.1 and CLI 0.25.1. The hosted
+part is not built. The proposal was checked on core 0.82.0 and CLI 0.23.33, on
+2026-12-30.
+
+## What is built, and where it differs from the proposal
+
+Built:
+
+- Core converts the enrichments of each generator to JSON Schema in the
+  `DESCRIBE` pass (`toEnrichmentJsonSchemas`), and joins them with the
+  supported subjects (`toConfigJsonSchema`).
+- `skmtc config-schema <project>` writes `.settings/config.schema.json`, and
+  `--check` compares only. `skmtc generate` and watch mode do the same step
+  before each run.
+- The schema describes `settings.enrichments`, `settings.include` and
+  `settings.skip`. A subject that the document does not have is an error.
+- `skmtc describe --json` has the JSON Schemas in `enrichmentSchemas`.
+
+Different from the text below:
+
+- **The command is `skmtc config-schema`, not `skmtc sync`.** The name says
+  what the command writes.
+- **The file keeps no hash of its inputs.** The only fingerprint of a stack
+  that the CLI has includes the versions of the CLI and of Deno. In a committed
+  file it would change from one machine to the next. The step makes the schema
+  each time and writes the file only when its text changed. On the trigger.dev
+  `api` project (957 models, 266 operations) the whole command, with the build
+  of the bundle, took 1.7 seconds.
+- **`$schema` is kept by the CLI, not by core.** `ClientJson` keeps the key
+  beside its contents and writes it back, as it does for `overlays`. A new key
+  in `skmtcClientConfig` is a change to the public API of core.
+- **The line of a run names the cause without counts:** `Config schema
+  updated: API changed`, or `generator settings changed`.
+- **A model generator also takes a key that starts with `#/`.** `gen-zod`
+  reads settings at a pointer to a schema that is not a component. The
+  supported subjects do not list those, so the schema does not check them.
+
+Not built yet:
+
+- `skmtc install`, `skmtc clone`, `skmtc create` and `skmtc init` do not write
+  the schema. The first `generate` after them does.
+- The hosted schema on skmtc.dev.
+- The stock generators still explain their settings in comments. They need
+  `v.description(...)` for an editor to show the text.
 
 ## The problem
 
