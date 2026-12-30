@@ -16,16 +16,16 @@ import type { Index } from '@/dsl/Index.ts'
 import type { Inserted } from '@/dsl/Inserted.ts'
 import type { LangSnippetConstructor } from '@/dsl/Lang.ts'
 import {
+  type ParamsExportPathConfigArgs,
   type ParamsProjectionBaseConfig,
   type ParamsProjectionConstructorArgs,
   type ParamsProjectionInstance,
   type ParamsProjectionStatics,
-  type ToParamsExportPathArgs,
   toParamsProjectionBase
 } from '@/dsl/toParamsProjectionBase.ts'
 
-/** What an Index's `toExportPath` gets: the params, and the function that makes its path. */
-export type ToIndexExportPathArgs<Params = undefined> = ToParamsExportPathArgs<Params>
+/** What an Index's `toExportPath` gets: the params, the name of the Index, and the function that makes its path. */
+export type ToIndexExportPathArgs<Params = undefined> = ParamsExportPathConfigArgs<Params>
 
 /**
  * Configuration for {@link toIndexBase}: that of a projection with params.

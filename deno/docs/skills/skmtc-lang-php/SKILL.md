@@ -190,7 +190,8 @@ export const ServiceBase = toPhpIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.className,
   toIdentifierType: () => finalReadonlyClass,
-  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/Api/${params.className}.php`),
+  // `name` has the counter that the run gave the Index, so PSR-4 finds the class.
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/Api/${name}.php`),
 })
 
 export const ServiceMethodBase = toPhpOasOperationProjectionBase<EnrichmentSchema>({

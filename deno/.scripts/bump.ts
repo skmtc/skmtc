@@ -3,7 +3,7 @@
  * Bump: raise the `version` of the package(s) you directly changed and
  * cascade that across the whole `deno/` workspace — every dependent has its
  * `@skmtc/*` import ranges rewritten to `^<new version>` and its own version
- * patch-bumped, in dependency order.
+ * bumped, in dependency order.
  *
  * This is the planning half of the release cascade (`.scripts/release.ts`)
  * with NO registry check and NO publish step: it only edits `deno.json`
@@ -19,47 +19,36 @@
  *
  * A package may be named by its workspace directory (`core`) or its full
  * package name (`@skmtc/core`). Explicitly-named packages bump by the chosen
- * level; cascaded dependents always patch-bump (matching the release
- * cascade), so the result is exactly what `deno task release` would have
- * produced.
+ * level. A cascaded dependent gets a patch, or a breaking bump when one of
+ * its dependencies moved to a new breaking line (a minor before 1.0, then a
+ * major). A package with more than one reason to bump gets the largest. The
+ * release cascade uses the same rule: `toCascadeStep` in `release.ts`.
  */
 
 import { basename, dirname, fromFileUrl, join } from '@std/path'
 import {
   applyPlan,
+  type BumpLevel,
   discoverWorkspace,
-  incrementPatch,
+  incrementVersion,
   type PlannedRelease,
-  rewriteDepVersion,
+  toCascadeStep,
   toDependencyOrder,
-  toWorkspaceDep,
   type WorkspacePackage
 } from './release.ts'
 
-export type BumpLevel = 'patch' | 'minor' | 'major'
-
-/** Bump one component of a `x.y.z` version, zeroing the lower components. */
-export const incrementVersion = (version: string, level: BumpLevel): string => {
-  if (level === 'patch') return incrementPatch(version)
-
-  const match = version.match(/^(\d+)\.(\d+)\.(\d+)$/)
-  if (!match) {
-    throw new Error(`Cannot bump a non-"x.y.z" version: ${version}`)
-  }
-  const major = Number(match[1])
-  const minor = Number(match[2])
-
-  return level === 'major' ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`
-}
+/** The bump levels, smallest first. */
+const BUMP_LEVELS: readonly BumpLevel[] = ['patch', 'minor', 'major']
 
 /**
  * Plan a bump cascade. `targets` maps an explicitly-named package to the
  * level it should bump by. Walking in dependency order, a package is in the
  * plan when either:
- *   - it is an explicit target — it bumps by its level; or
+ *   - it is an explicit target — it bumps by its level, or by the level the
+ *     cascade needs when that is larger; or
  *   - one of its workspace dependencies is in the plan — the cascade: its
  *     `@skmtc/*` ranges are rewritten to `^<dependency's new version>` and
- *     its own patch version is bumped.
+ *     its own version is bumped as {@link toCascadeStep} says.
  *
  * Mirrors {@link planRelease}, but the explicit-target set drives the direct
  * bumps in place of the registry's published-versions set.
@@ -68,36 +57,14 @@ export const planBump = (
   packages: WorkspacePackage[],
   targets: ReadonlyMap<string, BumpLevel>
 ): Map<string, PlannedRelease> => {
-  const names = new Set(packages.map(p => p.name))
   const plan = new Map<string, PlannedRelease>()
-  const finalVersion = new Map(packages.map(p => [p.name, p.version]))
 
   for (const pkg of toDependencyOrder(packages)) {
-    const imports = { ...pkg.imports }
-    let importsChanged = false
-
-    for (const [key, value] of Object.entries(pkg.imports)) {
-      const dep = toWorkspaceDep(value, names)
-      if (dep && plan.has(dep)) {
-        const rewritten = rewriteDepVersion(value, finalVersion.get(dep) as string)
-        if (rewritten !== value) {
-          imports[key] = rewritten
-          importsChanged = true
-        }
-      }
-    }
-
-    const level = targets.get(pkg.name)
+    const { imports, level: cascadeLevel } = toCascadeStep(pkg, plan)
+    const reasons = [targets.get(pkg.name), cascadeLevel]
+    const level = BUMP_LEVELS.findLast(candidate => reasons.includes(candidate))
     if (level) {
-      // Explicitly named — bump by the requested level.
-      const bumped = incrementVersion(pkg.version, level)
-      finalVersion.set(pkg.name, bumped)
-      plan.set(pkg.name, { version: bumped, imports })
-    } else if (importsChanged) {
-      // A workspace dependency moved — patch-bump and repin.
-      const bumped = incrementPatch(pkg.version)
-      finalVersion.set(pkg.name, bumped)
-      plan.set(pkg.name, { version: bumped, imports })
+      plan.set(pkg.name, { version: incrementVersion(pkg.version, level), imports })
     }
   }
 
@@ -174,7 +141,7 @@ export const bump = async (): Promise<void> => {
   console.log(`Bump (${level}) + cascade:\n`)
   for (const pkg of order) {
     const planned = plan.get(pkg.name) as PlannedRelease
-    const type = targets.has(pkg.name) ? level : 'cascade patch'
+    const type = targets.has(pkg.name) ? 'named' : 'cascade'
     console.log(`  ${pkg.name}  ${pkg.version} -> ${planned.version}  (${type})`)
   }
 

@@ -76,7 +76,7 @@ The engine lives here. Three context classes, one per pipeline phase:
 - `GenerateContext.end-to-end.test.ts` — real Projection → real
   Driver → `GeneratorKey` carries variant end to end.
 - `GenerateContext.normalized-model-variants.test.ts` — variant-bound
-  `fallbackName` produces distinct model Definitions.
+  `name` of an inline schema produces distinct model Definitions.
 - `GenerateContext.include.test.ts` — operation- and model-level
   include/skip behaviour (model entries now use the record-of-variant-
   arrays shape).

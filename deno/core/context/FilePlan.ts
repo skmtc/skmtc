@@ -53,6 +53,10 @@ const haveSameAnswers = (first: DeclaredProjection, second: DeclaredProjection):
   first === second ||
   (first.id === second.id && first.toExportPath === second.toExportPath)
 
+/** Whether the projection has no file of its own: it is written in an Index, which no entry lists. */
+const isIndexMember = (projection: DeclaredProjection): boolean =>
+  projection.type === 'oasOperation' && projection.hasFile === false
+
 /** Groups the declared projections of one kind. The groups keep the order of their first projections. */
 const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => {
   const asked = projections.filter(
@@ -76,6 +80,11 @@ const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => 
  * - the file is one that a declared model projection maps a model to, and
  *   the subject names that model or a model that reaches it.
  *
+ * A declared projection with no file of its own is written in an Index, and
+ * the plan does not know the file of that Index: only the insert names it.
+ * It can be any file of the plan. So each subject of that projection holds
+ * every file, until the last of those subjects has run.
+ *
  * When the last subject that holds a file has run, the file is complete.
  * {@link finish} gives those files.
  *
@@ -90,8 +99,14 @@ const toDeclaredOfType = (projections: DeclaredProjection[]): DeclaredOfType => 
  */
 export class FilePlan {
   #context: GenerateContextType
-  /** The declared projections, by the kind of subject they take. */
+  /** The declared projections with a file, by the kind of subject they take. */
   #projections: Map<DeclaredProjection['type'], DeclaredOfType>
+  /** The kinds of subject that a declared projection with no file of its own takes. */
+  #memberTypes: Set<DeclaredProjection['type']>
+  /** How many subjects of those kinds are left to run. */
+  #membersLeft: number
+  /** The files that only the subjects in `#membersLeft` hold still. */
+  #waiting: WorkspacePath[] = []
   #toFilePath: (exportPath: WorkspacePath) => WorkspacePath
   #toWorkspacePath: (generatorId: string) => ToWorkspacePath
   #findEntry: (generatorId: string) => GeneratorEntry<unknown>
@@ -125,8 +140,15 @@ export class FilePlan {
     findEntry
   }: FilePlanArgs) {
     this.#context = context
+    this.#memberTypes = new Set(projections.filter(isIndexMember).map(({ type }) => type))
+    this.#membersLeft = subjects.filter(({ type }) => this.#memberTypes.has(type)).length
     this.#projections = new Map(
-      [...Map.groupBy(projections, projection => projection.type)].map(([type, ofType]) => [
+      [
+        ...Map.groupBy(
+          projections.filter(projection => !isIndexMember(projection)),
+          projection => projection.type
+        )
+      ].map(([type, ofType]) => [
         type,
         toDeclaredOfType(ofType)
       ])
@@ -166,7 +188,7 @@ export class FilePlan {
     return this.#indexes.has(path)
   }
 
-  /** The files `subject` holds, while it is left to run. */
+  /** The files that a declared projection or a named model gives `subject`, while it is left to run. */
   filesOf(subject: PlannedSubject): WorkspacePath[] {
     const held = this.#held.get(subject)
 
@@ -192,6 +214,10 @@ export class FilePlan {
 
     this.#held.delete(subject)
 
+    if (this.#memberTypes.has(subject.type)) {
+      this.#membersLeft -= 1
+    }
+
     const released = held.models.flatMap(key => {
       const namedLeft = (this.#namedLeft.get(key) ?? 0) - 1
 
@@ -200,11 +226,15 @@ export class FilePlan {
       return namedLeft === 0 ? (this.#filesBehind.get(key) ?? []) : []
     })
 
-    return [...held.files, ...released].flatMap(file => {
+    const complete = [...held.files, ...released].flatMap(file => {
       this.#left[file] -= 1
 
       return this.#left[file] === 0 ? [this.#paths[file]] : []
     })
+
+    this.#waiting.push(...complete)
+
+    return this.#membersLeft === 0 ? this.#waiting.splice(0) : []
   }
 
   /** The files of every model a named model reaches, read one time for each named model. */

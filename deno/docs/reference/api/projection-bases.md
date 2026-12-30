@@ -149,8 +149,18 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   - for a call away from its class
     (`const { toIdentifierName } = Projection`)
 
-  The `toExportPath` of a model or operation config also gets `name`:
-  the name of the definition in the run, with its counter. A config
+  An operation with no file of its own can be a member of more than one
+  Index. It then claims its name in each Index, so it can have a counter in
+  one and none in the other. The static does not say which Index it asks about. It
+  returns the name from the first Index that the operation is in.
+
+  A projection with params, such as an Index, gets a counter too: a model
+  can have the name `PetsService`, so the Index is `PetsService2`. Its
+  static `toIdentifierName` returns the name with no counter. Read the
+  name from the result of `insert`, or from `settings.identifier`.
+
+  The `toExportPath` of a model, operation or params config also gets
+  `name`: the name of the definition in the run, with its counter. A config
   that builds its path from `name` thus gets the file of that name
   (`({ name, toWorkspacePath }) => toWorkspacePath('@/models/' + name + '.java')`).
   The static
@@ -432,7 +442,9 @@ The base of a definition that is for no single operation and no single
 model. Its params say which definition it is. The config has `id`,
 `toIdentifierName`, `toIdentifierType` and `toExportPath`, and no key for
 enrichments. The naming functions get `{ params }`, and `toExportPath`
-gets `{ params, toWorkspacePath }`.
+gets `{ params, name, toWorkspacePath }`. Build the path from `name` where
+the file must have the name of its declaration. A path that you build from
+`params` does not change when the name gets a counter.
 
 ```ts
 // gen-express/src/base.ts (abridged)
@@ -640,8 +652,8 @@ subclassing.
 
 ### What's the relationship between the projection base's `insert` and `GenerateContext.insert`?
 
-The projection-base method wraps the context method, auto-filling
-`destinationPath` from `this.settings.exportPath`. So:
+The method of a model, operation or webhook base wraps the context
+method, auto-filling `destinationPath` from `this.settings.exportPath`. So:
 
 ```ts
 this.insert({ projection: Peer, operation })

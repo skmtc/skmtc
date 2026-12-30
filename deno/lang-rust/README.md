@@ -15,7 +15,7 @@ later.
 
 | Group | Exports |
 |---|---|
-| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsModulePath`, `RsIdentifier`, `RsDefinition`, `register`, `registerModule`, `defineAndRegister` |
+| The language seam | `rust`, `RsSnippet`, `RsFile`, `RsImport`, `RsModule`, `RsModulePath`, `RsIdentifier`, `RsDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toRsModelProjectionBase`, `toRsOasOperationProjectionBase`, `toRsParamsProjectionBase`, `toRsIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createAlias`, `createConst`, `createFunction`, `createAsyncFunction`, `createImpl` |
 | Producers | `RsStruct`, `RsField`, `RsEnum`, `RsUnitVariant`, `RsTupleVariant`, `RsDerive`, `RsAttribute`, `RsAttributes`, `RsNameValue`, `RsOption`, `RsVec`, `RsBox`, `RsUnit`, `RsGeneric`, `RsFunctionValue`, `RsParameter`, `RsReceiver`, `RsChain`, `RsAwait`, `RsTraitImpl`, `RsBlock`, `RsIndented`, `RsUse`, `RsDocComment`, `RsStringLiteral` |

@@ -16,7 +16,8 @@
 # the commit main was at before the push, the same check CI runs on each
 # pull request. A package whose files changed but whose version equals
 # the previous one, is lower, or is already on JSR fails the job before
-# anything publishes. The fix is a new PR that runs
+# anything publishes. So does a package that takes a breaking `@skmtc/*`
+# range without a breaking bump of its own. The fix is a new PR that runs
 # `deno task bump <dir>`; its merge publishes everything still
 # unpublished. Re-runs and workflow_dispatch skip the check.
 #

@@ -1,10 +1,11 @@
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertNotEquals, assertThrows } from '@std/assert'
 import { assertStringIncludes } from '@std/assert/string-includes'
 import {
   assertNoPrivateDeps,
   incrementPatch,
   planRelease,
   rewriteDepVersion,
+  toBreakingLine,
   toDependencyOrder,
   toJsrInstallArgs,
   toJsrReinstallCommand,
@@ -40,6 +41,16 @@ Deno.test('rewriteDepVersion - writes a caret range from an exact pin or an olde
     rewriteDepVersion('jsr:@skmtc/worker@^0.3.2/types', '0.3.3'),
     'jsr:@skmtc/worker@^0.3.3/types'
   )
+})
+
+Deno.test('toBreakingLine - names the versions a caret range accepts', () => {
+  assertEquals(toBreakingLine('^0.84.0'), toBreakingLine('0.84.9'))
+  assertNotEquals(toBreakingLine('^0.84.0'), toBreakingLine('0.85.0'))
+  assertEquals(toBreakingLine('^1.2.0'), toBreakingLine('1.9.0'))
+  assertNotEquals(toBreakingLine('^1.2.0'), toBreakingLine('2.0.0'))
+  assertNotEquals(toBreakingLine('0.9.0'), toBreakingLine('1.0.0'))
+  assertEquals(toBreakingLine('^0.84'), toBreakingLine('0.84.3'))
+  assertThrows(() => toBreakingLine('*'), Error, 'Cannot read a version')
 })
 
 /** Build a WorkspacePackage; deps are derived from its @skmtc/* imports. */
@@ -130,6 +141,47 @@ Deno.test('planRelease - a dependency release moves a range lower bound forward'
   )
   assertEquals(plan.get('@skmtc/worker')?.version, '0.3.57')
   assertEquals(plan.get('@skmtc/worker')?.imports['@skmtc/core'], 'jsr:@skmtc/core@^0.29.1')
+})
+
+Deno.test('planRelease - a breaking step of a pending dependency cascades breaking bumps', () => {
+  // core went 0.84.0 -> 0.85.0 by hand; nobody ran `bump` for the dependents.
+  const packages = [
+    wp('@skmtc/core', '0.85.0'),
+    wp('@skmtc/lang-typescript', '0.20.21', { '@skmtc/core': 'jsr:@skmtc/core@^0.84.0' }),
+    wp('@skmtc/cli', '1.4.2', {
+      '@skmtc/lang-typescript': 'jsr:@skmtc/lang-typescript@^0.20.21'
+    })
+  ]
+  const published = new Set([
+    '@skmtc/core@0.84.0',
+    '@skmtc/lang-typescript@0.20.21',
+    '@skmtc/cli@1.4.2'
+  ])
+  const plan = planRelease(packages, published)
+
+  assertEquals(plan.get('@skmtc/core')?.version, '0.85.0')
+  assertEquals(plan.get('@skmtc/lang-typescript')?.version, '0.21.0')
+  assertEquals(plan.get('@skmtc/cli')?.version, '2.0.0')
+  assertEquals(
+    plan.get('@skmtc/cli')?.imports['@skmtc/lang-typescript'],
+    'jsr:@skmtc/lang-typescript@^0.21.0'
+  )
+})
+
+Deno.test('planRelease - a pending patch does not carry a breaking dependency', () => {
+  const toCliVersion = (cliVersion: string) =>
+    planRelease(
+      [
+        wp('@skmtc/core', '0.85.0'),
+        wp('@skmtc/cli', cliVersion, { '@skmtc/core': 'jsr:@skmtc/core@^0.84.0' })
+      ],
+      // 0.9.0 sorts after 0.24.1 as text, and is older as a version.
+      new Set(['@skmtc/core@0.84.0', '@skmtc/cli@0.24.1', '@skmtc/cli@0.9.0'])
+    ).get('@skmtc/cli')?.version
+
+  assertEquals(toCliVersion('0.24.2'), '0.25.0')
+  // A version already on a new line publishes as it is.
+  assertEquals(toCliVersion('0.25.0'), '0.25.0')
 })
 
 Deno.test('planRelease - nothing to do when every version is already published', () => {

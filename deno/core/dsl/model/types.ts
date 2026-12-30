@@ -182,7 +182,7 @@ export type NormalizedModelProjection<
   /** Builds the inline schema's value (the Definition body). */
   schemaToValueFn: SchemaToValueFn
   /**
-   * Builds the Definition's identifier from a bare `fallbackName`. A
+   * Builds the Definition's identifier from a bare `name`. A
    * generator static; returns the neutral `IdentifierBase` (the engine
    * reads only `.name`).
    */

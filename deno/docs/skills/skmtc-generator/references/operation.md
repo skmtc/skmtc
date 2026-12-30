@@ -74,8 +74,9 @@ a response shape) breaks the moment the schema evolves.
   type: `application/json`, else the first `application/…+json` or
   `application/json;…` key, else `*/*` when its schema is an object,
   array, union, intersection or `$ref` (the parser logs a
-  `WILDCARD_MEDIA_TYPE` warning for that body). A body with only `text/plain`, `application/*` or a
-  scalar under `*/*` gives `nothing`; to read it, pass the media type,
+  `WILDCARD_MEDIA_TYPE` warning for that body). A body with only `text/plain` or `application/*` gives `nothing`.
+  So does a scalar (string, number, boolean) or a schema with no type under
+  `*/*`. To read such a body, pass the media type,
   for example `operation.toSuccessSchema('text/plain')`. `toJsonContent()` names the key it
   chose (`mediaType`) and the type to send it as (`contentType`:
   `application/json` for `*/*`); `toRequestBody`'s map gets both.

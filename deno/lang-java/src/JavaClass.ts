@@ -12,8 +12,9 @@ export type JavaClassArgs = {
   annotations?: (Stringable | Maybe<Stringable>)[]
   /**
    * What the class declares, in order: fields, a constructor, methods.
-   * An item that is a list can grow after the class is made: the
-   * `definitions` of an Index.
+   * An item is one member, or a `List` of members, and never an array.
+   * The methods of an Index arrive after the class is made, so they are a
+   * `List` on its array: `new List(this.definitions, '\n\n')`.
    */
   members: JavaBlockItem[]
 }

@@ -549,6 +549,18 @@ Deno.test('an enum that is the schema of `*/*` stays, so the body is no JSON aft
   })
 })
 
+Deno.test('a boolean and a schema with no type that are the schema of `*/*` stay: a `$ref` there would say JSON', () => {
+  const toResponses = (schema: Record<string, unknown>) => ({
+    responses: { '200': { description: 'ok', content: { '*/*': { schema } } } }
+  })
+  const document = toDocument({
+    '/flag': { get: toResponses({ type: 'boolean' }) },
+    '/untyped': { get: toResponses({}) }
+  })
+
+  assertEquals(extractInlineSchemas({ document }).extracted, [])
+})
+
 Deno.test('`*/*` beside `application/json` has `Any` in its key, in each order', () => {
   const any = { schema: object({ a: { type: 'string' } }) }
   const jsonMedia = { schema: object({ b: { type: 'string' } }) }

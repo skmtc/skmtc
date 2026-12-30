@@ -56,7 +56,7 @@ It adds the suffix of generated files. For a file with a fixed name, use
 - **A public type is in the file of its name.** `Order` is in
   `Order.java`. Build the path from the `name` argument of
   `toExportPath`, and not from `toIdentifierName`: `name` has the
-  counter that the run gave the model.
+  counter that the run gave the model or the Index.
 - **The project sets `settings.generatedSuffix` to `""`.** With the
   default suffix the engine names the file `Order.generated.java`, and
   `javac` refuses it. Each test of a generator sets it too.
@@ -193,8 +193,9 @@ A record has no comment on a component. Describe each component with a
 
 ## 6. A method is a member of a type
 
-An Index is a class, and its members are its methods. Give the
-`definitions` array of the Index to the `members` of its `JavaClass`:
+An Index is a class, and its members are its methods. Put the
+`definitions` array of the Index in a `List`. Give that list to its
+`JavaClass` as one of the `members`:
 
 ```ts fragment
 this.declaration = new JavaClass({
@@ -203,13 +204,15 @@ this.declaration = new JavaClass({
   members: [
     new JavaField({ name: CLIENT_NAME, type: CLIENT_TYPE }),
     new JavaConstructor({ name, parameters: […], statements: […] }),
-    this.definitions,
+    new List(this.definitions, '\n\n'),
   ],
 })
 ```
 
-The methods arrive after the constructor, and the class reads the array
-when it renders. Give it the array itself, and not a copy.
+The methods arrive after the constructor, and the `List` reads the array
+when it renders. Give the `List` the array itself, and not a copy. Do not
+put the array in `members` without a `List`: the methods then render with
+a comma between them, and `javac` refuses the file.
 
 The worked example is `@skmtc/gen-java-http`. `Service.ts` is the Index,
 and `ServiceMethod.ts` is the member. Both bases are in `base.ts`. The
@@ -221,7 +224,8 @@ export const ServiceBase = toJavaIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.java`),
+  // `name` has the counter that the run gave the Index: a model can have its name.
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.java`),
 })
 
 export const ServiceMethodBase = toJavaOasOperationProjectionBase<EnrichmentSchema>({
@@ -309,8 +313,9 @@ Section 5 has the five declarations. These are the parts:
   core gives as it is. Pass `nothing` for no part, and `new Present(value)`
   for a plain value.
 - An item of a `JavaBlock`, and of the `members` of a record or a class,
-  can be an array. The block reads each array when it renders, so an
-  array that grows later is complete in the output.
+  is one member or a `List` of members. It is never an array. For an array
+  that grows later, pass `new List(array, '\n\n')`. The `List` reads the
+  array when it renders, so the output is complete.
 - **A constructor stores producers and facts. Only `toString()` holds
   Java code.** Do not write `` `this.${name} = ${name};` `` in a
   constructor: that is a `JavaAssignment`. Do not store the result of a
@@ -417,7 +422,8 @@ it.
 | `illegal record component name hashCode` | The name of a component did not come from `JavaName.toMemberName()` |
 | `record component x is already defined` | Two keys give one name. Claim each name in a `JavaNameScope` |
 | A declaration has no `public record Order` before its components | The projection renders a part, and not a `JavaRecord`. The value renders all of the declaration (section 5) |
-| A class renders with no methods | The `JavaClass` got a copy of `definitions`. Give it the array itself |
+| A class renders with no methods | The `List` in `members` got a copy of `definitions`. Give it the array itself: `new List(this.definitions, '\n\n')` |
+| A class has a comma between its methods | `members` has the `definitions` array as an item. Put the array in a `List` (section 6) |
 | `has no file of its own. Insert it into an Index` | The entry inserted a method with `context.insert`. Insert it with the `insert` of its Index (section 6) |
 | `skmtc/single-dispatch` reports a router | Name it `to<X>Value`, and keep one router in a generator |
 

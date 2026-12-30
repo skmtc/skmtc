@@ -229,8 +229,10 @@ Each form returns an [`Inserted`](dsl-inserted.md). Use `.toName()` to
 get the name of the peer for your template, and `.toValue()` to get its
 value.
 
-A projection has `this.insert(...)` with the same forms. It always uses
-the file of the projection as `destinationPath`. An Index has `insert`
+A model, operation or webhook projection has `this.insert(...)` with the
+same forms. It always uses the file of the projection as
+`destinationPath`. A projection from the params base has no `insert`:
+call `this.context.insert` with a `destinationPath`. An Index has `insert`
 too, without the schema form: it puts the definition into the Index. See
 [projection bases](projection-bases.md).
 

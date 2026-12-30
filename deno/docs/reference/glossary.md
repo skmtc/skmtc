@@ -329,6 +329,7 @@ insert:
 
 `context.insert`, `this.insert` of a Projection and `insert` of an Index
 return an [`Inserted`](#inserted). An Index does not take the last form.
+A Projection with params that is not an Index has no `insert` of its own.
 See
 [how-generators-produce-output](../concepts/how-generators-produce-output.md#where-output-actually-comes-from).
 

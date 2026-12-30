@@ -78,6 +78,13 @@ an order, a priority or a pass before generation.
   gives the generator's own name outside a run, for a name with
   options, and when you call it away from its class
   (`const { toIdentifierName } = Peer`).
+- An operation with no file of its own can be in more than one Index. It
+  claims its name in each Index, so it can have a counter in one and none
+  in the other. The static does not say which Index it asks about, and gives the
+  name from the first. Read the name from the insert into that Index.
+- A projection with params, such as an Index, also gets a counter when
+  another definition has its name (`PetsService2`). Read its name from the
+  insert: its static gives the name with no counter.
 - `toExportPath` returns a `WorkspacePath`. Only the function
   `toWorkspacePath`, which the engine gives it, makes one:
   `toExportPath: ({ ref, toWorkspacePath }) => toWorkspacePath('@/models/x.ts')`.
@@ -89,7 +96,8 @@ an order, a priority or a pass before generation.
 - `toExportPath` gets `name`, the name of the definition in the run.
   Build the path from `name` where the file must have the name of its
   declaration. The second `Interval` is then in `Interval2.java`. A
-  path that you build from the subject stays as it is.
+  path that you build from the subject or from `params` stays as it is.
+  This applies to a model, an operation and a projection with params.
 - An inline definition that you name yourself gets its name from the
   engine. Before you make the identifier, call
   `this.context.claimInlineName({ name, destinationPath, lang })` and
@@ -136,9 +144,12 @@ goes beside `projection`:
 
 - The operation, model and webhook forms also take `variant`,
   `noExport`, and the `options` of a peer that declares them.
-- `this.insert` on a projection writes for the projection's own file.
-  From a snippet, call `context.insert` and give `destinationPath`: the
-  file that the snippet renders into.
+- `this.insert` on a model, operation or webhook projection writes for
+  the projection's own file. From a snippet, call `context.insert` and
+  give `destinationPath`: the file that the snippet renders into.
+- A projection with params has no `insert`, and the `insert` of an Index
+  puts a member into the Index. To use a peer in one of these, call
+  `this.context.insert` with `destinationPath: this.settings.exportPath`.
 - Each form returns an **`Inserted`**: `toName()`, `toIdentifier()`,
   `toExportPath()`, `toValue()`, `settings` and `definition`.
 - To know a peer's name and path and build nothing, call
@@ -226,8 +237,12 @@ form of the declaration. When it is not what you want:
     member has no file, and the engine writes it only in the Index. With
     `toExportPath`, the member has a file of its own. The Index holds the
     member, and the file of the Index imports it.
-  - The name of a member is unique in its Index. Two members with one
-    name and different generator keys fail the run.
+  - Go lets a file have any name, so this path comes from `params`. Where
+    the file must have the name of its declaration, as in Java, build the
+    path from `name`: `({ name, toWorkspacePath }) => …`.
+  - The name of a member is unique in its Index. When two operations with
+    no file of their own have one name there, the second gets a counter.
+    With `settings.generate.deduplicate` set to `none`, it fails.
   - The params decide if the variants of a subject share an Index. Put
     the variant in the params and in the name to get one Index for each
     variant.
@@ -239,9 +254,10 @@ form of the declaration. When it is not what you want:
   `@skmtc/gen-md-docs`, `TagGroup` has no file and is an Index in the
   Index `TopContents`.
 
-  An Index gets its members after its constructor runs. Thus build each
-  part of the Index in the constructor over the `definitions` array,
-  which grows as members arrive. In `toString()`, only filter, sort and
+  The entry inserts members after the constructor of the Index runs. The
+  Index can also insert members from its own constructor, with
+  `this.insert`. Thus build each part of the Index in the constructor over
+  the `definitions` array, which grows as members arrive. In `toString()`, only filter, sort and
   join those definitions. A count is a snippet that reads the length of
   the array when it renders. gen-md-docs' `TopContents` shows this.
 - **Accumulator.** Many subjects add to one definition, and what they add

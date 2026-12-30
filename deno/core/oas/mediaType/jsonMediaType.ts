@@ -38,10 +38,12 @@ export const isAnyMediaType = (mediaType: string): boolean =>
 
 /**
  * True when a schema under `*\/*` can be read as one JSON value: an object,
- * array, union, intersection or `$ref`. A scalar is not: under `*\/*` a `string` is usually
- * a text body, and `string` with `format: binary` a file. An inline string or
- * number with an `enum` is a scalar too, though the parser makes it a
- * component and puts a ref in its place ({@link isScalarRef}).
+ * array, union, intersection or a `$ref` of the document. A string, a number
+ * or a boolean is not: under `*\/*` a `string` is usually a text body, and
+ * `string` with `format: binary` a file. A schema with no type (`{}`) is not
+ * either: it does not say that the body is JSON. The parser puts a ref in the
+ * place of each inline schema, and marks the ref of one that is not JSON
+ * ({@link isScalarRef}).
  */
 const isJsonShaped = (schema: OasFlatSchema | OasRef<'schema'>): boolean => {
   return schema.isRef() ? !isScalarRef(schema) : ['object', 'array', 'union', 'intersection'].includes(schema.type)

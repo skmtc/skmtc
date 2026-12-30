@@ -676,8 +676,11 @@ example `application/json`, or `produces` in Swagger 2.0.
 ### `NO_JSON_MEDIA_TYPE` — debug
 
 **When:** No lookup without a media type reads the body, and its
-`content` keys include a range: `application/*`, or `*/*` with a
-scalar schema (a `string` text body, or `format: binary` for a file).
+`content` keys include a range. The range is `application/*`, or `*/*` with
+a schema that does not say the body is JSON. That schema is a string, a number, a
+boolean or a schema with no type (`{}`). A `string` is usually a text body,
+or a file with `format: binary`.
+
 The format of the body is unknown. Read it with an explicit media
 type: `toSchema('*/*')`. A body with only specific non-JSON types
 (`multipart/form-data`, `application/octet-stream`, `text/plain`)
@@ -803,7 +806,8 @@ With
 `settings.generate.deduplicate` set to `increment` (the default), the
 second definition gets a counter, and the run goes on. The two can be
 two models, two operations, or an inline definition and a model or an
-operation.
+operation. They can also be a model and an Index, or another definition
+that its params name.
 
 There is one issue for each definition that got a counter
 and that the run uses. Its `location` is the generator key of that

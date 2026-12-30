@@ -5,6 +5,7 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
+import { withDefinitionName } from '@/dsl/withDefinitionName.ts'
 import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /** What `toIdentifierName` and `toIdentifierType` get: the params that say which definition it is. */
@@ -12,11 +13,26 @@ export type ToParamsIdentifierArgs<Params = undefined> = {
   params: Params
 }
 
-/** What `toExportPath` gets: the params, and the function that makes its path. */
+/** What the static `toExportPath` gets: the params, and the function that makes its path. */
 export type ToParamsExportPathArgs<Params = undefined> = {
   params: Params
   toWorkspacePath: ToWorkspacePath
+  /**
+   * The name of the definition. The engine gives the name it chose, which
+   * can have a counter (`settings.generate.deduplicate`). A caller of the
+   * static can leave it out: the path is then that of `toIdentifierName`.
+   */
+  name?: string
 }
+
+/**
+ * What a config's `toExportPath` gets: the arguments of the static, and
+ * always the name of the definition. A path that is built from `name` is
+ * the path of the name with its counter.
+ */
+export type ParamsExportPathConfigArgs<Params = undefined> =
+  & ToParamsExportPathArgs<Params>
+  & { readonly name: string }
 
 /** What `toGeneratorKey` gets: the settings of the definition. */
 export type ToParamsGeneratorKeyArgs = {
@@ -39,8 +55,12 @@ export type ParamsProjectionBaseConfig<
   /**
    * The file of the definition. Leave it out for a projection with no file
    * of its own: it is inserted into an Index, and is written only there.
+   *
+   * `name` is the name the run gave the definition, which can have a counter:
+   * build the path from `name` where the file must have the name of the
+   * declaration.
    */
-  toExportPath?: (args: ToParamsExportPathArgs<Params>) => WorkspacePath
+  toExportPath?: (args: ParamsExportPathConfigArgs<Params>) => WorkspacePath
 }
 
 /** The arguments that the constructor of a projection with params gets. */
@@ -117,7 +137,7 @@ export const toParamsProjectionBase = <
         throw new Error('The projection has no file of its own. Insert it into an Index.')
       }
 
-      return config.toExportPath(args)
+      return config.toExportPath(withDefinitionName(args, () => this.toIdentifierName(args)))
     }
 
     /** The key of the definition: the generator, the file and the name. */

@@ -20,7 +20,7 @@ package root.
 | Projection bases   | `toScalaModelProjectionBase`, `toScalaOasOperationProjectionBase`, `toScalaIndexBase`                                                                                                                                                               |
 | Identifier kinds   | `createCaseClass`, `createEnum`, `createType`, `createClass`, `createTrait`, `createDef`                                                                                                                                                            |
 | Producers          | `ScalaCaseClass`, `ScalaParameter`, `ScalaEnum`, `ScalaEnumCase`, `ScalaObject`, `ScalaOption`, `ScalaGeneric`, `ScalaQualified`, `ScalaIndented`, `ScalaDoc`, `ScalaDocText`, `ScalaClass`, `ScalaTrait`, `ScalaMembers`, `ScalaMethod`, `ScalaChain` |
-| Names and literals | `ScalaName`, `ScalaNameScope`, `scalaTypes`, `toStringLiteral`, `toPackageName`, `toGeneratedPath`                                                                                                                                                  |
+| Names and literals | `ScalaName`, `ScalaNameScope`, `scalaTypes`, `toStringLiteral`, `toPackageName`                                                                                                                                                                     |
 
 ## What Scala changes
 

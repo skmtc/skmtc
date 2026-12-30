@@ -146,8 +146,8 @@ Whether this generator entry supports variants. Defaults to
 
 Every projection class the generator can insert for a subject. List its
 own projections. An Index, or another projection with params, has no
-subject, so do not list it. Also list each projection of another
-generator that it inserts, such as the model projection an operation
+subject, so do not list it. List the members of an Index, also those with
+no file of their own. Also list each projection of another generator that it inserts, such as the model projection an operation
 generator takes its schemas from.
 
 ```ts
@@ -161,11 +161,15 @@ toOasOperationEntry<EnrichmentSchema>({
 })
 ```
 
-Core reads only statics from the list (`id`, `type`, `toExportPath`),
-and constructs nothing. With the list, core can know
+Core reads only statics from the list (such as `id`, `type`, `hasFile` and
+`toExportPath`), and constructs nothing. With the list, core can know
 before a run which files the generator can write. The list is
 optional. In a run with [`onArtifact`](to-artifacts.md#onartifact), a list
 that does not have a projection the generator inserts can make the run fail.
+
+An operation projection with no `toExportPath` has no file of its own, and
+the list does not say which file its Index is in. A run with `onArtifact`
+thus gives the planned files only after the last operation.
 
 Projections can have the same `type`, `id` and `toExportPath` function.
 Core compares the function by reference. To find the files before the

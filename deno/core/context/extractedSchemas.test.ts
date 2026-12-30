@@ -301,7 +301,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(errors, [])
   })
 
-  Deno.test(`${openapi} an enum under \`*/*\` is not read as JSON, and an object is`, () => {
+  Deno.test(`${openapi} a scalar or a schema with no type under \`*/*\` is not read as JSON, and an object is`, () => {
     const toContent = (schema: unknown) => {
       const { document, issues } = parse(openapi, {
         paths: { '/health': { get: { responses: { '200': { description: 'ok', content: { '*/*': { schema } } } } } } }
@@ -312,12 +312,16 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     const choice = toContent({ type: 'string', enum: ['UP', 'DOWN'] })
     const plain = toContent(text)
+    const flag = toContent({ type: 'boolean' })
+    const untyped = toContent({})
     const object = toContent(toObject({ a: text }))
 
     // The enum is a component, and the body is a string as before: the parser reads no JSON from it.
     assertEquals(choice.content, nothing)
     assertEquals(choice.issues, plain.issues)
     assertEquals(choice.issues, ['NO_JSON_MEDIA_TYPE'])
+    assertEquals(flag, { content: nothing, issues: ['NO_JSON_MEDIA_TYPE'] })
+    assertEquals(untyped, { content: nothing, issues: ['NO_JSON_MEDIA_TYPE'] })
     assertEquals(object.content?.map(({ mediaType }) => mediaType), new Present('*/*'))
     assertEquals(object.issues, ['WILDCARD_MEDIA_TYPE'])
   })

@@ -20,8 +20,7 @@
  *   {@link ScalaMethod} and {@link ScalaChain}. Each is a class that stores
  *   its parts and renders them in `toString()`.
  * - Names and literals: {@link ScalaName}, {@link ScalaNameScope},
- *   {@link scalaTypes}, {@link toStringLiteral}, {@link toPackageName},
- *.
+ *   {@link scalaTypes}, {@link toStringLiteral} and {@link toPackageName}.
  *
  * Generated code targets Scala 3.3 or later.
  */

@@ -62,9 +62,10 @@ Same five as in the other skills. One debug-relevant note added:
 3. **Generator source code is the customization surface.**
 4. **`OasSchema` is a union type, not a class hierarchy.**
 5. **`insert` is in three places.** `context.insert` takes an explicit
-   `destinationPath`. `this.insert` on a projection always writes for the
-   file of that projection. `insert` on an Index puts a member into the
-   Index.
+   `destinationPath`. `this.insert` on a model, operation or webhook
+   projection always writes for the file of that projection. `insert` on
+   an Index puts a member into the Index. A projection with params has no
+   `insert`.
 
 **Drift between docstrings and code is real.** Docstrings and
 type comments can lag behind code reorganizations or removals.
@@ -431,7 +432,8 @@ caller.
    share the first definition.)
 5. An Index has a similar rule: `Index rule: 'X' in 'Y' — already added
    with key 'A', not 'B'`. Two members of one Index have one name. Give
-   one of them another name in `toIdentifierName`.
+   one of them another name in `toIdentifierName`. By default, the second
+   of two operations with no file of their own gets a counter instead.
 
 ### Scenario F: Engine throws "must include a 'main' variant"
 

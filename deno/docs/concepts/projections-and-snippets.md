@@ -48,9 +48,10 @@ The full-citizen class for unit-of-output:
   the schema of the generator's entry, and the Projection gets the result
 - Has instance properties: `settings: ContentSettings` (= identifier +
   exportPath + enrichments), plus `context` and `generatorKey`
-- Has the instance method `insert`, inherited from the base. It has the forms of
-  `context.insert`, and always uses the file of the projection
-  (`this.settings.exportPath`)
+- Has the instance method `insert`, when its base is for a model, an operation or
+  a webhook. It has the forms of `context.insert`, and always uses the file of
+  the projection (`this.settings.exportPath`). The other two bases
+  [are different](#the-projection-base-factories)
 
 Drivers wrap a Projection's output value in a `Definition`, which produces the
 `export const NAME = VALUE;` statement. The Projection's `toString()` produces
@@ -117,8 +118,14 @@ A projection class can extend its base and override a static: `toExportPath`,
 `toIdentifierName` or `toIdentifierType`. Thus a second Projection on one base
 can have a name and a file of its own.
 
-Each base provides `this.insert(...)`. It is `context.insert` for the file of
-the projection, so you do not pass `destinationPath`.
+The model, operation and webhook bases have `this.insert(...)`. It is
+`context.insert` for the file of the projection, so you do not pass
+`destinationPath`. The other two bases are different:
+
+- A base from `toTsParamsProjectionBase` has no `insert`. Call
+  `this.context.insert` with `destinationPath: this.settings.exportPath`.
+- The `insert` of an Index puts the definition into the Index. To use a peer
+  that is not a member, call `this.context.insert` in the same way.
 
 ### An Index and its members
 

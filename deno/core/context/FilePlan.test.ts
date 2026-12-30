@@ -634,3 +634,25 @@ Deno.test('FilePlan - building the plan keeps no warning that a projection the r
 
   assertEquals(toWarnings(planned.context), toWarnings(unplanned))
 })
+
+// A projection with no file is written in an Index, which no entry lists. The
+// file of the Index can be any file of the plan, so no file is given before
+// the last operation that can insert into it.
+Deno.test('FilePlan - a declared projection with no file holds every file until its last subject has run', () => {
+  const member: DeclaredOasOperationProjection = {
+    id: 'operations',
+    type: 'oasOperation',
+    hasFile: false,
+    toExportPath: () => {
+      throw new Error('The projection has no file of its own.')
+    }
+  }
+  const { plan, model, operation } = toPlanned({ operationProjections: [member, modelFiles] })
+
+  assertEquals(plan.unanswered, 0)
+  assertEquals(plan.finish(model('Tag')), [])
+  assertEquals(plan.finish(operation('/tags')), [])
+  assertEquals(plan.finish(operation('/orders')), [])
+  assertEquals(plan.finish(operation('/ping')), [modelFile('Tag')])
+  assertEquals(plan.finish(model('Address')), [])
+})

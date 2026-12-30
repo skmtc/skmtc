@@ -46,10 +46,11 @@ The step also leaves these schemas in place:
 - **A schema with a parse error at or below it.** The step then does not
   change the position of the issue. The parser removes the same operations
   and components with and without the step.
-- **A scalar that is the schema of `*/*`.** A string or a number under
-  `*/*` is not a JSON body, with or without an `enum`. The parser makes the
-  scalar a component, and still reads the body as that string or number. In
-  the document, a `$ref` under `*/*` is a JSON body. Thus the step does not
+- **A scalar, or a schema with no type, that is the schema of `*/*`.** A
+  string, a number or a boolean under `*/*` is not a JSON body, with or
+  without an `enum`. A schema with no type (`{}`) does not say that the body
+  is JSON. The parser makes the schema a component, and still does not read
+  the body as JSON. In the document, a `$ref` under `*/*` is a JSON body. Thus the step does not
   write one there.
 
 An issue in an extracted schema is at the position where the author wrote
@@ -197,7 +198,7 @@ it is. A `$ref` with keywords next to it stays a `$ref` too.
 | An `enum` with two values or more | Yes |
 | A union: `oneOf` or `anyOf` with two members or more, not counting `{ type: 'null' }` | Yes |
 | An intersection | Yes |
-| The `schema` of a media type, whatever its kind | Yes, but not a scalar under `*/*` |
+| The `schema` of a media type, whatever its kind | Yes, but not a scalar or a schema with no type under `*/*` |
 | A scalar at any other place | No |
 | An array at any other place. The parser reads its `items`. | No |
 | A schema with no type and no `properties`, at any other place | No |

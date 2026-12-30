@@ -183,13 +183,15 @@ See [how idempotency works](../../explanation/how-idempotency-works.md).
 
 There are two related methods:
 
-- **`this.insert`** (on the projection base — wraps
-  the context method, auto-fills `destinationPath`)
+- **`this.insert`** (on a model, operation or webhook projection base —
+  wraps the context method, auto-fills `destinationPath`)
 - **`this.context.insert`** (on `GenerateContext`
   directly — caller supplies `destinationPath`)
 
 Both are valid; prefer the projection-base wrapper in generator
-code.
+code. Use `this.context.insert` in a projection with params, which has no
+`insert`, and in an Index, whose `insert` puts the definition into the
+Index.
 
 ## Related
 

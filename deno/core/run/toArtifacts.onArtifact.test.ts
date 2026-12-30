@@ -18,6 +18,7 @@ import { isReferencedBack, toModelRef } from '@/dsl/model/ModelDriver.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
+import { toIndexBase } from '@/dsl/toIndexBase.ts'
 import { toWebhookProjectionBase } from '@/dsl/webhook/toWebhookProjectionBase.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
@@ -772,4 +773,95 @@ Deno.test('toArtifacts - a removed component with a `/` in its name leaves no ex
   assertEquals(failed, [])
   assertEquals(plain, [modelFile('Fine')])
   assertEquals(released, plain)
+})
+
+/** A model in the one file that the service below is in too. */
+class ApiModel extends toModelProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'api-models',
+  toIdentifierName: ({ ref }) => ref.refName,
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/api.ts')
+}) {
+  override toString(): string {
+    return 'model()'
+  }
+}
+
+/** A method of the service: it has no file of its own. */
+class ServiceMethod extends toOasOperationProjectionBase<Enrichments>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: ({ operation }) => `${operation.method}Pets`,
+  toIdentifierType: () => ({ type: 'entity' })
+}) {
+  override toString(): string {
+    return `${this.operation.method} ${this.operation.path}`
+  }
+}
+
+/** The Index of the methods. An entry does not list it in `projections`. */
+class PetsService extends toIndexBase<ServiceMethod>(NeutralSnippet, {
+  id: 'service',
+  toIdentifierName: () => 'PetsService',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/api.ts')
+}) {
+  override toString(): string {
+    return `service(${this.definitions.join(', ')})`
+  }
+}
+
+Deno.test('toArtifacts - a file that an Index shares with a listed projection waits for each operation that can insert into the Index', () => {
+  // The last operation names no model, so no listed projection gives it the file.
+  const pets = toDocumentObject(
+    {
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1.0.0' },
+      paths: {
+        '/pets': { get: { responses: { '200': json('Pet') } } },
+        '/pets/{id}': { delete: { responses: { '204': { description: 'Done' } } } }
+      },
+      components: { schemas: { Pet: { type: 'object' } } }
+    },
+    'pets document'
+  )
+
+  const stack = {
+    'api-models': toModelEntry({
+      id: 'api-models',
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections: [ApiModel],
+      transform: ({ context, ref }) => {
+        context.insert({ projection: ApiModel, ref })
+      }
+    }),
+    service: toOasOperationEntry({
+      id: 'service',
+      toEnrichmentSchema: () => emptyEnrichmentSchema,
+      projections: [ServiceMethod, ApiModel],
+      transform: ({ context, operation }) => {
+        context.insert({ projection: PetsService }).toValue().insert({ projection: ServiceMethod, operation })
+      }
+    })
+  }
+
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field
+  const generators = <E = undefined>(): GeneratorsMapContainer<E> => stack
+
+  const sink = toSink()
+  const released = toArtifacts({
+    traceId: 'trace',
+    spanId: 'span',
+    document: { type: 'oas', value: pets },
+    settings: { basePath: './src' },
+    toGeneratorConfigMap: generators,
+    startAt: 0,
+    silent: true,
+    stackTrail: new StackTrail(['TEST']),
+    onArtifact: sink.onArtifact
+  })
+
+  assertEquals(toRunFailed(released), [])
+  assertEquals(sink.given, {
+    'src/api.generated.ts': 'def Pet = model()\n\ndef PetsService = service(def getPets = get /pets, def deletePets = delete /pets/{id})'
+  })
 })

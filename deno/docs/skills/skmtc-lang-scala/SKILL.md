@@ -179,7 +179,7 @@ export const ServiceBase = toScalaIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.scala`),
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.scala`),
 })
 ```
 

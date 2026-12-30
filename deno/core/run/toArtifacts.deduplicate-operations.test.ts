@@ -10,8 +10,9 @@
  * Neutral doubles only (MockFile, MockDefinition): core tests stay
  * language-agnostic.
  */
+import { toIndexBase } from '@/dsl/toIndexBase.ts'
 import { toParamsProjectionBase } from '@/dsl/toParamsProjectionBase.ts'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStrictEquals, assertStringIncludes } from '@std/assert'
 import { toArtifacts } from '@/run/toArtifacts.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
@@ -860,6 +861,37 @@ Deno.test('Lang.oneDeclarationPerFile - models and operations whose files differ
     'def postorders3 = post /orders',
     'def postorders4 = post /Orders'
   ])
+})
+
+Deno.test('Lang.oneDeclarationPerFile - an Index that gets a counter gets the file of its name', () => {
+  class Service extends toIndexBase(OneDeclarationSnippet, {
+    id: 'operations',
+    toIdentifierName: () => 'PetsService',
+    toIdentifierType: () => ({ type: 'entity' }),
+    toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/api/${name}.java`)
+  }) {
+    override toString(): string {
+      return `service ${this.settings.identifier.name}`
+    }
+  }
+
+  const result = runBothWays({
+    input: toDocument({ paths: { '/pets': bare() }, schemas: { PetsService: { type: 'string' } } }),
+    model: toModel({ base: OneDeclarationSnippet, toPath: (_refName, name) => `@/api/${name}.java` }),
+    operation: toOperationProjection({ base: OneDeclarationSnippet, toPath: name => `@/api/${name}.java` }),
+    onFirstOperation: context => {
+      const inserted = context.insert({ projection: Service })
+
+      assertStrictEquals(context.insert({ projection: Service }).definition, inserted.definition)
+      assertEquals(inserted.toName(), 'PetsService2')
+    }
+  })
+
+  assertEquals(result.artifacts, {
+    'src/api/PetsService.generated.java': 'def PetsService = PetsService()',
+    'src/api/PetsService2.generated.java': 'def PetsService2 = service PetsService2',
+    'src/api/postpets.generated.java': 'def postpets = post /pets'
+  })
 })
 
 Deno.test('generate.deduplicate - an inline definition and an operation in one scope: the operation keeps its name in any run order', () => {

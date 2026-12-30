@@ -204,8 +204,8 @@ export const ServiceBase = toRubyIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.className,
   toIdentifierType: () => ({ type: 'class', typeName: 'Service' }),
-  toExportPath: ({ params, toWorkspacePath }) =>
-    toWorkspacePath(`@/${new RubyName(params.className).toFileName()}.rb`),
+  toExportPath: ({ name, toWorkspacePath }) =>
+    toWorkspacePath(`@/${new RubyName(name).toFileName()}.rb`),
 })
 
 export const ServiceMethodBase = toRubyOasOperationProjectionBase<EnrichmentSchema>({

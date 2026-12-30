@@ -201,7 +201,7 @@ export const ServiceBase = toCsIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'class' }),
-  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.cs`),
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.cs`),
 })
 
 export const ServiceMethodBase = toCsOasOperationProjectionBase<EnrichmentSchema>({

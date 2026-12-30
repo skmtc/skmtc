@@ -15,7 +15,7 @@ import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import { type IdentifierPath, toIndexPathText } from '@/dsl/Index.ts'
 import type { GeneratedDefinition } from '@/dsl/GeneratedValue.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
-import type { GenerateContextType, InsertOasOperationArgs } from '@/context/generateTypes.ts'
+import type { GenerateContextType, IndexTarget, InsertOasOperationArgs } from '@/context/generateTypes.ts'
 import invariant from 'tiny-invariant'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
@@ -72,10 +72,9 @@ export class OasOperationDriver<
   variant: string
   /** The caller's options, as passed to `insert`. */
   options: ProjectionOptions
-  /**
-   * The Index this projection's own definition goes inside, when it
-   * declared one — the identifiers that lead to it from the file's Index.
-   */
+  /** The Index that a projection with no file of its own is written in. */
+  #insertedIndex: IndexTarget | undefined
+  /** The identifiers that lead to that Index from the Index of its file. */
   #into: IdentifierPath | undefined
 
   constructor(args: CreateOperationArgs<V, EnrichmentType, ProjectionOptions>) {
@@ -112,6 +111,7 @@ export class OasOperationDriver<
     // holds it too.
     const insertedIndex = target !== undefined && projection.hasFile === false ? target : undefined
 
+    this.#insertedIndex = insertedIndex
     this.#into = insertedIndex
       ? [...(insertedIndex.settings.indexPath ?? []), insertedIndex.settings.identifier]
       : undefined
@@ -191,19 +191,15 @@ export class OasOperationDriver<
   }
 
   private getDefinition({ identifier, exportPath }: GetDefinitionArgs): DefinitionBase<V> {
-    // A definition's place is its Index, resolved (and created, on the first
-    // definition) before the definition itself — `register` stores, it never
-    // builds a declaration, exactly as it never builds a file.
-    const into = this.#into
+    const insertedIndex = this.#insertedIndex
+    const key = identifier.declarationKey()
 
-    // Spread rather than always-pass: a non-member's call shape is exactly
-    // what it was, so nothing downstream sees a key it never had.
-    const cachedDefinition = findDefinitionAt({
-      context: this.context,
-      key: identifier.declarationKey(),
-      exportPath,
-      ...(into !== undefined ? { into } : {})
-    })
+    // A member is found in the Index itself, and not through the file: an
+    // Index that inserts from its own constructor is not in its file yet.
+    const cachedDefinition =
+      insertedIndex === undefined
+        ? findDefinitionAt({ context: this.context, key, exportPath })
+        : insertedIndex.findDefinitions({ key })?.[0]
 
     if (this.affirmDefinition<V>(cachedDefinition, exportPath)) {
       return cachedDefinition
@@ -230,12 +226,14 @@ export class OasOperationDriver<
       description: nothing
     })
 
+    if (insertedIndex !== undefined) {
+      insertedIndex.addDefinition(definition)
+
+      return definition
+    }
+
     this.ensureFile(exportPath)
-    this.context.register({
-      definitions: [definition],
-      destinationPath: exportPath,
-      ...(into !== undefined ? { into } : {})
-    })
+    this.context.register({ definitions: [definition], destinationPath: exportPath })
 
     return definition
   }

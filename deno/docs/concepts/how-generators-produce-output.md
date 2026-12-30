@@ -185,8 +185,13 @@ The schema of a body or of a response is always a ref. Insert it with
 
 #### `insert` of a projection
 
-A projection has `this.insert(...)`, with the same forms. It always uses
-the file of the projection, so you do not pass `destinationPath`.
+A model, operation or webhook projection has `this.insert(...)`, with the
+same forms. It always uses the file of the projection, so you do not pass
+`destinationPath`.
+
+A projection from the params base has no `insert`: call
+`this.context.insert` with a `destinationPath`. The `insert` of an Index
+is different: it puts the definition into the Index.
 
 ## Projections are pull-based
 

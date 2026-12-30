@@ -134,9 +134,12 @@ bodies; an empty value yields the bodyless idiom
 
 Two things ride on value-carried protocols (the neutral Lang signature
 has no slot for them): `KtAnnotated` (`annotations: KtAnnotation[]`,
-strict — string look-alikes are silently dropped) and `KtDocumented`
-(`description: Maybe<string>`, guard `isKtDocumented`, rendered as KDoc
-above the annotations). The guard refuses a plain string. **The mirroring gotcha**: the Driver wraps the
+strict — string look-alikes are silently dropped) and `Documented` of
+`@skmtc/core/Documented` (`description?: Maybe<Stringable>`, rendered as
+KDoc above the annotations). The `description` is a `Maybe` of a string or
+a producer. A plain string does not compile at `context.insert`. With no
+type check, the run throws `The 'description' of 'Cake' is not a Maybe`.
+**The mirroring gotcha**: the Driver wraps the
 PROJECTION as the definition's value, so mirror both onto the projection
 — canon is **reference assignment in the constructor**
 (`this.annotations = this.value.annotations` — one array, two names;

@@ -14,14 +14,16 @@
  *      version is not yet published is a release.
  *   3. It cascades: every workspace package that depends — directly or
  *      transitively — on a releasing package has its `@skmtc/*` import
- *      range rewritten to `^<new version>` and its own patch version
- *      bumped.
+ *      range rewritten to `^<new version>` and its own version bumped:
+ *      a patch, or a breaking bump when the range moved to a new
+ *      breaking line (see {@link toCascadeStep}).
  *   4. All releasing packages are published dependency-order first
  *      (a freshly-published dependency must be up before a dependent
  *      that pins it can resolve).
  */
 
 import { dirname, fromFileUrl, join } from '@std/path'
+import { compare, parse as parseVersion } from '@std/semver'
 import { parse as parseYaml } from 'jsr:@std/yaml@^1'
 import { toDependencyAgeArgs } from '../cli/lib/dependency-age.ts'
 import { readCliReference } from './cli-reference.ts'
@@ -67,6 +69,43 @@ export const incrementPatch = (version: string): string => {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`
 }
 
+/** The component of a version that a bump raises. */
+export type BumpLevel = 'patch' | 'minor' | 'major'
+
+/** Bump one component of a `x.y.z` version, zeroing the lower components. */
+export const incrementVersion = (version: string, level: BumpLevel): string => {
+  if (level === 'patch') return incrementPatch(version)
+
+  const match = version.match(/^(\d+)\.(\d+)\.(\d+)$/)
+  if (!match) {
+    throw new Error(`Cannot bump a non-"x.y.z" version: ${version}`)
+  }
+  const major = Number(match[1])
+  const minor = Number(match[2])
+
+  return level === 'major' ? `${major + 1}.0.0` : `${major}.${minor + 1}.0`
+}
+
+/**
+ * The versions a caret range accepts, named by the components it holds
+ * fixed: `1` for `1.4.2`, `0.84` for `^0.84.1`, `0.0.3` for `0.0.3`. A
+ * caret range on one version accepts a later version only when both have
+ * the same breaking line. Takes a version, a caret range or a tilde range.
+ */
+export const toBreakingLine = (versionOrRange: string): string => {
+  const match = versionOrRange.match(/^[\^~]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+].*)?$/)
+  if (!match) {
+    throw new Error(`Cannot read a version from "${versionOrRange}"`)
+  }
+  const [, major, minor = '0', patch = '0'] = match
+  if (major !== '0') return major
+  return minor === '0' ? `0.0.${patch}` : `0.${minor}`
+}
+
+/** The bump that takes a version to a new breaking line: a minor before 1.0, then a major. */
+export const toBreakingLevel = (version: string): BumpLevel =>
+  version.startsWith('0.') ? 'minor' : 'major'
+
 /**
  * The workspace package named by a `jsr:@scope/name@x` import value,
  * or `null` when the import is not a `jsr:` specifier or names a
@@ -89,6 +128,10 @@ export const toWorkspaceDep = (
  */
 export const rewriteDepVersion = (importValue: string, newVersion: string): string =>
   importValue.replace(/^(jsr:@[^@/\s]+\/[^@/\s]+)@[^/\s]+(\/.*)?$/, `$1@^${newVersion}$2`)
+
+/** The version or range in a `jsr:@scope/name@x[/sub]` import: `^0.29.0`. */
+export const toDepRange = (importValue: string): string =>
+  importValue.replace(/^jsr:@[^@/\s]+\/[^@/\s]+@([^/\s]+)(\/.*)?$/, '$1')
 
 /**
  * Dependency-first order over the full workspace — a package always
@@ -124,16 +167,72 @@ export type PlannedRelease = {
   imports: Record<string, string>
 }
 
+/** What the planned releases of its dependencies do to a package. */
+export type CascadeStep = {
+  /** The package's imports, with each planned dependency's range rewritten. */
+  imports: Record<string, string>
+  /** The bump the package needs, or `undefined` when no range moved. */
+  level: BumpLevel | undefined
+}
+
+/**
+ * The cascade rule, shared by {@link planRelease} and `planBump`. Each
+ * import of a planned dependency is rewritten to `^<its new version>`. The
+ * package then needs a patch, or a breaking bump of its own when a range
+ * moved to a new breaking line. Without the breaking bump, a caret range on
+ * this package would bring the dependency's breaking change to old users.
+ *
+ * The step is read from the range the package holds now. So a package whose
+ * ranges already name the planned versions needs no bump, and `release`
+ * after `bump` does not bump it again.
+ */
+export const toCascadeStep = (
+  pkg: WorkspacePackage,
+  plan: ReadonlyMap<string, PlannedRelease>
+): CascadeStep => {
+  const planned = new Set(plan.keys())
+  const imports = { ...pkg.imports }
+  const moves: BumpLevel[] = []
+
+  for (const [key, value] of Object.entries(pkg.imports)) {
+    const dep = toWorkspaceDep(value, planned)
+    const release = dep === null ? undefined : plan.get(dep)
+    if (!release) continue
+
+    const rewritten = rewriteDepVersion(value, release.version)
+    if (rewritten === value) continue
+
+    imports[key] = rewritten
+    const isBreaking = toBreakingLine(toDepRange(value)) !== toBreakingLine(release.version)
+    moves.push(isBreaking ? toBreakingLevel(pkg.version) : 'patch')
+  }
+
+  return { imports, level: moves.find(level => level !== 'patch') ?? moves[0] }
+}
+
+/** The highest version of a package on the registry, or `undefined` when it has none. */
+const toLastPublished = (
+  name: string,
+  publishedVersions: ReadonlySet<string>
+): string | undefined =>
+  [...publishedVersions]
+    .filter(entry => entry.startsWith(`${name}@`))
+    .map(entry => entry.slice(name.length + 1))
+    .sort((a, b) => compare(parseVersion(a), parseVersion(b)))
+    .at(-1)
+
 /**
  * Plan the cascade. `publishedVersions` is the set of `name@version`
- * strings already on the registry.
+ * strings already on the registry, older versions included.
  *
  * A package is released when either:
  *   - its `deno.json` version is **not** on the registry — you bumped
- *     it directly; it publishes at that version; or
+ *     it directly; it publishes at that version. The exception is a
+ *     version on the same breaking line as the last published one when
+ *     the cascade needs a breaking bump: it gets that bump; or
  *   - a workspace dependency is being released — the **cascade**: its
  *     `@skmtc/*` ranges are rewritten to `^<dependency's new version>`
- *     and its own patch version is bumped.
+ *     and its own version is bumped as {@link toCascadeStep} says.
  *
  * Walking in dependency order means a dependency's final version is
  * always known before its dependents are planned.
@@ -142,37 +241,29 @@ export const planRelease = (
   packages: WorkspacePackage[],
   publishedVersions: ReadonlySet<string>
 ): Map<string, PlannedRelease> => {
-  const names = new Set(packages.map(p => p.name))
   const plan = new Map<string, PlannedRelease>()
-  const finalVersion = new Map(packages.map(p => [p.name, p.version]))
 
   for (const pkg of toDependencyOrder(packages)) {
-    const imports = { ...pkg.imports }
-    let importsChanged = false
-
-    for (const [key, value] of Object.entries(pkg.imports)) {
-      const dep = toWorkspaceDep(value, names)
-      if (dep && plan.has(dep)) {
-        const rewritten = rewriteDepVersion(value, finalVersion.get(dep) as string)
-        if (rewritten !== value) {
-          imports[key] = rewritten
-          importsChanged = true
-        }
-      }
-    }
+    const { imports, level } = toCascadeStep(pkg, plan)
 
     // Private packages are never on the registry, so absence there must
     // not direct-release them; they enter the plan only via the cascade.
     const directBump = !pkg.private && !publishedVersions.has(`${pkg.name}@${pkg.version}`)
 
     if (directBump) {
-      // You bumped it — publish at your version, with cascaded pins.
-      plan.set(pkg.name, { version: pkg.version, imports })
-    } else if (importsChanged) {
-      // A dependency moved — patch-bump and republish with new pins.
-      const bumped = incrementPatch(pkg.version)
-      finalVersion.set(pkg.name, bumped)
-      plan.set(pkg.name, { version: bumped, imports })
+      // You bumped it — publish at your version, with cascaded pins, unless
+      // that version would carry a breaking dependency to the old line.
+      const lastPublished = toLastPublished(pkg.name, publishedVersions)
+      const isTooSmall =
+        level !== undefined &&
+        level !== 'patch' &&
+        lastPublished !== undefined &&
+        toBreakingLine(lastPublished) === toBreakingLine(pkg.version)
+      const version = isTooSmall ? incrementVersion(pkg.version, level) : pkg.version
+      plan.set(pkg.name, { version, imports })
+    } else if (level) {
+      // A dependency moved — bump and republish with new pins.
+      plan.set(pkg.name, { version: incrementVersion(pkg.version, level), imports })
     }
   }
 
@@ -280,23 +371,26 @@ export const applyPlan = async (
 export const toJsrUrl = (): string =>
   (Deno.env.get('JSR_URL') ?? 'https://jsr.io/').replace(/\/*$/, '/')
 
-/** Whether `name@version` is already published on the registry. */
-export const isPublished = async (
-  jsrUrl: string,
-  name: string,
-  version: string
-): Promise<boolean> => {
+/** Every version of a package that the registry has; empty for an unknown package. */
+export const toPublishedVersions = async (jsrUrl: string, name: string): Promise<string[]> => {
   const res = await fetch(`${jsrUrl}${name}/meta.json`)
   if (res.status === 404) {
     await res.body?.cancel()
-    return false
+    return []
   }
   if (!res.ok) {
     throw new Error(`Registry lookup for ${name} failed: ${res.status} ${res.statusText}`)
   }
   const meta = (await res.json()) as { versions?: Record<string, unknown> }
-  return Boolean(meta.versions?.[version])
+  return Object.keys(meta.versions ?? {})
 }
+
+/** Whether `name@version` is already published on the registry. */
+export const isPublished = async (
+  jsrUrl: string,
+  name: string,
+  version: string
+): Promise<boolean> => (await toPublishedVersions(jsrUrl, name)).includes(version)
 
 /**
  * What to do with the local `~/.deno/bin/skmtc` binary after a CLI
@@ -536,9 +630,10 @@ export const release = async (): Promise<void> => {
       console.log(`  private    ${pkg.name}@${pkg.version}`)
       continue
     }
-    const isUp = await isPublished(jsrUrl, pkg.name, pkg.version)
+    const versions = await toPublishedVersions(jsrUrl, pkg.name)
+    const isUp = versions.includes(pkg.version)
     console.log(`  ${isUp ? 'published' : 'PENDING  '}  ${pkg.name}@${pkg.version}`)
-    if (isUp) published.add(`${pkg.name}@${pkg.version}`)
+    versions.forEach(version => published.add(`${pkg.name}@${version}`))
   }
 
   const plan = planRelease(packages, published)

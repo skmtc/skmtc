@@ -488,7 +488,9 @@ project that fixes the names. Default: `{}`. In core, the type is
   The scope is where the language takes a name as one definition. It is
   the file for TypeScript and Python. It is the folder for Go, Kotlin
   and C#, where a name is one definition in a package or a namespace.
-  A definition in an Index has the Index as its scope.
+  A definition in an Index has the Index as its scope. An operation in
+  two Indexes claims its name in each, so it can have a counter in one
+  and none in the other.
 
   The order of the document decides which model gets the counter. Core
   names the component models of a generator together, in the order of
@@ -509,7 +511,9 @@ project that fixes the names. Default: `{}`. In core, the type is
   Two paths that differ only in punctuation or case can give one name:
   `POST /orders` and `POST /orders.` give `createApiOrders` and
   `createApiOrders2`. An Index is one definition for all its
-  operations, and gets no counter.
+  operations, so they give it no counter. It gets one when another
+  definition has its name: with a model `PetsService`, the Index is
+  `PetsService2`.
 
   The first time a run names a definition, core names all declared
   definitions. First it names the component models of each declared
@@ -534,24 +538,26 @@ project that fixes the names. Default: `{}`. In core, the type is
   The name with the counter goes to `toExportPath` of the generator, as
   the argument `name`. A generator that builds its path from `name`
   writes the second model `Interval` to `Interval2.java`. A generator
-  that builds its path from the subject writes the same path as
-  before. A language can state that a file holds one declaration, which
+  that builds its path from the subject, or from the params of an Index,
+  writes the same path as before. A language can state that a file holds one declaration, which
   has the name of the file (`oneDeclarationPerFile` of its `Lang`).
   Then a definition whose file another definition has gets a counter
   also. See [`fileCase`](#settingsgenerate-optional) below.
 
   That first step names each variant of each component model and of
-  each operation. Two kinds of name are not in it. The run names them when it gets to them,
+  each operation. Some kinds of name are not in it. The run names them when it gets to them,
   after the components. Thus, if two of them ask for one name in one
   scope, the order of the run decides which one gets the counter:
 
+  - an Index, or another definition that its params name
+  - an operation with no file of its own, which is only in an Index
   - a model that is not a component: a `$ref` to another place in the
     document
   - a name that a generator asks for with options
 
   An inline definition is a definition that a generator names itself,
   for a schema that is no component. The generator inserts it with a
-  `fallbackName`, or gets its name from `context.claimInlineName`. Two
+  `name`, or gets its name from `context.claimInlineName`. Two
   rules give it a counter, and neither depends on the order of the run:
 
   - A model or an operation always has its name. Core names them before

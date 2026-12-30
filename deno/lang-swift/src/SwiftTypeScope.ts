@@ -66,7 +66,8 @@ export type SwiftNestedTypesArgs = {
  * ```
  *
  * The parent makes one scope and gives a child of it to each property. It
- * puts `definitions` among its members after it has built its properties.
+ * puts each of the `definitions` among its members, after it has built its
+ * properties: `...nestedTypes.definitions`.
  * A nested name is read inside the parent with no prefix, and outside it
  * as `Order.ShipTo`. It cannot meet the name of a type of the module.
  */

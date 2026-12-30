@@ -134,8 +134,11 @@ beside the projection:
 
 `context.insert` also takes `destinationPath`: the file that uses the
 definition. The schema form requires it, because that file gets the
-definition. In a projection, call `this.insert`. It has the same forms,
-and always uses the file of the projection.
+definition. In a model, operation or webhook projection, call
+`this.insert`. It has the same forms, and always uses the file of the
+projection. A projection from the params base has no `insert`: call
+`this.context.insert` with a `destinationPath`. The `insert` of an Index
+is different: it puts the definition into the Index.
 
 When code calls `context.insert({ projection: MyProjection, operation })`:
 

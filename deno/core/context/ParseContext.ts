@@ -220,8 +220,9 @@ type Extracted = ExtractedSchema & {
   value: OasSchema
 }
 
-/** A string or a number: under `*\/*` a body of one is not read as JSON. */
-const isScalar = (value: OasSchema): boolean => value.type === 'string' || value.type === 'integer' || value.type === 'number'
+/** A string, a number, a boolean or a schema with no type: under `*\/*` a body of one is not read as JSON. */
+const isScalar = (value: OasSchema): boolean =>
+  ['string', 'integer', 'number', 'boolean', 'unknown'].includes(value.type)
 
 /** True when `pointer` is the `schema` of a `*\/*` media type. */
 const isAnyMediaTypeSchema = (pointer: string): boolean => {
@@ -897,8 +898,8 @@ export class ParseContext {
    * - A schema with a parse error at or below it. Under `paths` the parser
    *   removes only what fails. In a component it removes the component, and
    *   what uses that.
-   * - A string or a number with an `enum` that a `*\/*` body has. A `$ref`
-   *   there says that the body is JSON.
+   * - A string, a number, a boolean or a schema with no type that a `*\/*`
+   *   body has. A `$ref` there says that the body is JSON.
    */
   toMovable(): MovableSchema[] {
     const failed = new Set(

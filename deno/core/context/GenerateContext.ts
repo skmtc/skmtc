@@ -386,14 +386,25 @@ type ToIdentityArgs = {
 const toModelIdentityKey = ({ ref, variant }: { ref: RefParts; variant: string }): string =>
   `${ref.refPath.length}:${ref.refName.length}:${ref.refPath}${ref.refName}${variant}`
 
-/** The key of an operation and a variant. A method has no character that a length must keep apart. */
-const toOperationIdentityKey = ({
-  operation,
-  variant
-}: {
+type ToOperationIdentityKeyArgs = {
   operation: OasOperation
   variant: string
-}): string => `${operation.path.length}:${operation.method}:${operation.path}${variant}`
+  /** Where the definition is, for a projection with no file of its own. */
+  place?: IndexPlace
+}
+
+/**
+ * The key of an operation and a variant, and of the Index that it is in:
+ * an operation in two Indexes has a name in each. A method has no character
+ * that a length must keep apart.
+ */
+const toOperationIdentityKey = ({ operation, variant, place }: ToOperationIdentityKeyArgs): string => {
+  const key = `${operation.path.length}:${operation.method}:${operation.path}${variant}`
+
+  return place === undefined
+    ? key
+    : JSON.stringify([key, place.exportPath, ...place.indexPath.map(identifier => identifier.declarationKey())])
+}
 
 type MadeBy<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params> = {
   projection: ParamsProjection<V, Params>
@@ -1641,13 +1652,24 @@ export class GenerateContext implements GenerateContextType {
     }
 
     this.#previews[module.name] = {
-      // Preview export paths are hand-assembled in `toPreviewModule`
-      // (generators call the static `toExportPath` directly), so they
-      // bypass the ContentSettings construction path — run them through the same
-      // suffix injection or previews point at files that don't exist.
-      module: { ...module, exportPath: this.#toMergedPath(this.#toExportFilePath(module.exportPath)) },
+      module: { ...module, exportPath: this.#toPreviewPath(module.exportPath) },
       source
     }
+  }
+
+  /**
+   * The path of the file that a preview names. The export path of a
+   * definition of the run is finished: the file of one with a fixed name
+   * (`toWorkspacePath(path, { suffix: false })`) has no generated suffix. A
+   * path that `toPreviewModule` writes by hand names no file of the run yet,
+   * and gets the suffix.
+   */
+  #toPreviewPath(exportPath: string): WorkspacePath {
+    const written = this.#toKeptPath(normalizeWorkspacePath(exportPath))
+
+    return this.#files.has(written) || this.#released.has(written)
+      ? written
+      : this.#toMergedPath(this.#toExportFilePath(exportPath))
   }
 
   /**
@@ -2133,7 +2155,9 @@ export class GenerateContext implements GenerateContextType {
       return new Inserted({ settings, definition: existing })
     }
 
-    const value = new projection({ context: this, params, settings })
+    // An inline definition that the constructor makes belongs to this
+    // definition, and not to the one that inserts it first.
+    const value = this.whileBuilding(settings, () => new projection({ context: this, params, settings }))
 
     const definition = projection.lang.toDefinition({
       context: this,
@@ -2241,11 +2265,11 @@ export class GenerateContext implements GenerateContextType {
   ): RunIdentity {
     const name = projection.toIdentifierName({ params })
     const indexNames = place?.indexPath.map(identifier => identifier.name) ?? []
-    const exportPath =
+    // A definition with no file of its own is in the file of its Index.
+    const toPath = (given: string | undefined) =>
       place?.exportPath ??
-      this.#toContentSettingsExportPath(
-        projection.toExportPath({ params, toWorkspacePath: this.#toWorkspacePath(projection.id) })
-      )
+      projection.toExportPath({ params, toWorkspacePath: this.#toWorkspacePath(projection.id), name: given })
+    const exportPath = this.#toContentSettingsExportPath(toPath(undefined))
     const claimant = toIndexGeneratorKey({
       generatorId: projection.id,
       exportPath,
@@ -2266,7 +2290,7 @@ export class GenerateContext implements GenerateContextType {
       claimant,
       projection,
       indexNames,
-      toPath: () => exportPath
+      toPath
     })
 
     this.#indexIdentities.set(claimant, identity)
@@ -2457,15 +2481,28 @@ export class GenerateContext implements GenerateContextType {
 
   /**
    * The name and the file of an operation in the run: one for each
-   * projection class, operation and variant. A name with options is not kept.
+   * projection class, operation, variant and Index that it is written in. A
+   * name with options is not kept.
    */
   #toOperationIdentity(args: ToOperationIdentityArgs): RunIdentity {
-    return this.#toIdentity({
-      projection: args.projection,
-      key: args.options === undefined ? toOperationIdentityKey(args) : undefined,
-      nameAll: () => this.#nameOperations(args.projection),
+    const { projection, operation, variant, options, place } = args
+
+    const identity = this.#toIdentity({
+      projection,
+      key: options === undefined ? toOperationIdentityKey(args) : undefined,
+      nameAll: () => this.#nameOperations(projection),
       toBase: () => this.#toOperationBase(args)
     })
+
+    // The static `toIdentifierName` does not say which Index it asks about:
+    // it gets the name from the first one (`findOperationName`).
+    const key = toOperationIdentityKey({ operation, variant })
+
+    if (options === undefined && place !== undefined && !this.#identities.get(projection)?.has(key)) {
+      this.#keepIdentity({ projection, key, identity })
+    }
+
+    return identity
   }
 
   /**
@@ -2547,7 +2584,7 @@ export class GenerateContext implements GenerateContextType {
     })
 
     return {
-      key: toOperationIdentityKey({ operation, variant }),
+      key: toOperationIdentityKey({ operation, variant, place }),
       name: base.name,
       exportPath,
       claimant:

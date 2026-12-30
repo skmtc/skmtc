@@ -54,9 +54,20 @@ The script then, against the JSR registry as the source of truth:
   direct release;
 - **cascades** — every workspace package that depends (directly or
   transitively) on a releasing package gets its `@skmtc/*` import ranges
-  rewritten to `^<new version>` and its own patch version bumped;
+  rewritten to `^<new version>` and its own version bumped (see "Cascade
+  level");
 - publishes in dependency order so a dependency is live before its dependents
   resolve against it.
+
+**Cascade level:** a breaking bump of a dependency gives each dependent a
+breaking bump too, through the whole tree. A breaking bump is a minor before
+1.0, and a major from 1.0. So core `0.84.0` → `0.85.0` takes each `0.x`
+dependent to its next minor. A patch of a dependency stays a patch in each
+dependent. A package with more than one reason to bump gets the largest bump.
+Our minors contain breaking changes, and `^0.20.19` accepts each later `0.20.x`.
+Thus a patch of `lang-typescript` that needs a new core minor would break old
+generators. `bump` and `release` share this rule: `toCascadeStep` in
+`.scripts/release.ts`.
 
 Published packages declare `@skmtc/*` dependencies as caret ranges
 (`jsr:@skmtc/core@^0.29.0`), never exact versions: two packages released a
@@ -71,7 +82,7 @@ local `skmtc` binary is rebuilt when `@skmtc/cli` is part of the release
 
 **Private packages:** a workspace member with `"private": true` in its
 `deno.json` (npm semantics) still participates in the cascade — its
-`@skmtc/*` pins are rewritten and its version patch-bumped like any other
+`@skmtc/*` pins are rewritten and its version bumped like any other
 dependent, and `deno task bump` works on it — but `release` never
 registry-checks or publishes it. Used for packages that don't exist on
 public jsr.io (such as `mcp`);
@@ -85,7 +96,7 @@ settings (OIDC), then drop the flag.
 `Publish` workflow runs the cascade), do step 1 with `deno task bump <package>
 [--minor|--major] [--dry-run]` instead of hand-editing `deno.json`. It performs
 the **same cascade as release** — bumps the named package(s) and rewrites every
-downstream `@skmtc/*` range + patch-bumps each dependent across `deno/` — but only
+downstream `@skmtc/*` range + bumps each dependent across `deno/` — but only
 edits the `deno.json` files; it never queries the registry or publishes. Commit
 and merge the result; CI then sees the bumped versions as unpublished and ships
 them. A package may be named by its directory (`core`) or full name
@@ -100,6 +111,9 @@ same base pick the same version and merge without a conflict, so rerun
 runs it after each merge, against the commit main was at before the push, and
 fails before anything publishes. The fix is then a new PR that runs
 `deno task bump <package>`; its merge publishes everything still unpublished.
+The check also fails when a package's `@skmtc/*` range moved to a new breaking
+line (`^0.84.0` → `^0.85.0`) but its own version did not. This includes private
+packages. The message gives the `deno task bump` command that fixes it.
 Re-runs and `workflow_dispatch` skip the check. It needs the network and git
 history, so it is not part of `deno task check`.
 

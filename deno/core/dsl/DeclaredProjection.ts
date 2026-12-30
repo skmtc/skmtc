@@ -22,6 +22,8 @@ export type DeclaredOasOperationProjection = {
   id: string
   type: 'oasOperation'
   toExportPath(args: ToOasOperationExportPathArgs<unknown, unknown>): WorkspacePath
+  /** `false` for a projection with no file of its own: it is written only in an Index. */
+  hasFile?: boolean
 }
 
 /** A webhook projection class as an entry declares it. See {@link DeclaredModelProjection}. */

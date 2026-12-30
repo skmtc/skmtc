@@ -280,8 +280,9 @@ const body = context.insert({
 })
 ```
 
-A projection has the same call as `this.insert`, which writes for the
-file of the projection. Put the insert in the producer that uses the
+A model, operation or webhook projection has the same call as
+`this.insert`, which writes for the file of the projection. A projection
+with params and an Index do not (`engine.md`). Put the insert in the producer that uses the
 result. A projection that does every insert for its parts grows into
 the large constructor of rule 1.
 

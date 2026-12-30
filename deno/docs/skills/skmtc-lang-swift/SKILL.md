@@ -265,7 +265,7 @@ const ServiceBase = toSwiftIndexBase<ServiceMethod, ServiceParams>({
   id: denoJson.name,
   toIdentifierName: ({ params }) => params.serviceName,
   toIdentifierType: () => ({ type: 'struct' }),
-  toExportPath: ({ params, toWorkspacePath }) => toWorkspacePath(`@/${params.serviceName}.swift`),
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/${name}.swift`),
 })
 
 export class Service extends ServiceBase {
@@ -373,8 +373,8 @@ this.declareAs(own.kind)
   property gets `scope.toChild(name)`. The name of a type is its parts:
   `LinesItem`.
 - A struct makes one `SwiftNestedTypes`, and gives a child of it to
-  each property. It then puts `nestedTypes.definitions` among the
-  members of its `SwiftTypeBody`.
+  each property. It then puts each of the `nestedTypes.definitions` among
+  the `members` of its `SwiftTypeBody`: `...nestedTypes.definitions`.
 - A nested type cannot meet a type of the module. Thus two schemas of
   one document do not give one name.
 - Inside its parent, a nested type hides a type of the module that has

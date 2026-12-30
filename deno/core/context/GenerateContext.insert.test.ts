@@ -15,8 +15,9 @@ import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toModelProjectionBase } from '@/dsl/model/toModelProjectionBase.ts'
 import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toOasOperationProjectionBase } from '@/dsl/operation/oas/toOasOperationProjectionBase.ts'
-import { toIndexBase } from '@/dsl/toIndexBase.ts'
-import { toParamsProjectionBase } from '@/dsl/toParamsProjectionBase.ts'
+import type { OasOperationProjectionConstructorArgs } from '@/dsl/operation/oas/types.ts'
+import { type IndexConstructorArgs, toIndexBase } from '@/dsl/toIndexBase.ts'
+import { type ParamsProjectionConstructorArgs, toParamsProjectionBase } from '@/dsl/toParamsProjectionBase.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { toSchemaComponentRef } from '@/helpers/refFns.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
@@ -130,8 +131,8 @@ type TransformArgs = {
   operation: OasOperation
 }
 
-/** Runs `transform` for each operation of the document, and gives the files and the errors of the run. */
-const run = (transform: (args: TransformArgs) => void) => {
+/** Runs `transform` for each operation of `source`, and gives the files and the errors of the run. */
+const run = (transform: (args: TransformArgs) => void, source = document) => {
   const stack = {
     [MODELS]: toModelEntry({
       id: MODELS,
@@ -151,7 +152,7 @@ const run = (transform: (args: TransformArgs) => void) => {
   const { artifacts, manifest } = toArtifacts({
     traceId: 'trace',
     spanId: 'span',
-    document: { type: 'oas', value: document },
+    document: { type: 'oas', value: source },
     settings: { basePath: './src', generatedSuffix: '' },
     toGeneratorConfigMap: generators,
     startAt: 0,
@@ -244,4 +245,166 @@ Deno.test('Index insert - a model keeps its file: the Index holds it and its fil
     'src/models/Cake.txt': 'def Cake = model()'
   })
   assertEquals(imports.at(-1), ['@/models/Cake.txt'])
+})
+
+/** A route whose name is the same for each operation: the run gives a counter where two are in one Index. */
+class Listed extends toOasOperationProjectionBase<Enrichments>(FileSnippet, {
+  id: OPERATIONS,
+  toIdentifierName: () => 'list',
+  toIdentifierType: () => ({ type: 'entity' })
+}) {
+  override toString(): string {
+    return this.operation.path
+  }
+}
+
+/** A document with one GET for each path, with the tags of the path. */
+const toTagged = (tagsByPath: Record<string, string[]>) =>
+  toDocumentObject(
+    {
+      openapi: '3.0.3',
+      info: { title: 'Tags', version: '1.0.0' },
+      paths: Object.fromEntries(
+        Object.entries(tagsByPath).map(([path, tags]) => [
+          path,
+          { get: { tags, responses: { '204': { description: 'Done' } } } }
+        ])
+      )
+    },
+    'tagged document'
+  )
+
+/** Inserts each operation into the group of each of its tags. */
+const insertByTag = ({ context, operation }: TransformArgs) => {
+  const app = context.insert({ projection: App }).toValue()
+
+  operation.tags.forEach(group => {
+    app.insert({ projection: Group, params: { group } }).toValue().insert({ projection: Listed, operation })
+  })
+}
+
+Deno.test('Index insert - an operation in two Indexes claims its name in each: another operation of the second gets a counter', () => {
+  const { artifacts, results } = run(insertByTag, toTagged({ '/shared': ['a', 'b'], '/other': ['b'] }))
+
+  assert(!results.includes('error'))
+  assertEquals(artifacts, {
+    'src/app.txt': 'def app = app(def a = group(def list = /shared); def b = group(def list = /shared, def list2 = /other))'
+  })
+})
+
+Deno.test('Index insert - a counter that an operation needs in one Index is not in its name in another', () => {
+  const { artifacts } = run(insertByTag, toTagged({ '/other': ['a'], '/shared': ['a', 'b'] }))
+
+  assertEquals(artifacts, {
+    'src/app.txt': 'def app = app(def a = group(def list = /other, def list2 = /shared); def b = group(def list = /shared))'
+  })
+})
+
+Deno.test('Index insert - the naming static of a member gives its name in the first Index that it is in', () => {
+  const names: string[] = []
+
+  run(args => {
+    insertByTag(args)
+    names.push(
+      Listed.toIdentifierName({
+        operation: args.operation,
+        enrichments: { subject: undefined, generator: undefined, stack: undefined },
+        variant: 'main'
+      })
+    )
+  }, toTagged({ '/other': ['a'], '/shared': ['a', 'b'] }))
+
+  assertEquals(names, ['list', 'list2'])
+})
+
+/** A service that inserts the route of each operation of the document when it is built. */
+class Service extends toIndexBase<Route>(FileSnippet, {
+  id: OPERATIONS,
+  toIdentifierName: () => 'PetsService',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/service.txt')
+}) {
+  constructor(args: IndexConstructorArgs) {
+    super(args)
+
+    args.context.document.value.operations.forEach(operation => {
+      this.insert({ projection: Route, operation })
+    })
+  }
+
+  override toString(): string {
+    return `service(${this.definitions.join(', ')})`
+  }
+}
+
+Deno.test('Index insert - an Index inserts an operation member from its own constructor', () => {
+  const { artifacts, results } = run(({ context, operation }) => {
+    const service = context.insert({ projection: Service }).toValue()
+
+    // The member is there already: a second insert gives that one.
+    assertStrictEquals(
+      service.insert({ projection: Route, operation }).definition,
+      service.definitions.find(({ value }) => value.operation.path === operation.path)
+    )
+  })
+
+  assert(!results.includes('error'))
+  assertEquals(artifacts, {
+    'src/service.txt': 'def PetsService = service(def get_cakes = route(/cakes), def get_orders = route(/orders))'
+  })
+})
+
+/** A helper that operations share. It names an inline definition itself. */
+class Helper extends toParamsProjectionBase(FileSnippet, {
+  id: OPERATIONS,
+  toIdentifierName: () => 'Helper',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/helper.txt')
+}) {
+  argsName: string
+
+  constructor(args: ParamsProjectionConstructorArgs) {
+    super(args)
+
+    this.argsName = args.context.claimInlineName({
+      name: 'HelperArgs',
+      destinationPath: args.settings.exportPath,
+      lang: fileLang
+    })
+  }
+
+  override toString(): string {
+    return this.argsName
+  }
+}
+
+/** An operation that asks for the name of each other one. The operation of `/orders` uses the helper. */
+class Create extends toOasOperationProjectionBase<Enrichments>(FileSnippet, {
+  id: OPERATIONS,
+  toIdentifierName: () => 'createOrders',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/create.txt')
+}) {
+  constructor(args: OasOperationProjectionConstructorArgs<Enrichments>) {
+    super(args)
+
+    if (args.operation.path === '/orders') {
+      this.insert({ projection: Helper })
+    }
+  }
+
+  override toString(): string {
+    return this.operation.path
+  }
+}
+
+Deno.test('insert - an inline definition of a projection with params has no counter of the operation that inserts it first', () => {
+  const { artifacts } = run(({ context, operation }) => {
+    context.insert({ projection: Create, operation })
+  })
+
+  assertEquals(artifacts, {
+    'src/create.txt': 'def createOrders = /cakes\n\ndef createOrders2 = /orders',
+    'src/helper.txt': 'def Helper = HelperArgs'
+  })
 })

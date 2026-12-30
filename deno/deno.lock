@@ -1144,8 +1144,8 @@
           "jsr:@deno/graph@0.111.0",
           "jsr:@skmtc/convert@~0.1.21",
           "jsr:@skmtc/core@0.85",
-          "jsr:@skmtc/format@~0.1.7",
-          "jsr:@skmtc/server@~0.8.3",
+          "jsr:@skmtc/format@0.2",
+          "jsr:@skmtc/server@0.9",
           "jsr:@std/yaml@^1.1.0",
           "npm:@inkjs/ui@2",
           "npm:@types/react@19",
@@ -1300,7 +1300,7 @@
         "dependencies": [
           "jsr:@skmtc/convert@~0.1.21",
           "jsr:@skmtc/core@0.85",
-          "jsr:@skmtc/format@~0.1.7",
+          "jsr:@skmtc/format@0.2",
           "npm:@valibot/to-json-schema@1.8.0",
           "npm:hono@4.13.19"
         ]

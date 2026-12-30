@@ -191,6 +191,12 @@ The run knows when a file is complete from the `projections` that each
 generator's entry lists. See [entry factories](entry-factories.md). The run
 gives a file of a generator with no list at the end.
 
+A list can have an operation projection with no file of its own: a member of
+an [Index](projection-bases.md#totsindexbasemember-paramsconfig). The run
+cannot know the file of that Index before the insert. Thus it gives no
+planned file until the last operation has run. The run then holds more files
+in memory. A stack with no such projection does not have this delay.
+
 A generator can write to a file that the run gave earlier. This occurs if
 it inserts a projection that its entry does not list, or a model that the
 subject does not reach through `$ref`s. It can also happen if listed
