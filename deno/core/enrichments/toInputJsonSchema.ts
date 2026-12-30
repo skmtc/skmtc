@@ -69,6 +69,13 @@ const loosenSchema = ({ valibotSchema, jsonSchema }: OverrideSchemaContext): voi
   }
 }
 
+/**
+ * The schemas that give a rule the value as it is written. Another one can
+ * change it first: an object drops unknown keys, a tuple drops extra items, and
+ * an option or a wrapped schema can have a transformation of its own.
+ */
+const PLAIN_TYPES = new Set(['string', 'number', 'array'])
+
 /** What a `v.description`, `v.title` or `v.metadata` can add. Another key of `v.metadata` can be a JSON Schema keyword. */
 const toMetadata = ({ title, description, examples }: JsonSchema): JsonSchema => ({
   ...(title === undefined ? {} : { title }),
@@ -85,10 +92,7 @@ const toMetadata = ({ title, description, examples }: JsonSchema): JsonSchema =>
  * written. So these are taken back:
  *
  *  - a rule after a transformation (`v.trim`, `v.transform`, ...)
- *  - a rule on a schema with no `type`, such as a union: an option can have a
- *    transformation of its own
- *  - a rule on the keys of an object: a run drops unknown keys and adds defaults
- *    before it counts them
+ *  - a rule on a schema that is not one of {@link PLAIN_TYPES}
  *  - an unsafe `pattern`, and each `format`: every editor reads one in its own way
  */
 const toOverrides = (
@@ -96,7 +100,8 @@ const toOverrides = (
 ): Pick<ConversionConfig, 'overrideAction' | 'overrideSchema'> => {
   /** Each JSON Schema as it was before the next action. */
   const kept = new WeakMap<JsonSchema, JsonSchema>()
-  const transformed = new WeakSet<JsonSchema>()
+  /** Each JSON Schema whose value a run can change before the next action. */
+  const changed = new WeakSet<JsonSchema>()
 
   const toKept = ({ valibotAction, jsonSchema }: OverrideActionContext): JsonSchema => {
     const before = kept.get(jsonSchema) ?? {}
@@ -105,9 +110,7 @@ const toOverrides = (
 
     const isRuleOfInput =
       valibotAction.kind === 'validation' &&
-      before.type !== undefined &&
-      before.type !== 'object' &&
-      !transformed.has(jsonSchema) &&
+      !changed.has(jsonSchema) &&
       !hasUnsafePattern(valibotAction)
 
     if (!isRuleOfInput) return before
@@ -126,13 +129,17 @@ const toOverrides = (
       Object.assign(jsonSchema, next)
       kept.set(jsonSchema, next)
 
-      if (valibotAction.kind === 'transformation') transformed.add(jsonSchema)
+      if (valibotAction.kind === 'transformation') changed.add(jsonSchema)
 
       return undefined
     },
     overrideSchema: context => {
+      const { valibotSchema, jsonSchema } = context
+
       loosenSchema(context)
-      kept.set(context.jsonSchema, { ...context.jsonSchema })
+      kept.set(jsonSchema, { ...jsonSchema })
+
+      if (!PLAIN_TYPES.has(valibotSchema.type)) changed.add(jsonSchema)
 
       return overrideSchema?.(context)
     }

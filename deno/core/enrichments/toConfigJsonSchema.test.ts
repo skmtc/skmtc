@@ -253,6 +253,12 @@ Deno.test('the schema accepts what a run accepts, for a rule that JSON Schema ma
       ),
       'name,email'
     ],
+    [
+      'maxLength after a transformation in an optional',
+      v.pipe(v.optional(v.pipe(v.string(), v.transform(text => text.split(','))), ''), v.maxLength(3)),
+      'name,email'
+    ],
+    ['maxLength after a tuple drops an item', v.pipe(v.tuple([v.string()]), v.maxLength(1)), ['a', 'b']],
     ['fallback', v.object({ a: v.fallback(v.string(), 'x') }), {}],
     ['fallback of a pipe', v.object({ a: v.fallback(v.pipe(v.string(), v.minLength(2)), 'xy') }), {}]
   ]

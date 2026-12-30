@@ -346,9 +346,11 @@ Your part:
   `toEnrichmentSchema = () => emptyEnrichmentSchema`, and its bases
   take `EmptyEnrichments`.
 - In a projection, read each scope from `this.settings.enrichments`. In
-  `transform`, `isSupported` or `toPreviewModule`, call
+  `transform` or `toPreviewModule`, call
   `toEnrichments({ context, operation, variant })` on your own entry (a
-  model entry takes `ref`, a webhook entry takes `webhook`). Give that
+  model entry takes `ref`, a webhook entry takes `webhook`). Do not read
+  enrichments in `isSupported`: `skmtc config-schema` calls it without
+  them, and the project then gets no config schema. Give your
   entry its type, or TypeScript reports TS7022:
   `const entry: OasOperationEntry<EnrichmentSchema> = toOasOperationEntry({ … })`.
   With no subject, read one scope with `toGeneratorEnrichment` or

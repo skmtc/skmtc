@@ -392,9 +392,11 @@ as `nothing`.
 
 `this.settings.enrichments` only exists where there's a `ContentSettings` — i.e.
 inside a Projection. The `generator` and `stack` scopes are run-constants, so
-they're often needed elsewhere: in `transform`, in `isSupported`, in an
-accumulator snippet. From those contexts (anywhere holding a `context`), read
-them with the helper readers from `@skmtc/core`:
+they're often needed elsewhere: in `transform` or in an accumulator
+snippet. Do not read them in `isSupported`
+([the reason](#enrichments-arent-a-filter--dont-gate-issupported-on-them)).
+From those contexts (anywhere holding a `context`), read them with the
+helper readers from `@skmtc/core`:
 
 ```ts fragment
 import { toGeneratorEnrichment, toStackEnrichment } from "@skmtc/core";
