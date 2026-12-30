@@ -181,6 +181,10 @@ two members:
 | `{}` | a `Present` of an `OasUnknown` | `false` |
 | a schema or a `$ref` | a `Present` of it | `false` |
 
+`true` and `{}` mean the same: the object can have other keys, and the
+document says nothing about their values. A generator gives the same
+output for both.
+
 Thus `true` needs no case of its own. The value is a schema or a ref in
 each case, and it goes through the router of the generator:
 

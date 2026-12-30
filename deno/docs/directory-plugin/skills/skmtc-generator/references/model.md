@@ -115,8 +115,9 @@ not add a function that inspects the schema before the router does.
   never while building stored fields.
 - **additionalProperties** → the record path. Read it with
   `objectSchema.toRecordValue()`, a `Maybe` of the schema of the values.
-  `true` and `{}` arrive as an unknown schema, so the router sends them
-  to the unknown fallback. Do not write a case for `true`. Properties +
+  `true` and `{}` mean the same, and a generator gives the same output for
+  both. They arrive as an unknown schema, so the router sends them to the
+  unknown fallback. Do not write a case for `true`. Properties +
   additionalProperties together → SLOT(object-intersection).
 - **`additionalProperties: false`** → `objectSchema.isClosed` is `true`,
   and `toRecordValue()` is `nothing`, as for an absent keyword. The
