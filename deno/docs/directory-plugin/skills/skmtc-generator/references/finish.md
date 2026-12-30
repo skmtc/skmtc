@@ -18,11 +18,12 @@ The script scores each function and method: 1, plus one for each `if`,
 loop, `case`, `catch`, `?:`, `&&`, `||`, `??`, `&&=`, `||=` and `??=`.
 It lists what is over the limit and exits 1 when anything is.
 
-`deno lint` holds the same limit with the rule `skmtc/complexity`, when
-the generator's `@skmtc/lint-plugin` is 0.1.3 or newer, and shows it at
-the name of the function in your editor. The skeleton pins 0.1.0, so set
-`lint.plugins` in the generator's `deno.json` to 0.1.3 or newer to get
-the rule. The script [`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts)
+`deno lint` holds the same limit with the rule `skmtc/complexity`, and
+shows it at the name of the function in your editor. The rule needs
+`@skmtc/lint-plugin` 0.1.3 or newer in `lint.plugins` of the generator's
+`deno.json`, and `skmtc/no-undefined-maybe` needs 0.1.4. A clone of an
+old generator can pin an older plugin.
+The script [`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts)
 in this skill's source holds the same limit.
 
 The two do not read the same files. The rule is silent in a test and

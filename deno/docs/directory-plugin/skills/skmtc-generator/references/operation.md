@@ -14,7 +14,7 @@ output is nearest:
 
 | Output | Clone |
 |---|---|
-| A function for each operation: a client call, a handler | `@skmtc/gen-effect-http`. `producers.md` walks through its ten classes |
+| A function for each operation: a client call, a handler | `@skmtc/gen-effect-http`. `producers.md` walks through its classes |
 | A hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
 | A form or other UI for each operation, with variants | `@skmtc/gen-shadcn-form` |
 | A member for each operation in one class or interface | An Index: any SDK generator, such as `@skmtc/gen-go-http` (`engine.md`, "Shapes of generator") |
@@ -198,11 +198,14 @@ not have. The full rules are in `engine.md`, "Variants".
 
 ## 6. Enrichments
 
-Same three-scope umbrella as models; the subject key for operations is
-`[path][method]` (plus variant where variants exist). Opt-out stays
+The schema has three scopes, on the entry. The keys of the subject of an
+operation are the path, the method and the variant:
+`[path][method].main`. A generator with no settings keeps
 `toEnrichmentSchema = () => emptyEnrichmentSchema`. An optional key is a
-`setting(schema)`, and you read it as a `Maybe` (`engine.md`,
-"Enrichments and options").
+`setting(schema)`, and you read it as a `Maybe`. `engine.md`,
+"Enrichments and options", has an example from the schema to the output,
+with the consumer's config. `@skmtc/gen-shadcn-form` is a stock
+generator to read: `enrichments.ts` and `ShadcnForm.ts`.
 
 ## 7. Verify
 

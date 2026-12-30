@@ -19,8 +19,9 @@ It lists what is over the limit and exits 1 when anything is.
 shows it at the name of the function in your editor. The rule needs
 `@skmtc/lint-plugin` 0.1.3 or newer in `lint.plugins` of the generator's
 `deno.json`, and `skmtc/no-undefined-maybe` needs 0.1.4. A clone of an
-old generator can pin an older plugin. Run the script too: it gives the
-numbers for your report, and it lists the functions outside a class.
+old generator can pin an older plugin.
+Run the script too: it gives the numbers for your report, it
+lists the functions outside a class, and it works with an older plugin.
 
 The two do not read the same files. The rule is silent in a test and
 under a folder such as `examples/`, `fixtures/` or `scripts/`. The

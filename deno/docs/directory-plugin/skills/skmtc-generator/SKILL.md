@@ -69,7 +69,8 @@ These producers build it:
 EffectEndpoint                       the function            projection
 ├─ parameters   List<TypedParameter> (body: typeof … .Type)
 ├─ request      EffectRequest        const request = … ;
-│  └─ steps     List<UrlParamsStep | HeadersStep | BodyStep>
+│  └─ pipe      Maybe<PipeCall>      .pipe( … ), when the request has steps
+│     └─ steps  Group<UrlParamsStep | HeadersStep | BodyStep>
 │                                    one line inside .pipe( … )
 └─ response     ResponseRead | ResponseVoid
                                      the last two lines
@@ -90,8 +91,8 @@ override toString(): string {
 Each part that a reader of the output can name is a class. Each field
 is a thing in the output: `parameters`, `request`, `response`. A new
 kind of step is a new class and one line in `EffectRequest`. No function
-in the package returns code, and the mean complexity of its functions is
-1.4 ([`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts) in this skill's source measures it).
+in the package returns code, and no function in it has a complexity
+over 4 ([`scripts/complexity.ts`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/scripts/complexity.ts) in this skill's source measures it).
 
 ## Why producers
 
@@ -159,7 +160,7 @@ Four jobs are yours, and each has one place:
    | You write | Start from |
    |---|---|
    | A model generator: each schema becomes a validator, a schema value or a type | [`skeleton/`](https://github.com/skmtc/skmtc/tree/main/deno/docs/skills/skmtc-generator/skeleton) in this skill's source. Copy it and fill its slots |
-   | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the nine classes beside it |
+   | An operation generator that builds a function: a client call, a handler | `@skmtc/gen-effect-http`: `EffectEndpoint.ts` and the classes beside it |
    | An operation generator for a hook over a model generator | `@skmtc/gen-tanstack-query-fetch-zod` |
    | A form or other UI for each operation | `@skmtc/gen-shadcn-form` |
    | A member for each operation in one class or interface (an Index) | Any SDK generator, such as `@skmtc/gen-go-http`: `Services.ts`, `Service.ts`, `ServiceMethod.ts` and `mod.ts` (`references/engine.md`, "Shapes of generator"). For an Index in an Index, `@skmtc/gen-md-docs`: `TopContents.ts` and `TagGroup.ts` |
