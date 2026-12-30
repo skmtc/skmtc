@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-python
-version: 0.1.1
+version: 0.1.2
 description: >
   The Python target-language layer for Skmtc generators
   (@skmtc/lang-python). It covers the projection base factories,
@@ -108,7 +108,8 @@ calls `addDefinition` again for each operation of a resource.
 
 **Two tags can give one class.** The tags `OAuth2` and `OAuth 2` both
 give `OAuth2Resource`, with two accessor names. Two sets of params with
-one name fail the run. So the client gives the params of a resource
+one name in one file fail the run. So the client gives the params of a
+resource
 (`claimResource`): it keeps the params of the first tag for each class
 name.
 

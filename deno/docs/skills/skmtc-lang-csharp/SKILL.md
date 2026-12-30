@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-csharp
-version: 0.1.0
+version: 0.1.1
 description: >
   The C# target-language layer for Skmtc generators (@skmtc/lang-csharp).
   It covers the projection base factories, CsSnippet, the register shape

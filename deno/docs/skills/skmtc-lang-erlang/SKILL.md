@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-erlang
-version: 0.1.0
+version: 0.1.1
 description: >
   The Erlang target-language layer for Skmtc generators
   (@skmtc/lang-erlang). It covers the projection base factories,

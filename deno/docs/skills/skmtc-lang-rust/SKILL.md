@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-rust
-version: 0.2.0
+version: 0.2.1
 description: >
   The Rust target-language layer for Skmtc generators (@skmtc/lang-rust).
   It covers the projection base factories, RsSnippet, the register shape

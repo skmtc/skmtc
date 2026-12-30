@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-scala
-version: 0.1.0
+version: 0.1.1
 description: >
   The Scala target-language layer for Skmtc generators (@skmtc/lang-scala).
   It covers the projection base factories, ScalaSnippet, the register

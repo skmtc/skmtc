@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-ruby
-version: 0.4.0
+version: 0.4.1
 description: >
   The Ruby target-language layer for Skmtc generators (@skmtc/lang-ruby).
   It covers the projection base factories, RubySnippet, the register
@@ -424,6 +424,7 @@ place of a value, and `toString()` can render one of them:
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `JSON.generate` writes `"#<data Pet …>"` | A `Data` value has no `to_json` of its own. Give the class `as_json` and `to_json` |
 | `uninitialized constant …::OMIT` | The project does not have the hand-written `omit.rb`. Copy it from `base-files` of the generator |
+
 ## The reference SDK
 
 The style of the output follows a hand-written SDK,

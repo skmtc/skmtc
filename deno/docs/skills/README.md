@@ -52,7 +52,7 @@ gets the skeleton.
 | --- | --- | --- |
 | [`skmtc-generator/`](skmtc-generator/) | Writing and editing generators: producers, what Skmtc already does, the steps, and the finish pass, with references and a skeleton | 0.18.3 |
 | [`skmtc-cli/`](skmtc-cli/) | When to use the CLI and how to reach its guide. The guide itself is in the CLI: `skmtc guide` | 0.6.4 |
-| [`skmtc-lang-python/`](skmtc-lang-python/) | The Python target-language layer, for a generator that writes Python: modules from export paths, deferred imports, indentation, and the declaration and type positions. Load it with `skmtc-generator` | 0.1.1 |
+| [`skmtc-lang-python/`](skmtc-lang-python/) | The Python target-language layer, for a generator that writes Python: modules from export paths, deferred imports, indentation, and the declaration and type positions. Load it with `skmtc-generator` | 0.1.2 |
 
 `skmtc-generator` is one skill, so an author loads one thing. Its
 `SKILL.md` holds what every path needs: what a producer is, the table of what

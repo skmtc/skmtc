@@ -1,14 +1,14 @@
 ---
 name: skmtc-lang-kotlin
-version: 0.13.0
+version: 0.13.1
 description: >
   The Kotlin target-language layer for Skmtc generators
   (@skmtc/lang-kotlin): base factories, KtSnippet, the eight entity
   kinds, packages-from-paths imports, the head+value render model,
   KtAnnotation and the composition classes, sanitization and
   @SerialName placement, plus a worked example that a test holds
-  against the engine. Use ALONGSIDE skmtc-generator whenever a generator emits
-  Kotlin. Headings mirror skmtc-generator's references/typescript.md.
+  against the engine. Use ALONGSIDE skmtc-generator whenever a generator writes
+  Kotlin.
 metadata:
   internal: true
 ---
@@ -17,14 +17,9 @@ metadata:
 
 Read `skmtc-generator` first.
 
-> **Drift warning.** The API of record is the workspace
-> `skmtc/deno/lang-kotlin` and its tests. An old version of a
-> `gen-kotlin-*` generator can call `new KtAnnotation('Name', [args])`
-> and import `isKtAnnotated`/`isKtSupertyped`. The package no longer has
-> these forms: the value renders its supertype clauses inline. Take call
-> shapes from THIS skill's example (§8).
-> `lang-kotlin/src/skill-example.test.ts` holds it byte-for-byte against
-> the engine.
+Take call shapes from the example of this skill (§8).
+`lang-kotlin/src/skill-example.test.ts` holds it byte-for-byte against
+the engine.
 
 ## 1. Declaring the language
 
@@ -59,9 +54,9 @@ export const KtModelBase = toKtModelProjectionBase<EnrichmentSchema>({
 })
 ```
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. The option `{ suffix: false }`
-keeps the name of the file.
+The engine keeps the names of a folder apart: the second model,
+operation or Index with one name in the folder gets a counter (`Pet2`)
+and a `DUPLICATE_NAME` warning.
 
 The export path's directory segments ARE the Kotlin package (§4). Make
 `basePackage` a **required generator-scope enrichment** with no default;
@@ -73,14 +68,25 @@ shape dispatch (object+props → `data-class`; string+enums →
 
 ## 2. Register shapes — Kotlin differences
 
-Same three shapes as TS (projection own-file / `registerInto` / snippet
-with required `destinationPath`). A definition that many callers share is
-a projection with params (`toKtParamsProjectionBase`): `context.insert`
-builds it one time. There is no `noExport`, because visibility is the
-identifier's fact: pass `exported: false` to the factory. Compile-time
-differences: **no
-`reExports` field** (Kotlin has none) and **no `type` tag on imports**
-(no type-only imports). `custom` renders above the `package` directive.
+| Caller | Call | File |
+|---|---|---|
+| Projection | `this.register(args)` | Its own export file |
+| Projection | `this.registerInto(path, args)` | The file you name |
+| Snippet | `this.register({ ...args, destinationPath })` | The file you name |
+
+`args` is `{ imports?, definitions?, custom? }`.
+
+- An import is the names that a file reads from one package:
+  `imports: { 'java.time': ['OffsetDateTime'] }`. There is **no `type`
+  tag on imports**, because Kotlin has no type-only import.
+- There is **no `reExports` field**: Kotlin has none.
+- `custom` renders above the `package` directive. A file has no notice
+  of generated code of its own: register the notice as `custom`.
+- A definition that many callers share is a projection with params
+  (`toKtParamsProjectionBase`): `context.insert` builds it one time.
+- `noExport: true` on an insert renders the declaration `private`.
+  `defineAndRegister` takes no `noExport`: pass `exported: false` to the
+  identifier factory.
 
 ## 3. Identifier kinds
 
@@ -100,8 +106,16 @@ member into it:
 context
   .insert({ projection: SpringServiceInterface, params: { tag, basePackage } })
   .toValue()
-  .insert({ projection: SpringServiceMethod, operation })
+  .insert({ projection: SpringServiceMethod, operation, variant })
 ```
+
+Pass `variant` to the insert of the member, and put it in the name of
+the member with `withVariant`
+(`withVariant(toEndpointName(operation), variant)`), before you make the
+name a Kotlin name. Without the two steps, each variant of an operation
+gives the `main` definition (`engine.md`, "Variants").
+`gen-kotlin-spring` takes no `variant`: it gives one function for each
+operation.
 
 The Index renders its `definitions` array in `toString()`: the members
 arrive after its constructor. The member projection is the definition's
@@ -123,6 +137,13 @@ it to the vocabulary above, and `isKtIdentifier` narrows a neutral
   unconditionally; `KtFile` drops same-package ones at render.
 - Importing from the default package throws (root-level artifact
   referenced from a packaged one = path-policy bug).
+- **More than one Gradle module**: with `settings.packages`, an export
+  path starts with the `rootPath` of its package
+  (`my-sdk-core/src/main/kotlin/com/example/User.kt`). `KtFile`,
+  `KtImport` and `toPackageName(path, packages)` take that `rootPath`
+  off before they read the package. The longest `rootPath` that matches
+  is the one. Give each package the source root of its module as its
+  `rootPath`, or the source folders become parts of the package name.
 
 ## 5. Render model: head + value
 
@@ -174,9 +195,7 @@ the `Maybe` that you have as it is. Pass `nothing` for no part, and
   Needed on a constructor `val`, which is parameter/property/field/
   getter at once: Jackson's catch-all pair is `@field:JsonAnySetter` +
   `@get:JsonAnyGetter`, and without targets both annotations land on
-  the parameter, where Jackson never looks. (Shipped in lang-kotlin
-  0.10.0, 2026-08-04 — pre-`target` versions cannot express use-site
-  targets at all.)
+  the parameter, where Jackson never looks.
 - `withDescription(value, { description })` — KDoc. The `description` is
   a `Maybe<string>`.
 
@@ -266,21 +285,18 @@ sibling generator swaps annotation construction there only.
 
 ## 8b. A type position has a name
 
-A type position never has an object, an enum or a union. From core 0.72
-the parser makes each of them a component, and the position has a `$ref`.
-Render the name of that model, as for each `$ref`.
+A type position never has an object, an enum or a union. The parser
+makes each of them a component, and the position has a `$ref`. Render
+the name of that model, as for each `$ref`.
 
 - A generator does not declare a sibling for an inline schema. It does
   not derive a name from the `stackTrail`, and it keeps no registry of
   such names.
 - A position can still hold a scalar, an array or a map. Each of them
   renders as a type expression.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An operation
-  generator reads the schema under such a ref, and gives it to
-  `toKotlinValue`: `ref.origin === 'root' ? ref.resolve() : ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An operation generator gives the schema under it to
+  `toKotlinValue`.
 - A Kotlin value renders differently as a type (`Map<String, Any?>`) and
   as a declaration (a parameter list). Core's `insert` with a `schema`
   joins the identifier head to the type form.
@@ -292,12 +308,10 @@ Render the name of that model, as for each `$ref`.
   generator to get a declaration. That is the two-doors rule
   (skmtc-generator `references/engine.md`, "Another generator's output").
 
-## 8c. Discriminated unions — sealed interfaces (shipped 2026-08-04)
+## 8c. Discriminated unions — sealed interfaces
 
 Kotlin has no union type; a QUALIFYING discriminated union becomes a
-`sealed interface` (gen-kotlin-jackson is the worked example; ancestry:
-the retired kotlinx machinery at skmtc-generators `2c24a65`, stale call
-shapes). Predicate (`shape.ts isSealedUnion`, part of the shape
+`sealed interface` (gen-kotlin-jackson is the worked example). Predicate (`shape.ts isSealedUnion`, part of the shape
 dispatch): discriminated, ≥2 members, every member a `$ref` to an
 object-with-properties, and every member keeps ≥1 parameter AFTER
 discriminator omission. Everything else renders the honest wire type
@@ -338,28 +352,26 @@ discriminator omission. Everything else renders the honest wire type
   on a base, members compose via `allOf`) qualify WITHOUT special
   handling — core resolves `allOf` at parse time (`mergeIntersection`),
   so the member peeks as a flat object and the base's fields flatten
-  into each data class (verified through the pipeline 2026-08-04). From
-  core 0.47, a base `$ref` that closes a cycle (a union base that lists
-  the member) is kept: the member is an `OasIntersection`
+  into each data class. A base `$ref` that closes a cycle (a union base
+  that lists the member) is kept: the member is an `OasIntersection`
   (`parse.intersections`).
   Flattening is the right Kotlin target: the sealed interface is the
   polymorphism seam, not class inheritance.
-- **A union at a property, body, response, header or parameter**: from
-  core 0.72 the parser makes it a component, so the scan over
+- **A union at a property, body, response, header or parameter**: the
+  parser makes it a component, so the scan over
   `components.schemas` finds it. The position has a `$ref` to the sealed
   parent. One member can implement several sealed parents, because the
   tags are on the parent.
-- Not yet built: undiscriminated unions (stage 3 —
-  enrichment-asserted hints / Jackson `Id.DEDUCTION`) and the INVERTED
-  swagger-style pattern (discriminator on the base, no `oneOf`,
-  membership implied by `allOf` back-references — no union node exists,
-  so no sealed interface).
+- No sealed interface: a union with no discriminator, and the inverted
+  pattern (a discriminator on the base, no `oneOf`, and members that
+  refer back with `allOf`). The inverted pattern has no union in the
+  document.
 
 ## 9. Kotlin pitfalls
 
 | Symptom | Fix |
 |---|---|
-| `@Serializable`/KDoc missing | Mirror `annotations`/`description` getters on the projection |
+| `@Serializable`/KDoc missing | Assign `annotations` and `description` of the value to the projection, by reference, in its constructor (§5) |
 | Annotation silently dropped | Real `KtAnnotation` instances, not strings |
 | `segment 'x' is not a valid package name part` | Fix the export-path policy — packages validate, never sanitize |
 | Import mid-file / duplicated | `register` / annotation `packageName`, never templates |

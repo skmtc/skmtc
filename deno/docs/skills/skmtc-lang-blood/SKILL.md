@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-blood
-version: 0.1.0
+version: 0.1.1
 description: >
   The Blood target-language layer for Skmtc generators
   (@skmtc/lang-blood). It covers the projection base factories,

@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-php
-version: 0.2.0
+version: 0.2.1
 description: >
   The PHP target-language layer for Skmtc generators (@skmtc/lang-php). It
   covers the projection base factories, PhpSnippet, the register shape

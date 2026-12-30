@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-swift
-version: 0.1.0
+version: 0.1.1
 description: >
   The Swift target-language layer for Skmtc generators
   (@skmtc/lang-swift). It covers the model, operation and Index base

@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-java
-version: 0.2.0
+version: 0.2.1
 description: >
   The Java target-language layer for Skmtc generators (@skmtc/lang-java).
   It covers the projection base factories for a model, an operation and

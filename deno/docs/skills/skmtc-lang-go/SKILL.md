@@ -1,6 +1,6 @@
 ---
 name: skmtc-lang-go
-version: 0.1.0
+version: 0.1.1
 description: >
   The Go target-language layer for Skmtc generators (@skmtc/lang-go). It
   covers the projection base factories, GoSnippet, the register shape
