@@ -173,7 +173,9 @@ copy.
 ## Configuration: skmtc.config.json and filters
 
 `.skmtc/<project>/.settings/skmtc.config.json` — top level is
-`{ source?, overlays?, settings }`; `settings` carries `basePath` (required,
+`{ $schema?, source?, overlays?, settings }`; `$schema` points at
+`.settings/config.schema.json`, the JSON Schema that the CLI makes for
+this project from its stack and its API document (`skmtc config-schema`); `settings` carries `basePath` (required,
 relative, no `..`), `packages`, `enrichments`, `skip`, `include`,
 `generatedSuffix`, `format`, `parse`. Full annotated shape, every key:
 `skmtc guide config-shape` — read it before editing the file.

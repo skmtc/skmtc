@@ -125,8 +125,13 @@ of `settings.parse`) still work and are deprecated: run
 }
 ```
 
-To know what enrichment keys a generator accepts, **read its
-`gen-x/src/enrichments.ts`** — Valibot schema is canonical.
+To know what enrichment keys a generator accepts, read
+`.settings/config.schema.json`, the JSON Schema of this file. It has the
+settings of each generator of the stack and the subjects that each
+supports. `skmtc generate` keeps it up to date. The config's `$schema`
+key points an editor at it. The generator's
+`gen-x/src/enrichments.ts` is the source: the Valibot schema is
+canonical.
 
 ### Three enrichment scopes
 

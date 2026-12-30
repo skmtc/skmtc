@@ -142,6 +142,17 @@ generator accepts extra variants under the subject key.
 editor to persist. `v.title('Label')` on a field names it in a form.
 See [entry factories](../../reference/api/entry-factories.md).
 
+Add `v.description('…')` to each setting, in a `v.pipe` on its schema:
+
+```ts
+name: setting(v.pipe(v.string(), v.description('The name of the model.')))
+```
+
+The CLI makes a JSON Schema of each project's config from your schema
+(see [config-schema](../../reference/cli/config-schema.md)). An editor
+shows the description where the consumer writes the value. A comment
+in `enrichments.ts` does not reach the consumer.
+
 ### Document for users
 
 Add the schema fields to your generator's README. If this is an

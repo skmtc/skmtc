@@ -91,6 +91,19 @@ shape; will likely move under `settings` in a future major).
 
 ## Fields
 
+### `$schema` (top-level, optional)
+
+The JSON Schema of this file, for an editor. The CLI makes that schema
+for each project, from the stack and the API document, and writes it to
+`.settings/config.schema.json`. The first time it does so, it adds
+`"$schema": "./config.schema.json"` to a config that has no `$schema`.
+An editor then completes the keys of `settings.enrichments`,
+`settings.include` and `settings.skip`, and marks a wrong value.
+
+A run does not read `$schema`. A command that writes the config keeps
+the key, first in the file. See
+[config-schema](../cli/config-schema.md).
+
 ### `source` (top-level, optional)
 
 URL or path to the OpenAPI document. Supported forms:
@@ -288,7 +301,9 @@ kind:
 
 The value beneath the trailing `[variant]` key is the leaf payload
 — its shape is declared by the generator's Valibot schema in
-`gen-x/src/enrichments.ts`. The `variant` level defaults to `'main'`
+`gen-x/src/enrichments.ts`. The JSON Schema of the config has that shape for each generator of the
+stack. An editor thus shows it where you write the value (see
+[`$schema`](#schema-top-level-optional)). The `variant` level defaults to `'main'`
 when no variants are declared; whenever any variant is declared,
 `'main'` MUST be present. See [`concepts/variants.md`](../../concepts/variants.md).
 
@@ -901,6 +916,8 @@ Some workflows that touch `skmtc.config.json`:
 - **`skmtc migrate config`** renames `client.json` and moves
   `settings.system` to `settings.parse`
 - **`skmtc generate --save`** writes `source` from its schema argument
+- **`skmtc generate`** and **`skmtc config-schema`** add `$schema` the
+  first time they write `.settings/config.schema.json`
 - **`skmtc install`** and **`skmtc clone`** add to `settings.skip` each
   generator that they add because another generator needs it. They
   never remove an entry. See the

@@ -202,6 +202,16 @@ leaf value's shape is whatever the generator's Valibot schema declares — see
 [enrichments-shape reference](../reference/settings/enrichments-shape.md) for
 the actual routing details and complete examples.
 
+### Finding the settings of a stack
+
+The CLI writes a JSON Schema of the config beside it, in
+`.settings/config.schema.json`. The schema has the settings of each
+generator of the stack, and the operations and models that each
+generator supports in the API document. The config's `$schema` key
+points at the file, so an editor completes the keys and marks a wrong
+value while you write. `skmtc generate` keeps the file up to date. See
+[config-schema](../reference/cli/config-schema.md).
+
 ### Validation and warnings
 
 Three loud layers validate enrichments. A structurally invalid block

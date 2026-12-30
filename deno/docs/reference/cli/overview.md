@@ -42,6 +42,7 @@ version and exits.
 | `bundle`   | Rebuild the project's `bundle.js` (worker payload)                  | [bundle](bundle.md)     |
 | `clean`    | Delete a project's generated files + manifest, pruning emptied dirs | [clean](clean.md)       |
 | `describe` | Report a project's preview metadata (supported subjects, enrichment descriptors) by running its bundle read-only | [describe](describe.md) |
+| `config-schema` | Write the JSON Schema of a project's `skmtc.config.json`, for completion and checks in an editor | [config-schema](config-schema.md) |
 
 ### OpenAPI documents
 

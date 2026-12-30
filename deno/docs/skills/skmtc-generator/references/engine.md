@@ -320,6 +320,12 @@ Your part:
     enrichments.subject.map(({ name }) => name).valueOrElse(() => toModelName(ref))
   ```
 
+- Say what each setting does with `v.description('…')`, in a `v.pipe`
+  on the setting's schema: `setting(v.pipe(v.string(),
+  v.description('The name of the model.')))`. The CLI makes a JSON
+  Schema of the consumer's config from your schema, and an editor shows
+  that text where the consumer writes the value. A comment in
+  `enrichments.ts` does not reach the consumer.
 - Do not test a `setting` with `if (x)`, `x ?? y` or `x?.y`. A `Maybe` is
   an object, so these can compile and are wrong. Use `map`, `valueOr` and
   `isNothing()`.

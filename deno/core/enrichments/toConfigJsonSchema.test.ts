@@ -5,6 +5,7 @@ import type { EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
 import { toEnrichmentJsonSchemas, type JsonSchemaNode } from '@/enrichments/toEnrichmentJsonSchemas.ts'
 import { toConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
 import { isJsonValue, type JsonValue } from '@/types/JsonValue.ts'
+import { setting } from '@/enrichments/setting.ts'
 
 /**
  * These tests are the specification of the config schema: no outside
@@ -218,4 +219,36 @@ Deno.test('a scope that cannot be converted takes any value and does not stop th
 
   // `v.check` has no JSON Schema keyword: the rule is left out, the type stays.
   assertEquals(toEnrichmentJsonSchemas(broken).scopes, { subject: { type: 'string' } })
+})
+
+Deno.test('a `setting` reads as the plain value that a consumer writes, with its description and default', () => {
+  const entry: EnrichmentSource = {
+    id: '@acme/gen-setting',
+    type: 'model',
+    supportsVariant: () => false,
+    toEnrichmentSchema: () =>
+      v.object({
+        subject: setting(
+          v.object({
+            name: setting(v.pipe(v.string(), v.description('The name of the model.'))),
+            depth: v.optional(v.number(), 3)
+          })
+        ),
+        generator: v.undefined(),
+        stack: v.undefined()
+      })
+  }
+
+  // The trap: a `setting` gives the generator a `Maybe`, through a transform.
+  // The schema must describe what the consumer writes, not what the generator gets.
+  assertEquals(toEnrichmentJsonSchemas(entry).scopes, {
+    subject: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'The name of the model.' },
+        depth: { type: 'number', default: 3 }
+      },
+      required: []
+    }
+  })
 })

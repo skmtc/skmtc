@@ -141,7 +141,7 @@ export type WorkerInspectorMessage = {
  * `enrichmentSchemas` are the enrichments of each generator as JSON Schemas,
  * for the schema of the project's `skmtc.config.json` (see
  * `toConfigJsonSchema`). Like the descriptors they need no document. A
- * bundle with a core before 0.86.0 does not send them.
+ * bundle with a core before 0.85.1 does not send them.
  */
 export type WorkerDescribeResult = {
   type: 'RESULT'
