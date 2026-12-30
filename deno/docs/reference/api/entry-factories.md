@@ -114,13 +114,18 @@ components, so the `ref` it passes has `refPath` `#/components/schemas`.
 Pass the `ref` to the insert as it is:
 `context.insert({ projection: MyProjection, ref })`.
 
-### `toEnrichmentSchema: () => v.GenericSchema<EnrichmentType>` (required)
+### `toEnrichmentSchema: () => v.GenericSchema<unknown, EnrichmentType>` (required)
 
 A factory returning the Valibot schema for this generator's
 `{ subject, generator, stack }` enrichment umbrella. Required (not
 optional) — a generator with no enrichments passes
 `emptyEnrichmentSchema` from `@skmtc/core`. See
 [enrichments](../../concepts/enrichments.md).
+
+`EnrichmentType` is the output of the schema: what the generator reads. The
+input is what the consumer writes, and its type is `unknown`. The two differ
+for a [`setting`](../settings/enrichments-shape.md#where-the-shape-comes-from),
+which takes a plain value and gives a `Maybe`.
 
 ```ts
 import { toEnrichmentSchema, type EnrichmentSchema } from './enrichments.ts'
@@ -175,6 +180,10 @@ the seed the CMS persists and the user then edits. Typically a thin
 forward to the projection base's static of the same name
 (`toEnrichmentDefaults: MyProjection.toEnrichmentDefaults`) so the
 logic has a single home in `base.ts`.
+
+The function returns the parsed form, so a `setting` in the result is a
+`Maybe`. Core writes a `Present` as its value, and writes no key for
+`nothing`.
 
 ### `toPreviewModule?: ({ context, <operation|ref> }) => PreviewModule` (optional)
 
@@ -335,7 +344,7 @@ type OasOperationEntry<E = undefined> = {
   id: string
   type: 'oasOperation'
   transform: (args: TransformOasOperationArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, E>
   toEnrichments: (args: ToOasOperationEnrichmentsArgs) => E
   isSupported: (args: IsSupportedOasOperationArgs) => boolean
   supportsVariant: () => boolean
@@ -350,7 +359,7 @@ type ModelEntry<E = undefined> = {
   id: string
   type: 'model'
   transform: (args: TransformModelArgs) => void
-  toEnrichmentSchema: () => v.GenericSchema<E>
+  toEnrichmentSchema: () => v.GenericSchema<unknown, E>
   toEnrichments: (args: ToModelEnrichmentsArgs) => E
   isSupported: (args: IsSupportedModelArgs) => boolean   // subject is ref, not operation
   supportsVariant: () => boolean

@@ -604,7 +604,7 @@ export type ParseEnrichmentsArgs<EnrichmentType> = {
    */
   subjectPath: readonly string[]
   /** The schema of the generator's entry, for `{ subject, generator, stack }`. */
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 }
 
 /** Arguments for `GenerateContext.claimInlineName`. */

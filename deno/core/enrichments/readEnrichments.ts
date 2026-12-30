@@ -59,7 +59,7 @@ type EnrichmentReadContext = {
 export const toGeneratorEnrichment = <EnrichmentType>(
   context: EnrichmentReadContext,
   generatorId: string,
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 ): EnrichmentType =>
   parseEnrichmentValue({
     schema,
@@ -83,7 +83,7 @@ export const toGeneratorEnrichment = <EnrichmentType>(
  */
 export const toStackEnrichment = <EnrichmentType>(
   context: EnrichmentReadContext,
-  schema: v.GenericSchema<EnrichmentType>
+  schema: v.GenericSchema<unknown, EnrichmentType>
 ): EnrichmentType =>
   parseEnrichmentValue({
     schema,

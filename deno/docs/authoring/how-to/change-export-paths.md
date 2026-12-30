@@ -72,9 +72,10 @@ For per-operation path control, add an enrichment field:
 
 ```ts
 // In enrichments.ts — the per-operation override lives under `subject`.
-export const pathsSubject = v.optional(
+// `setting` is from '@skmtc/core/setting'. It gives a `Maybe`.
+export const pathsSubject = setting(
   v.object({
-    paths: v.optional(v.object({ override: v.optional(v.string()) }))
+    paths: setting(v.object({ override: setting(v.string()) }))
   })
 )
 export const enrichmentSchema = v.object({
@@ -86,9 +87,12 @@ export const toEnrichmentSchema = () => enrichmentSchema
 
 // In base.ts — toExportPath receives the parsed umbrella; read `subject`.
 toExportPath: ({ operation, enrichments, toWorkspacePath }) => {
-  const override = enrichments.subject?.paths?.override
+  const path = enrichments.subject
+    .map(({ paths }) => paths)
+    .map(({ override }) => override)
+    .valueOrElse(() => `@/api/${toEndpointName(operation)}.ts`)
 
-  return toWorkspacePath(override ?? `@/api/${toEndpointName(operation)}.ts`)
+  return toWorkspacePath(path)
 }
 ```
 

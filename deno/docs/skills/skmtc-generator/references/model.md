@@ -15,7 +15,7 @@ producers as `producers.md` describes: one router, one class for each
 schema type, names in `base.ts`.
 
 1. **Copy** `skeleton/` to your package location; run
-   `deno test --allow-env --allow-sys --allow-read` — 9 green tests
+   `deno test --allow-env --allow-sys --allow-read` — 10 green tests
    prove the machinery before you touch anything.
 2. **Rename**: `name` in `deno.json`; `MyLib` → `YourLib` in class
    names and filenames; `myLibEntry` → `yourLibEntry`; then
@@ -113,9 +113,15 @@ not add a function that inspects the schema before the router does.
   leaf's `modifiers`; `nullable` sits on the node itself. Both render
   exactly once, in `applyModifiers`, at the leaf — no other owner, and
   never while building stored fields.
-- **additionalProperties** → the record path; `true`/empty schema →
-  the unknown fallback; properties + additionalProperties together →
-  SLOT(object-intersection).
+- **additionalProperties** → the record path. Read it with
+  `objectSchema.toRecordValue()`, a `Maybe` of the schema of the values.
+  `true` and `{}` arrive as an unknown schema, so the router sends them
+  to the unknown fallback. Do not write a case for `true`. Properties +
+  additionalProperties together → SLOT(object-intersection).
+- **`additionalProperties: false`** → `objectSchema.isClosed` is `true`,
+  and `toRecordValue()` is `nothing`, as for an absent keyword. The
+  skeleton does not read `isClosed`. Read it when the target has a form
+  for an object with no other keys.
 - **An object schema has four forms.** Properties only, a record only
   (`additionalProperties`), both, and empty: each place an object
   renders must handle all four. In TypeScript one expression serves as
@@ -151,7 +157,8 @@ not add a function that inspects the schema before the router does.
 
 The shipped `mod.test.ts` runs the REAL pipeline (`toArtifacts`) over a
 fixture with an enum, an array-of-ref, a shared ref (×2 → one
-definition), optional + nullable, a record, a self-recursive model, a
+definition), optional + nullable, records (of a schema, of `true` and of
+`{}`), a self-recursive model, a
 cycle of two models, and an `allOf` that keeps a reference.
 It is your regression gate: green before you start, green after every
 slot. Read failures in this order: import header first (a missing

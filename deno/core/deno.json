@@ -125,6 +125,7 @@
     "./Index": "./dsl/Index.ts",
     "./MarkdownFile": "./dsl/MarkdownFile.ts",
     "./readEnrichments": "./enrichments/readEnrichments.ts",
+    "./setting": "./enrichments/setting.ts",
     "./collateExamples": "./helpers/collateExamples.ts",
     "./OasExample": "./oas/example/Example.ts",
     "./OasHeader": "./oas/header/Header.ts",

@@ -457,35 +457,36 @@ advance which endpoint backs the field; the consumer points at one
 (by tag, fieldName, or path) in their enrichment payload.
 
 ```ts
-// Inside a Snippet that decides what to render for one field:
-const referencedTag = enrichment?.references  // e.g. 'GetOffices'
-
-// 1. Look up the operation by name (here: a tag). The consumer
-//    has chosen the lookup key — its meaning is part of the
-//    consumer-generator's enrichment schema, not core.
-const operation = context.document.value.operations.find(op =>
-  op.tags.includes(referencedTag) &&
-  // 2. Make sure that the producer can render this operation. An
-  //    insert does not ask. The producer's package exports the
-  //    predicate, which is the function its entry uses.
-  isSelectInputSupported({ context, operation: op })
+// Inside a Snippet that decides what to render for one field.
+// `field` is the entry of this field in the enrichments. `references` is
+// a `setting`, so it is a `Maybe` of the tag, e.g. 'GetOffices'.
+const operation = field.references.map(tag =>
+  // 1. Look up the operation by name (here: a tag). The consumer
+  //    has chosen the lookup key — its meaning is part of the
+  //    consumer-generator's enrichment schema, not core.
+  Maybe.fromUndefined(context.document.value.operations.find(op =>
+    op.tags.includes(tag) &&
+    // 2. Make sure that the producer can render this operation. An
+    //    insert does not ask. The producer's package exports the
+    //    predicate, which is the function its entry uses.
+    isSelectInputSupported({ context, operation: op })
+  ))
 )
 
-if (operation) {
-  // 3. Insert — same insert as the static-peer pattern.
-  //    The Driver dedupes Definition registration across calls and
-  //    registers the import on the calling file.
-  const select = context.insert({
+// 3. Insert — same insert as the static-peer pattern.
+//    The Driver dedupes Definition registration across calls and
+//    registers the import on the calling file.
+// 4. Keep the name in a producer. Its toString() writes the markup:
+//    `<${this.selectName} lens={lens.focus('${this.path}').defined()} />`
+// With no reference, or no such operation, build a plain field.
+this.input = operation
+  .map(operation => context.insert({
     projection: ShadcnSelectInput,
     operation,
     destinationPath: settings.exportPath
-  })
-
-  // 4. Keep the name. The snippet's toString() writes it in the markup:
-  //    `<${this.selectName} lens={lens.focus('${this.path}').defined()} />`
-  this.selectName = select.toName()
-}
-// fall back to a plain field if no reference is set
+  }))
+  .map(select => new SelectField({ context, path, selectName: select.toName() }))
+  .valueOrElse(() => new PlainField({ context, path }))
 ```
 
 The four meeting points between consumer and producer:

@@ -73,6 +73,8 @@ const fixture = {
         },
       },
       Metadata: { type: 'object', additionalProperties: { type: 'string' } },
+      Labels: { type: 'object', additionalProperties: true },
+      Attributes: { type: 'object', additionalProperties: {} },
       Employee: {
         type: 'object',
         required: ['name'],
@@ -134,8 +136,10 @@ Deno.test('every model renders to its own file', () => {
 
   assertEquals(paths, [
     'models/address.generated.ts',
+    'models/attributes.generated.ts',
     'models/category.generated.ts',
     'models/employee.generated.ts',
+    'models/labels.generated.ts',
     'models/metadata.generated.ts',
     'models/order.generated.ts',
     'models/orderItem.generated.ts',
@@ -240,6 +244,17 @@ Deno.test('additionalProperties renders as a record', () => {
     artifacts['models/metadata.generated.ts'],
     'm.record(m.string(), m.string())',
   )
+})
+
+Deno.test('additionalProperties of true or {} renders a record of unknown', () => {
+  const { artifacts } = generate()
+
+  for (const name of ['labels', 'attributes']) {
+    assertStringIncludes(
+      artifacts[`models/${name}.generated.ts`],
+      'm.record(m.string(), m.unknown())',
+    )
+  }
 })
 
 Deno.test('enum and modifiers render at the leaf', () => {

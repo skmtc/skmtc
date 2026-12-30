@@ -98,12 +98,8 @@ type MyLibUnknownArgs = {
   context: GenerateContextType
   destinationPath: WorkspacePath
   generatorKey: GeneratorKey
-  /**
-   * The originating schema node — for fine-grained attribution.
-   * Optional: also built internally (e.g. a record's unknown value)
-   * with no originating node, in which case the pointer is inherited.
-   */
-  schema?: OasSchema | OasRef<'schema'>
+  /** The originating schema node, for fine-grained attribution. */
+  schema: OasSchema | OasRef<'schema'>
 }
 
 export class MyLibUnknown extends TsSnippet {
@@ -112,7 +108,7 @@ export class MyLibUnknown extends TsSnippet {
   constructor(
     { context, destinationPath, generatorKey, schema }: MyLibUnknownArgs,
   ) {
-    super({ context, generatorKey, stackTrail: schema?.stackTrail })
+    super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.register({ imports: { [LIB_MODULE]: [LIB] }, destinationPath })
   }

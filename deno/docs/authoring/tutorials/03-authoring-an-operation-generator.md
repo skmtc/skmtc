@@ -217,11 +217,12 @@ scopes `v.undefined()` when unused:
 ```ts
 // src/enrichments.ts
 import * as v from 'valibot'
+import { setting } from '@skmtc/core/setting'
 
-// The per-operation leaf.
-export const curlSubject = v.optional(
+// The per-operation leaf. A consumer can leave out each `setting`.
+export const curlSubject = setting(
   v.object({
-    baseUrl: v.optional(v.string())
+    baseUrl: setting(v.string())
   })
 )
 
@@ -237,10 +238,14 @@ export const toEnrichmentSchema = () => enrichmentSchema
 
 Give `toEnrichmentSchema` to the entry config, and give `EnrichmentSchema`
 to the projection base as its type argument. Then read the `subject`
-scope in the Projection:
+scope in the Projection. A `setting` arrives as a
+[`Maybe`](../../reference/glossary.md#maybe), so read it with `map` and
+give the fallback with `valueOr`:
 
 ```ts
-const baseUrl = this.settings.enrichments.subject?.baseUrl ?? 'https://api.example.com'
+const baseUrl = this.settings.enrichments.subject
+  .map(({ baseUrl }) => baseUrl)
+  .valueOr('https://api.example.com')
 ```
 
 Users set `baseUrl` per operation in `skmtc.config.json` under the OAS

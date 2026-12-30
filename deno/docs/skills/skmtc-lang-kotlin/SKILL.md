@@ -42,7 +42,10 @@ extend `KtSnippet`. There are four factories:
 export const KtModelBase = toKtModelProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
   toIdentifierName({ ref, enrichments }) {
-    return enrichments?.subject?.name ?? capitalize(camelCase(ref.refName))
+    // `subject` and `name` are each a `setting(…)`, so each is a `Maybe`:
+    return enrichments.subject
+      .map(({ name }) => name)
+      .valueOrElse(() => capitalize(camelCase(ref.refName)))
   },
   // Kotlin's identifier KIND depends on schema shape → may read context
   // (runs only on cache-miss; the NAME stays pure):

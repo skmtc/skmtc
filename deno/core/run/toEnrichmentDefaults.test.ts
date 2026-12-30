@@ -8,6 +8,8 @@ import { toOasOperationEntry } from '@/dsl/operation/oas/toOasOperationEntry.ts'
 import { toModelEntry } from '@/dsl/model/toModelEntry.ts'
 import { toWebhookEntry } from '@/dsl/webhook/toWebhookEntry.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
+import { setting } from '@/enrichments/setting.ts'
 
 const doc: OpenAPIV3.Document = {
   openapi: '3.0.0',
@@ -139,6 +141,42 @@ Deno.test('toEnrichmentDefaults', async t => {
   await t.step('a generator whose hook returns undefined is omitted', () => {
     assertEquals('empty-defaults' in result.enrichmentDefaults, false)
   })
+})
+
+const settingSchema = v.object({
+  subject: setting(v.object({ title: setting(v.string()), note: setting(v.string()) })),
+  generator: v.undefined(),
+  stack: v.undefined()
+})
+type SettingEnrichment = v.InferOutput<typeof settingSchema>
+
+const settingGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  settings: toModelEntry<SettingEnrichment>({
+    id: 'settings',
+    toEnrichmentSchema: () => settingSchema,
+    transform: () => {},
+    toEnrichmentDefaults: ({ ref }) => ({
+      subject:
+        ref.refName === 'Pet' ? new Present({ title: new Present('Pet'), note: nothing }) : nothing,
+      generator: undefined,
+      stack: undefined
+    })
+  })
+})
+
+Deno.test('toEnrichmentDefaults - a Maybe is written as its value, and nothing as no key', () => {
+  const { enrichmentDefaults } = toEnrichmentDefaults({
+    traceId: 'trace',
+    spanId: 'span',
+    document: { type: 'oas', value: doc },
+    settings: undefined,
+    toGeneratorConfigMap: settingGenerators,
+    stackTrail: new StackTrail(['TEST']),
+    silent: true
+  })
+
+  assertEquals(enrichmentDefaults, { settings: { Pet: { main: { title: 'Pet' } } } })
 })
 
 const webhookSchema = v.object({

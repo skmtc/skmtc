@@ -117,14 +117,14 @@ The [enrichments-shape reference](../settings/enrichments-shape.md)
 shows the three routing structures.
 
 The result is type-narrowed to `E`, the schema declared by the
-generator's `toEnrichmentSchema` factory. May be `undefined` when:
+generator's `toEnrichmentSchema` factory. It is `undefined` for a
+Projection with no enrichments (`E = undefined`).
 
-- The generator declared no enrichments (`E = undefined`)
-- The user didn't supply enrichments for this operation
-- The enrichments are optional and absent
-
-The Projection's `toString()` reads `this.settings.enrichments?.X` to
-access user-supplied overrides.
+For all others it is the `{ subject, generator, stack }` umbrella. The
+schema wraps a part that the user can leave out in
+[`setting`](../settings/enrichments-shape.md#where-the-shape-comes-from).
+Such a part is a `Maybe`: `nothing` when the user leaves it out. The
+Projection's constructor reads it with `map` and `valueOr`.
 
 ## Factory
 
@@ -184,14 +184,25 @@ Inside the Projection, the settings are available as `this.settings`:
 // ShadcnFormBase = toTsOasOperationProjectionBase({...}) in base.ts
 
 class ShadcnForm extends ShadcnFormBase {
-  override toString(): string {
-    const { title, submitLabel } = this.settings.enrichments.subject ?? {}
+  title: Maybe<FormTitle>
+  submitLabel: string
 
+  constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs<EnrichmentSchema>) {
+    super({ context, operation, settings })
+
+    const { subject } = this.settings.enrichments
+
+    // FormTitle writes `<h2>…</h2>`
+    this.title = subject.map(({ title }) => title).map(text => new FormTitle({ context, text }))
+    this.submitLabel = subject.map(({ submitLabel }) => submitLabel).valueOr('Submit')
+  }
+
+  override toString(): string {
     return `
       <Form>
-        ${title ? `<h2>${title}</h2>` : ''}
+        ${this.title}
         ${this.fields}
-        <Button>${submitLabel ?? 'Submit'}</Button>
+        <Button>${this.submitLabel}</Button>
       </Form>
     `
   }
@@ -270,26 +281,34 @@ class UserBody extends UserBodyBase {
 ### With enrichments
 
 ```ts
-type EnrichmentSchema = {
-  title?: string
-  submitLabel?: string
-}
+const enrichmentSchema = v.object({
+  subject: setting(v.object({
+    title: setting(v.string()),
+    submitLabel: setting(v.string())
+  })),
+  generator: v.undefined(),
+  stack: v.undefined()
+})
+
+type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>
 
 const settings = new ContentSettings<EnrichmentSchema>({
   identifier: createVariable('createUserForm'),
   exportPath: normalizeWorkspacePath('/forms/CreateUser.generated.tsx'),
-  enrichments: { title: 'Create User', submitLabel: 'Create' }
+  // `subject` and each setting in it is a `Maybe`
+  enrichments: v.parse(enrichmentSchema, {
+    subject: { title: 'Create User', submitLabel: 'Create' },
+    generator: undefined,
+    stack: undefined
+  })
 })
 
-// ShadcnFormBase = toTsOasOperationProjectionBase<EnrichmentSchema>({...}) in base.ts
-
-class ShadcnForm extends ShadcnFormBase {
-  override toString(): string {
-    const { title, submitLabel } = this.settings.enrichments.subject ?? {}
-    return `<Form><h2>${title}</h2>...<Button>${submitLabel}</Button></Form>`
-  }
-}
+settings.enrichments.subject.map(({ title }) => title).valueOr('')
+// → 'Create User'
 ```
+
+[In Projection constructors](#in-projection-constructors-via-thissettings)
+shows how a Projection reads them.
 
 ## Common questions
 

@@ -25,8 +25,8 @@ import { join } from '@std/path/join'
  * - Throws, because a guess would be wrong and silent: `union` (sealed
  *   hierarchy vs typealias vs collapsed supertype), `unknown` (no
  *   honest Kotlin type — `Any` is not an answer, it is the absence of
- *   one), and an `object` whose shape is a map (`additionalProperties`
- *   truthy — Map<String, V> vs a hybrid class, plus the default-value
+ *   one), and an `object` whose shape is a map (`toRecordValue()` gives
+ *   a schema — Map<String, V> vs a hybrid class, plus the default-value
  *   and nullability pairing, are generator policy).
  *
  * So `generate` is green from the first run and emits plain, valid,
@@ -144,9 +144,10 @@ export const KtModelBase = toKtModelProjectionBase<EmptyEnrichments>({
     return `import { emptyEnrichmentSchema } from '@skmtc/core'
 
 // No user-configurable options yet. Declare Valibot fields here when the
-// generator grows enrichment seams. The entry (src/mod.ts) takes this
-// schema. The projection base (src/base.ts) takes only its type, as a type
-// argument: change that type when you change the schema.
+// generator grows enrichment seams, and wrap each optional one in \`setting\`
+// from '@skmtc/core/setting', which gives a \`Maybe\`. The entry (src/mod.ts)
+// takes this schema. The projection base (src/base.ts) takes only its type,
+// as a type argument: change that type when you change the schema.
 export const toEnrichmentSchema = () => emptyEnrichmentSchema
 `
   }
@@ -619,7 +620,7 @@ export class DataClassValue extends KtSnippet {
 
     this.modifiers = modifiers
 
-    if (objectSchema.additionalProperties) {
+    if (!objectSchema.toRecordValue().isNothing()) {
       throw new Error(
         'DataClassValue: additionalProperties makes this a map-shaped object — decide the Kotlin shape (Map<String, V> vs a hybrid class, default value, nullability)'
       )

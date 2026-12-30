@@ -104,7 +104,8 @@ No introspection, no `typeof` check, no shape guessing.
 Every operation that any generator processes has a `'main'` variant.
 If the consumer didn't write enrichments at all for a `(generator,
 operation)`, the engine dispatches a single pass with `variant:
-'main'` and an empty umbrella (`enrichments.subject` is `undefined`). If the consumer wrote any
+'main'` and an empty umbrella. A `subject` that the generator declares with
+`setting` is then `nothing`. If the consumer wrote any
 variant keys, `'main'` MUST be among them — the engine throws at
 start with `"must include a 'main' variant"` otherwise.
 
@@ -338,9 +339,10 @@ toExportPath: ({ ref, variant, toWorkspacePath }) =>
 @/schemas/OrderCoercive.generated.ts
 ```
 
-Inside the Projection, branch on `this.settings.variant === 'coercive'`
-(or read `this.settings.enrichments.subject?.coerce`) to pick `z.coerce.number()`
-vs `z.number()`. An operation generator that needs the coercive flavour
+Inside the Projection, branch on `this.settings.variant === 'coercive'` to
+pick `z.coerce.number()` vs `z.number()`. Or read the setting:
+`this.settings.enrichments.subject.map(({ coerce }) => coerce).valueOr(false)`.
+An operation generator that needs the coercive flavour
 for query-param parsing calls
 `this.insert({ projection: ZodVariants, ref, variant: 'coercive' })`;
 `assertPeerVariantExists` throws loudly if the consumer didn't declare

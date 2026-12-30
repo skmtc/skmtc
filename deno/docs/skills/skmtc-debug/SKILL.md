@@ -326,8 +326,9 @@ operation produced no files.
    `schema.resolve()`)
    Does the code test a `Maybe` with `if`, `Boolean`, `!== undefined` or
    `??`? Such a test compiles, but `nothing` is an object, so the test
-   takes the branch for a present value each time. Use `map`, `valueOr`
-   or `isNothing()`.
+   takes the branch for a present value each time. An optional setting
+   that the generator declares with `setting(…)` is a `Maybe` too. Use
+   `map`, `valueOr` or `isNothing()`.
 3. Is the right peer Projection being referenced? Check
    `insert({ projection: Other, operation }).toName()` calls — the
    returned name is what the template should embed.

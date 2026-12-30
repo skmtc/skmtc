@@ -88,6 +88,8 @@ Each pattern, with what replaces it.
 | `if (x)`, `Boolean(x)`, `x !== undefined` or `invariant(x, …)` on a `Maybe` | `x.map(…)`, `!x.isNothing()` for a yes or no, or `x.valueOrElse(() => { throw … })` for a value that must be there |
 | `?? {}`, `?? []` or `?.` on `properties`, `required`, `content`, `headers` or `tags` | The field as it is: core always gives the collection |
 | `=== true` or `?? false` on a flag of the document, such as `required`, `nullable` or `explode` | The flag as it is: core fills in the default |
+| `schema.additionalProperties`, with a test such as `=== true` or `isEmpty(…)` | `schema.toRecordValue()`, and the router for the value that it gives. `schema.isClosed` for a keyword of `false` |
+| `v.optional(schema)` with no default in `enrichments.ts`, and `?.` or `??` where the setting is read | `setting(schema)` from `@skmtc/core/setting`, read with `map` and `valueOr` |
 | `context.findDefinition(…)`, and a definition made when it finds none | `insert` with a projection with params |
 | A string of target code in a `Maybe`: `` x.map((value) => `: ${value}`) `` | A small producer in the `Maybe`, which writes the text around the value |
 | `Nothing.is(x) ? nothing : new Part(x)`, or a static `from` that does the same | `x.map((value) => new Part({ context, value }))` |

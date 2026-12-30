@@ -200,7 +200,7 @@ the value for absence. Import these names from their subpaths,
 |---|---|
 | `Nothing`, `nothing` | A value that is absent. `nothing` is the shared instance. It renders `''`. |
 | `Present<T>` | A value that is present. Its `inner` field holds the value. It renders the value. |
-| `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`. |
+| `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`, and each [`setting`](../reference/glossary.md#setting) that the consumer can leave out. |
 | `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. A value that is a `Maybe` already is the result as it is. |
 | `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. Core applies it to each title, summary and description, also next to a `$ref`. Thus you need it only for a text of your own. |
 | `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |

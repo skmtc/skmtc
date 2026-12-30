@@ -273,7 +273,6 @@ template:
 
 ```ts
 override toString(): string {
-  const { title, description, submitLabel } = this.settings.enrichments.subject ?? {}
   return `(${this.parameter}) => {
     const form = useForm<Required<${this.tsRequestBodyName}>>({
       resolver: zodResolver(${this.zodRequestBodyName}.required()),
@@ -287,7 +286,7 @@ override toString(): string {
           mutator.mutate({ ...props, body })
         })}>
           ${this.fields}
-          <Button type="submit">${submitLabel || 'Submit'}</Button>
+          <Button type="submit">${this.submitLabel}</Button>
         </form>
       </Form>
     )
@@ -297,8 +296,16 @@ override toString(): string {
 
 Three peer-name interpolations (`${this.tsRequestBodyName}`,
 `${this.zodRequestBodyName}`, `${this.clientName}`), one Snippet
-interpolation (`${this.fields}`), one enrichment-driven label
-fallback. The constructor did all the registration work; the
+interpolation (`${this.fields}`), one label from the enrichments. The
+constructor reads the label, with its fallback:
+
+```ts
+this.submitLabel = settings.enrichments.subject
+  .map(({ submitLabel }) => submitLabel)
+  .valueOr('Submit')
+```
+
+The constructor did all the registration work; the
 render is pure string composition.
 
 ## Walkthrough — `ShadcnTable` (simpler)

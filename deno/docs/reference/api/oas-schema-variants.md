@@ -151,10 +151,13 @@ class OasObject {
   description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
   extensionFields: Readonly<Record<string, unknown>>                                // {} when left out
+  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined      // as written: read `toRecordValue()`
 
   isRef(): false
   resolve(): this
   resolveOnce(): this
+  toRecordValue(): Maybe<OasFlatSchema | OasRef<'schema'>>  // the schema of the map part
+  get isClosed(): boolean                                   // `additionalProperties: false`
   addProperty(args: { name, schema, required }): OasObject  // builder; returns mutated this
   // ... methods specific to objects
 }
@@ -163,6 +166,36 @@ class OasObject {
 The `addProperty` builder method enables the
 `operation.toParametersObject().addProperty(...)` pattern that form
 generators use to augment OAS parameters with form-specific fields.
+
+#### The map part: `toRecordValue()` and `isClosed`
+
+An object can have keys that `properties` does not name. The keyword
+`additionalProperties` describes them, and a generator reads it through
+two members:
+
+| The document has | `toRecordValue()` | `isClosed` |
+|---|---|---|
+| no `additionalProperties` | `nothing` | `false` |
+| `false` | `nothing` | `true` |
+| `true` | a `Present` of an `OasUnknown` | `false` |
+| `{}` | a `Present` of an `OasUnknown` | `false` |
+| a schema or a `$ref` | a `Present` of it | `false` |
+
+Thus `true` needs no case of its own. The value is a schema or a ref in
+each case, and it goes through the router of the generator:
+
+```ts
+const record = objectSchema
+  .toRecordValue()
+  .map(schema => new RecordValue({ context, schema, destinationPath }))
+```
+
+To learn if the document leaves the keyword out, test both members:
+`schema.toRecordValue().isNothing() && !schema.isClosed`.
+
+The field `additionalProperties` holds the keyword as the document has
+it. A generator does not read it. An `OasRef` has neither member, so call
+them on the object that `resolve()` gives.
 
 ### `OasArray` — `type: 'array'`
 
@@ -261,7 +294,7 @@ class OasString {
   minLength: Maybe<number>     // nothing when left out; 0 is a limit
   maxLength: Maybe<number>     // nothing when left out
   contentMediaType: Maybe<string>   // what the text is, such as 'application/json'; nothing when left out
-  contentSchema: OasFlatSchema | OasRef<'schema'> | undefined   // the schema of the value in the text
+  contentSchema: Maybe<OasFlatSchema | OasRef<'schema'>>   // the schema of the value in the text; nothing when left out
 }
 ```
 

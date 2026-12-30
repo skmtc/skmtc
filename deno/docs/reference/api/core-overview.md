@@ -160,6 +160,7 @@ The TypeScript-level utility types and interfaces.
 
 | Helper | Purpose |
 |--------|---------|
+| `setting(schema)` | An optional setting in an enrichment schema, in place of `v.optional(schema)`. The generator gets a `Maybe`. See [enrichments shape](../settings/enrichments-shape.md#where-the-shape-comes-from) |
 | `tryParseAt(ctx, key, valibotSchema, value)` | Lenient parse with fail-open behavior — see [error handling philosophy](../../explanation/error-handling-philosophy.md) |
 | `removeErroredItems()` (method on `ParseContext`) | Removes components that failed to parse and every item that reaches them, at any depth |
 

@@ -143,10 +143,11 @@ this table.** If the job is here, use what does it.
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |
 | Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBodySchema`, `toSuccessSchema` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
+| Read the map part of an object (`additionalProperties`) | `schema.toRecordValue()`, and `schema.isClosed` for `additionalProperties: false` | A `Maybe` of the schema of the values. `true` and `{}` arrive as an unknown schema, which goes through your router as any other |
 | Join a list and leave out absent items | `List` from `@skmtc/core/List`, built in the constructor | The separators, and no code for an absent item. The producer that owns the list writes the brackets in its template |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
-| Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A wrong value fails the run and names its place in `skmtc.config.json` |
+| Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A key that you wrap in `setting(schema)` can be left out, and arrives as a `Maybe`. A wrong value fails the run and names its place in `skmtc.config.json` |
 | Resolve two definitions that claim one name | The engine. The second model or operation of a name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning (`settings.generate.deduplicate`). An inline definition that asks for that name gets a counter too | Nothing to write. Ask `context.claimInlineName` for the name of an inline definition that you name yourself |
 | Give a definition with a counter the file of its name | The engine: `toExportPath` gets the argument `name` | Build the path from `name` where a file must have the name of its declaration |
 | Resolve two export paths that differ only in case | The engine: both definitions go into the file of the first path (`settings.generate.fileCase`) | Nothing to write |
@@ -303,7 +304,7 @@ use it. They have no exceptions.
   `Maybe<T>`, and never as `undefined` or `null`. This holds for each text,
   keyword, `default`, `example` and `enum`, also next to a `$ref`. It holds
   for the request body, the success response, their schemas, and a union's
-  `discriminator`.
+  `discriminator`. For the map part of an object, call `toRecordValue()`.
   - **Hold a `Maybe` of a producer.** Build it with `map` in the
     constructor, and give a fallback with `or` or `valueOr`. `toString()`
     writes the field and has no test (`references/producers.md`, rule 8).
@@ -324,8 +325,12 @@ use it. They have no exceptions.
   - A producer of a language package takes the `Maybe` as it is. An argument
     for a part that can be absent is a required `Maybe`. Pass `nothing` for
     no part, and `new Present(x)` for a plain value.
-  - For a value of your own, such as an enrichment, `undefined` is absent:
-    make it a `Maybe` with `Maybe.fromUndefined`.
+  - An optional setting of the consumer is a `Maybe` too. Declare it with
+    `setting(schema)` from `@skmtc/core/setting`, and not with
+    `v.optional(schema)`. The same tests on it compile and are wrong.
+    `v.optional(schema, value)` stays: it gives a plain value.
+  - For another value of your own, such as the result of `find`,
+    `undefined` is absent: make it a `Maybe` with `Maybe.fromUndefined`.
 - **Name an operation from its method and path**, with core's
   `toEndpointName`. `operationId` is the document author's and changes
   without notice.

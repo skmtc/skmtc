@@ -113,6 +113,7 @@ await build({
     { name: './OasHeader', path: './oas/header/Header.ts' },
     { name: './OasExample', path: './oas/example/Example.ts' },
     { name: './readEnrichments', path: './enrichments/readEnrichments.ts' },
+    { name: './setting', path: './enrichments/setting.ts' },
     { name: './MarkdownFile', path: './dsl/MarkdownFile.ts' },
     { name: './Index', path: './dsl/Index.ts' },
     { name: './matchPackage', path: './helpers/matchPackage.ts' },

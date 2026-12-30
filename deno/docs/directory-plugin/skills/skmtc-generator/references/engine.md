@@ -286,6 +286,23 @@ Your part:
 - Declare them in `enrichments.ts` as a valibot schema with three
   scopes: `subject`, `generator` and `stack`. That schema is all a
   consumer can set.
+- Wrap each key that a consumer can leave out in `setting(schema)`, from
+  `@skmtc/core/setting`. This holds for a whole scope too. The consumer
+  writes a plain value or no key, and you get a `Maybe`. For a key with a
+  default, write `v.optional(schema, value)`: you get a plain value.
+
+  ```ts
+  // enrichments.ts
+  export const subjectSchema = setting(v.object({ name: setting(v.string()) }))
+
+  // base.ts
+  toIdentifierName: ({ ref, enrichments }) =>
+    enrichments.subject.map(({ name }) => name).valueOrElse(() => toModelName(ref))
+  ```
+
+- Do not test a `setting` with `if (x)`, `x ?? y` or `x?.y`. A `Maybe` is
+  an object, so these can compile and are wrong. Use `map`, `valueOr` and
+  `isNothing()`.
 - Give the schema to the entry config as `toEnrichmentSchema`, a
   function. Each base factory takes the type of
   the schema as its type argument
@@ -293,7 +310,9 @@ Your part:
   argument on each base: a base with none has enrichments of type
   `undefined`. Core does not compare the argument with the schema, so
   take the type from the schema in `enrichments.ts`
-  (`v.InferOutput<typeof enrichmentSchema>`).
+  (`v.InferOutput<typeof enrichmentSchema>`). A schema that you type by
+  hand is `v.GenericSchema<unknown, EnrichmentSchema>`: with a `setting`,
+  the input and the output differ.
 - The id of a generator is the `name` in its `deno.json`. Do not set an
   `id` on a projection class. To give a clone another id, change that
   `name`.
@@ -415,6 +434,7 @@ rules are in `typescript.md`.
 | Edits to the output are gone | Change the generator |
 | The router sends a custom value to the wrong class | `schema.type === 'custom'` is a real case of the router |
 | `null` passes a guard for an optional value | `!== undefined` lets `null` pass. Test both |
+| An optional setting acts as if the consumer wrote it in each run | `setting(…)` gives a `Maybe`, and the code tests it with `if (x)`, `x ?? y` or `x?.y`. Use `map` and `valueOr` |
 | A test with `=== undefined` on a field from core never matches | Core gives a value that the document leaves out as `nothing`. Use `map`, `or` or `valueOr` on the field |
 | `if (x)`, `Boolean(x)` or `x !== undefined` on a field from core is always true, or `x ?? y` never gives `y` | `nothing` is an object, not a nullish value. Use `map` or `valueOr`, or `!x.isNothing()` for a yes or no |
 | `Array.isArray(schema.enums)` or `typeof schema.format === 'string'` is always false, or a ts-pattern arm such as `{ format: 'binary' }` never matches | A value that is present is a `Present`. Use `map` or `valueOr`. In a pattern, match the value in `inner`: `{ format: { inner: 'binary' } }` |

@@ -382,7 +382,9 @@ See
 
 A value that can be absent: a `Present` with the value, or `nothing`.
 Use `map`, `or`, `valueOr` and `valueOrElse` on it. A `Maybe` is an object,
-so `if (maybe)` is always true and `maybe ?? x` never gives `x`. See
+so `if (maybe)` is always true and `maybe ?? x` never gives `x`. Core uses
+it for a value that the document can leave out, and for a [`setting`](#setting)
+that the consumer can leave out. See
 [stringable-composition](../concepts/stringable-composition.md#nothing-maybe-and-group).
 
 ### Manifest
@@ -648,6 +650,13 @@ The static dispatch every `ModelProjection` class exposes: receives a
 schema-plus-context bag and returns a structurally matching
 [`TypeSystemValue`](#typesystemvalue). See
 [the-type-system](../concepts/the-type-system.md).
+
+### `setting`
+
+`setting(schema)`, from `@skmtc/core/setting`. It declares a key of an
+[enrichment](#enrichment) schema that the consumer can leave out. The
+generator gets a [`Maybe`](#maybe). See
+[enrichments shape](settings/enrichments-shape.md#where-the-shape-comes-from).
 
 ### `SkmtcDocumentInput`
 

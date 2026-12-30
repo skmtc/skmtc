@@ -518,6 +518,8 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | Reading `OasSchema` params without `.resolve()` | The common parameter type is `OasSchema \| OasRef<'schema'>` |
 | Guarding resolution — `schema.isRef() ? schema.resolve() : schema` | `.resolve()` is identity on concrete schemas; call it unconditionally. `.isRef()` is for branches that genuinely differ |
 | Testing a value from the document with `if (x)`, `Boolean(x)`, `x !== undefined` or `x ?? y` | An absent value is `nothing`, and `nothing` is an object: the test compiles and is wrong. Use `map`, `or`, `valueOr` or `isNothing()` |
+| `v.optional(schema)` with no default in an enrichment schema, or `enrichments.subject?.x ?? y` | Declare an optional setting with `setting(schema)` from `@skmtc/core/setting`. It arrives as a `Maybe`: `enrichments.subject.map(({ x }) => x).valueOr(y)`. `v.optional(schema, value)` is correct for a default |
+| Reading `schema.additionalProperties`, with a case for `true` | Call `schema.toRecordValue()`: a `Maybe` of the schema of the values. `true` and `{}` give an unknown schema for the router. `schema.isClosed` is `true` for `additionalProperties: false` |
 | `?? {}` or `?.` on `schema.properties`, `required`, `content` or `tags` | Core always gives the collection, empty when the document leaves it out |
 | A string of target code in a `Maybe`, or a test for the `Maybe` in `toString()` | Build a producer with `map` in the constructor. `toString()` then writes the field |
 | Calling `resolve()` without expecting `DanglingRefError` | It throws for a `$ref` that names nothing or a loop of `$ref`s, when `parse.danglingRefs` keeps one; test with `DanglingRefError.is` |
@@ -624,8 +626,8 @@ Self-contained playbooks. Read only the one you need.
 
 **Prerequisite:** Generator must be cloned.
 
-1. Edit `gen-x/src/enrichments.ts`. Add fields to the Valibot schema.
-2. Consume the enrichments in the Projection constructor via `this.settings.enrichments`.
+1. Edit `gen-x/src/enrichments.ts`. Add fields to the Valibot schema. Wrap each field that a consumer can leave out in `setting(schema)`, from `@skmtc/core/setting`.
+2. Consume the enrichments in the Projection constructor via `this.settings.enrichments`. A `setting` is a `Maybe`: read it with `map` and `valueOr`.
 3. Document the new keys for users.
 4. `skmtc generate <project>` (rebuilds the bundle, then regenerates).
 

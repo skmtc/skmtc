@@ -194,7 +194,9 @@ them by hand.
 
 Same three-scope umbrella as models; the subject key for operations is
 `[path][method]` (plus variant where variants exist). Opt-out stays
-`toEnrichmentSchema = () => emptyEnrichmentSchema`.
+`toEnrichmentSchema = () => emptyEnrichmentSchema`. An optional key is a
+`setting(schema)`, and you read it as a `Maybe` (`engine.md`,
+"Enrichments and options").
 
 ## 7. Verify
 

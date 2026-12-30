@@ -16,7 +16,6 @@ import type {
 } from '@skmtc/core'
 import { toMyLibValue } from './MyLib.ts'
 import { applyModifiers } from './modifiers.ts'
-import { MyLibUnknown } from './MyLibScalars.ts'
 import { LIB, LIB_MODULE } from './lib.ts'
 
 type MyLibObjectArgs = {
@@ -54,18 +53,16 @@ export class MyLibObject extends TsSnippet {
 
     this.modifiers = modifiers
 
-    const { properties, required, additionalProperties } = objectSchema
+    const { properties, required } = objectSchema
 
     const hasProperties = !isEmpty(properties)
 
-    const record: Maybe<MyLibRecord> = additionalProperties
-      ? new MyLibRecord({
-        context,
-        generatorKey,
-        destinationPath,
-        schema: additionalProperties,
-      })
-      : nothing
+    // `nothing` when the document has no `additionalProperties`, and when it
+    // is `false`. `objectSchema.isClosed` tells the two apart.
+    const record: Maybe<MyLibRecord> = objectSchema.toRecordValue().map(
+      (schema) =>
+        new MyLibRecord({ context, generatorKey, destinationPath, schema }),
+    )
 
     const object = new MyLibObjectProperties({
       context,
@@ -204,7 +201,8 @@ class MyLibObjectProperties extends TsSnippet {
 type MyLibRecordArgs = {
   context: GenerateContextType
   destinationPath: WorkspacePath
-  schema: true | OasSchema | OasRef<'schema'>
+  /** The schema of each value. */
+  schema: OasSchema | OasRef<'schema'>
   generatorKey: GeneratorKey
 }
 
@@ -217,16 +215,14 @@ class MyLibRecord extends TsSnippet {
   ) {
     super({ context, generatorKey })
 
-    // additionalProperties: true (or an empty schema) means untyped
-    // values — route to the unknown fallback, never throw.
-    this.value = schema === true || isEmpty(schema)
-      ? new MyLibUnknown({ context, destinationPath, generatorKey })
-      : toMyLibValue({
-        destinationPath,
-        schema,
-        required: true,
-        context,
-      })
+    // `additionalProperties: true` and `{}` arrive as an unknown schema, so
+    // the router sends them to the unknown fallback.
+    this.value = toMyLibValue({
+      destinationPath,
+      schema,
+      required: true,
+      context,
+    })
   }
 
   override toString(): string {

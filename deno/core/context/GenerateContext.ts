@@ -558,6 +558,9 @@ export type ToModelSettingsArgs = {
  */
 export type InsertReturn<V extends GeneratedValue, EnrichmentType> = Inserted<V, EnrichmentType>
 
+/** The subject scope of an umbrella, as `JSON.stringify` writes it. */
+type WrittenSubject = { subject?: unknown }
+
 /** A non-null object — the subject-scope leaf of an enrichment-defaults umbrella
  *  (`{ fields, title, … }`). Narrows `unknown` without an `as` cast. */
 const isEnrichmentLeaf = (value: unknown): value is EnrichmentDefaultsLeaf =>
@@ -1541,7 +1544,8 @@ export class GenerateContext implements GenerateContextType {
    * subject-scope leaf. A throwing hook contributes nothing; an umbrella with no
    * `subject` (or a non-object `subject`) is treated as "no default for this
    * subject". The run-constant `generator` / `stack` scopes are intentionally
-   * ignored — seeding is subject-scope only.
+   * ignored — seeding is subject-scope only. The leaf is what the settings file
+   * would hold, so a `Maybe` in it (see `setting`) is its value, or no key.
    */
   #subjectDefaults(produce: () => unknown): EnrichmentDefaultsLeaf | undefined {
     try {
@@ -1549,7 +1553,7 @@ export class GenerateContext implements GenerateContextType {
       if (typeof umbrella !== 'object' || umbrella === null || !('subject' in umbrella)) {
         return undefined
       }
-      const { subject } = umbrella
+      const { subject }: WrittenSubject = JSON.parse(JSON.stringify({ subject: umbrella.subject }))
       return isEnrichmentLeaf(subject) ? subject : undefined
     } catch (error) {
       this.#logError(error)

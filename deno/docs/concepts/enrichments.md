@@ -405,6 +405,11 @@ being a _fully-typed_ one for the generator's own constructor.
 
 ### Declaring and consuming enrichments
 
+The author wraps each setting that a consumer can leave out in `setting(...)`,
+from `@skmtc/core/setting`. The consumer writes a plain value or no key. The
+generator gets a [`Maybe`](../reference/glossary.md#maybe) in each case, as it
+does for a value that the document leaves out.
+
 Declaring the Valibot schema, how the engine assembles and parses the
 umbrella at generate time, reading it off `this.settings.enrichments`,
 the extensions-vs-enrichments decision, and the AI-driven
@@ -462,7 +467,7 @@ keys, so fields other generators consume don't interfere.
 Every generator in the run parses the same `_stack` value, and a scope
 declared `v.undefined()` rejects any value. So a stack value is valid only
 when each generator in the run declares a `stack` member that accepts it
-(`v.optional(...)` at least). Most stock generators do not; check each one's
+(`setting(...)` at least). Most stock generators do not; check each one's
 `enrichments.ts`, and clone those that need the scope.
 
 What you _can't_ share is a **subject** or **generator** scope leaf — each

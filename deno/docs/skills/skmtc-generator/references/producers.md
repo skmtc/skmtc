@@ -342,6 +342,8 @@ Do not test a `Maybe`. Call one of its methods:
 | A second source when the first is absent | `operation.summary.or(operation.description)` |
 | A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
 | Only a yes or no, such as in `isSupported` | `!operation.toRequestBodySchema().isNothing()` |
+| The map part of an object | `schema.toRecordValue().map((value) => new RecordValue({ context, schema: value }))` |
+| An optional setting of the consumer | `enrichments.subject.map(({ name }) => name).valueOr('pet')` |
 | A fallback that does work, such as a producer that registers an import | `operation.toSuccessSchema().map((ref) => new ResponseRead({ context, ref })).valueOrElse(() => new ResponseVoid({ context }))` |
 
 - `map` calls its function for a present value only. Thus the
@@ -353,8 +355,10 @@ Do not test a `Maybe`. Call one of its methods:
 - A snippet is a `Maybe` of its own class. A condition of your own
   needs no wrapper: `this.force = confirm ? new ForceOption({ context }) : nothing`
   is a `Maybe<ForceOption>`.
-- For a value of your own that can be `undefined`, such as an
-  enrichment, start with `Maybe.fromUndefined(value)`.
+- An optional setting of the consumer is a `Maybe` too. Declare it with
+  `setting(schema)` (`references/engine.md`, "Enrichments and options").
+- For a value of your own that can be `undefined`, such as the result of
+  `find`, start with `Maybe.fromUndefined(value)`.
 - `valueOr` makes its fallback each time. `valueOrElse` runs its function
   only for `nothing`.
 - A `Maybe` renders in a template: `nothing` writes `''`. A `List`
@@ -383,9 +387,11 @@ renders nothing and is named after what it reads: `ParameterDocument`
 holds what the document says about a parameter.
 
 - Each setting is then one statement:
-  `override.required ?? document.required`.
-- Give an optional input a default once (`{ override = {} }` in the
-  arguments), not `override?.x` on each line.
+  `override.required.valueOr(document.required)`. An optional setting of
+  the consumer is a `Maybe` (rule 8).
+- When the consumer can leave out the whole `override`, it is a `Maybe`
+  too. Read through it with `map`, and not with `override?.x`:
+  `override.map(({ required }) => required).valueOr(document.required)`.
 
 Two constructors went from complexity 32 and 31 to 9 with this shape,
 and the output did not change.
@@ -404,7 +410,7 @@ class MergedOverrides<Override extends object> {
   }
 }
 
-this.parameters = new MergedOverrides({ lower: document.parameters, upper: enrichment.parameters }).byName
+this.parameters = new MergedOverrides({ lower: document.parameters, upper: enrichment.parameters.valueOr({}) }).byName
 ```
 
 The score is lower, and the code is not simpler: the reader opens a
@@ -475,7 +481,7 @@ document.
 **Right.** The two settings classes are one thing: how a command
 behaves, from two sources. One `CommandSettings` takes the two sources,
 and each setting is one statement
-(`enrichment.hidden ?? document.hidden`). Three classes became one, and
+(`enrichment.hidden.valueOr(document.hidden)`). Three classes became one, and
 the output did not change.
 
 "Target code is written in `toString()`" does not mean "write a class".
