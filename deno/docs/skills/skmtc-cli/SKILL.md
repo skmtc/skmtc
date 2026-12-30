@@ -20,7 +20,7 @@ allowed-tools:
   - Edit
 metadata:
   describes:
-    '@skmtc/cli': '0.25'
+    '@skmtc/cli': '0.26'
 ---
 
 # Skmtc CLI
