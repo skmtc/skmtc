@@ -3,7 +3,7 @@ import type { ClientSettings } from '../types/Settings.ts'
 import type { GeneratorsMapContainer } from '../types/GeneratorType.ts'
 import type { StackTrail } from '../context/StackTrail.ts'
 import type { SkmtcDocumentInput } from '../types/SkmtcDocument.ts'
-import type { SupportedSubjects } from '../types/SupportedSubjects.ts'
+import type { DocumentSubjects, SupportedSubjects } from '../types/SupportedSubjects.ts'
 import type { ParseIssue } from '../context/ParseIssue.ts'
 
 /**
@@ -31,6 +31,17 @@ type SupportedSubjectsArgs = {
   logsPath?: string
 }
 
+/** The result of {@link toSupportedSubjects}. */
+export type SupportedSubjectsResult = {
+  subjects: SupportedSubjects
+  /**
+   * Every operation, webhook and model of the document, whatever a
+   * generator supports. Absent when the document could not be parsed.
+   */
+  documentSubjects?: DocumentSubjects
+  parseIssues: ParseIssue[]
+}
+
 /**
  * Report the subjects each configured generator supports for a document.
  *
@@ -50,7 +61,7 @@ export const toSupportedSubjects = ({
   stackTrail,
   silent,
   logsPath
-}: SupportedSubjectsArgs): { subjects: SupportedSubjects; parseIssues: ParseIssue[] } => {
+}: SupportedSubjectsArgs): SupportedSubjectsResult => {
   const context = new CoreContext({ spanId, logsPath, silent })
 
   return context.toSupportedSubjects({

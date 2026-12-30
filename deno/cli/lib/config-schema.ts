@@ -1,6 +1,7 @@
 import { toConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
 import { isJsonSchemaNode, type JsonSchemaNode } from '@skmtc/core/EnrichmentJsonSchemas'
 import type { ClientSettings } from '@skmtc/core/Settings'
+import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { dirname } from '@std/path/dirname'
 import { join } from '@std/path/join'
 import { describeWithWorker } from '@/lib/describe-worker.ts'
@@ -76,6 +77,15 @@ const withCliKeys = (schema: JsonSchemaNode): JsonSchemaNode => ({
   }
 })
 
+/** Why the document gave no subjects: the failure that the pass reports, when it reports one. */
+const toUnreadReason = (parseIssues: ParseIssue[]): string => {
+  const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
+
+  return failure
+    ? `the API document could not be read: ${failure.message}`
+    : 'the API document could not be read'
+}
+
 export const toConfigSchemaText = (schema: JsonSchemaNode): string =>
   `${JSON.stringify(schema, null, 2)}\n`
 
@@ -104,6 +114,12 @@ const enrichmentsOf = (schema: JsonSchemaNode): unknown => {
   return isJsonSchemaNode(properties) ? properties.enrichments : undefined
 }
 
+/** One possible cause of a change, and whether it happened. */
+type CauseCheck = {
+  cause: ConfigSchemaCause
+  changed: boolean
+}
+
 const isSame = (first: unknown, second: unknown): boolean =>
   JSON.stringify(first) === JSON.stringify(second)
 
@@ -115,10 +131,14 @@ const isSame = (first: unknown, second: unknown): boolean =>
 export const toConfigSchemaCauses = (
   previous: JsonSchemaNode,
   next: JsonSchemaNode
-): ConfigSchemaCause[] => [
-  ...(isSame(previous.definitions, next.definitions) ? [] : ['stack' as const]),
-  ...(isSame(enrichmentsOf(previous), enrichmentsOf(next)) ? [] : ['api' as const])
-]
+): ConfigSchemaCause[] => {
+  const checks: CauseCheck[] = [
+    { cause: 'stack', changed: !isSame(previous.definitions, next.definitions) },
+    { cause: 'api', changed: !isSame(enrichmentsOf(previous), enrichmentsOf(next)) }
+  ]
+
+  return checks.filter(({ changed }) => changed).map(({ cause }) => cause)
+}
 
 /**
  * Makes the schema of the project's config from its bundle and its API
@@ -146,19 +166,19 @@ export const syncConfigSchema = async ({
       bundlePath
     })
 
-    const { enrichmentSchemas, subjects } = described
+    const { enrichmentSchemas, documentSubjects, parseIssues } = described
 
     if (enrichmentSchemas === undefined) {
       return { type: 'unavailable', reason: OLD_CORE_REASON }
     }
 
-    // A document that cannot be parsed gives no subjects at all. A schema
-    // made from that would refuse every subject key of the config.
-    if (enrichmentSchemas.length > 0 && Object.keys(subjects).length === 0) {
-      return { type: 'unavailable', reason: 'the API document could not be read' }
+    // A document that cannot be parsed has no subjects. A schema made from
+    // that would refuse every subject key of the config, so the file stays.
+    if (documentSubjects === undefined) {
+      return { type: 'unavailable', reason: toUnreadReason(parseIssues) }
     }
 
-    const schema = withCliKeys(toConfigJsonSchema({ enrichmentSchemas, subjects }))
+    const schema = withCliKeys(toConfigJsonSchema({ enrichmentSchemas, documentSubjects }))
     const text = toConfigSchemaText(schema)
     const path = toConfigSchemaPath(projectPath)
     const previous = await readText(path)

@@ -58,11 +58,12 @@ export const printConfigSchemaResult = (
     case 'text': {
       // `generate` says nothing about a schema that is up to date. This
       // command was run to know, so it says so.
-      console.log(
-        result.type === 'current'
-          ? `Config schema is up to date: ${result.path}`
-          : toConfigSchemaLine(result)
-      )
+      if (result.type === 'current') {
+        console.log(`Config schema is up to date: ${result.path}`)
+        return
+      }
+
+      console.log(toConfigSchemaLine(result))
       return
     }
     default: {

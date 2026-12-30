@@ -28,7 +28,7 @@ import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { bold, gray, red, yellow, blue } from '@std/fmt/colors'
 import type { SkmtcParsedDocument, SkmtcDocumentInput } from '@/types/SkmtcDocument.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
-import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
+import type { DocumentSubjects, SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import type { EnrichmentDefaults } from '@/types/EnrichmentDefaults.ts'
 import { whileGenerating } from '@/dsl/activeRun.ts'
 import type { ParseIssue } from '@/context/ParseIssue.ts'
@@ -286,6 +286,8 @@ export class CoreContext {
    * render phases replace `#phase`, so a later failure still returns them.
    */
   #parseIssues: ParseIssue[] = []
+  /** The subjects of the document of the `toSupportedSubjects` call in progress, once it is parsed. */
+  #documentSubjects: DocumentSubjects | undefined = undefined
 
   /**
    * The enrichment warnings of this run, kept so a failure in generate or
@@ -748,6 +750,8 @@ export class CoreContext {
     stackTrail
   }: Pick<ToArtifactsArgs, 'document' | 'settings' | 'toGeneratorConfigMap' | 'stackTrail'>): {
     subjects: SupportedSubjects
+    /** Absent when the document could not be parsed. Present when only an `isSupported` threw. */
+    documentSubjects?: DocumentSubjects
     parseIssues: ParseIssue[]
   } {
     const runStartedAt = performance.now()
@@ -755,6 +759,7 @@ export class CoreContext {
     try {
       this.#phaseName = 'parse'
       this.#parseIssues = []
+      this.#documentSubjects = undefined
       const phase = this.#setupParsePhase(document, settings)
       this.#phase = phase
       this.#parseIssues = phase.context.issues
@@ -773,6 +778,9 @@ export class CoreContext {
           captureChannel: undefined
         })
         this.#phase = generatePhase
+        // Before the generators are asked: an `isSupported` that throws
+        // does not take the subjects of the document with it.
+        this.#documentSubjects = generatePhase.context.toDocumentSubjects()
 
         return generatePhase.context.toSupportedSubjects()
       })
@@ -782,7 +790,11 @@ export class CoreContext {
           `${toIssueCounts(phase.context.issues)}, ${toElapsedMs(runStartedAt)} ms`
       )
 
-      return { subjects, parseIssues: phase.context.issues }
+      return {
+        subjects,
+        documentSubjects: this.#documentSubjects,
+        parseIssues: phase.context.issues
+      }
     } catch (error) {
       this.logger.error(toSerializedError(error).message, error)
 
@@ -790,6 +802,7 @@ export class CoreContext {
 
       return {
         subjects: {},
+        documentSubjects: this.#documentSubjects,
         parseIssues: [
           ...priorIssues,
           this.#toRunFailedIssue({ entry: 'toSupportedSubjects', error })

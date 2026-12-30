@@ -245,3 +245,36 @@ Deno.test('generateLocal - a run on a deployed stack has no bundle to describe, 
     Deno.removeSync(projectPath, { recursive: true })
   }
 })
+
+Deno.test('generateLocal - a run on a document that the config does not name leaves the schema alone', async () => {
+  const projectPath = Deno.makeTempDirSync()
+  const calls: string[] = []
+  const workerStub = stub(GenerateArtifacts, 'generateWithWorker', () =>
+    Promise.resolve({ artifacts: {}, manifest })
+  )
+
+  try {
+    // The trap: `generate <project> <another-schema>` would replace the
+    // committed schema with one for that other API.
+    const result = await generateLocal({
+      bundlePath: 'bundle.js',
+      isConfigDocument: false,
+      schemaContents: '{}',
+      fileType: 'json',
+      clientSettings: undefined,
+      manifestPath: join(projectPath, '.settings', 'manifest.json'),
+      projectPath,
+      schemaSource: 'another.json',
+      syncConfigSchemaFn: () => {
+        calls.push('schema')
+        return Promise.resolve({ type: 'current', path: 'config.schema.json' })
+      }
+    })
+
+    assertEquals(calls, [])
+    assertEquals(result.configSchema, undefined)
+  } finally {
+    workerStub.restore()
+    Deno.removeSync(projectPath, { recursive: true })
+  }
+})

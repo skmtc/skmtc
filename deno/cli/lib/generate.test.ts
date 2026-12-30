@@ -51,9 +51,7 @@ const generateWith = async (
       schemaContents: '{}',
       fileType: 'json',
       clientSettings,
-      countTokens,
-      // These tests are about the run. The schema of the config has its own.
-      syncConfigSchemaFn: () => Promise.resolve({ type: 'unavailable', reason: 'not in this test' })
+      countTokens
     })
   } finally {
     workerStub.restore()

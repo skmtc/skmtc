@@ -118,3 +118,42 @@ Deno.test('generate - a config written with settings.parse reaches the engine as
     }
   )
 })
+
+Deno.test('generate - only the source and the overlays of the config make the document the config names', async () => {
+  const source = 'openapi.json'
+  const projects = {
+    api: { 'skmtc.config.json': { source, settings: { basePath: 'src' } } }
+  }
+
+  await withConfigRoot(projects, async ({ tempRoot }) => {
+    await Deno.writeTextFile(join(tempRoot, source), JSON.stringify(openapi))
+    await Deno.writeTextFile(join(tempRoot, 'other.json'), JSON.stringify(openapi))
+    await Deno.writeTextFile(
+      join(tempRoot, 'overlay.json'),
+      JSON.stringify({
+        overlay: '1.0.0',
+        info: { title: 'o', version: '1' },
+        actions: [{ target: '$.info', update: { description: 'changed' } }]
+      })
+    )
+
+    const fromConfig = await toGenerateLocalArgs({ projectName: 'api', schemaSourceString: undefined })
+    const sameSource = await toGenerateLocalArgs({ projectName: 'api', schemaSourceString: source })
+    const otherSource = await toGenerateLocalArgs({
+      projectName: 'api',
+      schemaSourceString: 'other.json'
+    })
+    const withOverlay = await toGenerateLocalArgs({
+      projectName: 'api',
+      schemaSourceString: undefined,
+      overlays: ['overlay.json']
+    })
+
+    assertEquals(fromConfig?.isConfigDocument, true)
+    assertEquals(sameSource?.isConfigDocument, true)
+    // The schema of the config is for the config's document. A run on another
+    // document, or with other overlays, must not replace it.
+    assertEquals(otherSource?.isConfigDocument, false)
+    assertEquals(withOverlay?.isConfigDocument, false)
+  })
+})

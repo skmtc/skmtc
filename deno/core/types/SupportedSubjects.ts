@@ -22,3 +22,16 @@ export type GeneratorSupport =
 
 /** Generator id → the subjects that generator supports. */
 export type SupportedSubjects = Record<string, GeneratorSupport>
+
+/**
+ * Every subject of a parsed document, whatever a generator supports: the
+ * keys that `settings.enrichments` can route to. A run reads the enrichments
+ * of a subject that a generator does not support itself when another
+ * generator inserts it, so the schema of a config (`toConfigJsonSchema`)
+ * takes its subject keys from here and not from {@link SupportedSubjects}.
+ */
+export type DocumentSubjects = {
+  operations: SupportedOasOperation[]
+  webhooks: SupportedWebhook[]
+  models: string[]
+}

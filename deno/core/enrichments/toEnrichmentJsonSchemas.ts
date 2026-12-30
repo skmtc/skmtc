@@ -16,7 +16,11 @@
  * @module toEnrichmentJsonSchemas
  */
 
-import { toJsonSchema } from '@valibot/to-json-schema'
+import {
+  toJsonSchema,
+  type JsonSchema,
+  type OverrideActionContext
+} from '@valibot/to-json-schema'
 import type * as v from 'valibot'
 import { isJsonValue, type JsonValue } from '@/types/JsonValue.ts'
 import { isEntriesRecord, isValibotSchema, unwrap } from '@/enrichments/valibotShape.ts'
@@ -64,6 +68,29 @@ const objectTypes = new Set(['object', 'strict_object', 'loose_object'])
 export const isJsonSchemaNode = (value: unknown): value is JsonSchemaNode =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && isJsonValue(value)
 
+/** The flags that a JSON Schema `pattern` has too: none, or `u`. */
+const PATTERN_FLAGS = new Set(['', 'u'])
+
+/**
+ * A `v.regex` whose flags JSON Schema cannot say (`/…/i`) gives a `pattern`
+ * that refuses values the run accepts. The rule is left out, like a
+ * `v.check`: the schema must never refuse what a run takes.
+ */
+const withoutFlaggedPattern = ({
+  valibotAction,
+  jsonSchema
+}: OverrideActionContext): JsonSchema | undefined => {
+  if (valibotAction.type !== 'regex' || !('requirement' in valibotAction)) return undefined
+
+  const { requirement } = valibotAction
+
+  if (!(requirement instanceof RegExp) || PATTERN_FLAGS.has(requirement.flags)) return undefined
+
+  const { pattern: _pattern, ...rest } = jsonSchema
+
+  return rest
+}
+
 /**
  * One Valibot schema as a JSON Schema, without the `$schema` keyword that
  * names the dialect: the schema of the config has it once, at its root.
@@ -76,7 +103,13 @@ export const isJsonSchemaNode = (value: unknown): value is JsonSchemaNode =>
  */
 export const toJsonSchemaNode = (schema: v.GenericSchema): JsonSchemaNode => {
   try {
-    const { $schema: _dialect, ...node } = toJsonSchema(schema, { errorMode: 'ignore' })
+    const { $schema: _dialect, ...node } = toJsonSchema(schema, {
+      errorMode: 'ignore',
+      // What the consumer writes, not what the generator gets: the rules of
+      // a pipe after a transform apply to the changed value, and are left out.
+      typeMode: 'input',
+      overrideAction: withoutFlaggedPattern
+    })
     // Through JSON, so that an `undefined` member is gone and the value is plain.
     const plain: unknown = JSON.parse(JSON.stringify(node))
 

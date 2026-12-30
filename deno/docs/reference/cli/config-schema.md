@@ -73,18 +73,20 @@ else. It does not read the enrichments, `include` or `skip` of the config.
 - **`settings.enrichments`** has one key for each generator of the stack, and
   `_stack` when a generator reads it. A key for any other generator is an
   error.
-- **Under a generator** there is one key for each subject that the generator
-  supports:
+- **Under a generator** there is one key for each subject of the document:
   - an operation generator: a path, with its methods under it
   - a webhook generator: a name, with its methods under it
   - a model generator: a model name
 
-  A key for a path, a method or a model that the document does not have is an
-  error. A model generator also takes a key that starts with `#/`. Such a key
-  points to a schema that is not a component, and the schema accepts each one.
+  These are all the subjects of the document, not only those that the
+  generator's `isSupported` accepts. A run also reads the enrichments of a
+  subject that another generator inserts. A key for a path, a method or a
+  model that the document does not have is an error. A model generator also
+  takes a key that starts with `#/`. Such a key points to a schema that is
+  not a component, and the schema accepts each one.
 - **Under a subject** the schema accepts each variant name, because the user
-  names the variants. Each variant takes the generator's own schema for one
-  subject.
+  names the variants. It needs `main`, as a run does. Each variant takes the
+  generator's own schema for one subject.
 - **`_generator`** takes the generator's schema for its run-constant
   settings, when the generator declares one.
 - **`settings.include` and `settings.skip`** take the same generator ids and
@@ -93,9 +95,19 @@ else. It does not read the enrichments, `include` or `skip` of the config.
   the types that the CLI reads the file with.
 
 The schema of a generator's settings comes from the Valibot schema that the
-generator declares. A rule that JSON Schema cannot say, such as a `v.check`
-function, is absent from the file. A run still applies it. The description of
-a setting comes from `v.description(...)` in the generator.
+generator declares. The description of a setting comes from
+`v.description(...)` in the generator.
+
+The schema does not refuse a config that a run accepts. So a rule that JSON
+Schema cannot say is absent from the file, and a run still applies it:
+
+- a `v.check` function
+- a `v.regex` with a flag other than `u`, such as `/…/i`
+- each rule after a `v.transform` in a pipe
+
+The schema is too strict in one case: a rule on the length of a text after
+`v.trim`. The schema applies the rule to the text as written. It can thus
+refuse a text that has spaces around it.
 
 ## When the schema is made again
 
@@ -114,8 +126,14 @@ settings changed`, when the schema of a generator is different.
 Run `config-schema` yourself when you changed a generator or the API document
 and want the editor to know before the next run.
 
-A run on a deployed stack (`skmtc.config.json#serverUrl`) has no local bundle,
-so it leaves the schema as it is.
+Three kinds of run leave the schema as it is:
+
+- A run on a deployed stack (`skmtc.config.json#serverUrl`). It has no local
+  bundle.
+- A run on a document that the config does not name. That is a run with a
+  `[schema]` argument that is not the config's `source`, or with an
+  `--overlay` flag. The schema is for the config's own document.
+- A run in the interactive view, which asks for the schema in the terminal.
 
 ## Output
 
@@ -133,8 +151,9 @@ In text, one line. With `--json`, one object with `projectName` and:
 
 - The project pins an `@skmtc/core` before 0.85.1. That core cannot give the
   enrichments as JSON Schema. Move the project to a newer core.
-- The CLI could not read the API document. It then does not change the file.
-  A schema with no subjects would refuse every subject key of the config.
+- The CLI could not read the API document. The reason then has the message
+  of the failure. The CLI does not change the file: a schema with no
+  subjects would refuse every subject key of the config.
 
 ## See also
 

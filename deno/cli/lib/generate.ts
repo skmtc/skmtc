@@ -7,11 +7,6 @@ import type { Project } from '@/lib/project.ts'
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { toGenerationStats } from '@/lib/generationStats.ts'
 import type { FileType } from '@/lib/types.ts'
-import {
-  CONFIG_SCHEMA_REF,
-  ensureConfigSchemaRef,
-  syncConfigSchema
-} from '@/lib/config-schema.ts'
 
 type GenerateArgs = {
   project: Project
@@ -31,8 +26,6 @@ type GenerateArgs = {
   stackUrl?: string
   /** `true` from `--count-tokens`: count the GPT tokens of the output into `stats.tokens`. */
   countTokens?: boolean
-  /** Makes the JSON Schema of the config again. Tests pass their own. */
-  syncConfigSchemaFn?: typeof syncConfigSchema
 }
 
 export const generate = async ({
@@ -43,28 +36,9 @@ export const generate = async ({
   fileType,
   clientSettings,
   stackUrl,
-  countTokens,
-  syncConfigSchemaFn = syncConfigSchema
+  countTokens
 }: GenerateArgs) => {
   try {
-    // As `generateLocal` does: the schema of the config, before the run. This
-    // path has the config open as `ClientJson`, which must learn of the
-    // `$schema` key, or its write at cleanup could put the old file back.
-    if (!stackUrl) {
-      const projectPath = project.toPath()
-      const configSchema = await syncConfigSchemaFn({
-        projectPath,
-        bundlePath,
-        schemaContents,
-        fileType,
-        clientSettings
-      })
-
-      if (configSchema.type === 'created' && (await ensureConfigSchemaRef(projectPath))) {
-        project.clientJson.schemaRef = CONFIG_SCHEMA_REF
-      }
-    }
-
     const generated = await GenerateArtifacts.generateWithWorker({
       bundlePath,
       schemaContents,

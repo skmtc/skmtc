@@ -48,7 +48,7 @@ names the generators that you named and that `skip` still names.
 1. Learn the accepted *per-variant inner* shape. Read
    `.skmtc/<project>/.settings/config.schema.json`: it has the settings
    of each generator of the stack as JSON Schema, and the operations
-   and models that each generator supports. `skmtc generate` keeps it
+   and models of the API document. `skmtc generate` keeps it
    up to date, and `skmtc config-schema <project>` writes it between
    runs. An editor reads it through the config's `$schema` key. For one
    generator only, `skmtc describe <project> --json` has the same

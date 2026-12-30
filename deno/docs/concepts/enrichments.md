@@ -206,8 +206,8 @@ the actual routing details and complete examples.
 
 The CLI writes a JSON Schema of the config beside it, in
 `.settings/config.schema.json`. The schema has the settings of each
-generator of the stack, and the operations and models that each
-generator supports in the API document. The config's `$schema` key
+generator of the stack, and the operations and models of the API
+document. The config's `$schema` key
 points at the file, so an editor completes the keys and marks a wrong
 value while you write. `skmtc generate` keeps the file up to date. See
 [config-schema](../reference/cli/config-schema.md).

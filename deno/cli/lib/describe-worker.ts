@@ -3,7 +3,7 @@ import type { EnrichmentDefaults } from '@skmtc/core/EnrichmentDefaults'
 import type { EnrichmentDescriptor } from '@skmtc/core/EnrichmentDescriptor'
 import type { EnrichmentJsonSchemas } from '@skmtc/core/EnrichmentJsonSchemas'
 import type { ParseIssue } from '@skmtc/core/ParseIssue'
-import type { SupportedSubjects } from '@skmtc/core/SupportedSubjects'
+import type { DocumentSubjects, SupportedSubjects } from '@skmtc/core/SupportedSubjects'
 import { toDocumentInput } from '@/lib/document-input.ts'
 import { toEngineSettings } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
@@ -15,6 +15,11 @@ import type { FileType } from '@/lib/types.ts'
  */
 export type DescribeResponse = {
   subjects: SupportedSubjects
+  /**
+   * Every operation, webhook and model of the document. Absent when the
+   * document could not be parsed, or the bundle has a core before 0.85.1.
+   */
+  documentSubjects?: DocumentSubjects
   descriptors: EnrichmentDescriptor[]
   /**
    * The enrichments of each generator as JSON Schemas, for the schema of the
@@ -90,9 +95,22 @@ export const describeWithWorker = ({
 
         case 'RESULT': {
           worker.terminate()
-          const { subjects, descriptors, enrichmentSchemas, enrichmentDefaults, parseIssues } =
-            e.data
-          resolve({ subjects, descriptors, enrichmentSchemas, enrichmentDefaults, parseIssues })
+          const {
+            subjects,
+            documentSubjects,
+            descriptors,
+            enrichmentSchemas,
+            enrichmentDefaults,
+            parseIssues
+          } = e.data
+          resolve({
+            subjects,
+            documentSubjects,
+            descriptors,
+            enrichmentSchemas,
+            enrichmentDefaults,
+            parseIssues
+          })
           break
         }
 

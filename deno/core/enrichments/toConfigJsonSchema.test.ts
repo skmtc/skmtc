@@ -52,17 +52,14 @@ const plainEntry: EnrichmentSource = {
 
 const schema = toConfigJsonSchema({
   enrichmentSchemas: [formEntry, modelEntry, plainEntry].map(toEnrichmentJsonSchemas),
-  subjects: {
-    '@acme/gen-form': {
-      type: 'oasOperation',
-      operations: [
-        { path: '/pets', method: 'get' },
-        { path: '/pets', method: 'post' },
-        { path: '/pets/{id}', method: 'get' }
-      ]
-    },
-    '@acme/gen-model': { type: 'model', models: ['Pet', 'Owner'] },
-    '@acme/gen-plain': { type: 'model', models: ['Pet'] }
+  documentSubjects: {
+    operations: [
+      { path: '/pets', method: 'get' },
+      { path: '/pets', method: 'post' },
+      { path: '/pets/{id}', method: 'get' }
+    ],
+    webhooks: [],
+    models: ['Pet', 'Owner']
   }
 })
 
@@ -100,7 +97,7 @@ Deno.test('enrichments take the generators of the stack and `_stack`, and no oth
   assertEquals(at(schema, ...enrichments, 'additionalProperties'), false)
 })
 
-Deno.test('an operation generator takes the paths it supports, each with its own methods', () => {
+Deno.test('an operation generator takes each path of the document, each with its own methods', () => {
   const slot = [...enrichments, 'properties', '@acme/gen-form']
 
   assertEquals(keysAt(schema, ...slot, 'properties'), ['_generator', '/pets', '/pets/{id}'])
@@ -120,6 +117,8 @@ Deno.test('a method points at the variants of its generator, and a variant name 
   assertEquals(at(schema, 'definitions', '@acme/gen-form.variants'), {
     type: 'object',
     properties: { main: { $ref: '#/definitions/@acme~1gen-form.subject' } },
+    // A run refuses a subject that has variants and no `main`.
+    required: ['main'],
     additionalProperties: { $ref: '#/definitions/@acme~1gen-form.subject' }
   })
 })
@@ -160,11 +159,13 @@ Deno.test('a generator with no enrichments keeps its key and takes nothing under
 })
 
 Deno.test('`_stack` must fit each generator that reads it', () => {
-  assertEquals(keysAt(schema, ...enrichments, 'properties', '_stack'), ['allOf'])
-  assertEquals(
-    keysAt(schema, ...enrichments, 'properties', '_stack', 'allOf', '0', 'properties'),
-    ['client']
-  )
+  assertEquals(at(schema, ...enrichments, 'properties', '_stack'), {
+    allOf: [
+      { $ref: '#/definitions/@acme~1gen-form.stack' },
+      { $ref: '#/definitions/@acme~1gen-model.stack' }
+    ]
+  })
+  assertEquals(keysAt(schema, 'definitions', '@acme/gen-form.stack', 'properties'), ['client'])
 })
 
 Deno.test('include and skip take a generator id, or the same subjects with a list of variants', () => {
@@ -180,7 +181,10 @@ Deno.test('include and skip take a generator id, or the same subjects with a lis
       { $ref: '#/definitions/variantList' }
     )
     // A generator with no enrichments still has subjects to include or skip.
-    assertEquals(keysAt(schema, ...item, '1', 'properties', '@acme/gen-plain', 'properties'), ['Pet'])
+    assertEquals(keysAt(schema, ...item, '1', 'properties', '@acme/gen-plain', 'properties'), [
+      'Pet',
+      'Owner'
+    ])
     assertEquals(at(schema, ...item, '1', 'additionalProperties'), false)
   }
 })
@@ -191,17 +195,19 @@ Deno.test('the rest of the config comes from the schema that reads the file', ()
   assertEquals(at(schema, 'properties', 'settings', 'properties', 'basePath'), { type: 'string' })
 })
 
-Deno.test('a generator that the subjects do not name has no subject keys', () => {
+Deno.test('a document with no operations gives an operation generator no subject keys', () => {
   const lone = toConfigJsonSchema({
     enrichmentSchemas: [toEnrichmentJsonSchemas(formEntry)],
-    subjects: {}
+    documentSubjects: { operations: [], webhooks: [], models: ['Pet'] }
   })
 
   assertEquals(keysAt(lone, ...enrichments, 'properties', '@acme/gen-form', 'properties'), [
     '_generator'
   ])
   // One generator reads `_stack`, so its schema stands alone, with no `allOf`.
-  assertEquals(keysAt(lone, ...enrichments, 'properties', '_stack', 'properties'), ['client'])
+  assertEquals(at(lone, ...enrichments, 'properties', '_stack'), {
+    $ref: '#/definitions/@acme~1gen-form.stack'
+  })
 })
 
 Deno.test('a scope that cannot be converted takes any value and does not stop the others', () => {

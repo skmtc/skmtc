@@ -20,6 +20,9 @@ export const toGenerateLocalArgs = async ({
   const clientJsonContents = toClientJsonContents(projectPath)
 
   const overlays = toRunOverlays({ flags: overlayFlags, config: clientJsonContents?.overlays })
+  // `--overlay` flags replace the overlays of the config, so the document of
+  // the run is then not the one that the config names.
+  const hasOverlayFlags = overlayFlags !== undefined && overlayFlags.length > 0
 
   if (schemaSourceString) {
     const schemaContents = await toSchemaContents(schemaSourceString, { overlays })
@@ -31,7 +34,8 @@ export const toGenerateLocalArgs = async ({
       fileType: schemaContents.fileType,
       clientSettings: clientJsonContents?.settings,
       stackUrl: clientJsonContents?.serverUrl,
-      schemaSource: schemaSourceString
+      schemaSource: schemaSourceString,
+      isConfigDocument: !hasOverlayFlags && schemaSourceString === clientJsonContents?.source
     }
   }
 
@@ -52,6 +56,7 @@ export const toGenerateLocalArgs = async ({
     fileType: schemaContents.fileType,
     clientSettings: clientJsonContents.settings,
     stackUrl: clientJsonContents.serverUrl,
-    schemaSource: clientJsonContents.source
+    schemaSource: clientJsonContents.source,
+    isConfigDocument: !hasOverlayFlags
   }
 }

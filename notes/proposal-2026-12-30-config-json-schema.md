@@ -33,6 +33,16 @@ Different from the text below:
   in `skmtcClientConfig` is a change to the public API of core.
 - **The line of a run names the cause without counts:** `Config schema
   updated: API changed`, or `generator settings changed`.
+- **The subject keys are every subject of the document, not the subjects
+  that each generator supports.** The review of the pull request found two
+  cases where a run reads enrichments at a subject that `isSupported` does
+  not accept: another generator inserts the subject, or `isSupported` itself
+  reads the enrichments. One rule now decides each choice: the schema never
+  refuses a config that a run accepts. The schema thus does not show which
+  operations a generator supports. `skmtc describe` still does.
+- **A run on another document leaves the schema as it is:** a `[schema]`
+  argument that is not the config's `source`, an `--overlay` flag, and the
+  interactive view.
 - **A model generator also takes a key that starts with `#/`.** `gen-zod`
   reads settings at a pointer to a schema that is not a component. The
   supported subjects do not list those, so the schema does not check them.

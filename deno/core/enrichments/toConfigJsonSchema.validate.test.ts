@@ -1,0 +1,165 @@
+import { assertEquals } from '@std/assert'
+import { Ajv } from 'ajv'
+import * as v from 'valibot'
+import type { EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
+import { toEnrichmentJsonSchemas } from '@/enrichments/toEnrichmentJsonSchemas.ts'
+import { toConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
+import { setting } from '@/enrichments/setting.ts'
+import type { DocumentSubjects } from '@/types/SupportedSubjects.ts'
+
+/**
+ * The config schema, as a real JSON Schema validator reads it. One rule
+ * decides the schema: it must never refuse a config that a run accepts. Each
+ * "accepts" case here is a config that a run takes, and that an earlier
+ * version of the schema refused.
+ */
+
+/** A tree of sections: a schema that names itself, through `v.lazy`. */
+type Section = {
+  title: string
+  children?: Section[]
+}
+
+const section: v.GenericSchema<Section> = v.object({
+  title: v.string(),
+  children: v.optional(v.array(v.lazy(() => section)))
+})
+
+const formEntry: EnrichmentSource = {
+  id: '@acme/gen-form',
+  type: 'oasOperation',
+  supportsVariant: () => true,
+  toEnrichmentSchema: () =>
+    v.object({
+      subject: setting(
+        v.strictObject({
+          title: setting(v.string()),
+          // The flag has no JSON Schema keyword.
+          code: v.optional(v.pipe(v.string(), v.regex(/^[a-z]+$/i))),
+          // The rule is about the number that the transform gives, not the text.
+          size: v.optional(
+            v.pipe(
+              v.string(),
+              v.transform(text => text.length),
+              v.minValue(3)
+            )
+          ),
+          layout: v.optional(section)
+        })
+      ),
+      generator: v.undefined(),
+      stack: v.optional(v.object({ client: v.optional(v.string()) }))
+    })
+}
+
+const modelEntry: EnrichmentSource = {
+  id: '@acme/gen-model',
+  type: 'model',
+  supportsVariant: () => false,
+  toEnrichmentSchema: () =>
+    v.object({
+      subject: setting(v.object({ name: setting(v.string()) })),
+      generator: v.undefined(),
+      stack: v.undefined()
+    })
+}
+
+const documentSubjects: DocumentSubjects = {
+  operations: [
+    { path: '/pets', method: 'get' },
+    { path: '/pets', method: 'post' }
+  ],
+  webhooks: [],
+  models: ['Pet']
+}
+
+const schema = toConfigJsonSchema({
+  enrichmentSchemas: [formEntry, modelEntry].map(toEnrichmentJsonSchemas),
+  documentSubjects
+})
+
+// `strict` refuses a schema with a keyword or a shape that Ajv does not know,
+// so a schema that compiles here is one that an editor can read.
+const validate = new Ajv({ strict: true }).compile(schema)
+
+const accepts = (enrichments: unknown): boolean => validate({ settings: { enrichments } }) === true
+
+const formAt = (leaf: unknown): unknown => ({
+  '@acme/gen-form': { '/pets': { post: { main: leaf } } }
+})
+
+Deno.test('validator - a plain config of the stack is accepted', () => {
+  assertEquals(
+    validate({
+      $schema: './config.schema.json',
+      source: 'openapi.json',
+      settings: {
+        basePath: 'src',
+        enrichments: {
+          _stack: { client: 'fetch' },
+          '@acme/gen-form': { '/pets': { post: { main: { title: 'New pet' } } } },
+          '@acme/gen-model': { Pet: { main: { name: 'Animal' } } }
+        },
+        include: ['@acme/gen-model', { '@acme/gen-form': { '/pets': { post: [] } } }],
+        skip: [{ '@acme/gen-model': { Pet: ['main'] } }]
+      }
+    }),
+    true
+  )
+})
+
+Deno.test('validator - a generator, a path or a method that is not there is refused', () => {
+  assertEquals(accepts({ '@acme/gen-from': {} }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pet': { post: { main: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { delete: { main: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-model': { Pets: { main: {} } } }), false)
+})
+
+Deno.test('validator - a setting that the generator does not declare, or of a wrong type, is refused', () => {
+  assertEquals(accepts(formAt({ titel: 'New pet' })), false)
+  assertEquals(accepts(formAt({ title: 3 })), false)
+})
+
+Deno.test('validator - variants with no `main` are refused, as a run refuses them', () => {
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { customer: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, customer: {} } } } }), true)
+})
+
+Deno.test('validator - accepts a value that only a flag of the regex allows', () => {
+  // The trap: `/^[a-z]+$/i` as a `pattern` loses the `i`, and refuses `ABC`.
+  assertEquals(accepts(formAt({ code: 'ABC' })), true)
+})
+
+Deno.test('validator - accepts a value whose rule is about what a transform gives', () => {
+  // The trap: `minValue(3)` as `minimum` on the text refuses every text.
+  assertEquals(accepts(formAt({ size: 'abcd' })), true)
+})
+
+Deno.test('validator - a schema that names itself is followed at each depth', () => {
+  const nested = { title: 'a', children: [{ title: 'b', children: [{ title: 'c' }] }] }
+
+  // The trap: the converter gives `#/$defs/0`, which names nothing once the
+  // schema is under `definitions`. The validator then cannot read the file.
+  assertEquals(accepts(formAt({ layout: nested })), true)
+  assertEquals(
+    accepts(formAt({ layout: { title: 'a', children: [{ title: 'b', children: [{ title: 3 }] }] } })),
+    false
+  )
+})
+
+Deno.test('validator - a model generator accepts a pointer to a schema that is not a component', () => {
+  assertEquals(
+    accepts({ '@acme/gen-model': { '#/components/schemas/Pet/properties/tag': { main: {} } } }),
+    true
+  )
+})
+
+Deno.test('validator - the schema of a stack with no generators is one that a validator can read', () => {
+  // The trap: an `enum` with no values is not a valid schema.
+  const empty = new Ajv({ strict: true }).compile(
+    toConfigJsonSchema({ enrichmentSchemas: [], documentSubjects })
+  )
+
+  assertEquals(empty({ settings: { include: ['anything'] } }), true)
+  assertEquals(empty({ settings: { enrichments: { '@acme/gen-form': {} } } }), false)
+})

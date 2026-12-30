@@ -53,6 +53,13 @@ type GenerateLocalArgs = {
   anchorsFlag?: boolean
   /** `true` from `--count-tokens`: count the GPT tokens of the output into `stats.tokens`. */
   countTokens?: boolean
+  /**
+   * Whether the document of the run is the one that the config names: its
+   * `source`, with its `overlays`. `false` for a schema argument or an
+   * `--overlay` flag. The schema of the config is for the config's document,
+   * so a run on another document leaves it as it is.
+   */
+  isConfigDocument?: boolean
   /** Makes the JSON Schema of the config again. Tests pass their own. */
   syncConfigSchemaFn?: typeof syncConfigSchema
 }
@@ -105,7 +112,8 @@ export type GenerateLocalResult = {
   escaped: string[]
   /**
    * What the run did with the JSON Schema of the project's config. Absent
-   * for a run on a deployed stack, which has no local bundle to describe.
+   * for a run on a deployed stack, which has no local bundle to describe, and
+   * for a run on a document that the config does not name.
    */
   configSchema?: ConfigSchemaSync
 }
@@ -121,14 +129,22 @@ export const generateLocal = async ({
   schemaSource,
   anchorsFlag,
   countTokens,
+  isConfigDocument = true,
   syncConfigSchemaFn = syncConfigSchema
 }: GenerateLocalArgs): Promise<GenerateLocalResult> => {
   try {
     // Before the run, so the schema is current even when the run fails. It
     // is made from the bundle and the document only, never from the config.
-    const configSchema = bundlePath
-      ? await syncConfigSchemaFn({ projectPath, bundlePath, schemaContents, fileType, clientSettings })
-      : undefined
+    const configSchema =
+      bundlePath !== undefined && isConfigDocument
+        ? await syncConfigSchemaFn({
+            projectPath,
+            bundlePath,
+            schemaContents,
+            fileType,
+            clientSettings
+          })
+        : undefined
 
     if (configSchema?.type === 'created') {
       await ensureConfigSchemaRef(projectPath)

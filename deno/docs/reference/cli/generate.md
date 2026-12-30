@@ -399,10 +399,18 @@ The run then says so in one line, for example
 `$schema` to the config.
 
 The run does not read the schema. A schema that the CLI cannot make
-does not stop the run: the line says why. A run on a deployed stack
-(`serverUrl`) has no local bundle and leaves the schema as it is. With
-`--json`, the result is in `configSchema`. See
-[config-schema](config-schema.md).
+does not stop the run: the line says why. With `--json`, the result is
+in `configSchema`.
+
+The schema is for the document that the config names. These runs leave
+it as it is:
+
+- a run on a deployed stack (`serverUrl`)
+- a run with a `[schema]` argument that is not the config's `source`
+- a run with `--overlay`
+- a run in the interactive view
+
+See [config-schema](config-schema.md).
 
 ### Where warnings go
 
@@ -515,8 +523,8 @@ prints this object, prints the reason on stderr too, and exits 1:
   an operation that no generator takes also has `leftOut: true`.
 - **`configSchema`**: what the run did with the JSON Schema of the
   config. Its `type` is `created`, `updated`, `current` or
-  `unavailable`. It also has `path`, `causes` or `reason`. A run on a
-  deployed stack has no `configSchema`. See
+  `unavailable`. It also has `path`, `causes` or `reason`. A run that
+  leaves the schema as it is has no `configSchema`. See
   [config-schema](config-schema.md#output).
 - **`typecheck`**: present only with `--typecheck`. See subsection.
 

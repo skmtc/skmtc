@@ -42,9 +42,8 @@ const wideFormSchemas = toEnrichmentJsonSchemas({
 })
 
 const toDescribed = (overrides: Partial<DescribeResponse> = {}): DescribeResponse => ({
-  subjects: {
-    '@acme/gen-form': { type: 'oasOperation', operations: [{ path: '/pets', method: 'post' }] }
-  },
+  subjects: {},
+  documentSubjects: { operations: [{ path: '/pets', method: 'post' }], webhooks: [], models: [] },
   descriptors: [],
   enrichmentSchemas: [formSchemas],
   enrichmentDefaults: {},
@@ -104,14 +103,13 @@ Deno.test('a new operation in the API is named as the cause, and the stack is no
     await syncConfigSchema(toArgs(projectPath, toDescribed()))
 
     const moreOperations = toDescribed({
-      subjects: {
-        '@acme/gen-form': {
-          type: 'oasOperation',
-          operations: [
-            { path: '/pets', method: 'post' },
-            { path: '/owners', method: 'post' }
-          ]
-        }
+      documentSubjects: {
+        operations: [
+          { path: '/pets', method: 'post' },
+          { path: '/owners', method: 'post' }
+        ],
+        webhooks: [],
+        models: []
       }
     })
     const sync = await syncConfigSchema(toArgs(projectPath, moreOperations))
@@ -174,10 +172,29 @@ Deno.test('a document that cannot be read does not replace a good schema with on
     await syncConfigSchema(toArgs(projectPath, toDescribed()))
     const before = await readSchemaFile(projectPath)
 
-    // The supported-subjects pass fails open: no subjects at all, and an issue.
-    const sync = await syncConfigSchema(toArgs(projectPath, toDescribed({ subjects: {} })))
+    // The pass fails open: no subjects of the document, and an issue that says why.
+    const sync = await syncConfigSchema(
+      toArgs(
+        projectPath,
+        toDescribed({
+          documentSubjects: undefined,
+          parseIssues: [
+            {
+              protocol: 'oas',
+              level: 'error',
+              type: 'RUN_FAILED',
+              location: '',
+              message: 'Unexpected token < in JSON'
+            }
+          ]
+        })
+      )
+    )
 
-    assertEquals(sync.type, 'unavailable')
+    assertEquals(sync, {
+      type: 'unavailable',
+      reason: 'the API document could not be read: Unexpected token < in JSON'
+    })
     assertEquals(await readSchemaFile(projectPath), before)
   })
 })
@@ -262,8 +279,12 @@ Deno.test('a real worker describes the stack: the schema names its generators, s
     const schema = JSON.parse((await readSchemaFile(projectPath)) ?? '{}')
     const enrichments = schema.properties.settings.properties.enrichments.properties
 
-    // `gen-form` supports `post` only, so `get` is not a key of `/pets`.
-    assertEquals(Object.keys(enrichments['@acme/gen-form'].properties['/pets'].properties), ['post'])
+    // `gen-form` supports `post` only. `get` is a key too: a run reads the
+    // enrichments of an operation that another generator inserts.
+    assertEquals(Object.keys(enrichments['@acme/gen-form'].properties['/pets'].properties), [
+      'get',
+      'post'
+    ])
     assertEquals(Object.keys(enrichments['@acme/gen-model'].properties), ['Pet'])
     assertEquals(schema.definitions['@acme/gen-form.subject'].properties.title, {
       type: 'string',
