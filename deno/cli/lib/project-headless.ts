@@ -171,6 +171,47 @@ const sendSchemaFile = async ({
   })
 }
 
+type RegisterSchemaFileArgs = {
+  file: SchemaFile
+  owner: string
+  origin: string
+  token: string
+}
+
+/**
+ * Make a new API from a schema file. No slug: the hub makes one from the
+ * title of the document. The API is public, as the route that took the file
+ * itself made it.
+ *
+ * When the owner already has an API with these bytes, the hub answers with
+ * that API, but only when the visibility matches: a private one gives a 409.
+ * `skmtc api publish` makes an API private, so that case is usual. The same
+ * upload is then published as private, and the hub answers with the API.
+ */
+const registerSchemaFile = async ({
+  file,
+  owner,
+  origin,
+  token
+}: RegisterSchemaFileArgs): Promise<Response> => {
+  const stored = await storeSchemaUpload({ origin, token, ...file })
+
+  if (stored.type === 'refused') return stored.response
+
+  const publishAs = (visibility: 'public' | 'private'): Promise<Response> =>
+    publishSchemaUpload({
+      origin,
+      token,
+      body: { uploadId: stored.uploadId, owner, visibility, mode: 'publish' }
+    })
+
+  const published = await publishAs('public')
+
+  if (published.status !== 409) return published
+
+  return await publishAs('private')
+}
+
 /** Register `skmtc.config.json#source` as a hub API; returns its `@account/slug`. */
 async function registerSchema(
   source: string,
@@ -183,14 +224,7 @@ async function registerSchema(
   if (file && 'error' in file) return file
   try {
     const res = file
-      ? // No slug: the hub makes one from the title of the document. Public,
-        // as the route that took the file itself made a new API.
-        await sendSchemaFile({
-          file,
-          origin,
-          token,
-          destination: { owner, visibility: 'public', mode: 'publish' }
-        })
+      ? await registerSchemaFile({ file, owner, origin, token })
       : await fetch(`${origin}/v1/apis/import`, {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },

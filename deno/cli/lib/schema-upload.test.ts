@@ -177,6 +177,27 @@ Deno.test('storeSchemaUpload - an upload answer with no ID or URL is refused as 
   }
 })
 
+Deno.test('storeSchemaUpload - a timeout while it reads the upload answer is thrown, not read as an answer with no ID', async () => {
+  const stalled = (): Response =>
+    new Response(
+      new ReadableStream({
+        pull: controller => controller.error(new DOMException('timed out', 'TimeoutError'))
+      }),
+      { status: 201 }
+    )
+
+  await withFetch(stalled, async () => {
+    const outcome = await storeSchemaUpload(STORE).then(
+      () => 'answered',
+      (error: unknown) => (error instanceof DOMException ? error.name : 'other error')
+    )
+
+    // The trap: the caller reports a thrown timeout as `network`. Read as
+    // "no body", it becomes a 502 of the hub, which the hub never sent.
+    assertEquals(outcome, 'TimeoutError')
+  })
+})
+
 Deno.test('publishSchemaUpload - posts the body as JSON to from-upload, with the token', async () => {
   const calls = await withFetch(
     () => json({ deduped: false }, 201),

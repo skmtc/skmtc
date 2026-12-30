@@ -423,6 +423,35 @@ Deno.test('createHeadless - registering a file publishes the upload as a new pub
   })
 })
 
+Deno.test('createHeadless - bytes that a private API of the owner already has give that API: the same upload is published as private', async () => {
+  const publishes: unknown[] = []
+
+  // The hub answers with the API that has these bytes only when the
+  // visibility matches. `skmtc api publish` makes an API private.
+  const { result, calls } = await runCreate({ source: 'schemas/openapi.yaml' }, call => {
+    const upload = uploadResponse(call.url)
+    if (upload) return upload
+    if (call.url !== FROM_UPLOAD_URL) return hubResponse(call.url)
+
+    const body: unknown = JSON.parse(call.body ?? '')
+    publishes.push(body)
+
+    return publishes.length === 1
+      ? json({ code: 'conflict', message: 'This API is private; choose that visibility.' }, 409)
+      : json({ api: { owner: { handle: 'acme' }, slug: 'pets' }, deduped: true }, 201)
+  })
+
+  // The trap: the route that took the file itself answered with the API. A
+  // 409 here stops `project create` for each user who published first.
+  assertEquals(result.type, 'created')
+  assertEquals(publishes, [
+    { uploadId: 'upload-1', owner: 'acme', visibility: 'public', mode: 'publish' },
+    { uploadId: 'upload-1', owner: 'acme', visibility: 'private', mode: 'publish' }
+  ])
+  // The file went to the hub one time.
+  assertEquals(calls.filter(call => call.url === UPLOAD_URL).length, 1)
+})
+
 Deno.test('createHeadless - a refused upload request is a failed register with the status, and sends no file', async () => {
   const { result, calls } = await runCreate({ source: 'schemas/openapi.yaml' }, () =>
     json({ code: 'forbidden', message: 'The token has no publish:schemas scope.' }, 403)

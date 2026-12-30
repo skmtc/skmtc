@@ -16,8 +16,10 @@
  */
 
 import {
+  isTimeoutError,
   publishSchemaUpload,
   type PublishSchemaUploadBody,
+  rethrowTimeout,
   storeSchemaUpload
 } from '@/lib/schema-upload.ts'
 import { resolve } from '@std/path/resolve'
@@ -122,18 +124,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : String(err)
 
-/**
- * For `res.json().catch(...)`: an unreadable body counts as no body, but a
- * timeout while reading it goes on to the caller's catch, as for the headers.
- */
-export const rethrowTimeout = (error: unknown): undefined => {
-  if (isTimeoutError(error)) throw error
-  return undefined
-}
-
-/** Whether `error` is the abort of an `AbortSignal.timeout`. */
-export const isTimeoutError = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === 'TimeoutError'
+export { isTimeoutError, rethrowTimeout }
 
 const STATUS_CODES: Record<number, ApiPublishFailureCode> = {
   400: 'bad-request',

@@ -45,6 +45,19 @@ const toCreatedUpload = (body: unknown): CreatedUpload | undefined => {
   return { uploadId, uploadUrl }
 }
 
+/** Whether `error` is the abort of an `AbortSignal.timeout`. */
+export const isTimeoutError = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === 'TimeoutError'
+
+/**
+ * For `res.json().catch(...)`: an unreadable body counts as no body, but a
+ * timeout while reading it goes on to the caller's catch, as for the headers.
+ */
+export const rethrowTimeout = (error: unknown): undefined => {
+  if (isTimeoutError(error)) throw error
+  return undefined
+}
+
 /** A 502 of the CLI's own, for an answer of the hub that it cannot read. */
 const toUnreadable = (message: string): Response =>
   new Response(JSON.stringify({ message }), {
@@ -70,7 +83,8 @@ export const storeSchemaUpload = async ({
 
   if (!created.ok) return { type: 'refused', response: created }
 
-  const upload = toCreatedUpload(await created.json().catch(() => undefined))
+  const answer: unknown = await created.json().catch(rethrowTimeout)
+  const upload = toCreatedUpload(answer)
 
   if (upload === undefined) {
     return {
