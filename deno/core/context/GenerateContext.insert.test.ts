@@ -247,6 +247,40 @@ Deno.test('Index insert - a model keeps its file: the Index holds it and its fil
   assertEquals(imports.at(-1), ['@/models/Cake.txt'])
 })
 
+/** An Index with a file that does not import its members: its code loads each one at run time. */
+class LazyApp extends toIndexBase<Model>(FileSnippet, {
+  id: OPERATIONS,
+  toIdentifierName: () => 'lazyApp',
+  toIdentifierType: () => ({ type: 'entity' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/lazy.txt'),
+  importsMembers: false
+}) {
+  override toString(): string {
+    return `lazy(${this.definitions.map(({ value }) => `load(${value.settings.exportPath})`).join('; ')})`
+  }
+}
+
+Deno.test('Index insert - an Index with importsMembers: false holds a member with a file, and its file does not import it', () => {
+  const imports: string[][] = []
+
+  const { artifacts } = run(({ context }) => {
+    const app = context.insert({ projection: LazyApp })
+
+    app.toValue().insert({ projection: Model, ref: cakeRef })
+
+    const file = context.getFile(normalizeWorkspacePath('@/lazy.txt'))
+
+    assert(file instanceof MockFile)
+    imports.push([...file.imports.keys()])
+  })
+
+  assertEquals(artifacts, {
+    'src/lazy.txt': 'def lazyApp = lazy(load(@/models/Cake.txt))',
+    'src/models/Cake.txt': 'def Cake = model()'
+  })
+  assertEquals(imports.at(-1), [])
+})
+
 /** A route whose name is the same for each operation: the run gives a counter where two are in one Index. */
 class Listed extends toOasOperationProjectionBase<Enrichments>(FileSnippet, {
   id: OPERATIONS,

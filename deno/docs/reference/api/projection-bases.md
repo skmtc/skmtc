@@ -544,6 +544,32 @@ The base of the member decides where the member goes:
 - **With `toExportPath`**, the member has its own file. The Index holds
   it, and the file of the Index imports it.
 
+The config of an Index base has one key more than the config of a
+projection with params:
+
+| Key | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `importsMembers` | `boolean` | `true` | Whether the file of the Index imports each member that has its own file |
+
+Set `importsMembers: false` when the code of the Index gets its members
+at run time, such as with `import()`. The Index still holds each member.
+Its file gets no import of them, so `toString()` writes how the code
+gets each member:
+
+```ts fragment
+const ProgramBase = toTsIndexBase<Command>({
+  id: denoJson.name,
+  toIdentifierName: () => 'program',
+  toIdentifierType: () => ({ type: 'variable' }),
+  toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/cli/index.ts'),
+  importsMembers: false
+})
+```
+
+`importsMembers` is also a field of the Index. A class that shares its
+base with other Indexes can set the field in place of the config key:
+`override importsMembers = false`.
+
 ## Pure function requirement
 
 `toIdentifierName` and `toExportPath` **must be pure functions** of

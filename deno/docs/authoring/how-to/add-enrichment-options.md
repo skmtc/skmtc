@@ -139,7 +139,9 @@ Three entry fields refine how tooling treats the schema; none is
 needed for generation. `supportsVariant: () => true` says the
 generator accepts extra variants under the subject key.
 `toEnrichmentDefaults` seeds default values from the schema for an
-editor to persist. `v.title('Label')` on a field names it in a form.
+editor to persist. `toVariants` names the variants that the seed has
+for a subject, when the document gives it more than `main`.
+`v.title('Label')` on a field names it in a form.
 See [entry factories](../../reference/api/entry-factories.md).
 
 Add `v.description('…')` to each setting, in a `v.pipe` on its schema:

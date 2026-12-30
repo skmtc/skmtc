@@ -126,7 +126,7 @@ import type { SchemaToValueFn, SchemaType } from '@/types/TypeSystem.ts'
 import { Inserted } from '@/dsl/Inserted.ts'
 import type { CaptureChannel, CaptureSink } from '@/anchors/CaptureSink.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
-import { findStep, isIndex, toIndexPathText } from '@/dsl/Index.ts'
+import { findStep, isIndex, toIndexPathText, toMemberImportPath } from '@/dsl/Index.ts'
 import type {
   ParamsProjection,
   ParamsProjectionInstance,
@@ -571,6 +571,16 @@ export type InsertReturn<V extends GeneratedValue, EnrichmentType> = Inserted<V,
 
 /** The subject scope of an umbrella, as `JSON.stringify` writes it. */
 type WrittenSubject = { subject?: unknown }
+
+/** What the seed of one subject asks its entry, for each variant. */
+type VariantDefaultsArgs = {
+  generatorId: string
+  /** The entry's `toVariants` for the subject. `undefined` when the entry has none. */
+  toVariants: () => string[] | undefined
+  isSupported: (variant: string) => boolean
+  /** The entry's `toEnrichmentDefaults` for the subject and a variant. */
+  toDefaults: (variant: string) => unknown
+}
 
 /** A non-null object — the subject-scope leaf of an enrichment-defaults umbrella
  *  (`{ fields, title, … }`). Narrows `unknown` without an `as` cast. */
@@ -1480,20 +1490,15 @@ export class GenerateContext implements GenerateContextType {
 
           const operations: OperationEnrichmentDefaults = {}
           this.document.value.operations.forEach(operation => {
-            if (
-              !entry.isSupported({ context: this, operation, variant: DEFAULT_VARIANT })
-            ) {
-              return
-            }
-
-            const leaf = this.#subjectDefaults(entry.id, () =>
-              toDefaults({ operation, context: this, variant: DEFAULT_VARIANT })
-            )
-            if (leaf === undefined) return
-
-            setOwn(toOwnChild(operations, operation.path), operation.method, {
-              [DEFAULT_VARIANT]: leaf
+            const leaves = this.#variantDefaults({
+              generatorId: entry.id,
+              toVariants: () => entry.toVariants?.({ operation, context: this }),
+              isSupported: variant => entry.isSupported({ context: this, operation, variant }),
+              toDefaults: variant => toDefaults({ operation, context: this, variant })
             })
+            if (leaves === undefined) return
+
+            setOwn(toOwnChild(operations, operation.path), operation.method, leaves)
           })
 
           if (Object.keys(operations).length > 0) {
@@ -1507,20 +1512,15 @@ export class GenerateContext implements GenerateContextType {
 
           const webhooks: WebhookEnrichmentDefaults = {}
           this.document.value.webhooks.forEach(webhook => {
-            if (
-              !entry.isSupported({ context: this, webhook, variant: DEFAULT_VARIANT })
-            ) {
-              return
-            }
-
-            const leaf = this.#subjectDefaults(entry.id, () =>
-              toDefaults({ webhook, context: this, variant: DEFAULT_VARIANT })
-            )
-            if (leaf === undefined) return
-
-            setOwn(toOwnChild(webhooks, webhook.name), webhook.method, {
-              [DEFAULT_VARIANT]: leaf
+            const leaves = this.#variantDefaults({
+              generatorId: entry.id,
+              toVariants: () => entry.toVariants?.({ webhook, context: this }),
+              isSupported: variant => entry.isSupported({ context: this, webhook, variant }),
+              toDefaults: variant => toDefaults({ webhook, context: this, variant })
             })
+            if (leaves === undefined) return
+
+            setOwn(toOwnChild(webhooks, webhook.name), webhook.method, leaves)
           })
 
           if (Object.keys(webhooks).length > 0) {
@@ -1538,26 +1538,16 @@ export class GenerateContext implements GenerateContextType {
           // `undefined` for schemas it doesn't seed.
           const models: ModelEnrichmentDefaults = {}
           for (const refName of this.#schemaRefNames()) {
-            if (
-              !entry.isSupported({
-                context: this,
-                ref: this.#toSubjectRef(refName),
-                variant: DEFAULT_VARIANT
-              })
-            ) {
-              continue
-            }
+            const ref = this.#toSubjectRef(refName)
+            const leaves = this.#variantDefaults({
+              generatorId: entry.id,
+              toVariants: () => entry.toVariants?.({ ref, context: this }),
+              isSupported: variant => entry.isSupported({ context: this, ref, variant }),
+              toDefaults: variant => toDefaults({ ref, context: this, variant })
+            })
+            if (leaves === undefined) continue
 
-            const leaf = this.#subjectDefaults(entry.id, () =>
-              toDefaults({
-                ref: this.#toSubjectRef(refName),
-                context: this,
-                variant: DEFAULT_VARIANT
-              })
-            )
-            if (leaf === undefined) continue
-
-            setOwn(models, refName, { [DEFAULT_VARIANT]: leaf })
+            setOwn(models, refName, leaves)
           }
 
           if (Object.keys(models).length > 0) {
@@ -1584,6 +1574,59 @@ export class GenerateContext implements GenerateContextType {
    * ignored — seeding is subject-scope only. The leaf is what the settings file
    * would hold, so a `Maybe` in it (see `setting`) is its value, or no key.
    */
+  /**
+   * The seed of one subject: the leaf of `main`, and the leaf of each other
+   * variant that the entry names for it (`toVariants`).
+   *
+   * `main` decides whether the subject is in the seed, as it decides whether
+   * the subject is a supported one ({@link toSupportedSubjects}). So a
+   * subject that the entry does not support as `main`, or has no leaf for
+   * as `main`, has no seed, and the entry is not asked for its variants. A
+   * config needs `main` beside any other variant, and each seeded subject
+   * has it.
+   *
+   * Another variant that the entry does not support, or has no leaf for, is
+   * left out.
+   */
+  #variantDefaults({
+    generatorId,
+    toVariants,
+    isSupported,
+    toDefaults
+  }: VariantDefaultsArgs): Record<string, EnrichmentDefaultsLeaf> | undefined {
+    const toLeaf = (variant: string) =>
+      this.#subjectDefaults(generatorId, () => (isSupported(variant) ? toDefaults(variant) : undefined))
+
+    const main = toLeaf(DEFAULT_VARIANT)
+
+    if (main === undefined) {
+      return undefined
+    }
+
+    const leaves: Record<string, EnrichmentDefaultsLeaf> = { [DEFAULT_VARIANT]: main }
+
+    this.#seedVariants(generatorId, toVariants).forEach(variant => {
+      const leaf = variant === DEFAULT_VARIANT ? undefined : toLeaf(variant)
+
+      if (leaf !== undefined) {
+        setOwn(leaves, variant, leaf)
+      }
+    })
+
+    return leaves
+  }
+
+  /** The variants that an entry names for the seed of a subject. None when it has no `toVariants`, or its hook throws. */
+  #seedVariants(generatorId: string, toVariants: () => string[] | undefined): string[] {
+    try {
+      return toVariants() ?? []
+    } catch (error) {
+      this.#logError(error)
+      this.#reportFailedDefaults(generatorId, error)
+      return []
+    }
+  }
+
   #subjectDefaults(generatorId: string, produce: () => unknown): EnrichmentDefaultsLeaf | undefined {
     try {
       const umbrella = produce()
@@ -2112,7 +2155,7 @@ export class GenerateContext implements GenerateContextType {
       ref,
       noExport,
       variant,
-      destinationPath: index?.settings.exportPath ?? args.destinationPath,
+      destinationPath: index === undefined ? args.destinationPath : toMemberImportPath(index),
       options: readProjectionOptions<ProjectionOptions>(args)
     })
 
@@ -2129,7 +2172,7 @@ export class GenerateContext implements GenerateContextType {
 
     const inserted = this.#insertWebhook({
       ...args,
-      destinationPath: index?.settings.exportPath ?? args.destinationPath
+      destinationPath: index === undefined ? args.destinationPath : toMemberImportPath(index)
     })
 
     index?.addDefinition(inserted.definition)
@@ -2224,7 +2267,7 @@ export class GenerateContext implements GenerateContextType {
    */
   #holdInIndex({ index, destinationPath, definition, exportPath, lang }: HoldInIndexArgs): void {
     // The file that uses the definition: the file of the Index, or the one the caller names.
-    const usedIn = index?.settings.exportPath ?? destinationPath
+    const usedIn = index === undefined ? destinationPath : toMemberImportPath(index)
 
     const importInto = toImportDestination({ context: this, exportPath, destinationPath: usedIn })
 

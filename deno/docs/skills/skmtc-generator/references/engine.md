@@ -241,6 +241,10 @@ form of the declaration. When it is not what you want:
     member has no file, and the engine writes it only in the Index. With
     `toExportPath`, the member has a file of its own. The Index holds the
     member, and the file of the Index imports it.
+  - Set `importsMembers: false` in the config of the base when the code
+    of the Index reaches its members another way, such as an `import()`
+    at run time. The Index still holds each member, and its file gets no
+    import of them.
   - Go lets a file have any name, so this path comes from `params`. Where
     the file must have the name of its declaration, as in Java, build the
     path from `name`: `({ name, toWorkspacePath }) => …`.
@@ -358,6 +362,20 @@ A peer is different:
 Use a variant when the consumer wants more than one definition from one
 subject. For one definition with other content, declare a setting. For a
 form that the calling generator chooses, declare options.
+
+A variant can also come from the document, such as an operation with
+two commands:
+
+- Make each one a variant. Name them in the entry's `toVariants`, and
+  give the settings of each in `toEnrichmentDefaults`. The engine runs
+  the subject one time for each variant that the config has. Do not loop
+  over them in `transform`.
+- The seed must be in the config before the run. The hub saves it.
+  `skmtc generate` does not: copy `enrichmentDefaults` from
+  `skmtc describe --json` into `settings.enrichments`. With no seed, the
+  subject has only `main`. Say this in the README of the generator.
+- When each variant has a name of its own from its settings, such as a
+  command name, `withVariant` is not needed in the name.
 
 ## Enrichments and options
 

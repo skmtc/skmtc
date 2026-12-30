@@ -12,7 +12,7 @@ import {
 } from '@/dsl/driverFiles.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
-import { type IdentifierPath, toIndexPathText } from '@/dsl/Index.ts'
+import { type IdentifierPath, toIndexPathText, toMemberImportPath } from '@/dsl/Index.ts'
 import type { GeneratedDefinition } from '@/dsl/GeneratedValue.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { GenerateContextType, IndexTarget, InsertOasOperationArgs } from '@/context/generateTypes.ts'
@@ -130,7 +130,7 @@ export class OasOperationDriver<
 
     // The file of the Index is where the import of a definition with its own file goes.
     this.definition = this.apply({
-      destinationPath: target === undefined ? destinationPath : target.settings.exportPath
+      destinationPath: target === undefined ? destinationPath : toMemberImportPath(target)
     })
 
     if (target !== undefined && insertedIndex === undefined) {
