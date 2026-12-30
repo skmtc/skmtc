@@ -348,6 +348,37 @@ for query-param parsing calls
 `assertPeerVariantExists` throws loudly if the consumer didn't declare
 that variant for the requested model.
 
+## Variants that the document gives
+
+The consumer declares variants in the config. Some variants come from
+the document: an operation with two commands, or a model with two
+forms. The generator does not add these in a run. It puts them in the
+seed, and the host writes the seed into the config.
+
+1. The entry names the variants of a subject in `toVariants`.
+2. Core calls `toEnrichmentDefaults` one time for each name, and writes
+   each result under that name in the seed.
+3. The host writes the seed into `settings.enrichments`.
+4. The run reads the keys of the subject, as for each other variant.
+
+```ts fragment
+toOasOperationEntry({
+  // One variant for each command that the document gives the operation.
+  toVariants: ({ operation }) => ['main', ...toExtraCommandNames(operation)],
+  toEnrichmentDefaults: ({ operation, variant }) => toCommandDefaults(operation, variant),
+  transform({ context, operation, variant }) {
+    context.insert({ projection: Command, operation, variant })
+  }
+})
+```
+
+Do not loop over these in `transform`. A loop gives the definitions no
+place in the config, so the consumer cannot change or remove one of them.
+
+A run does not call `toVariants`. A config with no seed has only `main`
+for such a subject. See
+[entry factories](../reference/api/entry-factories.md).
+
 ## Authoring a variants-aware generator
 
 Fold the variant axis into `toIdentifierName` / `toExportPath` — each
