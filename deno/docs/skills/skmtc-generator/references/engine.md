@@ -404,7 +404,10 @@ Your part:
 - Wrap each key that a consumer can leave out in `setting(schema)`, from
   `@skmtc/core/setting`. This holds for a whole scope too. The consumer
   writes a plain value or no key, and you get a `Maybe`. For a key with a
-  default, write `v.optional(schema, value)`: you get a plain value.
+  default, write `v.optional(schema, value)`: you get a plain value. This
+  is for a key in a scope that is always present. In a scope that is a
+  `setting`, make the key a `setting` too, and give the default one
+  time, with `valueOr`.
 
 
   One setting for each form, and one for the whole generator, from the
@@ -414,7 +417,7 @@ Your part:
   // enrichments.ts: the schema, its type, and the function for the entry
   export const enrichmentSchema = v.object({
     subject: setting(v.object({ title: setting(v.string()) })),
-    generator: setting(v.object({ submitLabel: v.optional(v.string(), 'Submit') })),
+    generator: setting(v.object({ submitLabel: setting(v.string()) })),
     stack: v.undefined()
   })
 
@@ -455,7 +458,7 @@ Your part:
   | Subject | The keys below the id of the generator |
   |---|---|
   | An operation | The path, the method in lower case, the variant |
-  | A model | The name of the component, the variant. For a model that is not a component, the whole pointer (`#/components/schemas/Pet/properties/tag`) is in the place of the name |
+  | A model | The name of the component, the variant. A model that the parser made from an inline schema has a component name too, such as `Pet_properties_tag`. For a model that a `$ref` in the document points at inside a component or a path, the whole pointer (`#/components/schemas/Pet/properties/tag`) is in the place of the name |
   | A webhook | The name of the webhook, the method, the variant |
 
   When you test a setting, write the value below `main`. A value with no
