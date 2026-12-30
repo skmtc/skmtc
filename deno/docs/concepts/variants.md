@@ -72,10 +72,10 @@ The variant flows through:
 - **`ContentSettings.variant`** — every Projection's settings bag
   carries the variant it was constructed for.
 - **`toIdentifierName`, `toExportPath`, `transform`,
-  `isSupported`, `toPreviewModule`, `toMappingModule`**
+  `isSupported`, `toPreviewModule`**
   — every callback that runs per `(item, variant)` receives the
-  variant string. Models' `transform`/`toPreviewModule`/
-  `toMappingModule` receive it too.
+  variant string. Models' `transform` and `toPreviewModule`
+  receive it too.
 - **`GeneratorKey`** — `variant` is the last segment. An operation
   key has 4 segments (`id|path|method|variant`). A model key has 3
   segments (`id|modelKey|variant`). The `modelKey` is a component's
@@ -134,7 +134,15 @@ The operation Driver (4-segment keys) and the model Driver (3-segment
 keys with the variant in slot 3) throw it when
 `settings.generate.deduplicate` is `none`. With the default,
 `increment`, the second variant gets a counter (`Foo2`) and a
-`DUPLICATE_NAME` warning, which shows the same fault.
+`DUPLICATE_NAME` warning, which shows the same fault. A webhook gets
+no counter: its second variant always fails with
+`"Registered definition mismatch"`.
+
+One fault is silent. When `transform` does not pass `variant` to
+`insert`, each call inserts the `main` Definition. The later calls
+find it in the cache with the same `generatorKey`. The run reports
+success, and the other variants have no output. The two steps are thus
+separate: pass `variant` to the `insert`, and fold it into the name.
 
 ### 4. Variants are local to the variants-aware generator
 
@@ -156,12 +164,13 @@ the message lists the available variants. Same for missing-
 
 ### 6. Variant names are kebab-case, case-sensitive at runtime
 
-The Valibot regex `variantNameRegex` enforces lowercase
-ASCII letters + digits joined by single hyphens at parse time:
-`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. The uppercase ban is what defuses
-the only realistic collision: `withVariant('Form', 'line-items')`
-produces `'FormLineItems'`; allowing both `lineItems` and `line-items`
-would let both round-trip to the same PascalCase suffix.
+Write a variant name as lowercase ASCII letters and digits joined by
+single hyphens: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. Core exports this
+pattern as `variantNameRegex`, but no code applies it: the engine
+takes each key of the variant level as it is. The convention is what
+defuses the only realistic collision: `withVariant('Form', 'line-items')`
+produces `'FormLineItems'`, and a variant named `lineItems` gives the
+same suffix. Two such keys on one subject then claim one name.
 
 ## Lifecycle: how a variant flows through the engine
 

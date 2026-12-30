@@ -450,8 +450,7 @@ wants.
 - [Error handling philosophy](../explanation/error-handling-philosophy.md) — how
   per-item throws become manifest entries, not crashes
 - [The manifest](the-manifest.md) — where `toArtifacts`'s per-item
-  `results` and the generators' `previews` / `mappings` land for
-  tooling
+  `results` and the generators' `previews` land for tooling
 - [Recipe: composing multi-generator stacks](../authoring/recipes/composing-multi-generator-stacks.md)
   — the pattern walked end-to-end via `gen-shadcn-form` and
   `gen-shadcn-table`

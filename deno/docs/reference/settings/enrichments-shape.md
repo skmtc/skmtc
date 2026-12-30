@@ -173,9 +173,10 @@ at the routing path shown in the sections above.
 A generator accepts a value at these keys only when its umbrella
 declares that scope. A scope declared `v.undefined()` rejects any
 value, so `_stack` needs every generator in the run to declare
-`stack`. Which scopes a generator declares is in its `enrichments.ts`
-(the stock generators documented here declare `subject` only); clone
-a generator to add one.
+`stack`. Which scopes a generator declares is in its `enrichments.ts`.
+Some stock generators declare `generator`, such as `@skmtc/gen-zod`,
+and no stock generator declares `stack`. Clone a generator to add a
+scope.
 
 ## Where the shape comes from
 

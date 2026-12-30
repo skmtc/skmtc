@@ -286,7 +286,6 @@ reports a summary; the manifest reports every decision.
     lines, characters, destinationPath
   }>
   previews: Record<…, Preview>
-  mappings?: Record<…, Mapping>
   results: ResultsItem         // per-(generator × item) outcome
   parseIssues: ParseIssue[]    // always present; empty array = no issues
 }
@@ -371,12 +370,14 @@ or
    → Exit 2 with recipe error
 ```
 
-This is the agent contract: a CI run that exits 0 is success; a run that exits 1
-has captured failures in the manifest's parseIssues array (which agents can
-parse and present).
+This is the agent contract. A CI run that exits 0 is success. A run that exits 1
+has its failures in the `parseIssues` array of its `--json` output, which agents
+can parse and present.
 
-The manifest persists regardless of exit code. Even a failed run writes the
-manifest — the diagnostic record survives.
+A run with an `error` issue and no `RUN_FAILED` issue still writes its files and
+its manifest. A run with a `RUN_FAILED` issue writes neither, and the manifest on
+disk is that of the last run that did not fail. Its cause is in the output of
+`skmtc generate` and in `logs.ndjson`.
 
 ## Why no thrown exceptions to the caller?
 
@@ -458,7 +459,7 @@ rather than a recoverable diagnostic.
 - [StackTrail reference](../reference/api/stack-trail.md) — the mutable position-stack that
   addresses, locates, and bridges to `$ref` strings
 - [The manifest](../concepts/the-manifest.md) — the structured run record `parseIssues`
-  lives in, plus the `results` tree and `previews` / `mappings`
+  lives in, plus the `results` tree and `previews`
 - [Manifest format reference](../reference/manifest-format.md) — the full
   Valibot schema
 - [Error codes reference](../reference/error-codes.md) — the full list of issue

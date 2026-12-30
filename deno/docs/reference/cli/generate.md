@@ -385,7 +385,9 @@ After the worker returns, the CLI writes:
 - Every artifact to its resolved destination path under `basePath`
 - `.skmtc/<project>/.settings/manifest.json` — the canonical record
 
-The manifest is overwritten on every run. See
+Each run that does not fail overwrites the manifest. A run with a
+`RUN_FAILED` issue writes nothing (see
+[Worker-side failures](#worker-side-failures)). See
 [manifest-format](../manifest-format.md).
 
 ### The JSON Schema of the config
@@ -665,12 +667,15 @@ When the worker encounters an unrecoverable error
 (`toArtifacts` throws), it synthesizes a `RUN_FAILED` issue with
 `level: "error"` and posts it via the manifest. Its `location` names
 the phase that failed, for example `toArtifacts:render`, and its
-`cause` holds the stack. The CLI sees the issue, writes the manifest as
-normal, and exits 1.
+`cause` holds the stack. The CLI sees the issue, prints it, and exits 1.
 
-This means: **fatal failures still produce a manifest with
-diagnostic information**. Even when the CLI exits 1, the manifest
-exists and the operator can inspect `parseIssues` for the cause.
+A run with a `RUN_FAILED` issue **writes no files and no manifest**.
+The CLI keeps the files and the `manifest.json` of the last run that
+did not fail. The next run reads that manifest to remove the files
+that it no longer writes. Thus, after a failed run, the manifest
+on disk is the record of an earlier run. Read the cause in the output
+of `skmtc generate` (`parseIssues` with `--json`), and in the `ERROR`
+lines of `.skmtc/<project>/.settings/logs.ndjson`.
 
 ## See also
 

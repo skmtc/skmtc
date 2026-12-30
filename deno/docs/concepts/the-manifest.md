@@ -223,11 +223,9 @@ identifying which `(generator, item)` produced it.
 
 A `Preview` says: "Generator `X` produced a UI-renderable artifact
 named `Y` at file `Z`, derived from this `(path, method)` of the
-source schema." `Mapping` adds a `schema` field — typically used
-to declare input adapters or formatters keyed to a specific schema
-type.
+source schema."
 
-Most stock generators don't implement these hooks. The ones that
+Most stock generators don't implement this hook. The ones that
 do (the form, table, and select generators) feed the Skmtc UI and
 IDE plugins so users can visually link a generated form back to
 its `POST /users` operation. If your toolchain doesn't have such
@@ -283,21 +281,23 @@ in a part that the project does not use. See
 4. Worker returns                        → host receives files +
                                             manifest scaffolding
 5. Host writes artifacts                 → host fills `files` map
-                                            with metrics
+                                            with metrics (not for a
+                                            run with RUN_FAILED)
 6. Host writes manifest                  → `.settings/manifest.json`
                                             overwritten with this run
+                                            (not for a run with
+                                            RUN_FAILED)
 7. CLI exits                             → exit code derives from
                                             parseIssues
 ```
 
-**The manifest is always written, even on failure.** A run where
-the worker throws still produces a manifest with whatever was
-captured before the throw, plus the parse issues that triggered
-it. The diagnostic record survives every failure mode short of
-the host process itself crashing.
+**A failed run writes no manifest.** A run with a `RUN_FAILED` issue
+writes no files and no manifest. The CLI keeps those of the last run
+that did not fail. Read the cause in the output of `skmtc generate`
+and in the `ERROR` lines of `logs.ndjson`.
 
-**One manifest per run, no history.** Each `skmtc generate`
-overwrites the previous manifest. If you need run history, capture
+**One manifest per run, no history.** Each `skmtc generate` that does
+not fail overwrites the previous manifest. If you need run history, capture
 the manifest before re-running (e.g., to a CI artifact store).
 
 ## Consumer integration points

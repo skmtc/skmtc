@@ -95,7 +95,7 @@ The facts below pin the highest-drift corollaries of the model. These are the as
 
 2. **Render does not run Prettier or Biome.** No formatter runs inside `@skmtc/core`. Output is whatever generators produced. The format is a step after the run. With `settings.format`, the CLI formats TypeScript, Go and Python files. For other languages, consumers run their own formatter.
 
-3. **Generator source code is the customization surface.** Stock generators have hardcoded export paths and peer imports (`gen-shadcn-form/src/ShadcnForm.ts:1` hardcodes `import { TanstackQuery } from '@skmtc/gen-tanstack-query-supabase-zod'`). To customize beyond enrichments: `skmtc clone` and edit.
+3. **Generator source code is the customization surface.** Stock generators have hardcoded export paths and peer imports (`gen-shadcn-form/src/ShadcnForm.ts` hardcodes `import { TanstackQuery } from '@skmtc/gen-tanstack-query-supabase-zod'`). To customize beyond enrichments: `skmtc clone` and edit.
 
 4. **`OasSchema` is a union type, not a class hierarchy.** `OasSchema = OasArray | OasBoolean | OasInteger | OasNumber | OasObject | OasString | OasUnknown | OasUnion | OasIntersection`. Every variant independently implements `.isRef()` returning `false`. `OasRef` is a *sibling*, not a parent, with `.isRef()` returning `true`.
 
@@ -199,9 +199,9 @@ Engine = `@skmtc/core`. CLI = `@skmtc/cli`. Stock generators = `@skmtc/gen-*`.
 
 | Phase | Entry | Input | Output | Mechanism |
 |---|---|---|---|---|
-| **Parse** | `ParseContext.parse` (`core/context/ParseContext.ts:232`) | `SkmtcDocumentInput` | `SkmtcParsedDocument` + `ParseIssue[]` | Recursive descent; per-item isolation via `tryParseAt`; cascade pruning via `removeErroredItems` |
-| **Generate** | `GenerateContext.toArtifacts` (`core/context/GenerateContext.ts:320`) | parsed doc + settings + generators | `Map<path, File>` | Two nested loops; Driver-based memoization; recursive constructor calls |
-| **Render** | `RenderContext.collate` (`core/context/RenderContext.ts:292`) | `Map<path, File>` | `{ artifacts, files, manifest }` | Pure serialization; `file.toString()` joins reExports + imports + definitions |
+| **Parse** | `ParseContext.parse` (`core/context/ParseContext.ts`) | `SkmtcDocumentInput` | `SkmtcParsedDocument` + `ParseIssue[]` | Recursive descent; per-item isolation via `tryParseAt`; cascade pruning via `removeErroredItems` |
+| **Generate** | `GenerateContext.toArtifacts` (`core/context/GenerateContext.ts`) | parsed doc + settings + generators | `Map<path, File>` | Two nested loops; Driver-based memoization; recursive constructor calls |
+| **Render** | `RenderContext.collate` (`core/context/RenderContext.ts`) | `Map<path, File>` | `{ artifacts, files, manifest }` | Pure serialization; `file.toString()` joins reExports + imports + definitions |
 
 ### Orchestration phases (CLI)
 
@@ -425,7 +425,7 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 | OAS ref class | `oas/ref/Ref.ts` |
 | OAS document model | `oas/document/Document.ts` |
 | OAS operation model | `oas/operation/Operation.ts` |
-| `allOf` merging | `oas/_merge-all-of/merge.ts` |
+| `allOf` merging | `parse/v3-*/_merge-all-of/merge.ts` (one for each OpenAPI version: `v3-0`, `v3-1`, `v3-2`) |
 
 ### DSL — `skmtc/deno/core/dsl/`
 
@@ -433,7 +433,7 @@ Order: `isSupported` (capability) → `include` (allow) → `skip` (deny).
 |---|---|
 | SnippetBase root | `SnippetBase.ts` |
 | Definition (export wrapper) | `Definition.ts` |
-| Identifier | `Identifier.ts` |
+| Identifier | `IdentifierBase.ts` |
 | Import base (neutral; concrete `TsImport` lives in `@skmtc/lang-typescript`) | `ImportBase.ts` |
 | Re-export base (neutral; concrete `TsReExport` in `@skmtc/lang-typescript`) | `ReExportBase.ts` |
 | File containers (neutral; concrete `TsFile` in `@skmtc/lang-typescript`) | `FileBase.ts`, `CodeFileBase.ts` |
@@ -476,7 +476,7 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | # | Invariant | Mechanism | Code |
 |---|---|---|---|
 | 1 | Identifier and exportPath are pure functions of input | Static methods take `{ operation, enrichments }`; no `this`, no async | `toOasOperationProjectionBase.ts` (factory) |
-| 2 | Generate side effects are idempotent | `register({ imports })` uses `Set.add`; `register({ definitions })` first-write-wins | `GenerateContext.ts:1133+` |
+| 2 | Generate side effects are idempotent | `register({ imports })` uses `Set.add`; `register({ definitions })` first-write-wins | `GenerateContext.register` |
 | 3 | Parse never throws to caller | `tryParseAt` wraps every per-item parser | `tryParseAt.ts:72-100` |
 | 4 | `OasRef.resolve()` returns a typed-correct target | `resolveOnce` checks `oasType` matches expected | `Ref.ts:198-225` |
 | 5 | Render does not modify file content | `renderFile` simply assembles `{ content: file.toString(), ... }` | `core/context/RenderContext.ts` (`renderFile` body) |
@@ -543,12 +543,12 @@ Self-contained playbooks. Read only the one you need.
 #### Adding a generator to an existing project
 
 1. `skmtc install @skmtc/gen-<name> <project>` adds the JSR specifier to `deno.json`.
-2. `skmtc generate <project>` — no rebundle needed if only installing.
-3. If the project has any *cloned* generators, install also triggers a rebundle.
+2. Install builds the bundle again for every project, with or without cloned generators.
+3. `skmtc generate <project>`.
 
 #### Configuring enrichments
 
-1. Read the target generator's `gen-x/src/enrichments.ts` to know the accepted shape.
+1. Read `.skmtc/<project>/.settings/config.schema.json` to know the accepted shape. It has the settings of each generator of the stack as JSON Schema. It also has the operations and models that each generator takes. `skmtc generate` keeps it up to date. Its source is the generator's `gen-x/src/enrichments.ts`.
 2. Open `.skmtc/<project>/.settings/skmtc.config.json`.
 3. Add under `settings.enrichments[generatorId][...routingKeys][variant]` — routing keys depend on factory: `[path][method]` for OAS ops, `[refName]` for models. The trailing `variant` level defaults to `'main'`; declare extra variants to get N artifacts per item from a variants-aware generator.
 4. `skmtc generate <project>` (no rebundle needed).
@@ -611,7 +611,7 @@ Self-contained playbooks. Read only the one you need.
 **Prerequisite:** Both `gen-shadcn-form` and target HTTP generator installed/cloned.
 
 1. Clone `gen-shadcn-form` if not already.
-2. Edit `src/ShadcnForm.ts:1` — change the import target.
+2. Edit the `TanstackQuery` import at the top of `src/ShadcnForm.ts` — change the import target.
 3. `skmtc generate <project>`.
 
 #### Authoring a new generator
@@ -672,7 +672,7 @@ read the guide topic for the job with `skmtc guide <topic>`.
 - **Definition** — the `export const X = VALUE` wrapper around a Projection's value. Created by Drivers.
 - **Driver** — the orchestrator for inserting a Projection: settings → cache check → instantiate → register.
 - **Identifier** — neutral naming data: a name + opaque per-language `kind` (TypeScript's vocabulary: `'variable'` → `const`, `'type'` → `type`) + `exported` + opaque `typeName`. Created via the lang package's `createVariable` / `createType` factories.
-- **ContentSettings** — `{ identifier, exportPath, enrichments }`. Computed by Drivers from the Projection's static methods.
+- **ContentSettings** — `{ identifier, exportPath, enrichments, variant }`. Computed by Drivers from the Projection's static methods.
 - **Enrichment** — user-supplied config attached to a generator, declared per-generator via Valibot in `enrichments.ts`.
 - **Generator** — a JSR package (or local TypeScript directory) with an Entry as its default export.
 - **Entry** — the object that represents a generator to core: its id, the subjects it takes, its enrichment schema and `transform`. A generator has one.

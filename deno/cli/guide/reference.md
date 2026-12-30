@@ -174,10 +174,12 @@ fails config validation at start.
 In `enrichments.ts` the same three scopes are the umbrella members
 `subject`, `generator` and `stack` — no underscore. A generator opts
 into a scope by declaring it; `v.undefined()` rejects any value at that
-key. Which scopes a generator declares is in its `enrichments.ts` —
-the stock generators declare `subject` only — so the `_generator` /
-`_stack` blocks above need cloned generators that declare them, and
-`_stack` needs every generator in the run to.
+key. Which scopes a generator declares is in its `enrichments.ts`.
+Some stock generators declare `generator` (`@skmtc/gen-zod` has
+`applyDefaults` there), and no stock generator declares `stack`. So a
+`_generator` block needs a generator that declares that scope, and a
+`_stack` block needs every generator in the run to declare `stack`:
+clone the ones that do not.
 
 Per-subject enrichments are otherwise unchanged: the routing keys and
 the mandatory `'main'` variant level (see the `skmtc.config.json` shape above
