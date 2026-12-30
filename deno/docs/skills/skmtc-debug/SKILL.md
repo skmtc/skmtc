@@ -1,6 +1,6 @@
 ---
 name: skmtc-debug
-version: 0.2.1
+version: 0.2.2
 description: |
   Diagnose failures in Skmtc sessions — no output, wrong output, error
   messages, failed bundle builds, parseIssues, "Registered definition
@@ -39,8 +39,10 @@ its **epistemic stance**: gather evidence before proposing fixes.
 
 When debugging Skmtc, **verify before stating**.
 
-- The **manifest** is the canonical record of what happened in the
-  last run. Read it before assuming behavior.
+- The **manifest** is the record of the last run that did not fail.
+  A run with a `RUN_FAILED` issue writes no files and no manifest, so
+  the manifest on disk is then from an earlier run (§4). Read the
+  output of `generate` first, and then the manifest.
 - The **code** is the canonical record of what runs. Read it before
   trusting docstrings.
 - **Docstrings, comments, and training-data priors are not evidence.**
@@ -53,34 +55,51 @@ from `skmtc-cli` and `skmtc-generator`. Those skills encourage
 proposing solutions from operational principles; this one requires
 gathering observable evidence first.
 
-## 2. The five facts that override default LLM intuitions
+## 2. The facts that override default LLM intuitions
 
-Same five as in the other skills. One debug-relevant note added:
+The first four are the facts of [`llms.md`](../../llms.md). The last
+two are the ones that a diagnosis needs most:
 
 1. **No plugin registry, no dependency graph, no topological sort.**
 2. **Render does not run Prettier or Biome.** Output is unformatted.
 3. **Generator source code is the customization surface.**
 4. **`OasSchema` is a union type, not a class hierarchy.**
-5. **`insert` is in three places.** `context.insert` takes an explicit
+5. **The variant axis fans out at the engine, not the generator.** The
+   consumer declares variants as keys in `settings.enrichments`, and the
+   engine calls `transform` once for each. `'main'` is always present. A
+   generator that does not pass `variant` to `insert` gives no error:
+   the other variants have no output (Scenario I).
+6. **`insert` is in three places.** `context.insert` takes an explicit
    `destinationPath`. `this.insert` on a model, operation or webhook
    projection always writes for the file of that projection. `insert` on
    an Index puts a member into the Index. A projection with params has no
    `insert`.
 
-**Drift between docstrings and code is real.** Docstrings and
-type comments can lag behind code reorganizations or removals.
-When a docstring or comment disagrees with what the function body
-actually does, the code is canonical. Any claim sourced from
-docstring prose should be verified against the function body.
+**Drift between docstrings and code is real.** When a docstring or a
+comment disagrees with the function body, the code is canonical.
 
 ## 3. Diagnostic paths by symptom
 
-The lookup table. Before proposing a cause, find the symptom and walk
-the listed investigation steps in order.
+**Step 0: did this run fail?** Look for `RUN_FAILED` in the output of
+`skmtc generate` (`parseIssues` with `--json`). If it is there, the
+manifest and the files on disk are from an earlier run. Read the
+`ERROR` lines in `.settings/logs.ndjson`, and do not read
+`manifest.results` or `.enrichmentWarnings` for this run.
+
+Then find the symptom in the table, and do the steps in order.
 
 | Symptom | First step | If clean, next step |
 |---|---|---|
-| No output for operation X | Check `manifest.results` for X's per-operation status | Check `isSupported` predicate; check `skmtc.config.json` `skip`/`include` |
+| No output for operation X | Step 0. Then check `manifest.results` for X's per-operation status | Check `isSupported` predicate; check `skmtc.config.json` `skip`/`include` |
+| A variant in `skmtc.config.json` has no output, and each variant reports `success` | The entry's `transform` does not pass `variant` to `insert`, so each call gives the `main` definition (Scenario I) | In a clone, pass `variant` to the insert of the generator's own projection |
+| The second variant of a subject has a counter (`Form2`), with a `DUPLICATE_NAME` warning | The `insert` gets `variant`, and `toIdentifierName` does not use it | Use `withVariant` in `toIdentifierName`. Or remove a variant key that is there by mistake |
+| `must include a 'main' variant. Found variants: title` (the names are settings, not variants) | A subject value is written with no variant level | Put the value under `"main": { … }` (Scenario F) |
+| `The projection has no file of its own. Insert it into an Index.` or `A projection of '<id>' has no file of its own. Insert it into an Index.` | `context.insert` got a projection whose base has no `toExportPath` | Call `insert` on the Index: `index.toValue().insert({ … })`. Or give the base a `toExportPath` |
+| `The params {…} and {…} give one definition, 'X' in file 'Y'. Build its name or its path from the params.` | Two inserts of a projection with params have different params and one name and path | Build the name or the path from the params in the base |
+| `Cannot register into 'X' in 'Y'` with `no declaration of that name exists` or `that declaration is not an Index` | A `register` with `into` names an Index that is not in the file | Insert the Index before its members, or correct the path in `into` |
+| `File 'X' was complete and given to the host before this subject used it` or `… before the first insert of 'Y'` | Only a host that takes each file as it is made (`onArtifact`, `toArtifactsSteps`, and so `@skmtc/server`). The CLI does not | The message gives the causes. The usual ones: an entry does not list a projection that it inserts in `projections`, or an Index has the file of a listed projection. List the projection, or give the Index its own file |
+| `No entry in the stack has the id 'X'`, or `… generator(s) that are not in the stack` | A generator inserts a projection of a generator that the stack does not have | Add that generator to the stack (`reference/error-codes.md`) |
+| `A projection of 'X' has the type 'T', and the entry of 'X' has the type 'U'` | A generator has a projection of another kind of subject than its entry | One generator, one kind of subject. Move the projection to a generator of its kind |
 | Wrong output (compiles) | Read the generator's `toString()` template | Compare against the stock generator's pattern; check what each `insert` returns |
 | Wrong output (doesn't compile) | Run `skmtc generate --typecheck`; read TS errors | Trace TS errors back to the generator source producing the offending line |
 | `parseIssue` at `level: 'error'` | Read the issue's `location` | Walk to that path in the OpenAPI doc; check schema validity |
@@ -96,22 +115,36 @@ the listed investigation steps in order.
 | `No matching export … for import "X"` (bundle time) | Peer-dep version skew | Run `skmtc doctor --json`; check `project-core-pin/<project>` |
 | `skmtc.config.json at …: validation failed` | A setting has a wrong value, or an item of `settings.format` has an option that its formatter does not have | Correct the setting that the message names |
 | `ConfigValidationError` for the manifest | Stale manifest schema | Upgrade CLI; the manifest auto-rewrites on next generate |
-| Per-generator enrichments arrive as `{}` in the worker | The installed CLI is pinned to old `@skmtc/cli` / `@skmtc/core` | Delete `~/.deno/bin/.skmtc/deno.lock`; reinstall with `--reload` |
-| An enrichment customization doesn't land | `jq '.enrichmentWarnings' .settings/manifest.json` — routing is the literal path + lowercase method (never `operationId`), the refName for models, under a `main` variant key | Fix the flagged key (the message names the nearest match); `skmtc doctor` shows the same between runs |
-| An item is `error` and the log shows a Valibot message (`Invalid type: Expected …`) — the manifest carries only the status, keyed by generator, item and variant | A value has the wrong type for the generator's `enrichments.ts` schema, or a `_generator` / `_stack` value reached a generator whose umbrella declares that scope `v.undefined()` | Fix the value; or declare the scope on every generator that will see it |
+| Per-generator enrichments arrive as `{}` in the worker | The installed CLI is pinned to old `@skmtc/cli` / `@skmtc/core` | Run `skmtc doctor`. Its `install-lockfile` check prints the command that corrects the install |
+| An enrichment has no effect, and the run did not fail | `jq '.enrichmentWarnings' .settings/manifest.json`, or `skmtc doctor` (`project-enrichments/<project>`). The value is at a wrong key (Scenario J) | Correct the key that the warning names. `.settings/config.schema.json` lists the valid keys |
+| The run fails with `Enrichments for '<id>' do not match its enrichment schema. Fix them in skmtc.config.json (settings.enrichments):` | Each line below it names the place of one wrong value: `- '<id> → /a → get → main → title': Invalid type…` | Correct the value. For `'<id>' reads no enrichments here. Remove the value.`, the generator does not declare that scope (Scenario J) |
 | `Warning: <project> uses .settings/client.json, which is deprecated` (or `uses settings.system`) | The project still uses an old config name: `client.json` is now `skmtc.config.json`, and `settings.system` is now `settings.parse`. The old names still work. `skmtc doctor` reports them as the `config-names/<project>` check | Run `skmtc migrate config <project>`. If doctor says both files exist, the command does not choose: delete the file you do not want to keep |
 | "Raw mode is not supported on the current process.stdin" | Ink command run in non-TTY | Add `--json` flag; ported commands auto-degrade |
 
-For unrecognized symptoms: read `manifest.json`, then read the
-relevant source file, then ask the user for the exact error message
-verbatim (paraphrased error messages lose diagnostic signal).
+For a symptom that is not in the table: do step 0, read
+`manifest.json`, then read the relevant source file. Ask the user for
+the exact text of the error. A paraphrase loses the words that lead to
+a row of this table.
+
+The fault is not always in the generator. Before you change generator
+source, also check:
+
+- `skmtc.config.json`: a wrong path, a wrong enrichment key, a wrong
+  `include` or `skip`
+- the OpenAPI document: a malformed schema, a `$ref` that names nothing
+- a pin in the project's `deno.json` that does not build, or that
+  differs from the generator's range of `@skmtc/core`
+- the consumer's code that the generated output imports
+- the setup: the Deno version, `JSR_URL`, an old lockfile
 
 ## 4. Reading the manifest
 
 The manifest at `<root>/.skmtc/<project>/.settings/manifest.json` is
-the canonical record of every decision the engine made in the last
-run. Read it **immediately after the run you want to diagnose** —
-the next `generate` run overwrites it.
+the record of every decision the engine made in the last run that did
+not fail. A run with a `RUN_FAILED` issue keeps the files and the
+manifest of the run before it. Read the manifest **immediately after
+the run you want to diagnose**: the next `generate` run that does not
+fail overwrites it.
 
 ### Top-level shape
 
@@ -127,9 +160,9 @@ the next `generate` run overwrites it.
     destinationPath: string    // resolved output path
   }>
   previews: Record<…, Preview> // UI-facing preview entries per Projection
-  mappings?: Record<…, Mapping>
-  results: ResultsItem         // per-(generator × item) outcome
+  results: ResultsItem         // per-(generator × item × variant) outcome
   parseIssues: ParseIssue[]    // always present; empty array = no issues
+  enrichmentWarnings?: EnrichmentWarning[] // values at a key that no generator read (Scenario J)
 }
 ```
 
@@ -206,19 +239,21 @@ Each leaf is a `ResultType`:
 M=<root>/.skmtc/<project>/.settings/manifest.json
 
 # Count by status across all generators in the most recent run:
-jq '[.. | strings] | group_by(.) | map({status: .[0], n: length})' "$M"
+jq '[.results | .. | strings] | group_by(.) | map({status: .[0], n: length})' "$M"
 
 # Path and status of every non-success item under a specific generator:
 jq '.results[][].generate["@skmtc/gen-shadcn-form"]
     | [paths(type == "string") as $p | {path: $p, status: getpath($p)}]
     | map(select(.status != "success"))' "$M"
 
-# Files written by output subdirectory:
-jq '.files | to_entries | group_by(.value.destinationPath | split("/")[1])
-    | map({dir: .[0].value.destinationPath, n: length})' "$M"
+# Files written by output folder:
+jq '.files | to_entries
+    | group_by(.value.destinationPath | split("/")[:-1] | join("/"))
+    | map({dir: (.[0].value.destinationPath | split("/")[:-1] | join("/")), n: length})' "$M"
 
-# parseIssues at level "error":
-jq '.parseIssues // [] | map(select(.level == "error"))' "$M"
+# parseIssues that fail the run. An error with `leftOut: true` is in an
+# operation that no generator of the stack takes, and does not fail it:
+jq '.parseIssues // [] | map(select(.level == "error" and .leftOut != true))' "$M"
 ```
 
 Full manifest schema reference: [`reference/manifest-format.md`](../../reference/manifest-format.md).
@@ -258,7 +293,8 @@ depth. Each `INVALID_DEPENDENCY_REF` message names the root error
 - `INVALID_SCHEMA` — top-level schema parse failure
 - `INVALID_DEPENDENCY_REF` — cascade-pruned consumer of a failed ref
 - `MISSING_OBJECT_TYPE` — schema has `properties` but no `type:
-  'object'`; Skmtc inferred object (warning)
+  'object'`; Skmtc inferred object. Its level is `debug`, so a filter
+  for warnings does not show it, and only the 3.0 parser gives it
 - `MISSING_ARRAY_TYPE` — has `items` but no `type: 'array'` (warning)
 - `MISSING_STRING_TYPE` / `MISSING_BOOLEAN_TYPE` — similar fallback
   inferences (warning)
@@ -293,8 +329,10 @@ first:
 **Symptom:** `skmtc generate` reports success but a specific
 operation produced no files.
 
-1. Open `manifest.json`. Find the per-operation result for the
-   missing operation in `manifest.results[traceId][spanId].generate[generatorId][path][method].variant[variant]`.
+1. Do step 0 of §3. If the run failed, the manifest is from an earlier
+   run: go to the `'error'` branch below. If not, open `manifest.json`
+   and find the result of the operation in
+   `manifest.results[traceId][spanId].generate[generatorId][path][method].variant[variant]`.
 2. Branches:
    - **`'notSupported'`**: The generator's `isSupported` predicate
      rejected this operation. Check the predicate in
@@ -304,17 +342,25 @@ operation produced no files.
    - **`'success'` but no file**: The generator's `transform`
      returned content (which is discarded) instead of calling
      `register` or `insert`. Read the generator source.
-   - **`'error'`**: Read the `ERROR` line for the item in
+   - **`'success'` for each variant, and files for `main` only**: the
+     generator does not pass `variant` to `insert` (Scenario I).
+   - **`'error'`**: an `error` fails the run, so it is not in the
+     manifest on disk. Read the `ERROR` line for the item in
      `.skmtc/<project>/.settings/logs.ndjson`: its `trail` is the
      item's key in `results`, and it holds the message and stack.
      The generator's constructor or `toString` threw, or an enrichment
      value does not match the generator's schema (the message names
-     its place in `settings.enrichments`). Any `error` fails the run,
-     so fix every one before you look for missing files.
-3. If the result is missing entirely (operation not present in
-   `manifest.results`): the operation was pruned at parse time (look
-   for `INVALID_SCHEMA` / `INVALID_DEPENDENCY_REF` in `parseIssues`
-   at the operation's path).
+     its place in `settings.enrichments`). Fix every one before you
+     look for missing files.
+3. If the result is missing entirely (the operation is not in
+   `manifest.results`), there are three causes:
+   - The operation was pruned at parse time. Look for `INVALID_SCHEMA`
+     or `INVALID_DEPENDENCY_REF` in `parseIssues` at the operation's
+     path.
+   - `settings.skip` names the whole generator. The engine then
+     records no results for it, not `skipped`.
+   - The run stopped before the generator ran its subjects, as for a
+     subject with variants and no `main` (Scenario F).
 
 ### Scenario B: Wrong output (compiles)
 
@@ -404,9 +450,13 @@ caller.
    producing the same identifier at the same `exportPath`.
 2. Read the two `generatorKey` values from the error. They identify
    the colliding generators. The 4-segment OAS format is
-   `generatorId|path|method|variant`. **If the only segment
-   that differs is `variant`**, this is the variants-aware case
-   (Scenario G below); follow that branch instead.
+   `generatorId|path|method|variant`. **If the only segment that
+   differs is `variant`**, the generator does not put the variant in
+   its name, and the project has `settings.generate.deduplicate: none`.
+   Use `withVariant` in `toIdentifierName`, or remove a variant key
+   that is there by mistake. With the default, `increment`, this is
+   not an error: the second variant gets a counter (`Form2`) and a
+   `DUPLICATE_NAME` warning.
 3. Branches:
    - **Both are stock generators**: Clone one and change its
      `toIdentifierName` to disambiguate.
@@ -421,6 +471,9 @@ caller.
      `manifest.parseIssues` has a `DUPLICATE_NAME` warning. The order
      of the document decides which one gets the counter. Read the
      warning to see which definition has which name.
+   - **Two webhooks of one generator**: two webhooks with one name
+     fail for each value of `deduplicate`. The engine gives a webhook
+     no counter.
    - **One key has one segment** (the generator id only): a generator
      registered an inline definition itself. The definition has the
      name of a model. The generator must ask
@@ -430,27 +483,44 @@ caller.
    Driver-path insertions. (`insert({ projection, schema, name })` does
    *not* enforce it. Two schemas that ask for one `name` in one file
    share the first definition.)
-5. An Index has a similar rule: `Index rule: 'X' in 'Y' — already added
-   with key 'A', not 'B'`. Two members of one Index have one name. Give
-   one of them another name in `toIdentifierName`. By default, the second
-   of two operations with no file of their own gets a counter instead.
+5. An Index has a rule of its own: `Index rule: 'X' in 'Y' — already
+   added with key 'A', not 'B'`. What two members with one name give
+   depends on where the members are written:
+
+   | Two members of one Index with one name | Result |
+   |---|---|
+   | Operations with no file of their own, default setting | The second gets a counter (`same2`) and a `DUPLICATE_NAME` warning |
+   | Operations with no file of their own, `deduplicate: none` | `Registered definition mismatch` |
+   | Members that each have a file of their own | `Index rule:`, for each value of `deduplicate` |
+
+   Each file is a scope of names, so two members in two files do not
+   clash until both go into the Index. To correct `Index rule:`, give
+   one member another name in `toIdentifierName`.
 
 ### Scenario F: Engine throws "must include a 'main' variant"
 
 **Symptom:** `Error: [<generator-id>] Enrichments for '<METHOD> <path>'
 must include a 'main' variant. Found variants: customer, location.`
 
-1. The consumer's `skmtc.config.json` declares variant keys at
-   `enrichments[<gen-id>][<path>][<method>]` without `'main'` among
-   them.
-2. The engine refuses to dispatch because every variants-aware path
-   defaults to `'main'` — silently inventing it would mask the
-   misconfiguration.
+The label in the message says which kind of subject it is: `'PATCH
+/quotes/{id}'` for an operation, the model key for a model, and
+`webhook 'x' (POST)` for a webhook.
+
+1. Read the names after `Found variants:`.
+   - **They are names of settings** (`title`, `fields`): the consumer
+     wrote the value with no variant level. The keys below a subject
+     are always variants. Put the value under `"main": { … }`.
+   - **They are names of variants** (`customer`, `location`): the
+     record has no `main`. Go to step 3.
+2. The failure stops the whole run, and not one item. The engine reads
+   the variants of a subject before it runs the subject, outside the
+   step that records a failure for one item. The run has `RUN_FAILED`,
+   the generator has no `results`, and the message names only the first
+   such record. Correct it, run again, and expect the next one.
 3. Fix: open `skmtc.config.json` and either:
    - Add `"main": {}` (or `"main": { ... }`) to the variants record, OR
-   - Remove the non-`'main'` variants and inline their content as
-     the operation-level enrichment, OR
-   - If you want the consumer to opt out of `'main'`, declare it
+   - Remove the other variants and put their content under `main`, OR
+   - If the consumer wants no `main` output, declare it
      anyway and add `(path, method, "main")` to `skip`.
 4. Where it's thrown: `core/helpers/toVariantList.ts`, invoked from
    `GenerateContext.#runSubjects`, for every kind of subject. Pinning test:
@@ -461,18 +531,22 @@ must include a 'main' variant. Found variants: customer, location.`
 
 **Symptom:** `Error: [<peer-gen-id>] Cannot insert variant '<name>'
 for '<METHOD> <path>' — peer has no enrichments configured. Only
-'main' is permitted.` or `Available variants: main, customer.`
+'main' is permitted.` or `Available variants: main, customer.` or
+`peer enrichment is not a variant record.`
 
-1. A variants-aware generator is calling
+The same check runs for an operation, a model and a webhook. The label
+is `'<METHOD> <path>'`, the model key, or `webhook 'x' (POST)`.
+
+1. A generator calls
    `context.insert({ projection: Peer, operation, variant:
-   'X' })` where `'X'` isn't declared in the PEER's enrichment
-   block. The Driver's `assertPeerVariantExists` guard fires before
-   the Projection is even constructed.
-2. Almost always the auto-inherit-variant anti-pattern (see
-   `skmtc-generator` skill, `references/engine.md`, "Variants") — the
-   caller's source has
-   `this.insert({ projection: Peer, operation, variant: this.settings.variant })`
-   against a variants-unaware peer.
+   'X' })` where `'X'` is not in the PEER's enrichment
+   block. The Driver's `assertPeerVariantExists` check runs before
+   the Projection is constructed.
+2. The usual cause: the caller passes its own variant to a peer (see
+   `skmtc-generator` skill, `references/engine.md`, "Variants"). Its
+   source has
+   `this.insert({ projection: Peer, operation, variant: this.settings.variant })`,
+   and the consumer declares that variant under the caller's id only.
 3. Fix in the caller's source:
    - If the peer is variants-unaware (most peers are):
      `this.insert({ projection: Peer, operation })` — drop `variant`. The
@@ -482,171 +556,121 @@ for '<METHOD> <path>' — peer has no enrichments configured. Only
      per-variant peer Definition: the peer's `skmtc.config.json`
      enrichment must declare that variant before the call will
      succeed. Either add the declaration or remove the threading.
-4. Where it's thrown:
-   `core/dsl/operation/oas/OasOperationDriver.ts` →
-   `assertPeerVariantExists`. Pinning tests:
-   `core/dsl/operation/oas/OasOperationDriver.test.ts` →
-   "Variant validation".
+4. Where it's thrown: `assertPeerVariantExists` in
+   `core/dsl/operation/oas/OasOperationDriver.ts`, and the same check
+   in `core/dsl/model/ModelDriver.ts` and
+   `core/dsl/webhook/WebhookDriver.ts`. Pinning tests:
+   `core/dsl/model/ModelDriver.variants.test.ts`.
 
 ### Scenario H: `TypeError: this.context.X is not a function` (two copies of core)
 
-**Symptom:** a runtime exception like `TypeError:
-this.context.insertModel is not a function` (any context method) during
-`skmtc generate`. The generator calls a method that its version of core
-has and the core that runs does not. For example, older generators call
-`insertModel`, `insertOperation` or `insertNormalizedModel`, and newer
-cores have only `insert`.
+**Symptom:** `TypeError: this.context.insertModel is not a function`
+(or another context method) during a run. The generator calls a method
+that its copy of core has and the core that runs does not.
 
-**Cause:** two `@skmtc/core` versions in one bundle. Published
-`@skmtc/*` packages declare core as a caret range (`^0.29.0`), and the
-project's `deno.json` pins core exactly; `worker.ts` imports
-`@skmtc/core`, so that pin is the version every range settles on. Two
-copies appear when something cannot settle on it:
+`generate` and `bundle` refuse a project with two copies of
+`@skmtc/core` before they run (the row for `resolves more than one copy`
+in §3), so this error comes only from a host without that check.
+`skmtc doctor`'s `project-package-copies/<project>` names each copy and
+the packages that import it.
 
-1. A package pins core **exactly** at a different version — a generator
-   released before the switch to ranges, or one built from an old
-   template.
-2. A package's range **starts above** the project pin — for example a
-   generator on `^0.29.1` in a project pinned to `0.29.0`.
-3. A local workspace member declares a version **outside** a range
-   (for example `0.4.4` against `^0.3.0`). Deno's workspace resolution
-   rejects the mismatch and silently fetches a JSR copy.
-
-**Diagnostic path:** `skmtc doctor`'s `project-package-copies/<project>`
-names each copy and the packages that import it. For case 3, also:
+One cause shows only in a log. A local workspace member declares a
+version outside a generator's range, so Deno fetches a second copy from
+JSR:
 
 ```bash
 grep -i "Workspace member" .skmtc/<project>/.settings/error-logs.txt
 ```
 
-The fallback emits `Warning: Workspace member '@skmtc/core@X' was not
-used because it did not match '@skmtc/core@Y'` — and it surfaces ONLY
-in `error-logs.txt`: bundle and generate don't print it, and doctor
-names the two copies but not the reason.
+The line is `Warning: Workspace member '@skmtc/core@X' was not used
+because it did not match '@skmtc/core@Y'`. Give the workspace member a
+version that the range accepts, then run `skmtc generate <project>`.
 
-**Fix:** raise the project's `@skmtc/core`
-pin to a version every named package accepts (case 2), move an
-exact-pinned generator to a release with a caret range (case 1), or
-align the workspace member's version with the range (case 3). Then run
-`skmtc generate <project>`, which rebuilds the bundle. One core copy in
-the bundle → the method exists at runtime.
+### Scenario I: A variant has no output, and the run reports no fault
 
-## 7. Anti-patterns specific to debugging
+**Symptom:** `skmtc.config.json` declares `main` and `customer` for a
+subject. Each variant has `success` in `results`. The output has one
+definition, with the `main` settings. There is no error, no
+`DUPLICATE_NAME` warning and no enrichment warning.
 
-The defaults to override when in debug mode:
+1. Read the entry's `transform` in `gen-<name>/src/mod.ts`. It takes
+   `{ context, operation }` with no `variant`, or it does not pass
+   `variant` to `insert`.
+2. The engine calls `transform` once for each variant. Each call then
+   inserts the `main` definition, and each call after the first finds
+   it in the cache.
+3. The skeleton and most stock generators have this form, because they
+   have no settings for a subject. A clone that adds such settings must
+   add two steps: pass `variant` to the insert of its own projection,
+   and use `withVariant` in `toIdentifierName` (`skmtc-generator`
+   skill, `references/engine.md`, "Variants").
+4. With the first step only, the second variant gets a counter
+   (`Form2`) and a `DUPLICATE_NAME` warning. With
+   `settings.generate.deduplicate: none`, the run fails with
+   `Registered definition mismatch` (Scenario E).
 
-### Don't propose code changes before reproducing the failure
+### Scenario J: An enrichment has no effect, or fails the run
 
-```
-❌ "Try changing toIdentifierName — that might fix it."
-✅ "Let's reproduce first. Run `skmtc generate <project> --json` and
-   share the output."
-```
+A value at a wrong key gives no error. The engine reports it in
+`manifest.enrichmentWarnings`, and `skmtc generate` prints the same
+list:
 
-"Try X" without reproduction is guess-and-check, not debugging. Each
-attempt costs a generate cycle.
+| Type | Level | Meaning |
+|---|---|---|
+| `UNCONSUMED_ENRICHMENT` | warning | No read used this routing path: a wrong path, method or model name |
+| `UNKNOWN_GENERATOR_ID` | warning | A top-level key that is no generator of the run |
+| `UNKNOWN_ENRICHMENT_KEY` | warning | A key that the generator's schema does not declare. The message gives the nearest key |
+| `SKIPPED_SUBJECT_ENRICHMENT` | info | The key is correct, and `skip` or `include` leaves the subject out |
+| `SKIPPED_GENERATOR_ENRICHMENT` | info | `skip` names the whole generator, and the run read none of its values |
 
-### Don't trust docstrings as authoritative
+The keys that the engine reads:
 
-Docstrings and comments can lag behind code changes. Drift
-between docs and code is real. **Verify against the function
-body, not the comments.**
+| Value for | Key path in `settings.enrichments` |
+|---|---|
+| An operation | `[id][path][method][variant]`: the path as the document has it, and the method in lower case. Never `operationId` |
+| A model | `[id][modelKey][variant]`. The model key is the name of a component. For another model it is the whole pointer, such as `#/components/schemas/Pet/properties/tag` |
+| A webhook | `[id][name][method][variant]` |
+| The generator | `[id]._generator` |
+| All generators of the stack | `_stack` |
 
-### Don't extrapolate behavior from training data
+1. **Check the key first.** `.settings/config.schema.json` lists the
+   ids, paths, methods and model names that are valid for this stack
+   and this document. `skmtc config-schema <project> --check` exits 1
+   when the file is out of date. A status of `unavailable` has its
+   reasons in [`reference/cli/config-schema.md`](../../reference/cli/config-schema.md).
+2. **`_stack` gets no check for unknown keys.** A wrong key in `_stack`
+   gives no warning. Compare it with the `stack` schema of each
+   generator.
+3. **A value of the wrong type fails the run.** The message is
+   `Enrichments for '<id>' do not match its enrichment schema. Fix them
+   in skmtc.config.json (settings.enrichments):`, with one line for
+   each value: `- '<id> → /a → get → main → title': Invalid type…`.
+   The run catches this for each item, so the message of the run lists
+   every such failure.
+4. **`'<id>' reads no enrichments here. Remove the value.`** The
+   generator does not declare that scope. Each generator of the run
+   reads `_stack`, so one `_stack` value fails every subject of every
+   generator that does not declare `stack`. Remove the value, or
+   declare the scope in a clone of each such generator.
 
-This codebase has specific quirks that other codegen tools don't
-share:
+## 7. After the diagnosis
 
-- No Prettier in the pipeline
-- `OasSchema` as a union, not a class hierarchy
-- One `insert` for every kind of definition. `insertModel`,
-  `insertOperation` and `insertNormalizedModel` are gone
-- Worker permissions: `net: false`, `run: false`
+- A fault in a stock generator: clone it, and continue with the
+  `skmtc-generator` skill. A fault in the config or a command:
+  `skmtc-cli`.
+- A fault in `@skmtc/core` or `@skmtc/cli`: propose the change there,
+  and not a way around it in a generator.
+- A message that misled you, or a fact that this skill did not have:
+  record it with `skmtc-retro`.
 
-Verify each claim against the source.
-
-### Don't assume the bug is in the generator
-
-The failure may be in:
-
-- `skmtc.config.json` (wrong path, wrong enrichment shape, wrong
-  `include`/`skip`)
-- The OpenAPI schema itself (malformed, missing `$ref` target)
-- A pin in the project's `deno.json` that doesn't build
-- A version mismatch (peer-pin between `@skmtc/core` and a generator)
-- The consumer-side code the generated output imports against
-- The user's setup (Deno version, JSR_URL, lockfile staleness)
-
-Walk the diagnostic paths in §3 before deciding.
-
-### Don't restart from scratch unless symptoms warrant it
-
-"Clean install" / "delete `.skmtc` and redo" should not be the first
-move. If specific symptoms suggest workspace corruption (manifest
-fails to parse, bundle.js is malformed, `deno.json` is invalid JSON),
-then targeted recreation makes sense. Otherwise, diagnose specifically.
-
-### Don't suggest `--verbose` or `console.log` before checking the manifest
-
-The manifest already has structured diagnostic data per item. Reading
-it is faster than instrumenting the generator. Use `jq` queries from §4.
-
-### Don't paraphrase error messages
-
-When asking the user about an error, request the **exact verbatim
-text**. Paraphrased messages lose the discriminator information that
-maps to the diagnostic path in §3.
-
-## 8. When to escalate
-
-### Clone a stock generator for inspection
-
-If the bug is in stock generator behavior (e.g., a `gen-shadcn-form`
-output is wrong), cloning brings the source local where it can be
-read and modified. Once cloned, the diagnostic shifts: now it's a
-generator-authoring problem (`skmtc-generator` skill takes over).
-
-### Surface to the friction log
-
-If the diagnosis revealed a pattern (a confusing error message, a
-missing API helper, a frequently-misunderstood invariant), the
-`skmtc-retro` skill should capture it as a friction-log entry. Don't
-let an interesting diagnostic insight evaporate.
-
-### Suggest a Skmtc code change
-
-If the bug is in `@skmtc/core` or `@skmtc/cli` (not in a generator),
-propose the fix as a PR or GitHub issue. Distinguish between:
-
-- **Fix in cloned generator** — immediate, local, ships in the
-  consumer's repo
-- **Fix in core** — slower, upstream, affects all projects
-
-Choosing the wrong level produces friction. Generator-shape bugs
-typically belong in the generator; engine-shape bugs belong in core.
-
-## 9. Boundary with other skills
-
-- **skmtc-cli**: hand off when the diagnosis has identified a CLI /
-  configuration fix (e.g., "you need to update skmtc.config.json
-  `basePath`"). The `skmtc-cli` skill guides applying the fix.
-- **skmtc-generator**: hand off when the diagnosis has identified a
-  fix in generator source. The `skmtc-generator` skill guides the
-  source edit.
-- **skmtc-retro**: end-of-session. Debug sessions often surface
-  retro-worthy observations — patterns of confusing error messages,
-  missing diagnostic surfaces, recurring failure modes.
-
-The transition: this skill is active *while the LLM doesn't yet know
-what's wrong*. Once a root cause is identified, the appropriate
-"doing" skill helps with the fix.
-
-## 10. Cross-references
+## 8. Cross-references
 
 - Verification protocol (canonical): [`llms.md`](../../llms.md#verification-protocol)
 - Manifest format reference: [`reference/manifest-format.md`](../../reference/manifest-format.md)
 - Parse-issue type reference: [`reference/error-codes.md`](../../reference/error-codes.md)
-- Error-handling philosophy: [`concepts/error-handling-philosophy.md`](../../concepts/error-handling-philosophy.md)
+- Error-handling philosophy: [`explanation/error-handling-philosophy.md`](../../explanation/error-handling-philosophy.md)
+- Enrichment keys and warnings: [`concepts/enrichments.md`](../../concepts/enrichments.md)
+- Variants: [`concepts/variants.md`](../../concepts/variants.md)
 - Ref resolution mechanics: [`concepts/refs-and-resolution.md`](../../concepts/refs-and-resolution.md)
 - How-to: [`using/how-to/debug-failing-generation.md`](../../using/how-to/debug-failing-generation.md)
 - Friction log (where new diagnostic patterns should be recorded): [`friction-log/`](../../friction-log/)
