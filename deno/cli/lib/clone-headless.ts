@@ -17,6 +17,7 @@
 
 import type { SkmtcRoot } from '@/lib/skmtc-root.ts'
 import { bundleHeadless, type BundleHeadlessResult } from '@/lib/bundle-headless.ts'
+import { type ConfigSchemaSync, syncProjectConfigSchema } from '@/lib/config-schema.ts'
 import type { CompletedStack } from '@/lib/complete-stack.ts'
 import type { CoreConflictError } from '@/lib/stack-core.ts'
 
@@ -70,6 +71,8 @@ type CloneHeadlessArgs = {
   force?: boolean
   /** Override for the post-clone rebundle, for tests. */
   bundleFn?: typeof bundleHeadless
+  /** Makes the schema of the config after the build. Tests pass their own. */
+  syncConfigSchemaFn?: typeof syncProjectConfigSchema
 }
 
 export type ClonedGenerator = {
@@ -94,6 +97,11 @@ export type CloneHeadlessResult = CompletedStack & {
    * run, so this bundle is not what it runs.)
    */
   bundle: BundleHeadlessResult
+  /**
+   * What the command did to the JSON Schema of the config. `undefined` when
+   * the config names no `source`.
+   */
+  configSchema: ConfigSchemaSync | undefined
 }
 
 export const cloneHeadless = async ({
@@ -101,7 +109,8 @@ export const cloneHeadless = async ({
   projectName,
   generators,
   force,
-  bundleFn = bundleHeadless
+  bundleFn = bundleHeadless,
+  syncConfigSchemaFn = syncProjectConfigSchema
 }: CloneHeadlessArgs): Promise<CloneHeadlessResult> => {
   const project = skmtcRoot.findProject(projectName)
 
@@ -114,11 +123,14 @@ export const cloneHeadless = async ({
     build: () => bundleFn({ skmtcRoot, projectName })
   })
 
+  const configSchema = await syncConfigSchemaFn({ project, bundlePath: built.bundlePath })
+
   return {
     projectName,
     cloned,
     added,
     stillSkipped,
-    bundle: built
+    bundle: built,
+    configSchema
   }
 }

@@ -34,6 +34,9 @@ type FakeProject = {
   ) => Promise<InstallGeneratorsResult<BundleHeadlessResult>>
 }
 
+/** These projects have no config, so the schema step is replaced. */
+const noSchemaStep = () => Promise.resolve(undefined)
+
 const createFakeProject = (name: string): FakeProject => {
   const project: FakeProject = {
     name,
@@ -71,7 +74,8 @@ Deno.test('installHeadless - installs each generator with jsr: prefix', async ()
     skmtcRoot: root as any,
     projectName: 'my-api',
     generators: ['@skmtc/gen-zod', '@skmtc/gen-tanstack-query'],
-    bundleFn: stubBundleFn
+    bundleFn: stubBundleFn,
+    syncConfigSchemaFn: noSchemaStep
   })
 
   assertEquals(project.installs, [
@@ -93,7 +97,8 @@ Deno.test('installHeadless - preserves existing jsr: prefix instead of double-pr
     skmtcRoot: root as any,
     projectName: 'my-api',
     generators: ['jsr:@skmtc/gen-zod'],
-    bundleFn: stubBundleFn
+    bundleFn: stubBundleFn,
+    syncConfigSchemaFn: noSchemaStep
   })
 
   assertEquals(project.installs, [{ moduleName: 'jsr:@skmtc/gen-zod' }])
@@ -520,4 +525,25 @@ Deno.test('install - a failed build puts back every file, and what the process h
       }
     )
   })
+})
+
+Deno.test('installHeadless - the schema step gets the project and the bundle that the install built', async () => {
+  const project = createFakeProject('my-api')
+  const root = createFakeRoot([project])
+  const steps: string[] = []
+
+  const result = await installHeadless({
+    // deno-lint-ignore no-explicit-any
+    skmtcRoot: root as any,
+    projectName: 'my-api',
+    generators: ['@skmtc/gen-zod'],
+    bundleFn: stubBundleFn,
+    syncConfigSchemaFn: args => {
+      steps.push(`${args.project.name} ${args.bundlePath}`)
+      return Promise.resolve({ type: 'updated', path: '/p/config.schema.json' })
+    }
+  })
+
+  assertEquals(steps, [`my-api ${result.bundle.bundlePath}`])
+  assertEquals(result.configSchema, { type: 'updated', path: '/p/config.schema.json' })
 })
