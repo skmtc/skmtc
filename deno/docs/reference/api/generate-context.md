@@ -429,7 +429,10 @@ Each method finds the entry with the projection's `id` and calls its
 [`toEnrichments`](entry-factories.md#toenrichments-made-by-the-factory)
 first. Then it calls the projection's statics with the result. It
 throws when the stack has no entry with the `id`, or when the entry
-and the projection have different types.
+and the projection have different types. The three methods for a
+subject (operation, webhook, model) also throw when the `isSupported`
+of the entry rejects the subject. This holds for a call that only
+reads a name or a path, too.
 
 `toModelContentSettings` calls `toEnrichments` and `toIdentifierType`
 each time. With no options, it calls `toIdentifierName` and

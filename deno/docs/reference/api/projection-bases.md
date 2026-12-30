@@ -185,8 +185,9 @@ matches the source type (`OasOperationProjectionBaseConfig` in
   `undefined`. A generator with no enrichments uses `EmptyEnrichments`,
   the type of `emptyEnrichmentSchema`.
 - **`isSupported` is not a key of a base.** Only an entry has it
-  (see [entry factories](entry-factories.md)). An insert builds the
-  definition for the subject it gets and asks nothing first.
+  (see [entry factories](entry-factories.md)). An insert asks the
+  `isSupported` of the entry of the projection's generator. It
+  throws for a subject that the entry rejects.
 - **Caller options.** The veneers take a second type parameter,
   `ProjectionOptions` — `toTsModelProjectionBase<E, Options>(config)`
   and the operation siblings — forwarded to core's third

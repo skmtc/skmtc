@@ -103,10 +103,10 @@ of the Supabase client.
   the swap), both will try to produce hook files. Remove the unused
   peer via `skmtc remove`.
 - **`isSupported` differs** — The entry of one peer can take fewer
-  operations than the entry of the other. An insert does not ask the
-  peer: it builds the peer's definition for each operation you give
-  it. Make sure that the `isSupported` of your entry takes only the
-  operations that the new peer can render.
+  operations than the entry of the other. An insert asks the peer,
+  and it throws for an operation that the peer rejects. Make sure
+  that the `isSupported` of your entry takes only the operations that
+  the new peer can render.
 
 ## Related
 

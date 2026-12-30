@@ -222,3 +222,50 @@ Deno.test('enrichments - a projection of another kind than the entry of its gene
     `A projection of '${WEBHOOKS}' has the type 'webhook', and the entry of '${WEBHOOKS}' has the type 'oasOperation'`
   )
 })
+
+Deno.test('an insert is held to the isSupported of the projection\'s generator, for each kind of subject', () => {
+  const never = () => false
+  const context = toContext(undefined, [
+    toModelEntry({ id: MODELS, toEnrichmentSchema: () => schema, isSupported: never, transform: () => {} }),
+    toOasOperationEntry({ id: OPERATIONS, toEnrichmentSchema: () => schema, isSupported: never, transform: () => {} }),
+    toWebhookEntry({ id: WEBHOOKS, toEnrichmentSchema: () => schema, isSupported: never, transform: () => {} })
+  ])
+
+  assertThrows(
+    () => context.toModelContentSettings({ ref: pet, projection: Model }),
+    Error,
+    `Insert of a projection of '${MODELS}' for model 'Pet' (variant 'main'): the isSupported of '${MODELS}' rejects this subject`
+  )
+  assertThrows(
+    () => context.toOperationContentSettings({ operation, projection: Operation }),
+    Error,
+    `Insert of a projection of '${OPERATIONS}' for GET /pets (variant 'main')`
+  )
+  assertThrows(
+    () => context.toWebhookContentSettings({ webhook, projection: Webhook }),
+    Error,
+    `Insert of a projection of '${WEBHOOKS}' for webhook 'petAdded' (POST) (variant 'main')`
+  )
+})
+
+Deno.test('isSupported gets the variant of the insert, and an entry with no isSupported takes each subject', () => {
+  const asked: string[] = []
+  const context = toContext(undefined, [
+    toModelEntry({
+      id: MODELS,
+      toEnrichmentSchema: () => schema,
+      isSupported: ({ ref, variant }) => {
+        asked.push(`${ref.refName} ${variant}`)
+        return true
+      },
+      transform: () => {}
+    }),
+    operationEntry
+  ])
+
+  context.toModelContentSettings({ ref: pet, projection: Model })
+  context.toModelContentSettings({ ref: pet, projection: Model, variant: 'admin' })
+  context.toOperationContentSettings({ operation, projection: Operation })
+
+  assertEquals(asked, ['Pet main', 'Pet admin'])
+})

@@ -118,12 +118,12 @@ mismatch" tells you both the cached and the proposed generators.
 
 ### What if a peer cannot render my operation?
 
-An insert does not ask the peer. `isSupported` is a key of an
-entry. It says which operations that generator takes in a run. An
-insert from your generator does not read it. Your
-`insert` call builds the peer's Projection for the
-operation you give it. If the peer cannot render that operation,
-its constructor throws and your item fails, or the output is wrong.
+An insert asks the peer. `isSupported` is a key of an entry. It
+says which operations that generator can render. From core 0.87.0,
+your `insert` call asks the `isSupported` of the peer's entry for
+the operation and the variant that you give it. If the peer rejects
+the operation, the insert throws and your item fails. The message
+names the peer and the operation.
 
 Make sure that the `isSupported` of your own entry takes only the
 operations that each of your peers can render.
