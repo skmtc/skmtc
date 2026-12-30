@@ -49,9 +49,12 @@ The factories are `toRsModelProjectionBase`,
 `toRsIndexBase`. Use `toRsParamsProjectionBase` for a definition that is
 for no model and no operation: its params say which definition it is.
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. For a file with a fixed name, such
-as `mod.rs`, use `toWorkspacePath('@/mod.rs', { suffix: false })`.
+For a file with a fixed name, such as `mod.rs`, use
+`toWorkspacePath('@/mod.rs', { suffix: false })`.
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options".
 
 Each module of the package has an export path of its own
 (`@skmtc/lang-rust/RsStruct`). Import from that path, and not from the
@@ -70,26 +73,29 @@ each file and each folder in it.
   It also registers the folder in the `mod.rs` of the folder above
   (`pub mod types;`), up to the root of the generated files. A member of
   an Index registers nothing.
-- **A projection gives the path of each `mod.rs`.** Extend the base and
-  override its static `toExportPath`. The engine never builds this class.
-  Read its path with `toModelContentSettings`:
+- **A projection with params gives the path of each `mod.rs`.** It takes
+  no params, because the run has one such file. The engine never builds
+  this class. Read its path with `toParamsContentSettings`:
 
   ```ts fragment
-  export class RsSerdeMod extends RsSerdeBase {
-    static override toExportPath = ({ toWorkspacePath }: ExportPathArgs): WorkspacePath =>
-      toWorkspacePath('@/types/mod.rs', { suffix: false })
-  }
+  // base.ts
+  export const RsSerdeModBase = toRsParamsProjectionBase({
+    id: denoJson.name,
+    toIdentifierName: () => 'mod',
+    toIdentifierType: () => ({ type: 'type' }),
+    toExportPath: ({ toWorkspacePath }) => toWorkspacePath('@/types/mod.rs', { suffix: false }),
+  })
+
+  // RsSerdeMod.ts
+  export class RsSerdeMod extends RsSerdeModBase {}
 
   // In the constructor of the model projection:
-  const folder = context.toModelContentSettings({ projection: RsSerdeMod, ref })
+  const folder = context.toParamsContentSettings({ projection: RsSerdeMod })
 
   this.registerInto(folder.exportPath, {
     modules: [{ path: settings.exportPath, names: [settings.identifier.name] }],
   })
   ```
-
-  For an Index or a projection with params, the function is
-  `context.toParamsContentSettings({ projection, params })`.
 - **An import is a path from one file to the other.** The engine
   registers an import for a definition in another file. `RsFile` renders
   it with `RsModulePath`: `use super::order::Order;` in the same folder,
@@ -224,6 +230,18 @@ renders. A member projection states no `toExportPath`, so the engine
 writes it only in the Index. Its kind is `fn` or `asyncFn`. The first
 parameter of a method is an `RsReceiver` (`&self`).
 
+The name of the member has the variant. Apply `withVariant` before
+`RsName`, so that the rules of `RsName` apply to the whole name:
+
+```ts fragment
+export const ClientMethodBase = toRsOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) =>
+    new RsName(withVariant(toEndpointName(operation), variant)).toSnake(),
+  toIdentifierType: () => ({ type: 'asyncFn' }),
+})
+```
+
 The entry inserts the Index, and then the member into it:
 
 ```ts fragment
@@ -294,15 +312,13 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `'\n\n'`
 puts a blank line between items, and `''` puts nothing between them.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `RsBlock` and `RsStruct` read their array
-when they render.
+An item of each producer above is a value or a `Maybe` of one. `RsBlock`
+and `RsStruct` read their array when they render.
 
-An argument for a part that can be absent is a required `Maybe`.
-A field and a variant have `description`, and a function has `result`. An
-`RsDocComment` has its text. Pass the `Maybe` that core gives as it is. Pass
-`nothing` for no part, and `new Present(type)` for a value that you have.
+An argument for a part that can be absent is a required `Maybe`
+(`skmtc-generator`, "Rules that the output needs"). A field and a
+variant have `description`, and a function has `result`. An
+`RsDocComment` has its text.
 
 A constructor stores producers and facts: a name, a path, a flag. Only
 `toString()` writes Rust syntax. For a sign such as `&self`,
@@ -344,15 +360,11 @@ the position. `gen-rust-serde` solves this as follows:
 
 - `toRsSerdeDeclaration` is the router for the value of a declaration.
   `toRsSerdeType` is the router for a type position.
-- A type position never has an object, an enum or a union. From core
-  0.72 the parser makes each of them a component, and the position has a
-  `$ref`. Render the name of that model, as for each `$ref`.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
-  the schema under such a ref, and gives it to `toRsSerdeType`:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A type position never has an object, an enum or a union. The parser
+  makes each of them a component, and the position has a `$ref`. Render
+  the name of that model, as for each `$ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the schema under it to `toRsSerdeType`.
 - Another generator can need the type of a schema in a type position (a
   parameter of a method, a response). It calls the exported
   `toRsSerdeType`.
@@ -368,91 +380,13 @@ the position. `gen-rust-serde` solves this as follows:
 | `recursive type has infinite size` | A struct holds itself by value. Make a reference inside a cycle an `RsBox` |
 | `the name Pet is defined multiple times` | A file imports two things of one name, or declares one and imports the other. Read a hand-written module by its name (`client::Error`), and keep the models in a folder of their own |
 | `missing field kind` when a union with `#[serde(tag = "kind")]` is read | serde takes the tag out of the value before the member reads it. Write `Deserialize` by hand, as `RsSerdeTagDecode` of `gen-rust-serde` does |
-| `Index rule: … already added with key …` | Two members of an Index have one name. The run gives the second one a counter, unless `settings.generate.deduplicate` is `none` |
+| A method has a counter (`get_pets2`) | Two operations give one name in the Index. The run gives the second a counter and a `DUPLICATE_NAME` warning. Change one name in `base.ts` |
+| `Index rule: … already added with key …` | Two members that each have a file of their own have one name in the Index. Give one of them another name |
 
 ## The reference SDK
 
-The style of the Rust output follows Progenitor, the OpenAPI client
-generator of Oxide Computer. It uses the same libraries: `serde` for the
-models and an async `reqwest` client.
-
-- Repository: `https://github.com/oxidecomputer/progenitor`
-- Commit: `182025b0d1855af5238dd0983d445ffa652580a7` (2026-11-29)
-- The code that the authors read: its committed output
-  (`progenitor-impl/tests/output/src/*_positional.rs`), and its runtime
-  crate `progenitor-client`.
-
-### Conventions that the generators follow
-
-1. One module for the API, with the models in a `types` submodule. One
-   `Client` struct gets a method for each operation.
-2. A small hand-written runtime (the client, the error, the request).
-   The generators write all other code from the document.
-3. A type name is in upper camel case. A field and a method are in
-   snake case.
-4. `#[serde(rename = "…")]` only where the Rust name is not the name on
-   the wire. A keyword gets an underscore at its end and a rename.
-5. Each model derives `Debug`, `Clone`, `PartialEq`, `Serialize` and
-   `Deserialize`, and each field is `pub`. An enum of strings adds
-   `Copy`, `Eq` and `Hash`.
-6. An optional field is `Option<T>` with
-   `skip_serializing_if = "Option::is_none"`. A required field is the
-   bare type.
-7. An array is `Vec<T>`, a map is `HashMap<String, V>`, and JSON with no
-   schema is `serde_json::Value`.
-8. An enum of strings is a Rust enum with a `rename` on each variant.
-   The enum has no other variant: a value that the document does not
-   list fails to decode.
-9. A `oneOf` is a Rust enum. With no discriminator it is
-   `#[serde(untagged)]`. With a discriminator, the value of that
-   property names the variant.
-10. A doc comment comes from the document. The comment of a method has
-    the summary, the description, the line
-    ``Sends a `GET` request to `/path`.`` and a list of the arguments
-    that the document describes.
-11. The client holds a base URL and a `reqwest::Client`. `Client::new`
-    takes the base URL, and `Client::new_with_client` takes a
-    `reqwest::Client` too. The caller sets authentication as default
-    headers of that `reqwest::Client`.
-12. One `pub async fn` for each operation, with the arguments in this
-    order: path, query, header, body. An optional parameter is an
-    `Option`.
-13. A request sends a JSON body with its media type, and asks for
-    `application/json`.
-14. One error enum in the runtime, with a variant for each way that a
-    call fails.
-15. A type that refers to itself is in a `Box` at the point of the
-    cycle. An item of a `Vec` needs no `Box`.
-16. The output has paths as a person writes them. A `use` is at the top
-    of the file, and the code then has `String`, `Vec<T>` and
-    `Option<T>`. A doc comment
-    has a space after `///`. A method has no lifetime parameter.
-
-### Where the generators differ, and why
-
-| Progenitor | The generators | Reason |
-|---|---|---|
-| One file | `client.rs`, `operations.rs`, and a file for each model in `types/` | A file for each definition is the Skmtc model |
-| The method name is the `operationId` | The name is from the method and the path | `operationId` is the document author's, and changes without notice |
-| Strings and models are borrowed (`&str`, `&types::X`) | Each argument is owned, and the method gives it to the request | One form for every type. A borrow needs a rule for each kind of schema |
-| `Result<ResponseValue<T>, Error<E>>` | `client::Result<T>` | The error body is text in `Error::ErrorResponse`. A typed error body needs a comparison of the error responses |
-| `chrono` and `uuid` types for `format` | `String` for every format | The crate then needs only `serde`, `serde_json` and `reqwest` |
-| A named schema of one primitive is a newtype | It is an alias (`pub type Tags = Vec<String>;`) | An alias needs no conversion where the value is used |
-| A field with a `default` is the bare type with `#[serde(default)]` | It is an `Option` | The default stays the server's |
-| The tagging of a `oneOf` is read from the shape of its members | It is read from `discriminator` | The parser gives the discriminator. A generator does not compare schemas |
-| `Error<E>`, generic over the error body, with six variants | `client::Error` with four: `InvalidRequest`, `Communication`, `ErrorResponse { status, body }` and `InvalidResponsePayload` | The error body is text, so there is no `E`. A status outside 2xx is `ErrorResponse`, so there is no `UnexpectedResponse` |
-| `nullable` is the same `Option<T>` with `skip_serializing_if`, also for a required field | A field that is required and nullable is `Option<T>` with no `skip_serializing_if` | The document says that the key is always there, so `None` is sent as `null` |
-| No form for a field that is optional and nullable | One `Option<T>` with `skip_serializing_if`: `None` is left out, and `null` cannot be sent | `Option<Option<T>>` needs the `serde_with` crate |
-| An optional array is `Vec<T>` with `#[serde(default, skip_serializing_if = "Vec::is_empty")]` | It is `Option<Vec<T>>` | One rule for each field that is not required. An empty array and no array stay different |
-| A response that is not JSON is a byte stream | The operation gets no method | The request of the client reads JSON only. The manifest lists the operation as `notSupported` |
-| `Client::new` returns `Result<Self, reqwest::Error>`, with a timeout of 15 seconds | `Client::new` returns `Self`, with no timeout | `client.rs` is a hand-written file of the project, which can change it. `Client::new_with_client` takes a `reqwest::Client` with any setting |
-| An enum of strings adds `Ord`, `PartialOrd`, `Display` and `FromStr` | It adds `Copy`, `Eq` and `Hash` only, and each model adds `PartialEq` | The request writes an enum through serde, so it needs no `Display`. `PartialEq` lets a test compare two values |
-
-### Not for a default generator
-
-- Pagination streams, hooks and telemetry, and retries.
-- The builder interface, and validation in types.
-- Extra conversions on each type (`From`, `Deref`, `TryFrom`).
-- A default timeout.
-- The other outputs of the tool (a CLI, mock helpers, `schemars`
-  derives).
+The style of the output follows Progenitor, the OpenAPI client
+generator of Oxide Computer. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.
