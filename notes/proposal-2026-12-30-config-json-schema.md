@@ -68,9 +68,9 @@ stack and the API document. Give it to the config through a `$schema` key.
 Editors then complete keys, show the explanation of a setting, and mark a
 wrong value. An agent can read the same file.
 
-The schema is an output of the `DESCRIBE` pass. It is not an output of
-`generate`, because a config must exist before a run, and the schema is needed
-while the config is written.
+The schema is an output of the `DESCRIBE` pass. It is not generated code: a
+config must exist before a run, and the schema is needed while the config is
+written. A run reads the config and never reads the schema.
 
 ### Inputs
 
@@ -95,6 +95,9 @@ depend on the values that it describes.
   that generator in `$defs`. It changes when the API document changes.
 
 The variant keys stay open, because the user names the variants.
+
+The layers are how the schema is built. A user always gets one schema, for one
+stack and one API document.
 
 ### Where the schema is made
 
@@ -139,40 +142,94 @@ The generators that explain their settings in comments today need this change.
 
 ## When the schema is made again
 
-It is made again when an input changes:
+The schema is kept as a lockfile is kept. No one edits it, and no one has to
+remember to update it. Four rules:
 
-1. **The stack changes.** `skmtc install` and `skmtc clone` write the schema
-   after they build the bundle.
-2. **A project is made, or its `source` is set.** `skmtc create` and
-   `skmtc init` write it, so the first config that a user opens has completion.
-3. **The API document changes at the same `source`.** No local command sees
-   this. An option of `skmtc describe` writes the schema on request, and watch
-   mode calls the same step.
+1. **One function.** The schema is made from the stack and the API document,
+   and from nothing else.
+2. **One command that does only this**, for example `skmtc sync <project>`.
+   It is the answer to "my editor shows old settings".
+3. **Each command that loads the stack and the API document calls the same
+   step:** `skmtc create`, `skmtc init`, `skmtc install`, `skmtc clone`,
+   `skmtc generate` and watch mode. The schema file keeps a hash of its
+   inputs. The step writes the file only when the hash is different.
+4. **An old schema stops nothing.** The schema helps the editor. The run
+   decides what is valid.
 
-`skmtc generate` does not write the schema. It can compare a hash of the
-inputs, kept in the schema file, with the stack and the document of the run,
-and warn when the schema is out of date.
+Astro works the same way: `astro sync` writes its generated types, and
+`astro dev` and `astro build` call it.
+
+### `generate` keeps the schema up to date
+
+Decided on 2026-12-30, as a trial. `skmtc generate` loads both inputs more
+often than any other command. A user who only runs `generate` thus always has
+a current schema for the next edit. In a run the order is: make the schema
+again if the inputs changed, check the config, generate.
+
+A run already writes `manifest.json` and the logs to `.settings`. The schema
+changes less often than those files. Two conditions keep it from being a
+surprise:
+
+- The file is written only when the stack or the API document changed.
+- The run says so in one line, with the cause, for example
+  `Config schema updated: API changed (3 operations added, 1 removed)`.
+
+There is no flag or setting to turn this off in the first version. No case
+needs one yet. In CI, a committed schema that matches its inputs gives no
+diff, and `skmtc sync --check` can fail a build when it does not match.
+
+### What no command sees
+
+The source of a cloned generator, or a local API file, can change while no
+command runs. Watch mode sees the change while it runs. If not, the next
+command makes the schema again.
 
 ## Local and hosted
 
 **Local.** The schema is a file in the project's `.settings` directory, beside
 `skmtc.config.json`, and the config's `$schema` key points at it. It works
-with cloned generators, with a private API and without a network. It has both
-layers.
+with cloned generators, with a private API and without a network. A customer
+who does not use skmtc.dev needs nothing more:
 
-**Hosted on skmtc.dev.** The hub has two clear events: a stack is deployed,
-and an API gets a new revision. It makes the schema again at each.
+```json
+{
+  "$schema": "./config.schema.json",
+  "source": "openapi.json",
+  "settings": {}
+}
+```
 
-- The stack layer is a good fit: one URL for each version of a stack, which
-  never changes and can be cached. The subject keys stay open in it.
-- The API layer has a limit. An editor gets a `$schema` URL without a token,
-  and an API document on the hub needs a token. A schema that lists the paths
-  of a private API cannot be given to an editor.
-- The hub does not know a generator that was cloned and changed locally, until
-  the stack is deployed.
+**Hosted on skmtc.dev.** A schema is for one stack and one API document. On
+the hub, the project joins the two, so there is one schema URL for each hub
+project. The config already names its project, in the `project` field that
+`skmtc push` uses:
 
-So the local file is the full schema. The hosted schema is for a config that
-has no local file yet, and for the hub's own editor.
+```json
+{
+  "$schema": "https://skmtc.dev/@account/project/config.schema.json",
+  "project": "@account/project",
+  "settings": {}
+}
+```
+
+The URL shape is a suggestion. The hub's routes were not checked.
+
+The hub makes the schema again at two events: the project's stack is deployed,
+and its API gets a new revision. The URL stays the same, so an editor gets the
+new schema with no change to the config.
+
+Three limits:
+
+- **A private project.** An editor gets a `$schema` URL without a token, and
+  an API document on the hub needs a token. For a private project the CLI
+  downloads the schema with the user's sign-in and writes it beside the
+  config. `$schema` then points at that file, as in the local case.
+- **The API document must be on the hub.** A project whose `source` is a local
+  file that was not pushed has no hosted schema.
+- **A generator that was cloned and changed locally** is not known to the hub
+  until the stack is deployed.
+
+The hub's own editor of a project's config loads the same schema.
 
 ## Additions for agents
 
@@ -188,8 +245,11 @@ small additions do more for it:
 
 - **A schema from the descriptors.** The descriptors lose shapes and rules, as
   measured.
-- **Writing the schema in `generate`.** A run needs the config that the schema
-  helps to write.
+- **`generate` as the only command that writes the schema.** A run needs the
+  config that the schema helps to write, so the schema must exist before the
+  first run.
+- **A schema for a stack alone, hosted at one URL for each stack version.** It
+  does not know the API document, so it has no subject keys.
 - **`skmtc.config.ts` with generated types.** It puts a TypeScript toolchain
   in the consumer's repository, and the hub writes JSON.
 
@@ -204,4 +264,9 @@ small additions do more for it:
 - `settings.include` and `settings.skip` use the same generator ids and
   subjects as keys. The same schema can describe them. Is that in the first
   version?
-- Is the schema file committed, or ignored by git as the maps are?
+- Is the schema file committed, or ignored by git as the maps are? Committed
+  is the recommendation: completion then works right after `git clone`, and a
+  change to the settings shows in review.
+- One hosted URL for each project changes over time, so a config at an old
+  commit gets the newest schema. Is a fixed URL, with the stack version and
+  the API revision, needed as well?
