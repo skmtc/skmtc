@@ -53,6 +53,8 @@ type GenerateLocalArgs = {
   anchorsFlag?: boolean
   /** `true` from `--count-tokens`: count the GPT tokens of the output into `stats.tokens`. */
   countTokens?: boolean
+  /** Makes the JSON Schema of the config again. Tests pass their own. */
+  syncConfigSchemaFn?: typeof syncConfigSchema
 }
 
 /**
@@ -118,13 +120,14 @@ export const generateLocal = async ({
   projectPath,
   schemaSource,
   anchorsFlag,
-  countTokens
+  countTokens,
+  syncConfigSchemaFn = syncConfigSchema
 }: GenerateLocalArgs): Promise<GenerateLocalResult> => {
   try {
     // Before the run, so the schema is current even when the run fails. It
     // is made from the bundle and the document only, never from the config.
     const configSchema = bundlePath
-      ? await syncConfigSchema({ projectPath, bundlePath, schemaContents, fileType, clientSettings })
+      ? await syncConfigSchemaFn({ projectPath, bundlePath, schemaContents, fileType, clientSettings })
       : undefined
 
     if (configSchema?.type === 'created') {

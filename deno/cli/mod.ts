@@ -437,6 +437,22 @@ const run = async () => {
       })
     })
 
+  const configSchemaCommand = new Command()
+    .description(getCommandDescriptor('config-schema').description)
+    // Optional project arg routes a missing value to the recipe error, as in `describe`.
+    .arguments('[project:string] [schema:string]')
+    .option('--check', 'Write nothing. Exit 1 when the schema file is missing or out of date.')
+    .option('--json', 'Emit structured JSON output.')
+    .action(async ({ check, json }, projectName, schemaSourceString) => {
+      const { renderConfigSchema } = await import('@/commands/config-schema.ts')
+      await renderConfigSchema({
+        projectName,
+        schemaSourceString,
+        checkFlag: check,
+        jsonFlag: json
+      })
+    })
+
   const deployCommand = new Command()
     .description(getCommandDescriptor('deploy').description)
     .arguments('<project:string>')
@@ -829,6 +845,7 @@ const run = async () => {
     .command('overlay', overlayCommand)
     .command('convert', convertCommand)
     .command('describe', describeCommand)
+    .command('config-schema', configSchemaCommand)
     .command('deploy', deployCommand)
     .command('promote', promoteCommand)
     .command('push', pushCommand)

@@ -105,7 +105,11 @@ export const describeWithWorker = ({
     }
 
     worker.onerror = error => {
-      reject(error)
+      // Without `preventDefault`, the error goes on to this process as an
+      // unhandled error in a child worker, and ends it (see `generate-worker.ts`).
+      error.preventDefault()
+      worker.terminate()
+      reject(new Error(error.message || 'The worker failed to start'))
     }
   })
 }
