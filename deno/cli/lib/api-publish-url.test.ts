@@ -19,7 +19,16 @@ const HUB = 'https://api.skmtc.dev'
 const API_URL = `${HUB}/v1/apis/acme/pets`
 const SOURCES_URL = `${API_URL}/sources`
 const IMPORT_URL = `${HUB}/v1/apis/import`
-const REVISIONS_URL = `${API_URL}/revisions?filename=openapi.json`
+const UPLOADS_URL = `${HUB}/v1/apis/publish/uploads?filename=openapi.json`
+const UPLOAD_URL = `${HUB}/v1/apis/publish/uploads/token-1`
+const FROM_UPLOAD_URL = `${HUB}/v1/apis/publish/from-upload`
+
+/** The three requests that send a file and publish it, in order. */
+const UPLOAD_STEPS = [
+  ['POST', UPLOADS_URL],
+  ['POST', UPLOAD_URL],
+  ['POST', FROM_UPLOAD_URL]
+]
 
 /** The hub's `ApiSource`, as the sources route answers it. */
 const apiSource = {
@@ -50,6 +59,37 @@ const imported = ({ isNewApi }: { isNewApi: boolean }): unknown => ({
 })
 
 const notFound = () => json({ message: 'Not found' }, 404)
+
+/** The answer of step 1 or step 2 of a schema upload. Nothing for any other call. */
+const uploadResponse = (url: string): Response | undefined => {
+  if (url === UPLOAD_URL) return json({ uploadId: 'upload-1', message: 'stored' }, 201)
+  if (url === UPLOADS_URL) {
+    return json(
+      { uploadId: 'upload-1', uploadUrl: UPLOAD_URL, expiresAt: '2027-01-01T00:00:00Z' },
+      201
+    )
+  }
+  return undefined
+}
+
+/** `route`, with the two upload steps answered before it. */
+const withUpload =
+  (route: (call: Call) => Response) =>
+  (call: Call): Response =>
+    uploadResponse(call.url) ?? route(call)
+
+/** The JSON body of each publish of an upload, in order. */
+const toPublishBodies = (calls: Call[]): unknown[] =>
+  calls.filter(call => call.url === FROM_UPLOAD_URL).map(call => JSON.parse(call.body ?? '{}'))
+
+/** A publish in revision mode finds no API: only publish mode creates it. */
+const missingApiRoute = withUpload(call => {
+  if (call.url === URL_INPUT) return new Response(DOCUMENT)
+  if (call.url !== FROM_UPLOAD_URL) return notFound()
+  return JSON.parse(call.body ?? '{}').mode === 'revision'
+    ? notFound()
+    : json(imported({ isNewApi: true }), 201)
+})
 
 const toBody = (body: BodyInit | null | undefined): string | undefined => {
   if (typeof body === 'string') return body
@@ -218,19 +258,28 @@ for (const flags of [['--private'], ['--visibility', 'private']]) {
   Deno.test(`publish <file> ${flags.join(' ')} - on a public API sends the PATCH before the publish and prints the change`, async () => {
     const { run, calls } = await runCli(
       ['publish', 'openapi.json', ...flags, '--token', 'pat-123'],
-      publicApiRoute
+      withUpload(publicApiRoute)
     )
 
     assertEquals(run.exitCode, 0)
     assertStringIncludes(run.stdout, 'made private (was public)')
+    // The PATCH comes before the file is sent and before the publish, so no
+    // revision of a public API is made first.
     assertEquals(
       calls.map(call => [call.method, call.url]),
       [
         ['GET', API_URL],
         ['PATCH', API_URL],
-        ['POST', REVISIONS_URL]
+        ['POST', UPLOADS_URL],
+        ['POST', UPLOAD_URL],
+        ['POST', FROM_UPLOAD_URL]
       ]
     )
+    assertEquals(JSON.parse(calls[1].body ?? ''), { visibility: 'private' })
+    // Revision mode with no visibility: the PATCH made the change already.
+    assertEquals(toPublishBodies(calls), [
+      { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision' }
+    ])
   })
 }
 
@@ -252,10 +301,11 @@ for (const input of [URL_INPUT, 'openapi.json']) {
   Deno.test(`publish ${input} --private - a PATCH the hub refuses stops before the publish and names the status`, async () => {
     const { run, calls } = await runCli(
       ['publish', input, '--private', '--token', 'pat-123'],
-      call =>
+      withUpload(call =>
         call.method === 'PATCH'
           ? json({ message: 'Only the owner can change the visibility.' }, 403)
           : publicApiRoute(call)
+      )
     )
 
     assertEquals(run.exitCode, 1)
@@ -264,73 +314,116 @@ for (const input of [URL_INPUT, 'openapi.json']) {
       run.stderr,
       '@acme/pets was not made private, and nothing was published. Only the owner can change the visibility.'
     )
+    // The PATCH is the last request: no sources call, and no document goes
+    // to the hub for a change that it refused.
     assertEquals(
-      calls.map(call => call.method),
-      ['GET', 'PATCH']
+      calls.map(call => [call.method, call.url]),
+      [
+        ['GET', API_URL],
+        ['PATCH', API_URL]
+      ]
     )
   })
 }
 
-for (const input of [URL_INPUT, 'openapi.json']) {
+for (const { input, sent, publish, bodies } of [
+  { input: URL_INPUT, sent: [], publish: SOURCES_URL, bodies: [] },
+  {
+    input: 'openapi.json',
+    sent: [
+      ['POST', UPLOADS_URL],
+      ['POST', UPLOAD_URL]
+    ],
+    publish: FROM_UPLOAD_URL,
+    bodies: [{ uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision' }]
+  }
+]) {
   Deno.test(`publish ${input} --private - a 404 after the PATCH creates nothing and still prints the change`, async () => {
     const { run, calls } = await runCli(
       ['publish', input, '--private', '--token', 'pat-123'],
-      call => (call.url === API_URL ? publicApiRoute(call) : notFound())
+      withUpload(call => (call.url === API_URL ? publicApiRoute(call) : notFound()))
     )
 
     assertEquals(run.exitCode, 1)
     assertStringIncludes(run.stderr, 'Publish failed (not-found, 404)')
     assertStringIncludes(run.stderr, 'made private (was public)')
+    // One publish only: a second one, in publish mode, would create the API.
     assertEquals(
-      calls.map(call => call.method),
-      ['GET', 'PATCH', 'POST']
+      calls.map(call => [call.method, call.url]),
+      [['GET', API_URL], ['PATCH', API_URL], ...sent, ['POST', publish]]
     )
+    assertEquals(toPublishBodies(calls), bodies)
   })
 }
 
 // --- no flag: an existing API is left as it is, a missing one is created private ----
 
-Deno.test('publish <file> - on an existing API uploads to the revisions route: no GET, no PATCH', async () => {
-  const { run, calls } = await runCli(['publish', 'openapi.json', '--token', 'pat-123'], () =>
-    json(imported({ isNewApi: false }))
+Deno.test('publish <file> - on an existing API publishes the upload in revision mode: no GET, no PATCH', async () => {
+  const { run, calls } = await runCli(
+    ['publish', 'openapi.json', '--token', 'pat-123'],
+    withUpload(() => json(imported({ isNewApi: false })))
   )
 
   assertEquals(run.exitCode, 0)
   assertEquals(
     calls.map(call => [call.method, call.url]),
-    [['POST', REVISIONS_URL]]
+    UPLOAD_STEPS
   )
+  // The upload URL is the credential: the token goes to the hub's two routes only.
+  assertEquals(
+    calls.map(call => call.authorization),
+    ['Bearer pat-123', undefined, 'Bearer pat-123']
+  )
+  assertEquals(calls[1].body, DOCUMENT)
+  // No visibility: revision mode creates nothing and changes nothing.
+  assertEquals(toPublishBodies(calls), [
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision' }
+  ])
 })
 
 Deno.test('publish <file> - on a missing API creates it private and names it', async () => {
-  const { run, calls } = await runCli(['publish', 'openapi.json', '--token', 'pat-123'], call =>
-    call.url === REVISIONS_URL ? notFound() : json(imported({ isNewApi: true }), 201)
+  const { run, calls } = await runCli(
+    ['publish', 'openapi.json', '--token', 'pat-123'],
+    missingApiRoute
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'created API @acme/pets (private)')
-  assertEquals(calls.length, 2)
-  const create = new URL(calls[1].url)
-  assertEquals(create.pathname, '/v1/apis/publish')
-  assertEquals(create.searchParams.get('visibility'), 'private')
+  // The file is sent once: the create publishes the same upload again.
+  assertEquals(
+    calls.map(call => [call.method, call.url]),
+    [...UPLOAD_STEPS, ['POST', FROM_UPLOAD_URL]]
+  )
   assertEquals(calls[1].body, DOCUMENT)
+  assertEquals(toPublishBodies(calls), [
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision' },
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'publish', visibility: 'private' }
+  ])
 })
 
 Deno.test('publish <file> --public - on a missing API creates it public', async () => {
   const { run, calls } = await runCli(
     ['publish', 'openapi.json', '--public', '--token', 'pat-123'],
-    call => (call.url === API_URL ? notFound() : json(imported({ isNewApi: true }), 201))
+    withUpload(call =>
+      call.url === API_URL ? notFound() : json(imported({ isNewApi: true }), 201)
+    )
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'created API @acme/pets (public)')
   assertEquals(
-    calls.map(call => call.method),
-    ['GET', 'POST']
+    calls.map(call => [call.method, call.url]),
+    [
+      ['GET', API_URL],
+      ['POST', UPLOADS_URL],
+      ['POST', UPLOAD_URL],
+      ['POST', FROM_UPLOAD_URL]
+    ]
   )
-  const create = new URL(calls[1].url)
-  assertEquals(create.pathname, '/v1/apis/publish')
-  assertEquals(create.searchParams.get('visibility'), 'public')
+  // The GET found no API, so the one publish is the create: no revision mode first.
+  assertEquals(toPublishBodies(calls), [
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'publish', visibility: 'public' }
+  ])
 })
 
 for (const form of [['publish'], ['source'], ['source', 'set']]) {
@@ -485,23 +578,31 @@ Deno.test('publish <url> - in GitHub Actions with no token says a linked reposit
 Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with originUrl and originRefetch=false, never the sources route', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--no-refetch', '--token', 'pat-123'],
-    call => (call.url === URL_INPUT ? new Response(DOCUMENT) : json(imported({ isNewApi: false })))
+    withUpload(call =>
+      call.url === URL_INPUT ? new Response(DOCUMENT) : json(imported({ isNewApi: false }))
+    )
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'Published @acme/pets revision 1a2b3c4d5e6f')
-  const query = new URLSearchParams([
-    ['filename', 'openapi.json'],
-    ['originUrl', URL_INPUT],
-    ['originRefetch', 'false']
-  ])
-  assertEquals(calls, [
-    { method: 'GET', url: URL_INPUT, authorization: undefined, body: undefined },
+  assertEquals(
+    calls.map(({ method, url, authorization }) => ({ method, url, authorization })),
+    [
+      { method: 'GET', url: URL_INPUT, authorization: undefined },
+      { method: 'POST', url: UPLOADS_URL, authorization: 'Bearer pat-123' },
+      { method: 'POST', url: UPLOAD_URL, authorization: undefined },
+      { method: 'POST', url: FROM_UPLOAD_URL, authorization: 'Bearer pat-123' }
+    ]
+  )
+  assertEquals(calls[2].body, DOCUMENT)
+  assertEquals(toPublishBodies(calls), [
     {
-      method: 'POST',
-      url: `${HUB}/v1/apis/acme/pets/revisions?${query}`,
-      authorization: 'Bearer pat-123',
-      body: DOCUMENT
+      uploadId: 'upload-1',
+      owner: 'acme',
+      slug: 'pets',
+      mode: 'revision',
+      originUrl: URL_INPUT,
+      originRefetch: false
     }
   ])
 })
@@ -509,38 +610,46 @@ Deno.test('publish <url> --no-refetch - downloads the URL and uploads it with or
 Deno.test('publish <url> --no-refetch - creates a missing API private from the download as for a file', async () => {
   const { run, calls } = await runCli(
     ['publish', URL_INPUT, '--no-refetch', '--token', 'pat-123'],
-    call => {
-      if (call.url === URL_INPUT) return new Response(DOCUMENT)
-      if (new URL(call.url).pathname.endsWith('/revisions')) return notFound()
-      return json(imported({ isNewApi: true }))
-    }
+    missingApiRoute
   )
 
   assertEquals(run.exitCode, 0)
   assertStringIncludes(run.stdout, 'created API @acme/pets (private)')
-  assertEquals(calls.length, 3)
-  const upload = new URL(calls[2].url)
-  assertEquals(upload.pathname, '/v1/apis/publish')
-  assertEquals(upload.searchParams.get('visibility'), 'private')
-  assertEquals(upload.searchParams.get('originUrl'), URL_INPUT)
-  assertEquals(upload.searchParams.get('originRefetch'), 'false')
+  // One download and one file: the create publishes the same upload again.
+  assertEquals(
+    calls.map(call => [call.method, call.url]),
+    [['GET', URL_INPUT], ...UPLOAD_STEPS, ['POST', FROM_UPLOAD_URL]]
+  )
   assertEquals(calls[2].body, DOCUMENT)
+  // The create keeps the origin and the refetch setting of the first publish.
+  const origin = { originUrl: URL_INPUT, originRefetch: false }
+  assertEquals(toPublishBodies(calls), [
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision', ...origin },
+    {
+      uploadId: 'upload-1',
+      owner: 'acme',
+      slug: 'pets',
+      mode: 'publish',
+      visibility: 'private',
+      ...origin
+    }
+  ])
 })
 
 Deno.test('publish <url> without --no-refetch and publish <file> send no originRefetch', async () => {
   const runs = [
     await runCli(['publish', URL_INPUT, '--token', 'pat-123'], () => json(apiSource)),
-    await runCli(['publish', 'openapi.json', '--token', 'pat-123'], () =>
-      json(imported({ isNewApi: false }))
+    await runCli(
+      ['publish', 'openapi.json', '--token', 'pat-123'],
+      withUpload(() => json(imported({ isNewApi: false })))
     ),
     await runCli(
       ['publish', 'openapi.json', '--origin-url', URL_INPUT, '--token', 'pat-123'],
-      () => json(imported({ isNewApi: false }))
+      withUpload(() => json(imported({ isNewApi: false })))
     ),
-    await runCli(['publish', 'openapi.json', '--public', '--token', 'pat-123'], call =>
-      new URL(call.url).pathname.endsWith('/revisions') || call.method === 'GET'
-        ? notFound()
-        : json(imported({ isNewApi: true }))
+    await runCli(
+      ['publish', 'openapi.json', '--public', '--token', 'pat-123'],
+      withUpload(call => (call.method === 'GET' ? notFound() : json(imported({ isNewApi: true }))))
     )
   ]
 
@@ -552,8 +661,15 @@ Deno.test('publish <url> without --no-refetch and publish <file> send no originR
       assertEquals(call.body?.includes('originRefetch') ?? false, false, call.body)
     }
   }
+  // Each file run published its upload, so the loop above read a publish body.
+  assertEquals(
+    runs.map(({ calls }) => toPublishBodies(calls).length),
+    [0, 1, 1, 1]
+  )
   // The file with --origin-url still sends its origin.
-  assertEquals(new URL(runs[2].calls[0].url).searchParams.get('originUrl'), URL_INPUT)
+  assertEquals(toPublishBodies(runs[2].calls), [
+    { uploadId: 'upload-1', owner: 'acme', slug: 'pets', mode: 'revision', originUrl: URL_INPUT }
+  ])
 })
 
 Deno.test('publish <url> --no-refetch - a URL that fails to download exits 1, names the URL and the status, and sends nothing to the hub', async () => {
