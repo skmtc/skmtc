@@ -162,8 +162,12 @@ that it failed. A wrong enrichment value names its place in
 **Example location:** `toArtifacts:render`. The location is the
 entry and the phase: `toArtifacts`, `toSupportedSubjects` or
 `toEnrichmentDefaults`, then `parse`, `generate` or `render`. The
-location ends with the id of a generator in two cases: an enrichment
-value does not match its schema, or its `toEnrichmentDefaults` threw.
+location ends with the id of a generator in three cases:
+
+- An enrichment value does not match its schema.
+- Its `toEnrichmentDefaults` threw.
+- Its `toVariants` threw, or gave a name that is not a variant name.
+
 After such a throw, the result still has the other defaults.
 
 **Cause:** `cause` holds the error with its stack (see

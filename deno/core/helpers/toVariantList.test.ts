@@ -104,12 +104,12 @@ Deno.test('toVariantList - a key that is not a variant name throws and names the
   assertThrows(
     () =>
       toVariantList({
-        opEnrichments: { main: {}, lineItems: {}, 'line-items': {}, 'my variant': {} },
+        opEnrichments: { main: {}, lineItems: {}, 'line-items': {}, 'my variant': {}, '2': {} },
         generatorId: 'gen-x',
         operationLabel: 'POST /quotes'
       }),
     Error,
-    "have a variant name that is not valid: lineItems, my variant"
+    "have a variant name that is not valid: 2, lineItems, my variant"
   )
 })
 

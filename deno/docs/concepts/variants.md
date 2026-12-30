@@ -165,8 +165,9 @@ the message lists the available variants. Same for missing-
 ### 6. Variant names are kebab-case, case-sensitive at runtime
 
 A variant name is lowercase ASCII letters and digits joined by single
-hyphens: `^[a-z0-9]+(-[a-z0-9]+)*$`. Core exports this pattern as
-`variantNameRegex`, and applies it in three places:
+hyphens, with a letter in the first word:
+`^[a-z0-9]*[a-z][a-z0-9]*(-[a-z0-9]+)*$`. Core exports this pattern as
+`variantNameRegex`, and applies it in four places:
 
 - A run stops when a key of the variant level is not a variant name.
   The message names each such key:
@@ -175,12 +176,21 @@ hyphens: `^[a-z0-9]+(-[a-z0-9]+)*$`. Core exports this pattern as
   subject then has `main` only. The result has a `RUN_FAILED` issue for
   the generator.
 - The JSON Schema of the config marks such a key in an editor.
+- An insert with `variant` stops the run when the value is not a
+  variant name.
 
-The rule is what defuses the only realistic collision:
-`withVariant('Form', 'line-items')` produces `'FormLineItems'`, and a
-variant named `lineItems` would give the same suffix. It also keeps a
-space or a dot out of the identifiers and the file names that
-`withVariant` makes.
+The rule removes the usual collision: `withVariant('Form', 'line-items')`
+produces `'FormLineItems'`, and a variant named `lineItems` would give
+the same suffix. It also keeps a space or a dot out of the identifiers
+and the file names that `withVariant` makes.
+
+One collision stays. A word that starts with a digit has no capital, so
+`line-2` and `line2` both give `FormLine2`. The engine reports two such
+variants of one subject as it reports any two definitions with one name.
+
+A name of digits only, such as `2`, is not a variant name. The engine
+would run it before `main`, and `withVariant` would give it the name of
+a counter (`Form2`).
 
 The check for `main` comes first. A value with no variant level thus
 still gets the message `must include a 'main' variant`.

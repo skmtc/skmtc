@@ -114,6 +114,34 @@ Deno.test('ModelDriver - insert with non-main variant for unconfigured peer thro
   )
 })
 
+Deno.test('ModelDriver - insert with a variant that is not a variant name throws', () => {
+  const ZodVariants = class extends toTsModelProjectionBase({
+    id: '@scope/gen-zod-variants',
+    toIdentifierName: ({ ref, variant }) => withVariant(ref.refName, variant),
+    toIdentifierType: () => ({ type: 'variable' }),
+    toExportPath: ({ ref, variant, toWorkspacePath }) => toWorkspacePath(`@/schemas/${withVariant(ref.refName, variant)}.ts`)
+  }) {
+    // deno-lint-ignore no-explicit-any — test stub; the test inserts no schema
+    static schemaToValueFn: any = () => ({ toString: () => '' })
+    static createIdentifier = createVariable
+    override toString() {
+      return `z.object({})`
+    }
+  }
+
+  // The trap: the peer has the key, so only the name check refuses it.
+  const context = makeContext({
+    document: makeDoc(['Customer']),
+    settings: { enrichments: { '@scope/gen-zod-variants': { Customer: { main: {}, 'my variant': {} } } } }
+  })
+
+  assertThrows(
+    () => context.insert({ projection: ZodVariants, ref: toSchemaComponentRef('Customer' as RefName), variant: 'my variant' }),
+    Error,
+    `Cannot insert variant 'my variant': the name is not valid`
+  )
+})
+
 Deno.test('ModelDriver - insert with non-main variant absent from peer enrichments throws', () => {
   const ZodVariants = class extends toTsModelProjectionBase({
     id: '@scope/gen-zod-variants',

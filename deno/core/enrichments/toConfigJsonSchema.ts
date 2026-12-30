@@ -274,7 +274,8 @@ const toDefinitions = (generators: StackGenerator[]): Entries =>
  * this API document.
  *
  * A key for a generator, a path, a method or a model that is not there is an
- * error. Variant names are the user's, so they are open.
+ * error. Variant names are the user's: each key that is a variant name is
+ * accepted ({@link variantNameRegex}).
  */
 export const toConfigJsonSchema = ({ generators: sources, subjects }: ConfigJsonSchemaArgs): ConfigJsonSchema => {
   const generators = sources.map(source => toStackGenerator(source, subjects))

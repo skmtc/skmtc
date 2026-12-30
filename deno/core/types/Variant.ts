@@ -14,13 +14,13 @@
  *   `(generatorId, path, method)`, the engine still dispatches once with
  *   `variant: 'main'` and `enrichments: undefined`.
  * - When a consumer's `skmtc.config.json` writes any variants for a
- *   `(generatorId, path, method)`, `'main'` must be among them — Valibot
- *   rejects at parse time, and the engine also throws at runtime.
+ *   `(generatorId, path, method)`, `'main'` must be among them: the
+ *   engine throws at runtime.
  *
- * Variant names are lowercase kebab-case at the convention level
- * (`'main'`, `'customer'`, `'line-items'`). Runtime comparisons are
- * case-sensitive. The regex below is the source of truth for what
- * Valibot accepts.
+ * Variant names are lowercase kebab-case (`'main'`, `'customer'`,
+ * `'line-items'`). The engine throws for a key of another form, and the
+ * JSON Schema of the config has the regex below as the pattern of the
+ * keys. Runtime comparisons are case-sensitive.
  *
  * @module Variant
  */
@@ -49,25 +49,29 @@ export const DEFAULT_VARIANT = 'main' as const
 export type Variant = string
 
 /**
- * Regex describing the conventional shape of a variant name.
+ * The form of a variant name.
  *
  * Allows: lowercase ASCII letter or digit segments joined by single
- * hyphens. Examples that match: `main`, `customer`, `line-items`,
- * `customer-data-v2`, `2fa-enable`.
+ * hyphens, with a letter in the first segment. Examples that match:
+ * `main`, `customer`, `line-items`, `customer-data-v2`, `2fa-enable`.
  *
  * Rejects: uppercase (`Customer`), leading/trailing hyphen (`-foo`,
- * `foo-`), double hyphens (`line--items`), other separators (`foo_bar`).
+ * `foo-`), double hyphens (`line--items`), other separators (`foo_bar`),
+ * and a first segment of digits only (`2`): `Object.keys` puts such a key
+ * before `main`, and `withVariant` would make the name of a counter from it.
  *
- * The uppercase ban is what defuses the only realistic collision in
- * `withVariant`: if both `lineItems` and `line-items` were permitted,
- * both would suffix to `LineItems`. Banning uppercase keeps the
- * kebab → PascalCase transform invertible.
+ * The uppercase ban removes the usual collision in `withVariant`: if both
+ * `lineItems` and `line-items` were permitted, both would suffix to
+ * `LineItems`. One collision stays: a segment that starts with a digit has
+ * no capital, so `line-2` and `line2` both give `Line2`. Two such variants
+ * of one subject then claim one name, which the engine reports as it does
+ * any two definitions with one name.
  */
-export const variantNameRegex: RegExp = /^[a-z0-9]+(-[a-z0-9]+)*$/
+export const variantNameRegex: RegExp = /^[a-z0-9]*[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 /** What a variant name is, for the message of a name that is not one. */
 export const variantNameRule: string =
-  "A variant name has lower-case letters and digits, in words with one '-' between them, such as 'line-items'."
+  "A variant name has lower-case letters and digits, in words with one '-' between them, such as 'line-items'. Its first word has a letter."
 
 /** The names that are not variant names. */
 export const toWrongVariantNames = (names: string[]): string[] => {

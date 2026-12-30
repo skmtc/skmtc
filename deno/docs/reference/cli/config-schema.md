@@ -83,8 +83,9 @@ else. It does not read the enrichments, `include` or `skip` of the config.
   is an error. A model generator also takes a key that starts with `#/`. Such
   a key points to a schema that is not a component, and the schema accepts
   each one.
-- **Under a subject** the schema accepts each variant name, because the user
-  names the variants. A subject with no variants (`{}`) is right: a run
+- **Under a subject** the user names the variants. The schema accepts each
+  key that is a variant name. Such a name has lower-case letters and digits,
+  in words with one `-` between them: `line-items`. A subject with no variants (`{}`) is right: a run
   reads it as `main` alone. A subject that has a variant needs `main` too, as
   in a run. Each variant takes the generator's own schema for one subject.
 - **`_generator`** takes the generator's schema for its run-constant

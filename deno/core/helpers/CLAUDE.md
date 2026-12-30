@@ -12,7 +12,9 @@ context-dependent state; nothing that touches `GenerateContext`.
 - `toVariantList({opEnrichments, generatorId, operationLabel})` —
   enumerates the variants the engine should fan out over for one
   operation. Throws `"must include a 'main' variant"` when other
-  variants are declared without `'main'`. Called from
+  variants are declared without `'main'`, and then
+  `"have a variant name that is not valid"` for a key that
+  `variantNameRegex` refuses. Called from
   `GenerateContext.#runSubjects`, for every kind of subject.
 
 **Workspace-path helpers** (every reader of `settings.packages` and of
