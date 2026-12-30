@@ -15,7 +15,7 @@ import type { GeneratedDefinition } from '@/dsl/GeneratedValue.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import { toWebhookGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import type { GenerateContextType, InsertWebhookArgs } from '@/context/generateTypes.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, toWrongVariantNames, variantNameRule } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { nothing } from '@/dsl/Nothing.ts'
@@ -225,6 +225,10 @@ const assertPeerVariantExists = ({
 }: AssertPeerVariantExistsArgs): void => {
   if (variant === DEFAULT_VARIANT) {
     return
+  }
+
+  if (toWrongVariantNames([variant]).length > 0) {
+    throw new Error(`[${generatorId}] Cannot insert variant '${variant}': the name is not valid. ${variantNameRule}`)
   }
 
   const webhookEnrichments: unknown = context.readEnrichment([

@@ -443,7 +443,7 @@ export class CoreContext {
    * 3. **Render**: Format and prepare final artifacts
    *
    * The result includes both the generated code files and comprehensive metadata
-   * about the generation process, including file mappings, previews, and results.
+   * about the generation process, including the files, previews, and results.
    *
    * @param args - Configuration for the artifact generation
    * @param args.document - The source document
@@ -492,7 +492,7 @@ export class CoreContext {
    *
    * // Access metadata
    * console.log('Generation results:', result.results);
-   * console.log('File mappings:', result.files);
+   * console.log('Files:', result.files);
    * ```
    *
    * @throws Will throw an error if any phase of the pipeline fails

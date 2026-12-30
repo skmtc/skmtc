@@ -11,7 +11,7 @@ description: >
   writes Python.
 metadata:
   describes:
-    '@skmtc/lang-python': '0.5'
+    '@skmtc/lang-python': '0.6'
 ---
 
 # The Python layer (@skmtc/lang-python)

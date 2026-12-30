@@ -18,7 +18,7 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { GenerateContextType, IndexTarget, InsertOasOperationArgs } from '@/context/generateTypes.ts'
 import invariant from 'tiny-invariant'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, toWrongVariantNames, variantNameRule } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { nothing } from '@/dsl/Nothing.ts'
@@ -316,6 +316,10 @@ const assertPeerVariantExists = ({
 }: AssertPeerVariantExistsArgs): void => {
   if (variant === DEFAULT_VARIANT) {
     return
+  }
+
+  if (toWrongVariantNames([variant]).length > 0) {
+    throw new Error(`[${generatorId}] Cannot insert variant '${variant}': the name is not valid. ${variantNameRule}`)
   }
 
   const opEnrichments: unknown = context.readEnrichment([

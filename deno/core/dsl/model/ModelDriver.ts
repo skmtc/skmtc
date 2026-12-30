@@ -14,7 +14,7 @@ import type { GeneratedDefinition } from '../GeneratedValue.ts'
 import type { GeneratedValue } from '../GeneratedValue.ts'
 import { toModelGeneratorKey } from '../GeneratorKeys.ts'
 import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, toWrongVariantNames, variantNameRule } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { nothing } from '@/dsl/Nothing.ts'
@@ -562,6 +562,10 @@ const assertPeerVariantExists = ({
 }: AssertPeerVariantExistsArgs): void => {
   if (variant === DEFAULT_VARIANT) {
     return
+  }
+
+  if (toWrongVariantNames([variant]).length > 0) {
+    throw new Error(`[${generatorId}] Cannot insert variant '${variant}': the name is not valid. ${variantNameRule}`)
   }
 
   const key = toModelKey(ref)

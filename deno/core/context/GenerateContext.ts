@@ -74,7 +74,7 @@ import { ModelDriver } from '@/dsl/model/ModelDriver.ts'
 import { readProjectionOptions } from '@/types/ProjectionOptions.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import { ContentSettings } from '@/dsl/ContentSettings.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, toWrongVariantNames, variantNameRule } from '@/types/Variant.ts'
 import { toVariantList } from '@/helpers/toVariantList.ts'
 import {
   ModelSubject,
@@ -1645,10 +1645,22 @@ export class GenerateContext implements GenerateContextType {
     return leaves
   }
 
-  /** The variants that an entry names for the seed of a subject. None when it has no `toVariants`, or its hook throws. */
+  /**
+   * The variants that an entry names for the seed of a subject. None when it
+   * has no `toVariants`, its hook throws, or a name is not a variant name.
+   */
   #seedVariants(generatorId: string, toVariants: () => string[] | undefined): string[] {
     try {
-      return toVariants() ?? []
+      const variants = toVariants() ?? []
+      const wrong = toWrongVariantNames(variants)
+
+      if (wrong.length > 0) {
+        throw new Error(
+          `[${generatorId}] toVariants gave a variant name that is not valid: ${wrong.join(', ')}. ${variantNameRule}`
+        )
+      }
+
+      return variants
     } catch (error) {
       this.#logError(error)
       this.#reportFailedDefaults(generatorId, error)

@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.87",
+    "minor": "0.88",
     "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -675,9 +675,11 @@
       "toWebhooksV3": "25eb32c1972d4f3e",
       "toWorkspacePath": "a90ef74a89ee858d",
       "toWrittenSchemaRef": "7d2cd6bb37f37755",
+      "toWrongVariantNames": "830d453e3f121e15",
       "traverseSchema": "3ecaaa4c05b42eeb",
       "validateConfig": "3ec22fdb8f0fbd56",
       "variantNameRegex": "2000aa3a53846a17",
+      "variantNameRule": "629098147f140f11",
       "withVariant": "70507568e59ea46c"
     },
     "unresolved": [
@@ -685,7 +687,7 @@
     ]
   },
   "@skmtc/lang-typescript": {
-    "minor": "0.23",
+    "minor": "0.24",
     "deno": "2.9.10",
     "exports": {
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",

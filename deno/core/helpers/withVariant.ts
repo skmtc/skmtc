@@ -10,9 +10,9 @@ import { DEFAULT_VARIANT } from '@/types/Variant.ts'
  *
  * For any other variant, splits on `-` (kebab-case segments — see
  * {@link variantNameRegex}), PascalCases each segment, and appends.
- * The kebab → PascalCase transform is invertible because the variant
- * regex bans uppercase, so `'line-items'` is the only valid input that
- * yields `'LineItems'`.
+ * The variant regex bans uppercase, so `'line-items'` is the only valid
+ * input that yields `'LineItems'`. A segment that starts with a digit has
+ * no capital: `'line-2'` and `'line2'` both yield `'Line2'`.
  *
  * @example
  *   withVariant('EditQuotesForm', 'main')         // → 'EditQuotesForm'

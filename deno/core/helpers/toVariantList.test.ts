@@ -99,3 +99,40 @@ Deno.test('toVariantList - missing main with other variants present throws', () 
     "[@skmtc/gen-shadcn-form] Enrichments for 'PATCH /quotes/{id}' must include a 'main' variant. Found variants: customer, location."
   )
 })
+
+Deno.test('toVariantList - a key that is not a variant name throws and names the key', () => {
+  assertThrows(
+    () =>
+      toVariantList({
+        opEnrichments: { main: {}, lineItems: {}, 'line-items': {}, 'my variant': {}, '2': {} },
+        generatorId: 'gen-x',
+        operationLabel: 'POST /quotes'
+      }),
+    Error,
+    "have a variant name that is not valid: 2, lineItems, my variant"
+  )
+})
+
+Deno.test('toVariantList - a name of lower-case words and digits is a variant name', () => {
+  assertEquals(
+    toVariantList({
+      opEnrichments: { main: {}, 'line-items': {}, '2fa-enable': {}, v2: {} },
+      generatorId: 'gen-x',
+      operationLabel: 'POST /quotes'
+    }),
+    ['main', 'line-items', '2fa-enable', 'v2']
+  )
+})
+
+Deno.test('toVariantList - settings written with no variant level still get the message about main', () => {
+  assertThrows(
+    () =>
+      toVariantList({
+        opEnrichments: { submitLabel: 'Save' },
+        generatorId: 'gen-x',
+        operationLabel: 'POST /quotes'
+      }),
+    Error,
+    "must include a 'main' variant"
+  )
+})

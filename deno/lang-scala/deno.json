@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-scala",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -55,7 +55,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.87.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.88.0",
     "@std/path": "jsr:@std/path@^1.0.9",
     "tiny-invariant": "npm:tiny-invariant@1.3.3"
   }
