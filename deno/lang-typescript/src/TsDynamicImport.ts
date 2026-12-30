@@ -29,7 +29,12 @@ export class TsDynamicImport extends TsSnippet {
   constructor({ context, module, destinationPath }: TsDynamicImportArgs) {
     super({ context })
 
-    this.module = toRenderedModule({ destinationPath, module, packages: context.settings.packages })
+    this.module = toRenderedModule({
+      destinationPath,
+      module,
+      packages: context.settings.packages,
+      imports: context.settings.imports
+    })
   }
 
   override toString(): string {

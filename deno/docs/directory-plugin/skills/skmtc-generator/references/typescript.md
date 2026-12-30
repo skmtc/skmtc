@@ -134,7 +134,10 @@ against `@/…` export paths, where `@/` is the workspace root. At render
 `TsFile` re-keys each module through `settings.packages`: same package
 → `@/` from that package's root; another package → the innermost
 root's `moduleName`; no root → as written. A package file that imports
-a workspace-root path under no root throws at render.
+a workspace-root path under no root throws at render. `settings.imports`
+then changes the import of a file of the same package to a relative path,
+or gives it another extension. A generator registers the same `@/…`
+path in each case.
 
 A module loaded on demand is a snippet, not an import:
 `new TsDynamicImport({ context, module, destinationPath })` renders

@@ -344,6 +344,8 @@ outside it imports it by (`moduleName`). The language package reads
 this at render time to write cross-file imports: same package →
 `@/` from that package's root; another package → the target root's
 `moduleName`; no package → the path as the generator wrote it.
+[`settings.imports`](#settingsimports-optional) changes how the import
+of a file of the same package is written.
 
 A root is a folder, not a string prefix — `packages/sdk` does not
 contain `packages/sdk-legacy` — and spelling does not matter
@@ -635,6 +637,40 @@ The suffix marks a file as engine-owned (overwritten on every
 generate). Changing it mid-project renames every generated file on the
 next run — the stale-artifact prune removes the old names and imports
 regenerate, but expect a large diff.
+
+### `settings.imports` (optional)
+
+How a generated TypeScript file writes an import of another file of its
+package. An import of a module by its name (`zod`, or the `moduleName` of
+another package) does not change.
+
+| Key | Values | Default |
+|---|---|---|
+| `style` | `"alias"`: from the package root, as `@/…`. `"relative"`: from the folder of the importing file. | `"alias"` |
+| `extension` | What replaces the TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`) of the imported file: `".js"`, or `""` for none. An import of a folder or of a file of another kind, such as `pets.json`, keeps its text. | The extension of the file |
+
+In `src/client/getUser.ts`, an import of `src/models/User.ts` is:
+
+| `imports` | The import |
+|---|---|
+| not set | `@/models/User.ts` |
+| `{ "style": "relative" }` | `../models/User.ts` |
+| `{ "style": "relative", "extension": ".js" }` | `../models/User.js` |
+| `{ "extension": "" }` | `@/models/User` |
+
+Set `style` to `"relative"` for a package that its build resolves with no
+`@` alias, such as a library that `tsc` builds. Set `extension` to `".js"`
+when the TypeScript `moduleResolution` is `NodeNext` or `Node16`, which
+need the extension of the built file.
+
+```json
+{
+  "settings": {
+    "basePath": "packages/sdk/src",
+    "imports": { "style": "relative", "extension": ".js" }
+  }
+}
+```
 
 ### `settings.format` (optional)
 

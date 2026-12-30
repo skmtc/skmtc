@@ -1,6 +1,6 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals, assertThrows } from '@std/assert'
-import { toImportModule } from '@/src/toImportModule.ts'
+import { toImportModule, toRenderedModule } from '@/src/toImportModule.ts'
 
 const flat = [
   { rootPath: 'packages/types', moduleName: '@company/types' },
@@ -221,7 +221,10 @@ Deno.test('toImportModule: the three path sources may spell the workspace root d
   // File.path (no prefix), module as the generator wrote it (`./` or `@/`).
   const packages = [
     { rootPath: './packages/sdk/src', moduleName: '@company/sdk' },
-    { rootPath: './packages/sdk/src/models', moduleName: '@company/sdk/models' }
+    {
+      rootPath: './packages/sdk/src/models',
+      moduleName: '@company/sdk/models'
+    }
   ]
 
   assertEquals(
@@ -277,7 +280,12 @@ Deno.test('toImportModule: a moduleName that ends with /* names each file of the
 })
 
 Deno.test('toImportModule: a directory import of a /* root is the package name', () => {
-  const packages = [{ rootPath: 'packages/models/src', moduleName: '@company/models/*' }]
+  const packages = [
+    {
+      rootPath: 'packages/models/src',
+      moduleName: '@company/models/*'
+    }
+  ]
 
   // The root folder is its barrel. It has no file to name, so no subpath.
   assertEquals(
@@ -295,5 +303,165 @@ Deno.test('toImportModule: a directory import of a /* root is the package name',
       packages
     }),
     '@company/models'
+  )
+})
+
+Deno.test('toRenderedModule: with no imports setting, a file import is the alias', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/getUser.ts'),
+      module: '@/models/User.ts',
+      packages: undefined
+    }),
+    '@/models/User.ts'
+  )
+})
+
+Deno.test('toRenderedModule: a relative import starts at the folder of the importing file', () => {
+  const imports = { style: 'relative' as const }
+
+  // A folder up, and into another.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/runs/getRun.ts'),
+      module: '@/client/types/run.ts',
+      packages: undefined,
+      imports
+    }),
+    '../types/run.ts'
+  )
+  // The same folder: `./`, which a bare name would not be.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/getRun.ts'),
+      module: '@/client/run.ts',
+      packages: undefined,
+      imports
+    }),
+    './run.ts'
+  )
+  // A folder below.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/getRun.ts'),
+      module: '@/client/types/run.ts',
+      packages: undefined,
+      imports
+    }),
+    './types/run.ts'
+  )
+  // No folder in common but the root.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/a/b/c.ts'),
+      module: '@/d.ts',
+      packages: undefined,
+      imports
+    }),
+    '../../d.ts'
+  )
+})
+
+Deno.test('toRenderedModule: the extension setting replaces the last extension only', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/runs/getRun.ts'),
+      module: '@/client/types/run.generated.ts',
+      packages: undefined,
+      imports: { style: 'relative', extension: '.js' }
+    }),
+    '../types/run.generated.js'
+  )
+  // An alias keeps its form and takes the extension.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client/getRun.ts'),
+      module: '@/models/User.tsx',
+      packages: undefined,
+      imports: { extension: '' }
+    }),
+    '@/models/User'
+  )
+})
+
+Deno.test('toRenderedModule: the imports setting leaves a module name as it is', () => {
+  const imports = { style: 'relative' as const, extension: '.js' }
+
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/a.ts'),
+      module: 'zod/v4',
+      packages: undefined,
+      imports
+    }),
+    'zod/v4'
+  )
+  // A file of another package is imported by the name of that package.
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('packages/client/src/api.ts'),
+      module: './packages/types/models/User.ts',
+      packages: flat,
+      imports
+    }),
+    '@company/types'
+  )
+})
+
+Deno.test('toRenderedModule: a relative import in a package is the same as from the workspace root', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('./packages/client/src/calls/getUser.ts'),
+      module: './packages/client/src/models/User.ts',
+      packages: flat,
+      imports: { style: 'relative', extension: '.js' }
+    }),
+    '../models/User.js'
+  )
+})
+
+Deno.test('toRenderedModule: only a TypeScript extension is replaced', () => {
+  const imports = { style: 'relative' as const, extension: '.js' }
+  const from = '@/client/getRun.ts'
+
+  const render = (module: string) =>
+    toRenderedModule({ destinationPath: normalizeWorkspacePath(from), module, packages: undefined, imports })
+
+  assertEquals(render('@/client/run.tsx'), './run.js')
+  assertEquals(render('@/client/run.mts'), './run.js')
+  // A file of another kind is not built to `.js`.
+  assertEquals(render('@/client/pets.json'), './pets.json')
+  assertEquals(render('@/client/pets.css'), './pets.css')
+  // A dot in a name is not an extension.
+  assertEquals(render('@/lib/api.client'), '../lib/api.client')
+  // A folder.
+  assertEquals(render('@/models'), '../models')
+  assertEquals(render('@/client'), '.')
+})
+
+Deno.test('toRenderedModule: a moduleName that starts with @/ is still the name of another package', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('packages/client/src/api.ts'),
+      module: './packages/types/models/User.ts',
+      packages: [
+        { rootPath: 'packages/types', moduleName: '@/sdk' },
+        { rootPath: 'packages/client', moduleName: '@company/client' }
+      ],
+      imports: { style: 'relative', extension: '.js' }
+    }),
+    '@/sdk'
+  )
+})
+
+Deno.test('toRenderedModule: a doubled slash in a path is one slash', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: normalizeWorkspacePath('@/client//a.ts'),
+      module: '@/client/b.ts',
+      packages: undefined,
+      imports: { style: 'relative' }
+    }),
+    './b.ts'
   )
 })
