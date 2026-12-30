@@ -1,11 +1,12 @@
 import { toConfigJsonSchema } from '@skmtc/core/ConfigJsonSchema'
 import { isJsonSchemaNode, type JsonSchemaNode } from '@skmtc/core/EnrichmentJsonSchemas'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import { type ClientSettings, skmtcClientConfig } from '@skmtc/core/Settings'
 import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { dirname } from '@std/path/dirname'
 import { join } from '@std/path/join'
+import * as v from 'valibot'
 import { describeWithWorker } from '@/lib/describe-worker.ts'
-import { isRecord, toConfigLocation } from '@/lib/project-config.ts'
+import { toConfigLocation } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
 
 /**
@@ -244,8 +245,8 @@ export const syncConfigSchemaAndRef = async (args: SyncConfigSchemaArgs): Promis
  * `$schema` yet. A config that names another schema (a hosted one) keeps it.
  * Returns whether the file was written.
  *
- * It edits the JSON of the file, as `--save` does: the settings schema of
- * core does not know the key and would drop it.
+ * It edits the JSON of the file, as `--save` does. The parsed config has
+ * no `overlays`, and reads some values in another form.
  */
 export const ensureConfigSchemaRef = async (projectPath: string): Promise<boolean> => {
   const { path } = toConfigLocation(projectPath)
@@ -256,7 +257,7 @@ export const ensureConfigSchemaRef = async (projectPath: string): Promise<boolea
   try {
     const config: unknown = JSON.parse(text)
 
-    if (!isRecord(config) || '$schema' in config) return false
+    if (!v.is(skmtcClientConfig, config) || config.$schema !== undefined) return false
 
     const indent = text.match(/\n([ \t]+)\S/)?.[1] ?? 2
     const newline = text.endsWith('\n') ? '\n' : ''

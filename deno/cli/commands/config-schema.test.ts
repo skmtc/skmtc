@@ -16,8 +16,6 @@ type RunResult = {
   checks: (boolean | undefined)[]
   /** The text of the config file after the command. */
   config: string
-  /** `$schema` as the open `ClientJson` has it after the command. */
-  schemaRef: string | undefined
   bundleDisposed: boolean
 }
 
@@ -74,7 +72,6 @@ const run = async ({ sync, checkFlag, jsonFlag }: RunArgs): Promise<RunResult> =
       logs,
       checks,
       config: await Deno.readTextFile(configPath),
-      schemaRef: project.clientJson.schemaRef,
       bundleDisposed: bundle.disposed()
     }
   } finally {
@@ -83,7 +80,7 @@ const run = async ({ sync, checkFlag, jsonFlag }: RunArgs): Promise<RunResult> =
   }
 }
 
-Deno.test('config-schema - a first schema points the config at it, in the file and in the open config', async () => {
+Deno.test('config-schema - a first schema points the config at it', async () => {
   const result = await run({ sync: { type: 'created', path: '/p/.settings/config.schema.json' } })
 
   assertEquals(result.exitCode, 0)
@@ -92,9 +89,6 @@ Deno.test('config-schema - a first schema points the config at it, in the file a
     result.config,
     '{\n  "$schema": "./config.schema.json",\n  "source": "openapi.json",\n  "settings": {}\n}\n'
   )
-  // The trap: the config was read before the key was there. Without this, a
-  // write of the open config at cleanup puts the file back without the key.
-  assertEquals(result.schemaRef, './config.schema.json')
   assertEquals(result.bundleDisposed, true)
 })
 
@@ -104,7 +98,6 @@ Deno.test('config-schema - a schema that is up to date says so and leaves the co
   assertEquals(result.exitCode, 0)
   assertEquals(result.logs, ['Config schema is up to date: /p/.settings/config.schema.json'])
   assertEquals(result.config, configText)
-  assertEquals(result.schemaRef, undefined)
 })
 
 Deno.test('config-schema --check - a schema that is out of date exits 1, for CI, and changes nothing', async () => {

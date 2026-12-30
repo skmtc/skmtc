@@ -8,7 +8,6 @@ import { writeFileOrThrow, writeFileSafeDir } from '@/lib/file.ts'
 import type { ProjectKey } from '@/lib/project.ts'
 import { validateBasePath } from '@/lib/validate-base-path.ts'
 import { toConfigOverlays, withConfigOverlays } from '@/lib/config-overlays.ts'
-import { toConfigSchemaRef, withConfigSchemaRef } from '@/lib/config-schema-ref.ts'
 import { assertNoEjectedFiles } from '@/lib/config-ejected.ts'
 import {
   reportConfigDeprecations,
@@ -49,12 +48,6 @@ export class ClientJson {
    * have the key (see `config-overlays.ts`). `write` puts it back.
    */
   overlays: string[] | undefined
-  /**
-   * `$schema` of the file: where an editor finds the JSON Schema of the
-   * config. Beside `contents` for the same reason as `overlays` (see
-   * `config-schema-ref.ts`). `write` puts it back.
-   */
-  schemaRef: string | undefined
   path: string
   /**
    * The contents as last read from the file, serialized. A command that only
@@ -73,7 +66,12 @@ export class ClientJson {
   }
 
   updateContents(contents: Partial<SkmtcClientConfig>) {
-    this.contents = { settings: {}, ...this.contents, ...contents }
+    // The contents come first, so that the keys of the file keep their order.
+    this.contents = {
+      ...this.contents,
+      ...contents,
+      settings: contents.settings ?? this.contents?.settings ?? {}
+    }
   }
 
   static async open({ path, manager }: OpenArgs): Promise<ClientJson> {
@@ -95,7 +93,6 @@ export class ClientJson {
 
     const clientJson = new ClientJson({ path, contents: parsed })
     clientJson.overlays = toConfigOverlays(json, `${basename(path)} at ${path}`)
-    clientJson.schemaRef = toConfigSchemaRef(json)
     clientJson.#readContents = JSON.stringify(parsed)
 
     manager.cleanupActions.push(async () => await clientJson.writeIfChanged())
@@ -159,9 +156,7 @@ export class ClientJson {
   async write() {
     await writeFileSafeDir(
       this.path,
-      toConfigFileText(
-        withConfigSchemaRef(withConfigOverlays(this.contents, this.overlays), this.schemaRef)
-      )
+      toConfigFileText(withConfigOverlays(this.contents, this.overlays))
     )
     this.#readContents = JSON.stringify(this.contents)
   }

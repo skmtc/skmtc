@@ -5,7 +5,6 @@ import { failWithRecipe, resolveOutputFormat } from '@/lib/strict-mode.ts'
 import { readDescribeSchema } from '@/lib/describe-headless.ts'
 import { createReadOnlyBundle, type ReadOnlyBundle } from '@/lib/create-bundle.ts'
 import {
-  CONFIG_SCHEMA_REF,
   ensureConfigSchemaRef,
   syncConfigSchema,
   toConfigSchemaLine,
@@ -160,11 +159,9 @@ export const renderConfigSchema = async ({
     check: checkFlag
   }).finally(() => bundle[Symbol.asyncDispose]())
 
-  // The config points at the schema from the first time there is one. The
-  // file is edited as JSON, so `ClientJson` must learn of the key too, or its
-  // write at cleanup could put the old file back.
-  if (sync.type === 'created' && (await ensureConfigSchemaRef(projectPath))) {
-    project.clientJson.schemaRef = CONFIG_SCHEMA_REF
+  // The config points at the schema from the first time there is one.
+  if (sync.type === 'created') {
+    await ensureConfigSchemaRef(projectPath)
   }
 
   printConfigSchemaResult(

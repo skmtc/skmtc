@@ -70,10 +70,8 @@ Deno.test('ClientJson - a write keeps `$schema`, first in the file', async () =>
 
     const loaded = await ClientJson.open({ path: configPath, manager: createMockManager() })
 
-    // The trap: the settings schema of core drops the key, so `contents` does
-    // not have it. Without `schemaRef`, a write removes it from the file.
-    assertEquals(loaded.contents && '$schema' in loaded.contents, false)
-
+    // The trap: a key that the config schema of core does not have is dropped
+    // on read, and a write then removes it from the file.
     loaded.updateContents({ source: 'b.json' })
     await loaded.write()
 

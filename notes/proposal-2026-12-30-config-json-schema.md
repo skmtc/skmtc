@@ -28,9 +28,8 @@ Different from the text below:
   each time and writes the file only when its text changed. On the trigger.dev
   `api` project (957 models, 266 operations) the whole command, with the build
   of the bundle, took 1.7 seconds.
-- **`$schema` is kept by the CLI, not by core.** `ClientJson` keeps the key
-  beside its contents and writes it back, as it does for `overlays`. A new key
-  in `skmtcClientConfig` is a change to the public API of core.
+- **`$schema` is a key of `skmtcClientConfig` in core**, as this proposal says.
+  `ClientJson` thus reads it and writes it back with the other keys.
 - **The line of a run names the cause without counts:** `Config schema
   updated: API changed`, or `generator settings changed`.
 - **The subject keys stay the supported subjects of each generator** (decided

@@ -78,7 +78,7 @@ export type ConfigDeprecation = {
 export const toMigrateConfigCommand = (projectName: string): string =>
   `skmtc migrate config ${projectName}`
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**

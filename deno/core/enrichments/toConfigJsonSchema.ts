@@ -360,7 +360,6 @@ export const toConfigJsonSchema = (args: ConfigJsonSchemaArgs): JsonSchemaNode =
     $schema: DIALECT,
     ...base,
     properties: {
-      $schema: { type: 'string' },
       ...baseProperties,
       settings: {
         ...settings,
