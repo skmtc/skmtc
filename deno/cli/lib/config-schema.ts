@@ -5,7 +5,7 @@ import type { ParseIssue } from '@skmtc/core/ParseIssue'
 import { dirname } from '@std/path/dirname'
 import { join } from '@std/path/join'
 import { describeWithWorker } from '@/lib/describe-worker.ts'
-import { toConfigLocation } from '@/lib/project-config.ts'
+import { isRecord, toConfigLocation } from '@/lib/project-config.ts'
 import type { FileType } from '@/lib/types.ts'
 
 /**
@@ -230,9 +230,6 @@ export const syncConfigSchema = async ({
     return { type: 'unavailable', reason: error instanceof Error ? error.message : String(error) }
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** `syncConfigSchema`, and `$schema` in the config when the schema file is new. */
 export const syncConfigSchemaAndRef = async (args: SyncConfigSchemaArgs): Promise<ConfigSchemaSync> => {

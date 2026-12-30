@@ -22,6 +22,7 @@ import {
   type OverrideActionContext
 } from '@valibot/to-json-schema'
 import type * as v from 'valibot'
+import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { isJsonValue, type JsonValue } from '@/types/JsonValue.ts'
 import { isEntriesRecord, isValibotSchema, unwrap } from '@/enrichments/valibotShape.ts'
 import {
@@ -66,7 +67,7 @@ const enrichmentScopes: EnrichmentScope[] = ['subject', 'generator', 'stack']
 const objectTypes = new Set(['object', 'strict_object', 'loose_object'])
 
 export const isJsonSchemaNode = (value: unknown): value is JsonSchemaNode =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) && isJsonValue(value)
+  isPlainObject(value) && isJsonValue(value)
 
 /** The flags that a JSON Schema `pattern` has too: none, or `u`. */
 const PATTERN_FLAGS = new Set(['', 'u'])

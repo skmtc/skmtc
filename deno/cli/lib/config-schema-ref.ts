@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/project-config.ts'
+
 /**
  * The `$schema` key of a project's config file: where an editor finds the
  * JSON Schema of the config (see `config-schema.ts`).
@@ -7,9 +9,6 @@
  * its contents, as it keeps `overlays`, and writes it back with
  * `withConfigSchemaRef`.
  */
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The `$schema` of the JSON of a config file. `undefined` when it has none, or it is not text. */
 export const toConfigSchemaRef = (config: unknown): string | undefined =>
