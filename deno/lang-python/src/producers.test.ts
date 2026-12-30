@@ -1,3 +1,4 @@
+import { List } from '@skmtc/core/List'
 import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { PyBody } from '@/src/PyBody.ts'
@@ -38,6 +39,17 @@ Deno.test('PyBody reads its statements when it renders', () => {
 Deno.test('PyBody has no docstring for a description that is nothing', () => {
   assertEquals(`${new PyBody(['return 1'], { description: nothing })}`, '    return 1')
   assertEquals(`${new PyBody(['return 1'], { description: new Present('Doc.') })}`, '    """Doc."""\n    return 1')
+})
+
+Deno.test('PyBody reads a description that arrives later, and has no docstring until then', () => {
+  const texts: string[] = []
+  const body = new PyBody(['return 1'], { description: new Present(new List(texts)) })
+
+  assertEquals(`${body}`, '    return 1')
+
+  texts.push('Doc.')
+
+  assertEquals(`${body}`, '    """Doc."""\n    return 1')
 })
 
 Deno.test('PyDocstring escapes a closing quote', () => {

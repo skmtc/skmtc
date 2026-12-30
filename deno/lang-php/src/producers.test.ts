@@ -1,3 +1,4 @@
+import { List } from '@skmtc/core/List'
 import { nothing, Present } from '@skmtc/core/Nothing'
 import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import { assertEquals } from '@std/assert'
@@ -81,6 +82,17 @@ Deno.test('PhpDocText trims the text and says when there is none', () => {
   assertEquals(new PhpDocText(nothing).isNothing(), true)
   // `0` is a value, and it renders.
   assertEquals(`${new PhpDocText(new Present(0))}`, '0')
+})
+
+Deno.test('PhpDocBlock reads a description that arrives later, and is absent until then', () => {
+  const texts: string[] = []
+  const doc = new PhpDocBlock({ description: new Present(new List(texts)) })
+
+  assertEquals(`${doc}`, '')
+
+  texts.push('A pet.')
+
+  assertEquals(`${doc}`, '/**\n * A pet.\n */\n')
 })
 
 Deno.test('PhpMatch renders one arm on each line, and a default arm', () => {

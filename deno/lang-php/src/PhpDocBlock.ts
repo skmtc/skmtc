@@ -108,21 +108,24 @@ ${this.body}
  * The text of a doc comment. The two characters that end a comment are
  * written with a space between them, so text of the document cannot end
  * the comment. A `List` leaves out a text that is absent or empty.
+ *
+ * The text can be a producer that gets its value later, so it is read when
+ * the comment renders.
  */
 export class PhpDocText {
-  text: string
+  text: Maybe<Stringable>
 
   constructor(text: Maybe<Stringable>) {
-    this.text = `${text}`.replaceAll('*/', '* /').trim()
+    this.text = text
   }
 
   /** Whether there is no text to write. */
   isNothing(): boolean {
-    return this.text === ''
+    return `${this}` === ''
   }
 
   toString(): string {
-    return this.text
+    return `${this.text}`.replaceAll('*/', '* /').trim()
   }
 }
 

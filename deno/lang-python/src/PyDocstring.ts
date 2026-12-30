@@ -1,3 +1,4 @@
+import { isNothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
 
 /**
@@ -5,7 +6,8 @@ import type { Stringable } from '@skmtc/core'
  *
  * A producer whose text can be absent holds a `Maybe<PyDocstring>`, so its
  * template has one place for it. The line that an absent docstring leaves
- * is empty, which Python accepts.
+ * is empty, which Python accepts. A docstring whose text is a producer that
+ * is nothing is absent too: a `List` leaves it out.
  *
  * A backslash, a `"""` and a last `"` in the text are escaped, so text from
  * the document cannot end the literal.
@@ -15,6 +17,11 @@ export class PyDocstring {
 
   constructor(text: Stringable) {
     this.text = text
+  }
+
+  /** Whether there is no text to write. An empty string is a text. */
+  isNothing(): boolean {
+    return isNothing(this.text)
   }
 
   toString(): string {

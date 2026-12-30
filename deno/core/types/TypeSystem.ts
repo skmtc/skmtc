@@ -295,8 +295,8 @@ export type TypeSystemNull = {
  * ```
  */
 export type TypeSystemRecord = {
-  /** The type of values in the record, or 'true' for any value */
-  value: TypeSystemValue | 'true'
+  /** The type of values in the record */
+  value: TypeSystemValue
   /** Optional generator-specific key for tracking */
   generatorKey?: GeneratorKey
 }
