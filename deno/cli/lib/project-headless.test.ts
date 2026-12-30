@@ -49,6 +49,40 @@ const hubResponse = (url: string): Response =>
     ? json({ htmlUrl: 'https://skmtc.test/acme/projects/pets-app' }, 201)
     : json({ enrichments: [] })
 
+const UPLOAD_URL = 'https://hub.test/v1/apis/publish/uploads/token-1'
+const FROM_UPLOAD_URL = 'https://hub.test/v1/apis/publish/from-upload'
+
+/** The answer of step 1 or step 2 of a schema upload. Nothing for any other call. */
+const uploadResponse = (url: string): Response | undefined => {
+  if (url === UPLOAD_URL) return json({ uploadId: 'upload-1', message: 'stored' }, 201)
+  if (url.startsWith('https://hub.test/v1/apis/publish/uploads?')) {
+    return json(
+      { uploadId: 'upload-1', uploadUrl: UPLOAD_URL, expiresAt: '2027-01-01T00:00:00Z' },
+      201
+    )
+  }
+  return undefined
+}
+
+/**
+ * A hub that stores the upload and answers the publish of it with
+ * `published`. Any other call gets `hubResponse`.
+ */
+const toUploadHub =
+  (published: () => Response) =>
+  (call: Call): Response => {
+    const upload = uploadResponse(call.url)
+    if (upload) return upload
+    return call.url === FROM_UPLOAD_URL ? published() : hubResponse(call.url)
+  }
+
+/** The JSON body of the first publish of an upload. */
+const fromUploadBody = (calls: Call[]): unknown => {
+  const publish = calls.find(call => call.url === FROM_UPLOAD_URL)
+  if (publish?.body === undefined) throw new Error('expected a from-upload call with a body')
+  return JSON.parse(publish.body)
+}
+
 const withFixture = async (
   root: string,
   fetchStub: (call: Call) => Response | Promise<Response>,
@@ -77,12 +111,13 @@ const withFixture = async (
 Deno.test('createHeadless - adds the local file schema as a revision of client.json#api', async () => {
   const root = await makeFixture({ api: '@acme/pets', source: 'schemas/openapi.yaml' })
   const calls: Call[] = []
+  const hub = toUploadHub(() => json({ deduped: true }, 201))
 
   await withFixture(
     root,
     call => {
       calls.push(call)
-      return call.url.includes('/revisions') ? json({ deduped: true }, 201) : hubResponse(call.url)
+      return hub(call)
     },
     async skmtcRoot => {
       const result = await createHeadless({
@@ -95,17 +130,26 @@ Deno.test('createHeadless - adds the local file schema as a revision of client.j
 
       assertEquals(result.type, 'created')
       assertEquals(calls[0], {
-        url: 'https://hub.test/v1/apis/acme/pets/revisions?filename=openapi.yaml',
+        url: 'https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml',
         method: 'POST'
       })
       assertEquals(
         calls.map(call => call.url),
         [
-          'https://hub.test/v1/apis/acme/pets/revisions?filename=openapi.yaml',
+          'https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml',
+          UPLOAD_URL,
+          FROM_UPLOAD_URL,
           'https://hub.test/v1/projects',
           'https://hub.test/v1/projects/acme/pets-app/client-config'
         ]
       )
+      // No visibility: revision mode adds to the API and never creates one.
+      assertEquals(fromUploadBody(calls), {
+        uploadId: 'upload-1',
+        owner: 'acme',
+        slug: 'pets',
+        mode: 'revision'
+      })
     }
   )
 })
@@ -138,17 +182,18 @@ Deno.test('createHeadless - a network error during the revision upload is a fail
   )
 })
 
-Deno.test('createHeadless - encodes the API account and slug as path segments', async () => {
-  // `parseScopedName` accepts `?` and `#`; unencoded, they would cut the path
-  // and send the upload to another route.
+Deno.test('createHeadless - sends an API account and slug with URL characters whole, as JSON fields', async () => {
+  // `parseScopedName` accepts `?` and `#`. In a URL they would cut the path
+  // or add a query. The publish of an upload names the API in its body.
   const root = await makeFixture({ api: '@acme/pets?x=1', source: 'schemas/openapi.yaml' })
   const calls: Call[] = []
+  const hub = toUploadHub(() => json({ deduped: false }, 201))
 
   await withFixture(
     root,
     call => {
       calls.push(call)
-      return call.url.includes('/revisions') ? json({ deduped: false }, 201) : hubResponse(call.url)
+      return hub(call)
     },
     async skmtcRoot => {
       await createHeadless({
@@ -160,9 +205,15 @@ Deno.test('createHeadless - encodes the API account and slug as path segments', 
       })
 
       assertEquals(
-        calls[0]?.url,
-        'https://hub.test/v1/apis/acme/pets%3Fx%3D1/revisions?filename=openapi.yaml'
+        calls.slice(0, 3).map(call => call.url),
+        ['https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml', UPLOAD_URL, FROM_UPLOAD_URL]
       )
+      assertEquals(fromUploadBody(calls), {
+        uploadId: 'upload-1',
+        owner: 'acme',
+        slug: 'pets?x=1',
+        mode: 'revision'
+      })
     }
   )
 })
@@ -170,12 +221,13 @@ Deno.test('createHeadless - encodes the API account and slug as path segments', 
 Deno.test('createHeadless - takes the filename after a Windows-style separator', async () => {
   const root = await makeFixture({ api: '@acme/pets', source: 'schemas\\openapi.json' })
   const calls: Call[] = []
+  const hub = toUploadHub(() => json({ deduped: false }, 201))
 
   await withFixture(
     root,
     call => {
       calls.push(call)
-      return call.url.includes('/revisions') ? json({ deduped: false }, 201) : hubResponse(call.url)
+      return hub(call)
     },
     async skmtcRoot => {
       await createHeadless({
@@ -186,10 +238,8 @@ Deno.test('createHeadless - takes the filename after a Windows-style separator',
         origin: 'https://hub.test'
       })
 
-      assertEquals(
-        calls[0]?.url,
-        'https://hub.test/v1/apis/acme/pets/revisions?filename=openapi.json'
-      )
+      // The file name is in the query of step 1: the hub reads its extension.
+      assertEquals(calls[0]?.url, 'https://hub.test/v1/apis/publish/uploads?filename=openapi.json')
     }
   )
 })
@@ -218,7 +268,7 @@ Deno.test('createHeadless - a network error while registering the schema is a fa
       assertStringIncludes(result.reason, 'schema register failed: error sending request')
       assertEquals(
         calls.map(call => call.url),
-        ['https://hub.test/v1/apis/upload?owner=acme&filename=openapi.yaml']
+        ['https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml']
       )
     }
   )
@@ -288,26 +338,27 @@ const schemaStepOf = (result: CreateResult): string => {
 }
 
 Deno.test('createHeadless - schemaStep is revision-added when the hub adds a revision', async () => {
-  const { result } = await runCreate({ api: '@acme/pets', source: 'schemas/openapi.yaml' }, call =>
-    call.url.includes('/revisions') ? json({ deduped: false }, 201) : hubResponse(call.url)
+  const { result } = await runCreate(
+    { api: '@acme/pets', source: 'schemas/openapi.yaml' },
+    toUploadHub(() => json({ deduped: false }, 201))
   )
 
   assertEquals(schemaStepOf(result), 'revision-added')
 })
 
 Deno.test('createHeadless - schemaStep is revision-added when the 201 body does not parse', async () => {
-  const { result } = await runCreate({ api: '@acme/pets', source: 'schemas/openapi.yaml' }, call =>
-    call.url.includes('/revisions')
-      ? new Response('not json', { status: 201 })
-      : hubResponse(call.url)
+  const { result } = await runCreate(
+    { api: '@acme/pets', source: 'schemas/openapi.yaml' },
+    toUploadHub(() => new Response('not json', { status: 201 }))
   )
 
   assertEquals(schemaStepOf(result), 'revision-added')
 })
 
 Deno.test('createHeadless - schemaStep is unchanged when the hub deduped the file', async () => {
-  const { result } = await runCreate({ api: '@acme/pets', source: 'schemas/openapi.yaml' }, call =>
-    call.url.includes('/revisions') ? json({ deduped: true }, 201) : hubResponse(call.url)
+  const { result } = await runCreate(
+    { api: '@acme/pets', source: 'schemas/openapi.yaml' },
+    toUploadHub(() => json({ deduped: true }, 201))
   )
 
   assertEquals(schemaStepOf(result), 'unchanged')
@@ -344,13 +395,76 @@ Deno.test('createHeadless - schemaStep is no-source when client.json#source is e
 })
 
 Deno.test('createHeadless - schemaStep is registered when client.json#api is not set', async () => {
-  const { result } = await runCreate({ source: 'schemas/openapi.yaml' }, call =>
-    call.url.includes('/v1/apis/upload')
-      ? json({ api: { owner: { handle: 'acme' }, slug: 'pets' } }, 201)
-      : hubResponse(call.url)
+  const { result } = await runCreate(
+    { source: 'schemas/openapi.yaml' },
+    toUploadHub(() => json({ api: { owner: { handle: 'acme' }, slug: 'pets' } }, 201))
   )
 
   assertEquals(schemaStepOf(result), 'registered')
+})
+
+Deno.test('createHeadless - registering a file publishes the upload as a new public API, with no slug', async () => {
+  const { calls } = await runCreate(
+    { source: 'schemas/openapi.yaml' },
+    toUploadHub(() => json({ api: { owner: { handle: 'acme' }, slug: 'pets' } }, 201))
+  )
+
+  assertEquals(
+    calls.slice(0, 3).map(call => call.url),
+    ['https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml', UPLOAD_URL, FROM_UPLOAD_URL]
+  )
+  // A slug here would name the API before the hub read the title of the
+  // document. Revision mode would create nothing.
+  assertEquals(fromUploadBody(calls), {
+    uploadId: 'upload-1',
+    owner: 'acme',
+    visibility: 'public',
+    mode: 'publish'
+  })
+})
+
+Deno.test('createHeadless - bytes that a private API of the owner already has give that API: the same upload is published as private', async () => {
+  const publishes: unknown[] = []
+
+  // The hub answers with the API that has these bytes only when the
+  // visibility matches. `skmtc api publish` makes an API private.
+  const { result, calls } = await runCreate({ source: 'schemas/openapi.yaml' }, call => {
+    const upload = uploadResponse(call.url)
+    if (upload) return upload
+    if (call.url !== FROM_UPLOAD_URL) return hubResponse(call.url)
+
+    const body: unknown = JSON.parse(call.body ?? '')
+    publishes.push(body)
+
+    return publishes.length === 1
+      ? json({ code: 'conflict', message: 'This API is private; choose that visibility.' }, 409)
+      : json({ api: { owner: { handle: 'acme' }, slug: 'pets' }, deduped: true }, 201)
+  })
+
+  // The trap: the route that took the file itself answered with the API. A
+  // 409 here stops `project create` for each user who published first.
+  assertEquals(result.type, 'created')
+  assertEquals(publishes, [
+    { uploadId: 'upload-1', owner: 'acme', visibility: 'public', mode: 'publish' },
+    { uploadId: 'upload-1', owner: 'acme', visibility: 'private', mode: 'publish' }
+  ])
+  // The file went to the hub one time.
+  assertEquals(calls.filter(call => call.url === UPLOAD_URL).length, 1)
+})
+
+Deno.test('createHeadless - a refused upload request is a failed register with the status, and sends no file', async () => {
+  const { result, calls } = await runCreate({ source: 'schemas/openapi.yaml' }, () =>
+    json({ code: 'forbidden', message: 'The token has no publish:schemas scope.' }, 403)
+  )
+
+  if (result.type !== 'failed') throw new Error('expected a failed result')
+  assertEquals(result.stage, 'api')
+  assertStringIncludes(result.reason, 'schema register failed (403)')
+  assertStringIncludes(result.reason, 'The token has no publish:schemas scope.')
+  assertEquals(
+    calls.map(call => call.url),
+    ['https://hub.test/v1/apis/publish/uploads?filename=openapi.yaml']
+  )
 })
 
 // --- printCreateResult -------------------------------------------------------

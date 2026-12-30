@@ -2,13 +2,26 @@
  * Headless `api publish` — add an OpenAPI document to a hub API as a revision.
  *
  * Standalone: it reads `<file>` against the current directory, or downloads
- * a URL, and needs no Skmtc workspace. With a visibility it calls
- * `POST /v1/apis/publish`, which creates the API when it is missing. Without
- * one it calls `POST /v1/apis/{account}/{api}/revisions`, which never creates
- * an API. `apiImportHeadless` creates an API from a URL the hub follows.
+ * a URL, and needs no Skmtc workspace. The document goes to the hub through
+ * an upload URL (`sendApiUpload`, `@/lib/schema-upload.ts`), and
+ * `POST /v1/apis/publish/from-upload` publishes it: with a visibility in
+ * `publish` mode, which creates the API when it is missing, and without one
+ * in `revision` mode, which never creates an API.
+ *
+ * A linked repository token (GitHub Actions) cannot use an upload URL, so its
+ * publish sends the bytes in the request: with a visibility to
+ * `POST /v1/apis/publish`, and without one to
+ * `POST /v1/apis/{account}/{api}/revisions`. `apiImportHeadless` creates an API from a URL the hub follows.
  * `runApiPublish` in `commands/api.ts` picks the route.
  */
 
+import {
+  isTimeoutError,
+  publishSchemaUpload,
+  type PublishSchemaUploadBody,
+  rethrowTimeout,
+  storeSchemaUpload
+} from '@/lib/schema-upload.ts'
 import { resolve } from '@std/path/resolve'
 import { type HubEnv, toLoginCommand } from '@/lib/hub-env.ts'
 import { toScopedPath } from '@/lib/scoped-name.ts'
@@ -88,6 +101,12 @@ type ApiPublishArgs = {
   api: Scoped
   /** Set: the create route, for a missing API. Unset: the revisions route. */
   visibility?: ApiVisibility
+  /**
+   * The file is at the hub already, from `sendApiUpload`: publish that upload
+   * and send no bytes. Unset for a linked repository token, which sends the
+   * bytes in the request.
+   */
+  uploadId?: string
   /** Where these bytes can be fetched. */
   originUrl?: string
   /** `false`: the hub records `originUrl` with refetch off. Unset: the hub's default. */
@@ -105,18 +124,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : String(err)
 
-/**
- * For `res.json().catch(...)`: an unreadable body counts as no body, but a
- * timeout while reading it goes on to the caller's catch, as for the headers.
- */
-export const rethrowTimeout = (error: unknown): undefined => {
-  if (isTimeoutError(error)) throw error
-  return undefined
-}
-
-/** Whether `error` is the abort of an `AbortSignal.timeout`. */
-export const isTimeoutError = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === 'TimeoutError'
+export { isTimeoutError, rethrowTimeout }
 
 const STATUS_CODES: Record<number, ApiPublishFailureCode> = {
   400: 'bad-request',
@@ -408,11 +416,98 @@ export const downloadPublishUrl = async (
   }
 }
 
+type SendApiUploadArgs = Pick<
+  ApiPublishArgs,
+  'bytes' | 'filename' | 'api' | 'token' | 'tokenSource' | 'origin' | 'env' | 'timeoutMs'
+>
+
+export type ApiUploadSent = {
+  type: 'sent'
+  uploadId: string
+}
+
+/**
+ * Send the document to an upload URL of the hub. It publishes nothing:
+ * `apiPublishHeadless` does, with the `uploadId`. One upload serves each
+ * publish of the same document, so a publish that the hub refuses for its
+ * destination is tried again without the bytes.
+ */
+export const sendApiUpload = async ({
+  bytes,
+  filename,
+  api,
+  token,
+  tokenSource,
+  origin,
+  env,
+  timeoutMs = PUBLISH_TIMEOUT_MS
+}: SendApiUploadArgs): Promise<ApiUploadSent | ApiPublishFailed> => {
+  try {
+    const stored = await storeSchemaUpload({
+      origin,
+      token,
+      bytes,
+      filename,
+      signal: AbortSignal.timeout(timeoutMs)
+    })
+
+    if (stored.type === 'refused') {
+      // A visibility, so that a 404 keeps the hub's message: no API is named yet.
+      return await toFailure(stored.response, {
+        api,
+        visibility: 'private',
+        env,
+        tokenSource,
+        origin
+      })
+    }
+
+    return { type: 'sent', uploadId: stored.uploadId }
+  } catch (err) {
+    return {
+      type: 'failed',
+      code: 'network',
+      message: `cannot reach the hub at ${origin}: ${errorMessage(err)}`,
+      origin,
+      env
+    }
+  }
+}
+
+type ToUploadBodyArgs = Pick<
+  ApiPublishArgs,
+  'api' | 'visibility' | 'originUrl' | 'originRefetch'
+> & { uploadId: string }
+
+/**
+ * The publish of an upload, as `toApiPublishUrl` says it for the bytes: with
+ * a visibility the hub may create the API, and without one it adds a
+ * revision to an API that exists.
+ */
+export const toUploadPublishBody = ({
+  uploadId,
+  api,
+  visibility,
+  originUrl,
+  originRefetch
+}: ToUploadBodyArgs): PublishSchemaUploadBody => ({
+  uploadId,
+  owner: api.account,
+  slug: api.slug,
+  mode: visibility ? 'publish' : 'revision',
+  // An unset member is not in the JSON that goes to the hub.
+  visibility,
+  originUrl,
+  // The hub refuses `originRefetch` without an `originUrl`.
+  originRefetch: originUrl ? originRefetch : undefined
+})
+
 export const apiPublishHeadless = async ({
   bytes,
   filename,
   api,
   visibility,
+  uploadId,
   originUrl,
   originRefetch,
   token,
@@ -422,13 +517,26 @@ export const apiPublishHeadless = async ({
   timeoutMs = PUBLISH_TIMEOUT_MS
 }: ApiPublishArgs): Promise<ApiPublishResult> => {
   try {
-    const url = toApiPublishUrl({ api, visibility, originUrl, originRefetch, filename, origin })
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' },
-      body: bytes,
-      signal: AbortSignal.timeout(timeoutMs)
-    })
+    const signal = AbortSignal.timeout(timeoutMs)
+    const res = uploadId
+      ? await publishSchemaUpload({
+          origin,
+          token,
+          body: toUploadPublishBody({ uploadId, api, visibility, originUrl, originRefetch }),
+          signal
+        })
+      : await fetch(
+          toApiPublishUrl({ api, visibility, originUrl, originRefetch, filename, origin }),
+          {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${token}`,
+              'content-type': 'application/octet-stream'
+            },
+            body: bytes,
+            signal
+          }
+        )
     if (!res.ok) return await toFailure(res, { api, visibility, env, tokenSource, origin })
     const body: unknown = await res.json().catch(rethrowTimeout)
     return toPublished(body, res.status, { origin, env })

@@ -8,6 +8,7 @@ import {
   apiImportHeadless,
   type ApiPublishFailed,
   apiPublishHeadless,
+  sendApiUpload,
   type ApiPublishResult,
   type ApiPublishTarget,
   type ApiPublishTokenSource,
@@ -251,27 +252,29 @@ const runApiUpload = async ({
   if (auth.type !== 'token') return auth
   const target = { origin: auth.origin, env: auth.env }
 
-  const publish = (createWith: ApiVisibility | undefined) =>
-    apiPublishHeadless({
-      bytes: read.bytes,
-      filename: read.filename,
-      api,
-      visibility: createWith,
-      originUrl,
-      originRefetch,
-      token: auth.token,
-      tokenSource: auth.tokenSource,
-      ...target
-    })
+  const caller = { api, token: auth.token, tokenSource: auth.tokenSource, ...target }
+  const document = { bytes: read.bytes, filename: read.filename, originUrl, originRefetch }
 
-  // A linked repository token may only send the two upload routes: it can
-  // neither read nor change visibility, and never retries a 404 as a create.
-  // With a flag the create route publishes when the visibility matches, and
-  // answers 409 when it differs.
-  if (auth.tokenSource === 'oidc') return await publish(visibility)
+  // A linked repository token cannot use an upload URL: the hub keeps it off
+  // the upload routes. Its publish sends the bytes itself, on one of two
+  // routes. It can neither read nor change visibility, and never retries a
+  // 404 as a create. With a flag the create route publishes when the
+  // visibility matches, and answers 409 when it differs.
+  if (auth.tokenSource === 'oidc') {
+    return await apiPublishHeadless({ ...document, ...caller, visibility })
+  }
 
   const step = await toVisibilityStep({ api, visibility, token: auth.token, ...target })
   if (step.type === 'failed') return { ...step, ...target }
+
+  // The file goes to the hub once, through an upload URL, and only after the
+  // visibility step: a change that the hub refuses sends no document.
+  const sent = await sendApiUpload({ ...document, ...caller })
+  if (sent.type === 'failed') return sent
+
+  const publish = (createWith: ApiVisibility | undefined) =>
+    apiPublishHeadless({ ...document, ...caller, uploadId: sent.uploadId, visibility: createWith })
+
   if (step.type === 'missing') return await create(publish, visibility)
 
   const published = await publish(undefined)
