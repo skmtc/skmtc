@@ -229,14 +229,30 @@ Deno.test('a regex that is not valid with the `u` flag does not stop the whole s
   assertEquals(settingAccepts(setting, '@acme/gen-form'), true)
 })
 
-Deno.test('a format that is stricter than its rule is left out', () => {
-  // `10:30`, `2026-12-30T10:30` and `https://a.b/{id}` pass these rules, and
-  // fail the `time`, `date-time` and `uri` formats of JSON Schema.
-  assertEquals(toPlainSchema(v.pipe(v.string(), v.isoTime())), { type: 'string' })
-  assertEquals(toPlainSchema(v.pipe(v.string(), v.isoDateTime())), { type: 'string' })
-  assertEquals(toPlainSchema(v.pipe(v.string(), v.url())), { type: 'string' })
-  // A format that says what its rule says stays.
-  assertEquals(toPlainSchema(v.pipe(v.string(), v.email())), { type: 'string', format: 'email' })
+Deno.test('the schema accepts what a run accepts, for a rule that JSON Schema makes stricter', () => {
+  const overlapping = v.variant('type', [
+    v.object({ type: v.literal('date'), format: v.optional(v.string()) }),
+    v.object({ type: v.string() })
+  ])
+  const cases: [string, v.GenericSchema, unknown][] = [
+    ['isoTime', v.pipe(v.string(), v.isoTime()), '10:30'],
+    ['isoDate', v.pipe(v.string(), v.isoDate()), '2026-02-31'],
+    ['isoTimestamp', v.pipe(v.string(), v.isoTimestamp()), '2026-02-01 10:00:00Z'],
+    ['url', v.pipe(v.string(), v.url()), 'https://a.b/{id}'],
+    ['rfcEmail', v.pipe(v.string(), v.rfcEmail()), 'root@localhost'],
+    ['hexadecimal', v.pipe(v.string(), v.hexadecimal()), 'ABCDEF'],
+    ['variant with two options that fit', overlapping, { type: 'date' }],
+    ['fallback', v.object({ a: v.fallback(v.string(), 'x') }), {}],
+    ['fallback of a pipe', v.object({ a: v.fallback(v.pipe(v.string(), v.minLength(2)), 'xy') }), {}]
+  ]
+
+  for (const [name, setting, value] of cases) {
+    assertEquals(v.safeParse(setting, value).success, true, name)
+    assertEquals(settingAccepts(setting, value), true, name)
+    // Ajv refuses a `format` that it does not know, and an editor reads it
+    // in its own way, so no schema has one.
+    assertEquals('format' in toPlainSchema(setting), false, name)
+  }
 })
 
 Deno.test('an umbrella that is not a plain object takes any settings: a run reads them', () => {

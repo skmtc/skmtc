@@ -103,13 +103,18 @@ run accepts. So a rule that JSON Schema cannot say is absent from the file,
 and a run still applies it:
 
 - a `v.check` function
-- a `v.regex` with a flag other than `u`, such as `/…/i`
+- a `v.regex` with a flag other than `u`, such as `/…/i`, and a rule that
+  ignores case, such as `v.hexadecimal`
 - a `v.regex` that is not valid with the `u` flag, such as one with `\@`
 - each rule after a transformation in a pipe, such as `v.trim`,
   `v.toLowerCase` or `v.transform`. The rule is about the changed value. A
   `v.description` after a transformation stays.
-- the `format` of `v.isoTime`, `v.isoDateTime` and `v.url`. Each JSON Schema
-  format is stricter than its rule.
+- each `format`, such as that of `v.email`, `v.url` or `v.isoDate`. An editor
+  reads a format in its own way, which can be stricter than the rule.
+
+There is one exception. For a setting with `v.fallback`, the config can leave
+out the key. But the schema refuses a value that does not fit, because the
+run does not use that value: it uses the fallback.
 
 A generator whose `toEnrichmentSchema` does not return a plain `v.object`
 gets no check of its settings. `v.intersect`, `v.objectWithRest` and `v.lazy`

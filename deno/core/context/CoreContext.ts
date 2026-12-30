@@ -674,8 +674,6 @@ export class CoreContext {
         logs: [...this.#logLines.lines]
       }
     } catch (error) {
-      console.error(error)
-
       this.logger.error(toSerializedError(error).message, error)
 
       // Surface the fatal error as a synthesized parse-issue so

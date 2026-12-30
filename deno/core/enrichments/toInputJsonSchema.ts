@@ -11,18 +11,14 @@ import {
   toJsonSchema,
   type ConversionConfig,
   type JsonSchema,
-  type OverrideActionContext
+  type OverrideActionContext,
+  type OverrideSchemaContext
 } from '@valibot/to-json-schema'
 import type * as v from 'valibot'
+import { isEntriesRecord, type ValibotSchemaShape } from '@/enrichments/valibotShape.ts'
 
 /** The flags that a JSON Schema `pattern` has too: none, or `u`. */
 const PATTERN_FLAGS = new Set(['', 'u'])
-
-/**
- * The rules whose JSON Schema `format` is stricter than the rule: `time` and
- * `date-time` need seconds and a time zone, and `uri` refuses a `{`.
- */
-const STRICTER_FORMATS = new Set(['iso_time', 'iso_date_time', 'url'])
 
 /** Whether a validator, which reads each `pattern` with the `u` flag, can read this one. */
 const isUnicodePattern = (source: string): boolean => {
@@ -35,12 +31,12 @@ const isUnicodePattern = (source: string): boolean => {
 }
 
 /**
- * Whether the `pattern` of a `v.regex` refuses values that the run accepts,
- * or cannot be read: a flag that JSON Schema cannot say (`/…/i`), or a
- * pattern that is not valid with `u` (`\@`).
+ * Whether the `pattern` of a rule refuses values that the run accepts, or
+ * cannot be read: a flag that JSON Schema cannot say (`/…/i`, which
+ * `v.hexadecimal` has too), or a pattern that is not valid with `u` (`\@`).
  */
 const hasUnsafePattern = (action: OverrideActionContext['valibotAction']): boolean => {
-  if (action.type !== 'regex' || !('requirement' in action)) return false
+  if (!('requirement' in action)) return false
 
   const { requirement } = action
 
@@ -58,9 +54,9 @@ const restore = (schema: JsonSchema, snapshot: JsonSchema): void => {
 /**
  * The `overrideAction` of one conversion. The converter calls it after each
  * action of a pipe, in order, with the JSON Schema so far. It takes back an
- * unsafe `pattern`, a stricter `format`, and each validation after a
- * transformation (`v.trim`, `v.transform`, ...): that rule is about the
- * changed value, not the value as written.
+ * unsafe `pattern`, each `format`, which every editor reads in its own way,
+ * and each validation after a transformation (`v.trim`, `v.transform`, ...):
+ * that rule is about the changed value, not the value as written.
  *
  * It returns nothing, so the converter goes on with the object that this
  * function changed in place.
@@ -81,15 +77,32 @@ const toActionOverride = (): ((context: OverrideActionContext) => undefined) => 
       Reflect.deleteProperty(jsonSchema, 'pattern')
     }
 
-    if (STRICTER_FORMATS.has(valibotAction.type)) {
-      Reflect.deleteProperty(jsonSchema, 'format')
-    }
+    Reflect.deleteProperty(jsonSchema, 'format')
 
     if (snapshot !== undefined || valibotAction.kind === 'transformation') {
       transformed.set(jsonSchema, structuredClone(jsonSchema))
     }
 
     return undefined
+  }
+}
+
+/**
+ * Changes, in place, two things that the converter makes stricter than a run:
+ *
+ *  - `oneOf` for a `v.variant`: a run takes the first option that fits.
+ *  - `required` for a key with a `v.fallback`: a run fills it in.
+ */
+const loosenSchema = ({ valibotSchema, jsonSchema }: OverrideSchemaContext): void => {
+  const { entries }: ValibotSchemaShape = valibotSchema
+
+  if (jsonSchema.oneOf !== undefined) {
+    jsonSchema.anyOf = jsonSchema.oneOf
+    delete jsonSchema.oneOf
+  }
+
+  if (jsonSchema.required !== undefined && isEntriesRecord(entries)) {
+    jsonSchema.required = jsonSchema.required.filter(key => !('fallback' in entries[key]))
   }
 }
 
@@ -107,7 +120,12 @@ export const toInputJsonSchema = (
     errorMode: 'ignore',
     // What the consumer writes, not what the generator gets.
     typeMode: 'input',
-    overrideAction: toActionOverride()
+    overrideAction: toActionOverride(),
+    overrideSchema: context => {
+      loosenSchema(context)
+
+      return config.overrideSchema?.(context)
+    }
   })
 
   return JSON.parse(JSON.stringify(converted))
