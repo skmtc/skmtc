@@ -95,8 +95,7 @@ an order, a priority or a pass before generation.
   It adds the suffix of generated files. For a file with a fixed name,
   such as `mod.rs`, pass `{ suffix: false }` as the second argument.
 - A projection class can extend its base and override a static, such as
-  `toExportPath`. The barrel of `@skmtc/gen-effect-http`
-  (`EffectHttpBarrel`) does this.
+  `toIdentifierName`. `HandlerInput` of `@skmtc/gen-hono` does this.
 - `toExportPath` gets `name`, the name of the definition in the run.
   Build the path from `name` where the file must have the name of its
   declaration. The second `Interval` is then in `Interval2.java`. A
@@ -241,6 +240,9 @@ form of the declaration. When it is not what you want:
     member has no file, and the engine writes it only in the Index. With
     `toExportPath`, the member has a file of its own. The Index holds the
     member, and the file of the Index imports it.
+  - Only an operation base and a base with params can leave out
+    `toExportPath`. A model and a webhook always have a file of their
+    own.
   - Set `importsMembers: false` in the config of the base when the code
     of the Index reaches its members another way, such as an `import()`
     at run time. The Index still holds each member, and its file gets no
@@ -404,14 +406,61 @@ Your part:
   writes a plain value or no key, and you get a `Maybe`. For a key with a
   default, write `v.optional(schema, value)`: you get a plain value.
 
-  ```ts
-  // enrichments.ts
-  export const subjectSchema = setting(v.object({ name: setting(v.string()) }))
 
-  // base.ts
-  toIdentifierName: ({ ref, enrichments }) =>
-    enrichments.subject.map(({ name }) => name).valueOrElse(() => toModelName(ref))
+  One setting for each form, and one for the whole generator, from the
+  schema to the output:
+
+  ```ts
+  // enrichments.ts: the schema, its type, and the function for the entry
+  export const enrichmentSchema = v.object({
+    subject: setting(v.object({ title: setting(v.string()) })),
+    generator: setting(v.object({ submitLabel: v.optional(v.string(), 'Submit') })),
+    stack: v.undefined()
+  })
+
+  export type EnrichmentSchema = v.InferOutput<typeof enrichmentSchema>
+
+  export const toEnrichmentSchema = () => enrichmentSchema
+
+  // Form.ts: the constructor of the projection
+  const { subject, generator } = this.settings.enrichments
+
+  this.title = subject.map(({ title }) => title).map((text) => new FormTitle({ context, text }))
+  this.submitLabel = generator.map(({ submitLabel }) => submitLabel).valueOr('Submit')
   ```
+
+  `title` is a `Maybe` of a producer, so `toString()` writes
+  `${this.title}` and has no test. A form with no title gets no title
+  element.
+
+  The consumer writes the values in `skmtc.config.json`. The subject
+  value is below the variant key, and `main` is the variant of a subject
+  that has no others:
+
+  ```json
+  {
+    "settings": {
+      "enrichments": {
+        "@scope/gen-forms": {
+          "_generator": { "submitLabel": "Save" },
+          "/quotes/{id}": {
+            "patch": { "main": { "title": "Edit quote" } }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+  | Subject | The keys below the id of the generator |
+  |---|---|
+  | An operation | The path, the method in lower case, the variant |
+  | A model | The name of the component, the variant. For a model that is not a component, the whole pointer (`#/components/schemas/Pet/properties/tag`) is in the place of the name |
+  | A webhook | The name of the webhook, the method, the variant |
+
+  When you test a setting, write the value below `main`. A value with no
+  variant level stops the run with `must include a 'main' variant`
+  ("Variants").
 
 - Say what each setting does with `v.description('…')`, in a `v.pipe`
   on the setting's schema: `setting(v.pipe(v.string(),
@@ -453,7 +502,8 @@ Your part:
   because all generators share it.
 - Declare each scope you read. A scope left as `v.undefined()` rejects
   any value at its key, so `_stack` needs every generator of the run to
-  declare `stack`. Most stock generators declare `subject` only.
+  declare `stack`. Most stock generators declare no settings, and no
+  stock generator declares `stack`.
 - A value of the wrong type fails the run, and the message names its
   place in `skmtc.config.json`. Keys that the schema drops are listed in
   `manifest.enrichmentWarnings`.

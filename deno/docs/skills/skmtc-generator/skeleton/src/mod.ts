@@ -6,6 +6,7 @@ import { MyLibProjection } from './MyLibProjection.ts'
 export const myLibEntry = toModelEntry<EnrichmentSchema>({
   id: denoJson.name,
   toEnrichmentSchema,
+  projections: [MyLibProjection],
   transform({ context, ref }) {
     context.insert({ projection: MyLibProjection, ref })
   },

@@ -29,7 +29,8 @@ Name each part that a reader can point at. Each one is a class:
 |---|---|---|
 | The function | `EffectEndpoint` (projection) | `parameters`, `request`, `response` |
 | `params: typeof X.Type` | `TypedParameter` | `name`, `schemaName` |
-| `const request = … ;` | `EffectRequest` | `method`, `url`, `steps`, `yields` |
+| `const request = … ;` | `EffectRequest` | `method`, `url`, `pipe`, `yields` |
+| `.pipe( … )` | `PipeCall` | `steps` |
 | `HttpClientRequest.setUrlParams({ … })` | `UrlParamsStep` | `entries` |
 | `HttpClientRequest.setHeaders({ … })` | `HeadersStep` | `entries` |
 | `page: params.page` | `QueryEntry` | `name` |
@@ -58,11 +59,11 @@ export class HeadersStep extends SnippetBase {
 }
 ```
 
-The package has 11 classes: these ten, and a barrel. Outside its classes it has only
+The package has these classes and a barrel. Outside its classes it has only
 the config of the entry and of the base (`transform`, `isSupported`,
 `toIdentifierName`, `toIdentifierType`, `toExportPath`) and
-`toEnrichmentSchema`. No function returns code. Of its 27 functions and
-methods, two have a complexity over 4.
+`toEnrichmentSchema`. No function returns code, and no function or
+method has a complexity over 4.
 
 ## 1. One producer for each part a reader can name
 
@@ -509,12 +510,12 @@ the design treats as different, and make them the same:
 Complexity of each function and method in the stock generators, from
 `scripts/complexity.ts` in this skill:
 
-| Package | Functions | Mean | Median | Highest outside the router |
-|---|---|---|---|---|
-| `gen-effect-http` | 27 | 1.4 | 1 | 6 |
-| `gen-typescript` | 52 | 1.9 | 1 | 6 |
-| `gen-valibot` | 51 | 2.1 | 1 | 6 |
-| `gen-zod` | 48 | 2.8 | 2 | 8 |
+| Package | Functions | Mean | Highest outside the router |
+|---|---|---|---|
+| `gen-effect-http` | 31 | 1.2 | 4 |
+| `gen-typescript` | 54 | 1.7 | 4 |
+| `gen-valibot` | 61 | 1.8 | 5 |
+| `gen-zod` | 54 | 2.4 | 7 |
 
 A router scores 14 to 17, one for each schema type and some more, and is
 exempt.
@@ -524,10 +525,10 @@ nothing and holds one value or none:
 
 | Package | Classes | Render nothing and hold one value or none |
 |---|---|---|
-| `gen-effect-http` | 11 | 0 |
-| `gen-typescript` | 17 | 0 |
-| `gen-valibot` | 17 | 0 |
-| `gen-zod` | 15 | 0 |
+| `gen-effect-http` | 12 | 0 |
+| `gen-typescript` | 18 | 0 |
+| `gen-valibot` | 22 | 0 |
+| `gen-zod` | 18 | 0 |
 
 Read the two tables together. A low score is not the goal. A generator
 can get a low score with a class for each calculation, and it is then

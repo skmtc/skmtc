@@ -633,7 +633,7 @@ Self-contained playbooks. Read only the one you need.
 
 #### Fixing a same-name collision error
 
-Two **models** with one name do not fail by default: `settings.generate.deduplicate: increment` gives the second one a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning in `manifest.parseIssues`. To choose the names, change `toIdentifierName` in a clone or use the generator's name enrichment. Operations and webhooks, and models with `deduplicate: none`, still throw.
+Two **models** with one name do not fail by default: `settings.generate.deduplicate: increment` gives the second one a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning in `manifest.parseIssues`. To choose the names, change `toIdentifierName` in a clone or use the generator's name enrichment. Two **operations** with one name get a counter in the same way. Webhooks, and models and operations with `deduplicate: none`, still throw.
 
 If you see `Registered definition mismatch: 'X' in file 'Y'`:
 
