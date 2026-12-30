@@ -89,13 +89,24 @@ const NO_SUBJECTS_REASON =
   'It runs each `isSupported` without the enrichments of the config, ' +
   'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config'
 
-/** Why the pass gave no subjects, with the failure that it reports, when it reports one. */
+/**
+ * The instruction that the engine adds when enrichments do not match (see
+ * `parseEnrichmentValue` in core). It is right for a run, and wrong here:
+ * this step did not send the enrichments, so the config can be right.
+ */
+const FIX_CONFIG_INSTRUCTION = /\. Fix them in skmtc\.config\.json[^:\n]*:/
+
+/**
+ * Why the pass gave no subjects, with the failure that it reports, when it
+ * reports one. The failure keeps the generator and the setting it could not
+ * read, and loses the instruction to change the config.
+ */
 const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
   const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
 
   if (failure === undefined) return NO_SUBJECTS_REASON
 
-  return `${NO_SUBJECTS_REASON}. The failure: ${failure.message}`
+  return `${NO_SUBJECTS_REASON}. The failure: ${failure.message.replace(FIX_CONFIG_INSTRUCTION, ':')}`
 }
 
 export const toConfigSchemaText = (schema: JsonSchemaNode): string =>

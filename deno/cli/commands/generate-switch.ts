@@ -359,10 +359,6 @@ const failWithProjectRecipe = (): never =>
     discover: 'ls .skmtc/  (list existing projects)'
   })
 
-/**
- * Builds the project's bundle and returns the URL to run. Exits 2 for a
- * name that isn't a project, and 1 when the build fails or is refused.
- */
 type ToSavedConfigSchemaArgs = {
   /** What `--save` did. `undefined` without `--save`. */
   savedSource: SaveReport | undefined
@@ -407,6 +403,10 @@ export const toSavedConfigSchema = async ({
   return await sync({ projectPath, bundlePath, schemaContents, fileType, clientSettings })
 }
 
+/**
+ * Builds the project's bundle and returns the URL to run. Exits 2 for a
+ * name that isn't a project, and 1 when the build fails or is refused.
+ */
 const buildForRun = async (projectName: string): Promise<string> => {
   if (!isProjectName(projectName)) {
     return failWithProjectRecipe()

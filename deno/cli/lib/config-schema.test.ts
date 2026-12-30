@@ -1,6 +1,8 @@
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import { join } from '@std/path/join'
 import { toEnrichmentJsonSchemas } from '@skmtc/core/EnrichmentJsonSchemas'
+import { toGeneratorEnrichment } from '@skmtc/core/readEnrichments'
+import { toRunSettings } from '@skmtc/core/Settings'
 import * as v from 'valibot'
 import type { DescribeResponse } from '@/lib/describe-worker.ts'
 import {
@@ -324,6 +326,19 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
   await withProject(async projectPath => {
     const quiet: unknown[] = []
 
+    // The engine's own error, not a copy of its text: a new wording in core
+    // that the CLI does not know then fails this test.
+    const { message } = assertThrows(
+      () =>
+        toGeneratorEnrichment(
+          { settings: toRunSettings({}) },
+          '@acme/gen-form',
+          v.object({ methods: v.array(v.string()) })
+        ),
+      Error,
+      'Fix them in skmtc.config.json'
+    )
+
     const sync = await syncConfigSchema({
       ...toArgs(projectPath, toDescribed()),
       describeFn: args => {
@@ -338,7 +353,7 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
                 level: 'error',
                 type: 'RUN_FAILED',
                 location: '',
-                message: "Enrichments for '@acme/gen-form' do not match its enrichment schema"
+                message
               }
             ]
           })
@@ -348,7 +363,7 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
 
     // The trap: this step does not send the enrichments. An `isSupported`
     // that reads them throws here, although the config is right and the run
-    // works. The engine's own error line says "Fix them in skmtc.config.json".
+    // works. The engine's own error says "Fix them in skmtc.config.json".
     assertEquals(quiet, [true])
     assertEquals(sync, {
       type: 'unavailable',
@@ -356,7 +371,8 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
         'this step could not ask the generators which subjects they support. ' +
         'It runs each `isSupported` without the enrichments of the config, ' +
         'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config. ' +
-        "The failure: Enrichments for '@acme/gen-form' do not match its enrichment schema"
+        "The failure: Enrichments for '@acme/gen-form' do not match its enrichment schema:\n" +
+        "- '@acme/gen-form → _generator': Invalid type: Expected Object but received undefined"
     })
   })
 })
