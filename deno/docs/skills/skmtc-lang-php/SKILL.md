@@ -41,16 +41,24 @@ export const PhpDtoBase = toPhpModelProjectionBase<EnrichmentSchema>({
     return new PhpName(toModelName(ref)).toClassName()
   },
   toIdentifierType,
-  toExportPath({ ref, enrichments, variant, toWorkspacePath }) {
-    const name = this.toIdentifierName({ ref, enrichments, variant })
-
-    return toWorkspacePath(`@/Model/${name}.php`)
-  },
+  // `name` is the name that the run gave the model, with its counter.
+  toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/Model/${name}.php`),
 })
 ```
 
+Build the path from the `name` argument, and not from
+`toIdentifierName`. The second model of one name is `Order2`, and PSR-4
+finds it only in `Order2.php`.
+
 The factories are `toPhpModelProjectionBase`,
-`toPhpOasOperationProjectionBase` and `toPhpIndexBase`.
+`toPhpOasOperationProjectionBase` and `toPhpIndexBase`. The package has
+no factory for a projection with params. Use core's:
+`toParamsProjectionBase(PhpSnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`.
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options".
 
 ## 2. A folder is a namespace
 
@@ -71,12 +79,9 @@ one more part of the namespace.
   `Order.php`. The engine adds `.generated` to each file name by default
   (`settings.generatedSuffix`). A project that loads classes by PSR-4
   sets it to `""`. A class map of Composer loads any file name.
-- **Only a projection makes a path.** `toExportPath` returns a
-  `WorkspacePath`, and `toWorkspacePath` makes it with the suffix. The
-  option `{ suffix: false }` keeps the name of the file.
 - **Each name is one class in the namespace.** `toNameScope` is the
-  folder, so the engine gives the second model that claims a name a
-  counter (`Order2`).
+  folder, so the engine gives the second model, operation or Index that
+  claims a name a counter (`Order2`).
 
 ## 3. Register
 
@@ -196,7 +201,9 @@ export const ServiceBase = toPhpIndexBase<ServiceMethod, ServiceParams>({
 
 export const ServiceMethodBase = toPhpOasOperationProjectionBase<EnrichmentSchema>({
   id: denoJson.name,
-  toIdentifierName: ({ operation, variant }) => …,
+  // `withVariant` first, so that the rules of `PhpName` apply to the whole name.
+  toIdentifierName: ({ operation, variant }) =>
+    new PhpName(withVariant(toEndpointName(operation), variant)).toVariableName(),
   toIdentifierType: () => ({ type: 'method', typeName: 'public' }),
 })
 ```
@@ -212,6 +219,13 @@ transform({ context, operation, variant }) {
   service.toValue().insert({ projection: ServiceMethod, operation, variant })
 }
 ```
+
+**The client gets a method for each service.** `Client` overrides
+`addDefinition`: it calls `super.addDefinition(definition)`, and then adds
+the method `pets()`, which the service holds as its `accessor`. The
+engine calls `addDefinition` again for each operation of a service. So
+add the method only when `this.definitions.length` is larger after the
+call to `super`.
 
 ## 7. `null` is the absent value
 
@@ -291,15 +305,14 @@ renders `a, b`, and `new List(items, '\n')` puts one item on each line.
 `'\n\n'` puts a blank line between items. `new List(types, '|')` is a
 union of types: `Cat|Dog`.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `PhpBlock`, `PhpClassValue` and
-`PhpMethodSet` read their array when they render.
+An item of each producer above is a value or a `Maybe` of one.
+`PhpBlock`, `PhpClassValue` and `PhpMethodSet` read their array when
+they render.
 
-An argument for a part that can be absent is a required `Maybe`.
-Examples are each `description` and the `defaultValue` of a parameter. The
-text of a `PhpDocText` and the values of a `PhpDocMap` are too. Pass the `Maybe` that core gives as it is.
-Pass `nothing` for no part, and `new Present(value)` for a plain value.
+An argument for a part that can be absent is a required `Maybe`
+(`skmtc-generator`, "Rules that the output needs"). Examples are each
+`description` and the `defaultValue` of a parameter. The text of a
+`PhpDocText` and the values of a `PhpDocMap` are too.
 
 A producer of a generator can extend one of these and give it its parts
 in `super(…)`. It then needs no `toString()` of its own:
@@ -381,9 +394,9 @@ the schema reads them:
 - **Read a list with `array_values(array_map(…))`.** PHPStan reads
   `array_map` as `array<T>`, and `array_values` makes it `list<T>`. A map
   keeps `array_map` alone, because it needs its keys.
-- **A type position never has an object, an enum or a union.** From core
-  0.72 the parser makes each of them a component, and the position has a
-  `$ref`. Render the name of that model, as for each `$ref`.
+- **A type position never has an object, an enum or a union.** The
+  parser makes each of them a component, and the position has a `$ref`.
+  Render the name of that model, as for each `$ref`.
 
 ## 12. Pitfalls
 
@@ -408,97 +421,13 @@ the schema reads them:
 
 ## 13. The reference SDK
 
-The style of the generated code follows a hand-written SDK:
-`openai-php/client`, at commit
-`54e5df38bcfc35bcc603db16bfbf3f610517ee28` (2026-11-28, MIT,
-<https://github.com/openai-php/client>). It needs PHP 8.2. The second
-reference, for typed method signatures, is
-`anthropics/anthropic-sdk-php` at commit `bdb40d1`.
+The style of the output follows a hand-written SDK,
+`openai-php/client`. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.
 
-### Conventions we follow
-
-1. Each file starts with `declare(strict_types=1);` and has one class.
-   The namespace follows the folder (PSR-4).
-2. A model is a `final` class whose constructor promotes `public`
-   properties. It has no setters and no getters.
-3. Property names are camelCase. Wire names stay as they are in the
-   JSON, and `from()` has each name. There is no reflection and no
-   attribute map.
-4. Model class names are PascalCase, and a nested type takes the name of
-   its parent as a prefix: `CreateResponseChoice`.
-5. A model has `public static function from(array $attributes): self`
-   to decode. `from()` calls the constructor with named arguments.
-6. Optional and nullable both become a nullable PHP type (`?T`). `from()`
-   reads an optional key with `?? null`.
-7. The encoded JSON leaves out a `null` value of an optional property.
-8. An enum is a native backed enum, `enum Name: string` or
-   `enum Name: int`, with PascalCase cases. `Enum::from($value)` decodes
-   it.
-9. The `from()` of its class decodes a nested object. A nullable one
-   uses `isset(…) ? X::from(…) : null`. The reference has a truthiness
-   test in one place, which turns an empty object into `null`. Do not
-   copy that.
-10. An array of objects has the type `array`, with the item type in a doc
-    comment. `array_map` and a typed arrow function decode it.
-11. A map has the type `array`, with `array<string, V>` in a doc comment.
-12. A union with a discriminator is a native union of the member classes
-    (`Cat|Dog`). A `match` on the discriminator decodes it, with a
-    `default` arm that throws an `\UnexpectedValueException`. A union of
-    scalars is a native union too (`string|int`).
-13. Dates stay in the wire type: a date string is a `string`.
-14. Doc comments are short. A method gets one sentence from the
-    document.
-15. The client is a `final` class that takes the transport in its
-    constructor. It has one method for each resource, which returns a
-    new resource object. A resource is a `final` class with one public
-    method for each operation.
-16. A client method has three steps: build the request, send it, decode
-    the result. The return type is the model class.
-17. Path parameters are the first arguments, in camelCase.
-18. The runtime decodes JSON once
-    (`json_decode($contents, true, flags: JSON_THROW_ON_ERROR)`), and
-    the `from()` of the model turns the array into objects.
-19. Errors are a small set of `final` exception classes. The status
-    checks are in the runtime only.
-20. A person writes the runtime, once. A generator writes the client,
-    the resources, the models and the enums.
-
-### Where we differ, and why
-
-| The reference | Generated code | Why |
-|---|---|---|
-| `public readonly` on each property | `final readonly class` | The PHP 8.2 form. The reference came from PHP 8.1 |
-| A private constructor | A public constructor, properties with no default first | A generated class is a request body too |
-| `toArray()`, which calls `toArray()` and `->value` of each nested value | `jsonSerialize()` of `\JsonSerializable`, which gives an object (`\stdClass`) | `json_encode` then writes each nested class and each case of an enum by its own rule. An object with no value is `{}`, where an empty array is `[]` |
-| A model gets no prose | A model gets the `description` of the document, above the class and above each property | The document has the text, and an editor shows it |
-| A union with no discriminator is a native union, decoded with `match (true)` on `is_string`, `is_array` | `mixed`, when one member is not a scalar | The default generator does not write a test that tells two classes apart |
-| An enum for each schema enum | An enum for each component that is an enum. An inline enum is a `string` or an `int` | An inline enum would get the name of its parent, and real documents often have a component with that name. The run then fails |
-| A wrapper for the `GuzzleException` of a network failure | The `GuzzleException` itself, with a `@throws` line on each method | A caller of Guzzle knows that exception. A wrapper is one more class to write by hand |
-| `array $parameters` for the query and the body | Typed parameters: the ones with no default first, then nullable ones with `= null` and a `@param` line for an array | The document has the types |
-| One array for query and body | `query`, `headers` and `body` apart, with the wire name as the key | The document says where each one goes |
-| A PSR-18 client and hand-made PSR-7 requests | A Guzzle client, in a hand-written transport | The library choice of `gen-php-guzzle` |
-| A model with the name of the call (`RetrieveResponse`) | A model with the name of its component schema. An inline body or response has the name of its method (`CreateApiPetsBody`) | A component has a name already |
-| Method names are verbs (`retrieve`) | The name comes from the method and the path (`getApiPetsPetId`) | The rule of every Skmtc operation generator |
-| The raw value in the path | Each value goes through `rawurlencode`, in the transport | A value can hold a `/` |
-| `array<int, Item>` | `list<Item>`, read with `array_values(array_map(…))` | The current form of PHPStan and Psalm for a JSON array |
-| Classes for status 429 and 5xx | One `ApiException` with the status, the body and the response | Enough for a default. The reference also throws nothing for a 4xx body with no `error` key. Generated code throws for each status that is not 2xx |
-| `ArrayAccess`, meta information and fakes on a model | None | A DTO is a plain class |
-| A contract interface for each resource | None | It serves the test fake only |
-
-### Not for a default generator
-
-The default generators leave these out:
-
-- streams, and the test fake layer;
-- meta information from response headers, and a fluent factory;
-- webhook signature checks, and multipart uploads;
-- special exception classes for a status;
-- pagination helpers, retries and telemetry.
-
-A project that needs one of them changes the hand-written transport, or
-clones the generator.
-
-### Rules from the language, not from the reference
+## 14. Rules from the language
 
 - **The four kinds of property.**
   - In `required`: `$attributes['k']`, type `T`.
