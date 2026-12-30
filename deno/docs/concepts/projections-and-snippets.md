@@ -284,6 +284,11 @@ toString() {...} }`,
 then `insert({ projection: FormValuesType, operation })`. The mechanics now match the rest of
 cross-generator composition.
 
+A definition that is for no single operation or model, and that many subjects
+use, is a projection with params (`toTsParamsProjectionBase`). Call
+`insert({ projection, params })` from each subject. The first insert builds the
+definition, and each later insert finds it.
+
 ### Ad-hoc `{ toString: () => '…' }` returned from a helper function
 
 ```ts

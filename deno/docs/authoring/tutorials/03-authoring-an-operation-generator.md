@@ -66,7 +66,7 @@ Or to mutations with bodies:
 isSupported({ operation }) {
   return (
     ['post', 'put', 'patch'].includes(operation.method) &&
-    Boolean(operation.toRequestBody(({ schema }) => schema))
+    !operation.toRequestBodySchema().isNothing()
   )
 }
 ```
@@ -152,8 +152,7 @@ export class CurlCmd extends CurlCmdBase {
   }
 
   private tsTypeFor(p: OasParameter): string {
-    const s = p.toSchema()?.resolve()
-    if (!s || s.isRef()) return 'unknown'
+    const s = p.toSchema().resolve()
     if (s.type === 'integer' || s.type === 'number') return 'number'
     if (s.type === 'boolean') return 'boolean'
     return 'string'

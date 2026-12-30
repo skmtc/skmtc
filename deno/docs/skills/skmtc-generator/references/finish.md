@@ -85,6 +85,11 @@ Each pattern, with what replaces it.
 | A helper file copied from another generator | An export of that generator's package, or the engine. If neither has it, report the gap |
 | A second function that corrects the output of the first | The place the first decision belongs ("When a case does not fit" in `SKILL.md`) |
 | `x ? … : ''`, `x \|\| undefined`, `x ?? …`, `x === undefined` or `Array.isArray(x)` on a value from the document | `x.map(…)`, `x.or(…)` or `x.valueOr(…)` (`references/producers.md`, rule 8). `0`, `false`, `''` and `null` render. The lint rule `skmtc/no-undefined-maybe` reports the first four tests |
+| `if (x)`, `Boolean(x)`, `x !== undefined` or `invariant(x, …)` on a `Maybe` | `x.map(…)`, `!x.isNothing()` for a yes or no, or `x.valueOrElse(() => { throw … })` for a value that must be there |
+| `?? {}`, `?? []` or `?.` on `properties`, `required`, `content`, `headers` or `tags` | The field as it is: core always gives the collection |
+| `=== true` or `?? false` on a flag of the document, such as `required`, `nullable` or `explode` | The flag as it is: core fills in the default |
+| `context.findDefinition(…)`, and a definition made when it finds none | `insert` with a projection with params |
+| A string of target code in a `Maybe`: `` x.map((value) => `: ${value}`) `` | A small producer in the `Maybe`, which writes the text around the value |
 | `Nothing.is(x) ? nothing : new Part(x)`, or a static `from` that does the same | `x.map((value) => new Part({ context, value }))` |
 | Code for a document that is broken | Nothing, or a router case that throws and names the schema and the setting |
 | An `as` cast | The signature, from `deno doc` |

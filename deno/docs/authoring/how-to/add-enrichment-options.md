@@ -389,7 +389,10 @@ isSupported({ context, operation }) {
 // ✅ Right — declare capability; let skmtc.config.json gate intent
 isSupported({ operation }) {
   return ['post', 'put', 'patch'].includes(operation.method) &&
-    operation.requestBody?.resolve()?.toSchema()?.resolve().type === 'object'
+    operation
+      .toRequestBodySchema()
+      .map(schema => schema.resolve().type === 'object')
+      .valueOr(false)
 }
 ```
 
@@ -414,8 +417,8 @@ Two places per-field metadata can live:
 
 - **OpenAPI `x-*` extensions** — written into the schema document itself,
   exposed on every `Oas*` variant as
-  `extensionFields?: Record<string, unknown>`. Travel with the schema through
-  Parse untouched.
+  `extensionFields: Record<string, unknown>`. Travel with the schema through
+  Parse untouched. A schema with no extension has `{}`.
 - **Enrichments** — declared per-generator in `enrichments.ts`, supplied by the
   consumer in `.settings/skmtc.config.json`.
 
@@ -446,7 +449,11 @@ components:
 
 ```ts
 // In a generator: read the extension off the parsed schema
-const label = resolved.properties["firstName"]?.extensionFields?.["x-label"];
+const property = resolved.properties["firstName"];
+// A custom value has no extension fields
+const label = property?.type === "custom"
+  ? undefined
+  : property?.extensionFields["x-label"];
 ```
 
 ```ts

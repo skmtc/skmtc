@@ -172,9 +172,9 @@ form of the declaration. When it is not what you want:
 2. Do not render a wider type for a shape you know
    (`Map<String, Any?>` for a known object).
 3. Find how other code generators solve the same case. The usual
-   answer is to make a named declaration and refer to it by name: look
-   it up with `context.findDefinition`, and make it with your lang
-   package's `defineAndRegister`.
+   answer is to make a named declaration and refer to it by name. Write
+   a projection with params for it, and insert that projection. The
+   first insert builds the declaration, and each later insert finds it.
 4. Derive that name from the schema's own `stackTrail`, where you need
    it. `components/schemas/Order/properties/metadata` gives
    `OrderMetadata`. A trail that starts at an operation uses the
@@ -416,6 +416,7 @@ rules are in `typescript.md`.
 | The router sends a custom value to the wrong class | `schema.type === 'custom'` is a real case of the router |
 | `null` passes a guard for an optional value | `!== undefined` lets `null` pass. Test both |
 | A test with `=== undefined` on a field from core never matches | Core gives a value that the document leaves out as `nothing`. Use `map`, `or` or `valueOr` on the field |
+| `if (x)`, `Boolean(x)` or `x !== undefined` on a field from core is always true, or `x ?? y` never gives `y` | `nothing` is an object, not a nullish value. Use `map` or `valueOr`, or `!x.isNothing()` for a yes or no |
 | `Array.isArray(schema.enums)` or `typeof schema.format === 'string'` is always false, or a ts-pattern arm such as `{ format: 'binary' }` never matches | A value that is present is a `Present`. Use `map` or `valueOr`. In a pattern, match the value in `inner`: `{ format: { inner: 'binary' } }` |
 | `Property 'length' does not exist on type 'Present<…>'` | Read the value through `map` or `valueOr`: `schema.enums.map((values) => values.length)` |
 | `new OasString({ format: 'email' })` does not compile | The constructor needs each `Maybe` input, and a value as a `Present`. Give each input, or in a test spread the filler from `@skmtc/core/testing` first: `{ ...fillers.OasString, format: new Present('email') }` |

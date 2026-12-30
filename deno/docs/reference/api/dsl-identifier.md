@@ -12,7 +12,7 @@
 ```ts
 export class IdentifierBase {
   name: string           // the identifier name; toString() returns it
-  typeName?: string      // opaque type annotation (lang-interpreted)
+  typeName: Maybe<string>  // opaque type annotation (lang-interpreted)
   exported: boolean      // neutral visibility fact; defaults to true
 
   constructor(args: { name: string; typeName?: string; exported?: boolean })
@@ -28,7 +28,10 @@ The engine reads only `name`:
 - **`name`** — the only field the engine interprets (the cache-key
   source).
 - **`typeName`** — optional type annotation, opaque to the engine.
-  TypeScript's `TsDefinition` renders it as `name: typeName`.
+  TypeScript's `TsDefinition` renders it as `name: typeName`. The field is
+  a `Maybe`, and it is `nothing` when the identifier has no annotation.
+  The constructor takes a plain string. To set the field later, give it a
+  `Present`: `identifier.typeName = new Present('z.ZodType<User>')`.
 - **`exported`** — a language-neutral visibility fact the engine
   never interprets. TypeScript emits/omits `export`; Go renders
   nothing, because the case of a name is its visibility and a part of

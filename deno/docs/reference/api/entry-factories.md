@@ -226,7 +226,10 @@ the model note at the end of this section.
 ```ts
 isSupported({ operation }) {
   return ['post', 'put', 'patch'].includes(operation.method) &&
-    operation.requestBody?.resolve()?.toSchema()?.resolve().type === 'object'
+    operation
+      .toRequestBodySchema()
+      .map(schema => schema.resolve().type === 'object')
+      .valueOr(false)
 }
 ```
 

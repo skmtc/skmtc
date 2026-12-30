@@ -138,11 +138,14 @@ declaration:
 
 | Producer | Renders |
 |---|---|
-| `JavaRecord({ name, javadoc?, annotations?, components, interfaces?, members? })` | `public record Order(…) implements Pet {…}` |
-| `JavaEnum({ name, javadoc?, annotations?, constants })` | `public enum OrderStatus {…}` |
-| `JavaClass({ name, javadoc?, annotations?, members })` | `public final class PetsService {…}` |
-| `JavaSealedInterface({ name, javadoc?, annotations?, permits, members? })` | `public sealed interface Pet permits Cat, Dog {…}` |
-| `JavaMethod({ name, javadoc?, annotations?, returnType?, parameters?, exceptions?, statements })` | `public Pet getPet(Long petId) throws IOException {…}` |
+| `JavaRecord({ name, javadoc, annotations?, components, interfaces?, members? })` | `public record Order(…) implements Pet {…}` |
+| `JavaEnum({ name, javadoc, annotations?, constants })` | `public enum OrderStatus {…}` |
+| `JavaClass({ name, javadoc, annotations?, members })` | `public final class PetsService {…}` |
+| `JavaSealedInterface({ name, javadoc, annotations?, permits, members? })` | `public sealed interface Pet permits Cat, Dog {…}` |
+| `JavaMethod({ name, javadoc, annotations?, returnType, parameters?, exceptions?, statements })` | `public Pet getPet(Long petId) throws IOException {…}` |
+
+`javadoc` and `returnType` are each a required `Maybe`. Pass `nothing` for no
+comment, and `new Present(new JavaDoc(…))` for one.
 
 Give the producer the name of the identifier:
 `settings.identifier.name`. A projection holds one producer and renders
@@ -155,7 +158,11 @@ export class Service extends ServiceBase {
   constructor(args: IndexConstructorArgs<ServiceParams>) {
     super(args)
 
-    this.declaration = new JavaClass({ name: this.settings.identifier.name, members: […] })
+    this.declaration = new JavaClass({
+      name: this.settings.identifier.name,
+      javadoc: nothing,
+      members: […],
+    })
   }
 
   override toString(): string {
@@ -170,14 +177,19 @@ has a constructor only:
 ```ts fragment
 export class JacksonEnum extends JavaEnum {
   constructor({ context, destinationPath, name, values, description }: JacksonEnumArgs) {
-    super({ name, javadoc: new JavaDoc({ text: description }), constants: … })
+    // `description` is the `Maybe` of the schema.
+    super({
+      name,
+      javadoc: new Present(new JavaDoc({ text: description, returns: nothing })),
+      constants: …,
+    })
   }
 }
 ```
 
 A record has no comment on a component. Describe each component with a
-`JavaDocParam` in the `JavaDoc` of the record. With no `returnType`, a
-`JavaMethod` is `void`.
+`JavaDocParam` in the `JavaDoc` of the record. With `nothing` for the
+`returnType`, a `JavaMethod` is `void`.
 
 ## 6. A method is a member of a type
 
@@ -187,6 +199,7 @@ An Index is a class, and its members are its methods. Give the
 ```ts fragment
 this.declaration = new JavaClass({
   name,
+  javadoc: nothing,
   members: [
     new JavaField({ name: CLIENT_NAME, type: CLIENT_TYPE }),
     new JavaConstructor({ name, parameters: […], statements: […] }),
@@ -269,7 +282,7 @@ Section 5 has the five declarations. These are the parts:
 | `JavaReturn(value)` | `return client;` |
 | `JavaNew({ type, arguments? })` | `new PetsService(client)` |
 | `JavaChain({ receiver, calls })` | A value, and each call on a line of its own below it |
-| `JavaAnnotation({ name, arguments? })` | `@JsonValue`, `@JsonProperty("id")` |
+| `JavaAnnotation({ name, arguments })` | `@JsonValue`, `@JsonProperty("id")` |
 | `JavaElementValue({ name, value })` | `ignoreUnknown = true`, a named argument of an annotation |
 | `JavaElementArray(values)` | `{"a", "b"}`, the values of one argument of an annotation |
 | `JavaClause({ keyword, types })` | ` throws IOException`, ` implements Pet`, ` permits Cat, Dog`. Nothing for no type |
@@ -278,7 +291,7 @@ Section 5 has the five declarations. These are the parts:
 | `JavaMember({ owner, name })` | `JsonInclude.Include.NON_NULL` |
 | `JavaStringLiteral(value)` | `"pending"`, with each escape |
 | `JavaPathTemplate(path)` | `"/pets/{petId}"`, with each name in `placeholders` |
-| `JavaDoc({ text?, paragraphs?, params?, returns? })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
+| `JavaDoc({ text, paragraphs?, params?, returns })`, `JavaDocParam({ name, text })` | A doc comment with a line break after it, or nothing |
 | `JavaDocText(text)` | Text that a doc comment can hold |
 | `JavaBlock(items)`, `JavaBlock.toLines(items)` | `{`, the items one level deeper, `}`. `{}` for none |
 
@@ -289,6 +302,12 @@ Section 5 has the five declarations. These are the parts:
 - An item is a value or a `Maybe` of one, here and in each producer
   above. An item that is `nothing` is absent. Do not pass `undefined`:
   write `Maybe.fromUndefined(value)`.
+- An argument for a part that can be absent is a required `Maybe`.
+  Examples are `javadoc`, `returnType` and the `arguments` of a
+  `JavaAnnotation`. A `JavaDoc` has `text` and `returns`, and a
+  `JavaDocParam` has `text`. Pass the `Maybe` that
+  core gives as it is. Pass `nothing` for no part, and `new Present(value)`
+  for a plain value.
 - An item of a `JavaBlock`, and of the `members` of a record or a class,
   can be an array. The block reads each array when it renders, so an
   array that grows later is complete in the output.
@@ -304,7 +323,7 @@ Section 5 has the five declarations. These are the parts:
     constructor({ context, destinationPath }: AnnotationArgs) {
       super({
         name: new JavaTypeName({ context, destinationPath, qualifiedName: JSON_IGNORE_PROPERTIES }),
-        arguments: new JavaElementValue({ name: 'ignoreUnknown', value: true }),
+        arguments: new Present(new JavaElementValue({ name: 'ignoreUnknown', value: true })),
       })
     }
   }
@@ -313,8 +332,8 @@ Section 5 has the five declarations. These are the parts:
 - The `text` of a `JavaDoc` is the first paragraph. Each item of
   `paragraphs` is a later paragraph, and starts with `<p>`. `returns` is
   the text of the `@return` line. A part with no text renders nothing.
-- An annotation with more than one argument takes a `new List([…])` of
-  `JavaElementValue` items.
+- An annotation with more than one argument takes a
+  `new Present(new List([…]))` of `JavaElementValue` items.
 - Java has no string with values in it. `JavaPathTemplate` keeps each
   `{name}` of an OpenAPI path in the literal. The hand-written code that
   sends the request puts a value in its place.

@@ -59,9 +59,11 @@ OpenAPI document. The cause is typically:
 
 - Conflicting `allOf` members (incompatible types or constraints)
 - Empty `oneOf` / `anyOf` arrays
-- A cycle in the references that `allOf` merges, when
-  `settings.parse.intersections` is `merge`. With the default, the
-  parser keeps such a reference (`OasIntersection`).
+- An `allOf` merge that needs its own result, when
+  `settings.parse.intersections` is `merge`. The message starts with
+  `The allOf of "<$ref>" and "<$ref>" is recursive`. Remove the setting:
+  with the default, `cycles`, the parser keeps such a reference
+  (`OasIntersection`).
 - A `not` keyword
 
 [`settings.parse`](settings/client-json-schema.md#settingsparse-optional)

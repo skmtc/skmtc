@@ -132,13 +132,14 @@ export class ServiceMethod extends ServiceMethodBase {
   doc: ScalaDoc
   value: ScalaMethod
   …
-  this.doc = new ScalaDoc({ description: new MethodSummary(operation), params: inputs })
+  this.doc = new ScalaDoc({ description: new Present(new MethodSummary(operation)), params: inputs })
 }
 ```
 
-- `description` is a string or a producer. A producer renders with the
-  file, so no constructor renders text.
-- `params` is one `{ name, description }` for each field or parameter.
+- `description` is a required `Maybe` of a string or a producer. A producer
+  renders with the file, so no constructor renders text.
+- `params` is one `{ name, description }` for each field or parameter, and
+  each `description` is a `Maybe` too.
   Each is a `@param` line of the comment of the declaration, where
   Scaladoc reads it. The comment has no line for one with no
   description. A comment with no text renders nothing.
@@ -152,7 +153,7 @@ Index is the class, and its members are the methods:
 
 ```ts fragment
 this.value = new ScalaClass({
-  parameters: [new ScalaParameter({ name: CLIENT, type: CLIENT_NAME })],
+  parameters: [new ScalaParameter({ name: CLIENT, type: CLIENT_NAME, defaultValue: nothing })],
   members: this.definitions,
 })
 ```
@@ -195,12 +196,12 @@ Scala has no `null` in its own types. A value that can be absent or
 `null` is an `Option`, and `None` is the absent value.
 
 - `ScalaOption({ type, optional })` writes `Option[T]`, or `T`.
-- `ScalaParameter({ name, type, required })` writes the default `None`
-  for a field or a parameter with `required: false`:
+- `ScalaParameter({ name, type, required, defaultValue: nothing })` writes
+  the default `None` for a field or a parameter with `required: false`:
   `limit: Option[Long] = None`. A required value that can be `null` is
   an `Option` with no default.
-- `ScalaParameter({ name, type, defaultValue })` writes the default that
-  you give: `kind: Kind = Kind.Cat`.
+- `ScalaParameter({ name, type, defaultValue: new Present(value) })` writes
+  the default that you give: `kind: Kind = Kind.Cat`.
 - A case class can hold itself, so a reference inside a cycle has the
   same form as any other.
 - Decide the `Option` in one class (`ScalaCirceOptional` in
@@ -223,18 +224,18 @@ generation.
 |---|---|
 | `ScalaIndented(content, { levels? })` | The content some levels deeper |
 | `ScalaCaseClass(fields)` | `(`, a field on each line, `)` |
-| `ScalaParameter({ name, type, required?, defaultValue?, member? })` | `petId: Long`, `limit: Option[Long] = None`, `kind: Kind = Kind.Cat`, `val value: String` |
+| `ScalaParameter({ name, type, required?, defaultValue, member? })` | `petId: Long`, `limit: Option[Long] = None`, `kind: Kind = Kind.Cat`, `val value: String` |
 | `ScalaEnum({ parameters, cases })`, `ScalaEnumCase({ name, parent, arguments })` | `(val value: String):` and `case Sold extends PetStatus("sold")` |
 | `ScalaObject({ name, members })` | `object Pet:` and its members. With the name of a class of the file, it is the companion |
 | `ScalaClass({ parameters, members })` | `(client: Client):` and each member |
-| `ScalaTrait({ selfType?, members })` | `:`, `this: Client =>` and each member |
+| `ScalaTrait({ selfType, members })` | `:`, `this: Client =>` and each member |
 | `ScalaMembers(members)` | The members one level deeper, with a blank line between |
 | `ScalaMethod({ parameters, result, body })` | `( … ): Result =` and the body |
 | `ScalaChain({ receiver, calls })` | A value, and a call on each line below it |
 | `ScalaGeneric({ name, arguments })` | `List[Pet]`, `Map[String, Json]` |
 | `ScalaQualified({ qualifier, name })` | `Pet.Cat` |
 | `ScalaOption({ type, optional })` | `Option[String]`, or `String` |
-| `ScalaDoc({ description?, params? })` | A comment with `@param` lines, or nothing |
+| `ScalaDoc({ description, params? })` | A comment with `@param` lines, or nothing |
 
 A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
@@ -245,6 +246,11 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `ScalaClass`, `ScalaTrait` and
 `ScalaMembers` read their array when they render.
+
+An argument for a part that can be absent is a required `Maybe`.
+These are each `description`, the `defaultValue` of a parameter and the
+`selfType` of a trait. Pass the `Maybe` that core gives as it is. Pass `nothing` for no part,
+and `new Present(value)` for a plain value.
 
 ## 10. Names and literals
 

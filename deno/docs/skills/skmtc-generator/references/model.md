@@ -95,8 +95,8 @@ not add a function that inspects the schema before the router does.
   reference inside the cycle comes out with `inCycle`. Both render via
   SLOT(lazy), since any model of a cycle can be the first one loaded.
   The model's projection then sees `isReferencedBack({ context,
-  settings })` and sets `settings.identifier.typeName` (SLOT
-  recursion-annotation) so the emitted `export const` doesn't die of
+  settings })` and sets `settings.identifier.typeName` to a `Present`
+  (SLOT recursion-annotation) so the emitted `export const` doesn't die of
   circular inference (TS7022/7024). This covers self-recursion and a
   cycle of several models; in a cycle, the model the cycle started from
   carries the annotation.
@@ -142,9 +142,10 @@ not add a function that inspects the schema before the router does.
   pass through untouched.
 - **TypeSystem contracts.** Each snippet class carries the fields peers
   rely on (`TypeSystemString` needs `format` + `enums`; objects expose
-  `objectProperties`/`recordProperties`). Add fields freely; remove
-  none. A generator that inserts a `schema` with your projection reads
-  them, and the `SchemaToValueFn` check needs them.
+  `objectProperties`/`recordProperties`; unions expose `discriminator`).
+  Each of these is a `Maybe`. Add fields freely; remove none. A
+  generator that inserts a `schema` with your projection reads them, and
+  the `SchemaToValueFn` check needs them.
 
 ## 4. Verify
 

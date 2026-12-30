@@ -381,7 +381,8 @@ See
 ### `Maybe`
 
 A value that can be absent: a `Present` with the value, or `nothing`.
-Use `map`, `or`, `valueOr` and `valueOrElse` on it. See
+Use `map`, `or`, `valueOr` and `valueOrElse` on it. A `Maybe` is an object,
+so `if (maybe)` is always true and `maybe ?? x` never gives `x`. See
 [stringable-composition](../concepts/stringable-composition.md#nothing-maybe-and-group).
 
 ### Manifest
@@ -402,8 +403,9 @@ the loop.
 
 ### `Modifiers`
 
-The `{ required?, nullable?, description? }` triple on every
-`TypeSystemValue`; polarity is `required`, not `optional`. See
+The `{ required, nullable, description? }` triple on every
+`TypeSystemValue`. The two flags are plain booleans; polarity is
+`required`, not `optional`. See
 [the-type-system §Modifiers](../concepts/the-type-system.md#modifiers--required-not-optional).
 
 ## O

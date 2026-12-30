@@ -258,6 +258,9 @@ version follows that version's rules:
   the target, as JSON Schema 2020-12 does. The parser reads
   `{ $ref, maxLength: 3 }` the same as the `allOf` form.
 
+You read a keyword from the reference as you read it from a schema:
+`ref.description` and `ref.maxLength` are `Maybe` values.
+
 A `oneOf` or an `anyOf` with one `$ref` member reads the same as the
 one-member `allOf`, in every version. A `null` member does not count.
 It makes the reference nullable. The parser removes a `discriminator`
@@ -437,7 +440,8 @@ merge the members of an `allOf`, so a generator does not see them.
 sets which of them core keeps as `OasRef`s, as members of an
 [`OasIntersection`](../reference/api/oas-schema-variants.md#oasintersection--type-intersection).
 By default core keeps each one that closes a cycle, because to merge it
-would copy the schema into itself. A kept `$ref` that names nothing is a
+would copy the schema into itself. With `merge`, core keeps none, and the
+inner position gets an `OasRef` to the schema that it is in. A kept `$ref` that names nothing is a
 `schema` ref. `allOfMember` does not apply to it.
 
 A member that leads into a loop of `$ref`s also names nothing.

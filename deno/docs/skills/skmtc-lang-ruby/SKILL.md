@@ -177,12 +177,13 @@ A definition reads the `description` field of its value:
 ```ts fragment
 export class RubyDataProjection extends RubyDataBase {
   value: RubyDataClass | RubyDataEnum
-  description: Stringable | undefined
+  description: Maybe<Stringable>
   …
 }
 ```
 
-The description is a string, or a producer that renders the comment. Use
+The description is a `Maybe` of a string, or of a producer that renders the
+comment. A definition does not read a plain string. Use
 a producer for a comment with YARD tags. The definition renders it with
 the file, so a type in a tag is a producer too (`MethodDocumentation` in
 `gen-ruby-faraday`, `RubyDataClassDocumentation` in `gen-ruby-data`).
@@ -273,15 +274,15 @@ as `rubocop -A` after `skmtc generate`.
 |---|---|
 | `RubyBody(statements, { separator? })` | The statements one level deeper, then `end`. It follows a head |
 | `RubyDoBlock(statements)` | `do`, the statements, `end` |
-| `RubyMethod({ name, singleton?, parameters?, statements, documentation? })` | `def as_json` … `end`, or `def self.from_hash`, with its comment above. No parentheses for no parameter |
+| `RubyMethod({ name, singleton?, parameters?, statements, documentation })` | `def as_json` … `end`, or `def self.from_hash`, with its comment above. No parentheses for no parameter |
 | `RubyMethodValue({ parameters?, statements, separator? })` | What follows the name of a method: `(id:, limit: nil)`, the statements and `end`. The value of a `method` definition |
-| `RubyKeywordParameter({ name, defaultValue? })` | `id:`, or `notes: nil` |
-| `RubyPositionalParameter({ name, defaultValue? })` | `id`, or `body = nil` |
+| `RubyKeywordParameter({ name, defaultValue })` | `id:`, or `notes: nil` |
+| `RubyPositionalParameter({ name, defaultValue })` | `id`, or `body = nil` |
 | `RubySplat(name?)`, `RubySuper()`, `RubyNil()` | `*args` or `*`, `super`, `nil` |
 | `RubyPathTemplate({ path, values? })` | `"pets/#{escape(pet_id)}"` for `/pets/{petId}`, with no leading slash, and `.placeholders` (`['petId']`). `values` has the Ruby expression of each name |
 | `RubyArguments(values)`, `RubyInlineArguments(values)` | `(` one argument on each line `)`, and `(a, b)` on one line |
 | `RubyCall({ name, arguments })` | A call with no receiver: `new(…)`, `escape(id)` |
-| `RubySend({ subject, nilable?, method, arguments? })` | A call on a receiver: `Pet.from_hash(item)`, `at&.iso8601`, `@client.request(…)` |
+| `RubySend({ subject, nilable?, method, arguments })` | A call on a receiver: `Pet.from_hash(item)`, `at&.iso8601`, `@client.request(…)` |
 | `RubyBlockCall({ subject, nilable?, method, parameter, body })` | `items.map { \|item\| item.as_json }` |
 | `RubyGuarded({ subject, value, nilable })` | `subject && value`, or the value alone |
 | `RubyFallback({ subject, fallback })` | `(hash["tags"] \|\| [])` |
@@ -298,7 +299,7 @@ as `rubocop -A` after `skmtc generate`.
 | `RubyConstantRef({ name, path, from })` | `Pet`, or `Models::Pet` from another folder |
 | `RubyNestedConstant({ owner, name })` | `Order::Gift` |
 | `RubySymbol(name)` | `:name` |
-| `RubyYardParam`, `RubyYardReturn`, `RubyYardAttribute` | `@param id [String] The id.`, `@return [Pet]`, `@!attribute [r] id` with its `@return` below |
+| `RubyYardParam({ name, type, description })`, `RubyYardReturn({ type, description })`, `RubyYardAttribute({ name, type, description })` | `@param id [String] The id.`, `@return [Pet]`, `@!attribute [r] id` with its `@return` below |
 | `RubyYardArray(items)`, `RubyYardHash(values)`, `RubyYardNilable({ type, nilable })` | `Array<Pet>`, `Hash{String => Pet}`, `Pet, nil` |
 | `RubyYardUnion(types)` | `Cat, Dog`. It writes a type that two members give once |
 | `RubyComment(text)` | `# text` on each line, or nothing |
@@ -312,6 +313,12 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `RubyBody` and `List` read their array when
 they render.
+
+An argument for a part that can be absent is a required `Maybe`.
+A method has `documentation`, a parameter has `defaultValue`, and a
+`RubySend` has `arguments`. A YARD tag has `description`, and a `RubyComment`
+has its text. Pass the `Maybe` that core gives as it is. Pass `nothing`
+for no part, and `new Present(new RubyNil())` for a value that you have.
 
 ## 10. Names and literals
 
@@ -364,6 +371,9 @@ place of a value, and `toString()` can render one of them:
   a declaration (`RubyDataDeclaration`). The parser also makes a model of
   an array or a scalar that is the root schema of a body or a response,
   and the same rule leaves that model out.
+- A component can be an array or a map of itself. Its type has no end, so
+  the `$ref` back to it is `Object`. The YARD type is `Array<Object>`, and
+  the values inside stay as `JSON.parse` read them (`RubyDataRef`).
 - A type position never has an object, an enum or a union. From core
   0.72 the parser makes each of them a component, and the position has
   a `$ref`. Render the name of that model, as for each `$ref`.
@@ -384,7 +394,7 @@ place of a value, and `toString()` can render one of them:
 | `has no file of its own. Insert it into an Index` | The entry inserted a method with `context.insert`. Insert it with the `insert` of its Index (section 6) |
 | A class renders with no methods | `RubyBody` got a copy of `definitions`. Give it the array itself |
 | `uninitialized constant …::Service` at a `class X < Service` line | The superclass is in a hand-written file. Register `{ path, name }` for it in the constructor of the Index |
-| `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: new RubyNil()` |
+| `missing keyword` on `new` | The member has no default. A member that can be absent gets `defaultValue: new Present(new RubyNil())` |
 | A string of the document runs as code | The string was written into a template in quotes. Use `toStringLiteral` |
 | `JSON.generate` writes `"#<data Pet …>"` | A `Data` value has no `to_json` of its own. Give the class `as_json` and `to_json` |
 | `uninitialized constant …::OMIT` | The project does not have the hand-written `omit.rb`. Copy it from `base-files` of the generator |

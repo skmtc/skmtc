@@ -145,12 +145,13 @@ starts with ` implements …`. The value of an `enum` is a `PhpEnumValue`,
 which starts with `: string`.
 
 **A doc comment is above its declaration**, where the value cannot write
-it. A definition reads the `description` field of its value. The field
-holds a string of the document, or a producer that renders the text:
+it. A definition reads the `description` field of its value. The field is a
+`Maybe` of a string of the document, or of a producer that renders the text.
+A definition does not read a plain string:
 
 ```ts fragment
 export class ServiceMethod extends ServiceMethodBase {
-  description: MethodDescription
+  description: Maybe<MethodDescription>
   tags: (PhpDocTag | Maybe<PhpDocTag>)[]
   value: PhpFunctionValue
   …
@@ -223,7 +224,7 @@ and a value that can be `null`, are both `null`.
 - Decide `null` in one class (`PhpDtoNullability` in `gen-php-dto`). The
   type of a value and the code that reads it both ask it.
 - `PhpParameter({ optional: true })` writes the default: ` = null`.
-  `defaultValue` gives another default, such as `[]`. A parameter with a
+  `defaultValue` gives another default: `new Present('[]')`. A parameter with a
   default must be after each parameter with none. Give `PhpConstructor`
   the properties with no default first.
 - `PhpOrNull(value)` reads a key that can be absent:
@@ -257,11 +258,11 @@ generator.
 | `PhpBlock(items, { separator? })` | `{`, the items one level deeper, `}` |
 | `PhpClassValue({ interfaces?, members })` | ` implements \JsonSerializable`, then the members in braces |
 | `PhpConstructor({ parameters, statements? })` | `public function __construct(`, one parameter on each line, `) {` and `}` |
-| `PhpParameter({ name, type, modifiers?, optional?, defaultValue?, description?, tags? })` | `public ?string $note = null`, with its doc comment above |
-| `PhpMethod({ name, modifiers, parameters, returnType, statements, description?, tags? })` | A method with its doc comment above |
+| `PhpParameter({ name, type, modifiers?, optional?, defaultValue, description, tags? })` | `public ?string $note = null`, with its doc comment above |
+| `PhpMethod({ name, modifiers, parameters, returnType, statements, description, tags? })` | A method with its doc comment above |
 | `PhpFunctionValue({ parameters, returnType, statements })` | `(int $petId): Pet`, then the body in braces: the value of a `method` definition |
 | `PhpMethodSet({ members, methods })` | The members of a class that is an Index, with a blank line between them |
-| `PhpEnumValue({ backing, cases })`, `PhpEnumCase({ name, value, description? })` | `: string` or `: int`, then `case Pending = 'pending';` for each case |
+| `PhpEnumValue({ backing, cases })`, `PhpEnumCase({ name, value, description })` | `: string` or `: int`, then `case Pending = 'pending';` for each case |
 | `PhpArray(items)`, `PhpArrayEntry({ key, value })`, `PhpSpread(value)` | `[`, one item on each line, `]`. `'key' => value`. `...value` |
 | `PhpCall({ callee, arguments, lines? })` | `array_map($function, $items)` |
 | `PhpNew({ className, arguments, lines? })` | `new PetsService($this->transport)` |
@@ -277,9 +278,9 @@ generator.
 | `PhpReturn(value)` | `return …;` |
 | `PhpPathFormat(path)`, `PhpPathLiteral(format)` | `'pets/%s'`, and `.placeholders`. `'pets'` for a path with no parameter |
 | `PhpNullable({ type, nullable, union? })` | `?Pet`, `Pet`, or `list<Pet>\|null` |
-| `PhpDocBlock({ description?, tags? })`, `PhpDocTag({ name, value })`, `PhpDocParam({ type, name })` | A doc comment, or nothing. `@var list<Pet>`. `list<Pet> $pets` |
+| `PhpDocBlock({ description, tags? })`, `PhpDocTag({ name, value })`, `PhpDocParam({ type, name })` | A doc comment, or nothing. `@var list<Pet>`. `list<Pet> $pets` |
 | `PhpDocLines(content)`, `PhpDocText(text)` | The lines of a doc comment, with ` * ` before each. The text of a comment, which cannot end the comment |
-| `PhpDocList(items)`, `PhpDocMap(values?)` | `list<Pet>`. `array<string, int>`, or `array<string, mixed>` |
+| `PhpDocList(items)`, `PhpDocMap(values)` | `list<Pet>`. `array<string, int>`, or `array<string, mixed>` for `nothing` |
 
 A call writes its arguments on one line. With `lines: true` it writes one
 argument on each line, with a comma after each.
@@ -293,6 +294,11 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `PhpBlock`, `PhpClassValue` and
 `PhpMethodSet` read their array when they render.
+
+An argument for a part that can be absent is a required `Maybe`.
+Examples are each `description` and the `defaultValue` of a parameter. The
+text of a `PhpDocText` and the values of a `PhpDocMap` are too. Pass the `Maybe` that core gives as it is.
+Pass `nothing` for no part, and `new Present(value)` for a plain value.
 
 A producer of a generator can extend one of these and give it its parts
 in `super(…)`. It then needs no `toString()` of its own:
@@ -350,7 +356,7 @@ the schema reads them:
 
 | Field | Holds | For an array of `$ref: Pet` |
 |---|---|---|
-| `doc` | The type in a doc comment, or `undefined` when the PHP type says all | `list<Pet>` |
+| `doc` | The type in a doc comment, or `nothing` when the PHP type says all | `list<Pet>` |
 | `read` | The code that makes the value from the `expression` that `json_decode` gave | `array_values(array_map(static fn (mixed $item): Pet => Pet::from($item), $attributes['pets']))` |
 | `write` | The code that gives the value to `json_encode` | `$this->pets` |
 

@@ -1,4 +1,4 @@
-import { camelCase, capitalize, isReferencedBack } from '@skmtc/core'
+import { camelCase, capitalize, isReferencedBack, Present } from '@skmtc/core'
 import type {
   ContentSettings,
   GenerateContextType,
@@ -46,9 +46,9 @@ export class MyLibProjection extends MyLibBase {
       // SLOT(recursion-annotation): a type expression that breaks the
       // cycle, valid in the emitted file (zod: `z.ZodType<Order>`, with
       // the type supplied by a peer type generator).
-      this.settings.identifier.typeName = `MyLibSchema<${
-        capitalize(camelCase(ref.refName))
-      }>`
+      this.settings.identifier.typeName = new Present(
+        `MyLibSchema<${capitalize(camelCase(ref.refName))}>`,
+      )
     }
   }
 

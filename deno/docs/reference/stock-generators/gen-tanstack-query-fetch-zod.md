@@ -72,7 +72,7 @@ schema.
 ## What to learn from it
 
 - **`isSupported` for operation filtering.** The body-required
-  check (`Boolean(operation.toRequestBody(...))`) shows how to gate
+  check (`!operation.toRequestBodySchema().isNothing()`) shows how to gate
   generation on operation shape, not just method.
 - **Composing with model generators.** The hooks reference Zod
   schemas the form generator also references — the engine produces

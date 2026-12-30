@@ -143,7 +143,7 @@ export class SchemaMetaProjection extends SchemaMetaBase {
 
     const names = schema.isRef() || schema.type !== 'object'
       ? []
-      : Object.keys(schema.properties ?? {})
+      : Object.keys(schema.properties)
 
     this.modelName = toStringLiteral(ref.refName)
     this.propNames = new List(names.map(name => toStringLiteral(name)))

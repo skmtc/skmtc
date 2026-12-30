@@ -33,12 +33,21 @@ MSW expects.
 
 ## Key decisions
 
-- **Shared aggregate via `findDefinition` + `defineAndRegister`.**
-  The entry checks whether a `toRoutesList` already exists in the
-  target file (`findDefinition({ name, exportPath })`). If yes,
-  append the new route to its existing instance. If no, create one
-  with `defineAndRegister` and append. This is the canonical
-  pattern for "one Projection collects contributions from many."
+- **Shared aggregate via `insert`.** For each operation, the entry
+  inserts the route. Then it inserts the list, and adds the name of the
+  route to it:
+  ```ts
+  const route = context.insert({ projection: MockRoute, operation }).toName()
+
+  context.insert({ projection: MockRoutesList }).toValue().add(route)
+  ```
+  The first insert creates the list. Each later insert returns the same
+  one. This is the canonical pattern for "one Projection collects
+  contributions from many."
+- **A projection with params that takes no params.** No one operation
+  owns the list, and there is one for the run. Its base is
+  `toTsParamsProjectionBase({...})`, so the insert gives only the
+  projection.
 - **Factory-of-routes, not a const array.** The aggregator produces a
   function, so a clone can add a parameter for a data store. This
   sidesteps the "module-level array of handlers needs a data store but
@@ -50,11 +59,11 @@ MSW expects.
 
 - **The shared-aggregate pattern.** When you want one "index" file
   that lists all per-operation outputs, this is the template.
-  Variants: `gen-express` and `gen-supabase-hono` do the same with a
-  projection that has params, so `insert` finds or creates it.
-- **`findDefinition` for idempotent aggregator creation.** Looking
-  up by `(name, exportPath)` lets multiple `transform()` calls
-  converge on the same accumulator without races.
+  Variants: `gen-express` and `gen-supabase-hono` give their
+  projection params, so there is one aggregate for each set of params.
+- **`insert` finds or creates the aggregate.** The entry has no lookup
+  of its own. `toValue()` has the type of the class, so the entry calls
+  `add` with no cast.
 - **Returning a factory.** When generated output needs runtime
   dependencies, produce a function not a const. The consumer wires
   the deps at boot time.
@@ -73,7 +82,7 @@ MSW expects.
 
 ## See also
 
-- [API: GenerateContext — findDefinition / defineAndRegister](../api/generate-context.md)
+- [API: `toTsParamsProjectionBase`](../api/projection-bases.md#totsparamsprojectionbaseparamsconfig)
 - [gen-express](gen-express.md) — same shared-aggregate pattern,
   different aggregator shape
 - [Cross-generator coordination concept](../../concepts/cross-generator-coordination.md)

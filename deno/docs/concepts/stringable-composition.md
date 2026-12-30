@@ -202,7 +202,7 @@ the value for absence. Import these names from their subpaths,
 | `Present<T>` | A value that is present. Its `inner` field holds the value. It renders the value. |
 | `Maybe<T>` | `Present<T> \| Nothing`. Core gives each value that the document can leave out as a `Maybe`. |
 | `Maybe.fromUndefined(value)` | `nothing` for `undefined`. A `Present` for each other value: `null`, `''`, `0` and `false` are values. A value that is a `Maybe` already is the result as it is. |
-| `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. The parser applies it to each title, summary and description, so you need it only for a keyword next to a `$ref`. |
+| `toProse(text)` | A `Maybe<string>` from a text that can be `undefined`. It trims the text and gives `nothing` for blank text. Core applies it to each title, summary and description, also next to a `$ref`. Thus you need it only for a text of your own. |
 | `Nothing.is(value)` | True when `value` is a `Nothing`. It also knows a `Nothing` from another copy of core in the same bundle, where `instanceof` fails. |
 | `Group` | `Group.from(list, open, close)`. Writes the list between two brackets, such as `(` and `)`. Gives `nothing` for a list with no present item. Use it when an empty list must write no brackets. |
 
@@ -253,8 +253,16 @@ const row = new List(
 ```
 
 To read the value of a `Present`, use `valueOr`, or narrow with `Nothing.is`
-and read `inner`. Do not test a `Maybe` with `Array.isArray`, `typeof` or
-`===`. A `Present` is an object, so such a test compiles and never matches.
+and read `inner`. To get only a yes or no, call `isNothing()`.
+
+A `Present` and `nothing` are both objects, so an ordinary test compiles and
+gives the wrong answer:
+
+| Test | Result |
+|---|---|
+| `if (maybe)`, `Boolean(maybe)`, `maybe !== undefined` | Always true, also for `nothing` |
+| `maybe ?? fallback` | Never gives `fallback` |
+| `maybe === undefined`, `Array.isArray(maybe)`, `typeof maybe === 'string'` | Always false |
 
 A `List` reads presence from each item's `isNothing()`. It never renders an
 item to find out whether it is empty. A `List` with no present item is absent
@@ -287,6 +295,10 @@ only when the part exists:
 ```ts fragment
 this.description = operation.description.map(text => new BodyOption({ context, text }))
 ```
+
+The text around the value, such as a keyword or a comma, belongs in the
+`toString()` of that part. Do not put a string of target code in a `Maybe`.
+The parent then writes `${this.description}` and has no test.
 
 A snippet is a `Maybe` of its own class, with no `Present` around it. `map`
 gives the snippet that `build` constructs, so the field above is a
@@ -541,7 +553,7 @@ Map the entries of the record to items:
 
 ```ts fragment
 this.validators = new List(
-  Object.entries(schema.properties ?? {}).map(
+  Object.entries(schema.properties).map(
     ([key, property]) => new PropertyValidator({ context, destinationPath, key, property })
   ),
   ',\n'
@@ -552,18 +564,34 @@ Each item is a Snippet, so it registers the imports that it needs.
 
 ### Composing into a definition
 
-```ts fragment
-import { defineAndRegister, createVariable } from '@skmtc/lang-typescript'
+A projection holds the Snippet, and its `toString()` writes it:
 
-defineAndRegister(context, {
-  identifier: createVariable('requestConfig'),
-  value: new RequestConfig({ context, method, body }),
-  destinationPath
-})
+```ts fragment
+class RequestConfigProjection extends RequestConfigBase {
+  config: RequestConfig
+
+  constructor({ context, operation, settings }: OasOperationProjectionConstructorArgs) {
+    super({ context, operation, settings })
+
+    this.config = new RequestConfig({
+      context,
+      method: operation.method,
+      body: operation
+        .toRequestBodySchema()
+        .map(ref => this.insert({ projection: TsProjection, ref }).toName())
+    })
+  }
+
+  override toString(): string {
+    return `${this.config}`
+  }
+}
+
+context.insert({ projection: RequestConfigProjection, operation })
 ```
 
-`TsDefinition.toString()` interpolates `value`, which calls
-`RequestConfig.toString()`, which splices the rendered `List`.
+`insert` puts the projection in a `TsDefinition`. The `toString()` of that
+definition writes the projection, which writes `RequestConfig` and its `List`.
 
 ### Composing a Snippet into another Snippet
 

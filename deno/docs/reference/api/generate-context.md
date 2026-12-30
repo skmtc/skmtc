@@ -14,7 +14,7 @@
 ```ts
 class GenerateContext implements GenerateContextType {
   document: SkmtcParsedDocument
-  settings: ClientSettings | undefined
+  settings: RunSettings
   logger: Logger
   captureCurrentResult: (result: ResultType, stackTrail: StackTrail) => void
   toGeneratorConfigMap: <E = undefined>() => GeneratorsMapContainer<E>
@@ -75,11 +75,23 @@ type SkmtcParsedDocument =
 
 `type` is always `'oas'`.
 
-### `settings: ClientSettings | undefined`
+### `settings: RunSettings`
 
-The user's `skmtc.config.json#settings` block. Its value is
-`undefined` when the host loaded no config file. This is rare:
-usually the CLI fills in the settings before it passes them through.
+The user's `skmtc.config.json#settings` block, with a default for each
+setting that generation reads. It is never `undefined`. When the host
+gives no settings, each of these settings has its default:
+
+| Setting | Default |
+| --- | --- |
+| `basePath` | `''` |
+| `packages`, `include`, `skip` | `[]` |
+| `enrichments` | `{}` |
+| `generatedSuffix` | `'.generated'` |
+| `generate` | `{ deduplicate: 'increment', fileCase: 'merge' }` |
+
+Read a setting as it is, with no `?.` and no `??`. The type is in
+`@skmtc/core/Settings`, and `toRunSettings(settings)` makes one from the
+settings of a host.
 
 ### `logger: Logger`
 
@@ -398,8 +410,10 @@ define-and-register combinator lives in the language package:
 A `TsSnippet` also has it as a method. A projection does not, so it
 calls the function.)
 
-Used by Drivers as the first step of insert flows. Generators may
-call directly when implementing custom coordination.
+Used by Drivers as the first step of insert flows. A generator does not
+need it to make a definition once: `insert` finds the definition or
+builds it. For a definition that is for no operation and no model, insert
+a [projection with params](projection-bases.md#totsparamsprojectionbaseparamsconfig).
 
 ### `toOperationContentSettings<V, E, P>(args)`, `toModelContentSettings<V, E, P>(args)`
 

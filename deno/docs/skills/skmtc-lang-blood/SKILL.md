@@ -84,9 +84,16 @@ Every file of one folder is one namespace, and Blood has no imports.
 | `fn` | `createFunction(name)` | `fn get_cakes` + value |
 | `impl` | `createImpl(trait, typeName)` | `impl http.ParamValue for Flavor ` + value |
 
-Use `impl` for a type that another file declares. Its key has the trait and
-the type, so look for it with `identifier.declarationKey()`. For a type of
-the same definition, use `implementations` (section 5).
+Use `impl` for a type that another file declares. Make it a projection with
+params, and insert it from each producer that needs it. The engine builds
+one `impl` for each trait and type. The twin is `EnumParameterValue` in
+`gen-blood-http`:
+
+```ts fragment
+context.insert({ projection: EnumParameterValue, params: { name: this.name } })
+```
+
+For a type of the same definition, use `implementations` (section 5).
 
 Blood has no alias of a type. Declare a struct with one field.
 
@@ -146,8 +153,8 @@ transform({ context, operation, variant }) {
 |---|---|
 | `BloodBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
 | `BloodIndented(content)` | The content one level deeper. It is the only code that writes an indent |
-| `BloodField({ name, type, attribute?, description?, defaultValue? })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
-| `BloodVariant({ name, attribute?, type? })` | `Lemon,` or `Topper(Topper),` |
+| `BloodField({ name, type, attribute, description, defaultValue })` | `pub notes: Option<str> = .None,` with its comment and its attribute above |
+| `BloodVariant({ name, attribute, type })` | `Lemon,` or `Topper(Topper),` |
 | `BloodAttribute({ name, arguments })` | `@std.Json(omit_empty)`, and nothing for no arguments |
 | `BloodNamedArgument({ name, value })` | `status: 201` |
 | `BloodTraitImpl({ trait, body })` | A trait of the declared type, in `implementations` |
@@ -156,9 +163,13 @@ transform({ context, operation, variant }) {
 
 A list is the `List` of `@skmtc/core/List`: `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. An item that
-is `nothing` is absent, here and in `BloodBlock` and `BloodAttribute`. The
-`description`, `defaultValue` and `type` of a field or a variant are `Maybe`
-values: `new Present('.None')`.
+is `nothing` is absent, here and in `BloodBlock` and `BloodAttribute`.
+
+An argument for a part that can be absent is a required `Maybe`.
+A field has three: `attribute`, `description` and `defaultValue`. A variant
+has `attribute` and `type`. A `BloodDocComment` has its text. Pass the `Maybe`
+that core gives as it is. Pass `nothing` for no part, and
+`new Present('.None')` for a plain value.
 
 ## 9. Names and literals
 

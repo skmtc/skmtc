@@ -102,7 +102,17 @@ not an error).
 
 Yes. The base class has the same `insert` as the other flavors. A
 handler type can thus pull in the payload schema as a normal model
-definition: `this.insert({ projection: TsProjection, ref })`.
+definition. A webhook can have no payload, so `toPayloadSchema()` gives a
+`Maybe`. Insert the model inside `map`:
+
+```ts
+this.payload = webhook
+  .toPayloadSchema()
+  .map(ref => this.insert({ projection: TsProjection, ref }).toName())
+```
+
+`toPayload()`, `toAckResponse()` and `toAckResponseCode()` give a `Maybe`
+too.
 
 ## See also
 

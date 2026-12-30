@@ -85,12 +85,14 @@ this walkthrough names what each step buys you.
 **(a) Find the request body schema.**
 
 ```ts
-const requestBody = operation.toRequestBody(({ schema }) => schema)
-invariant(requestBody, 'Request body is required')
+const requestBody = operation.toRequestBodySchema().valueOrElse(() => {
+  throw new Error('Request body is required')
+})
 ```
 
-If no request body, the form has nothing to render — the
-`invariant` makes that fatal at construction time.
+If no request body, the form has nothing to render — the `throw` makes
+that fatal at construction time. Do not use `invariant` on the `Maybe`
+itself: a `Maybe` is an object, so the check always passes.
 
 **(b) Pull in the TypeScript type for the request body.**
 

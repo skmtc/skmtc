@@ -517,6 +517,9 @@ Reference example: `skmtc-generators/gen-shadcn-form/src/`.
 | Direct mutation of `context.#files` | Private for a reason; go through `register` |
 | Reading `OasSchema` params without `.resolve()` | The common parameter type is `OasSchema \| OasRef<'schema'>` |
 | Guarding resolution — `schema.isRef() ? schema.resolve() : schema` | `.resolve()` is identity on concrete schemas; call it unconditionally. `.isRef()` is for branches that genuinely differ |
+| Testing a value from the document with `if (x)`, `Boolean(x)`, `x !== undefined` or `x ?? y` | An absent value is `nothing`, and `nothing` is an object: the test compiles and is wrong. Use `map`, `or`, `valueOr` or `isNothing()` |
+| `?? {}` or `?.` on `schema.properties`, `required`, `content` or `tags` | Core always gives the collection, empty when the document leaves it out |
+| A string of target code in a `Maybe`, or a test for the `Maybe` in `toString()` | Build a producer with `map` in the constructor. `toString()` then writes the field |
 | Calling `resolve()` without expecting `DanglingRefError` | It throws for a `$ref` that names nothing or a loop of `$ref`s, when `parse.danglingRefs` keeps one; test with `DanglingRefError.is` |
 
 ---

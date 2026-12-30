@@ -144,21 +144,22 @@ export class SwiftCodableProjection extends SwiftCodableBase implements SwiftDoc
 }
 ```
 
-The text of a `SwiftComment` is a string or a producer. Give it a
-producer when the comment has parts (the summary, the route and the
+The text of a `SwiftComment` is a `Maybe` of a string or of a producer.
+`schema.description` is one. Give it a producer
+(`new SwiftComment(new Present(summary))`) when the comment has parts (the summary, the route and the
 parameters of a method). The comment reads the producer when the file
 renders, so no constructor renders text.
 
 **An attribute is above its declaration too**, between the comment and
 the head. A value that implements `SwiftAttributed` has a field named
 `attributes` that holds a `SwiftAttributes`. `SwiftDeprecated` is the
-attribute `@available(*, deprecated)`. Give it a message, and the
-compiler shows the message in its warning:
+attribute `@available(*, deprecated)`. Its message is a `Maybe`. Give it
+one, and the compiler shows the message in its warning:
 
 ```ts fragment
 this.attributes = new SwiftAttributes([
-  operation.deprecated === true
-    ? new SwiftDeprecated('Deprecated in the API document.')
+  operation.deprecated
+    ? new SwiftDeprecated(new Present('Deprecated in the API document.'))
     : nothing,
 ])
 ```
@@ -198,8 +199,8 @@ No formatter runs. A project runs its formatter, such as
 | `SwiftIndented(content)` | The content one level deeper |
 | `SwiftTypeBody({ inherits?, members })` | `: Codable, Sendable { … }`, with a blank line between members |
 | `SwiftInheritance(types)` | `: String, Codable`, or nothing |
-| `SwiftProperty({ name, type, description?, exported?, constant? })` | `public var id: String`, with its comment above. `let` for a `constant` |
-| `SwiftComputedProperty({ name, type, value, description?, exported? })` | `public var pets: PetsService { PetsService(client: self) }` |
+| `SwiftProperty({ name, type, description, exported?, constant? })` | `public var id: String`, with its comment above. `let` for a `constant` |
+| `SwiftComputedProperty({ name, type, value, description, exported? })` | `public var pets: PetsService { PetsService(client: self) }` |
 | `SwiftInitializer({ parameters, statements, exported? })` | `public init(…) { … }`, one parameter on each line |
 | `SwiftParameter({ name, type, optional? })` | `id: String`, and `notes: String? = nil` for an `optional` one |
 | `SwiftAssignment(name)` | `self.id = id` |
@@ -208,18 +209,18 @@ No formatter runs. A project runs its formatter, such as
 | `SwiftGenericType({ name, argument })` | `Indirect<Category>` |
 | `SwiftExtension({ type, members })` | `extension APIClient { … }` |
 | `SwiftStringLiteral(value)` | `"in_progress"`, with the escapes of Swift |
-| `SwiftEnumCase({ name, rawValue?, payload? })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
+| `SwiftEnumCase({ name, rawValue, payload })` | `case shipped`, `case inProgress = "in_progress"`, `case cat(Cat)` |
 | `SwiftStringCase({ name, value })` | A case of an enum of strings, or a key of `CodingKeys`: `case shipped` where the name is the string, and `case inProgress = "in_progress"` where it is not. The backticks of a keyword are not a part of the name: `` case `class` `` |
-| `SwiftFunctionValue({ parameters, isAsync?, throws?, result?, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
+| `SwiftFunctionValue({ parameters, isAsync?, throws?, result, statements })` | What follows the name of a function: `(petId: Int) async throws -> Pet { … }` |
 | `SwiftCall({ callee, arguments })` | `APIRequest(method: "GET", path: "/pets")` |
-| `SwiftArgument({ label?, value })` | `method: "GET"`, or the value only |
+| `SwiftArgument({ label, value })` | `method: "GET"`, or the value only |
 | `SwiftChain({ receiver, calls })` | A value, and each call on a line of its own with a dot before it |
 | `SwiftMemberSet(members)` | The members that an Index gets, with a blank line between them |
 | `SwiftOptional({ type, optional })` | `String?`, or `String` |
 | `SwiftAccess({ exported? })` | `public `, or nothing |
 | `SwiftComment(text)` | `/// text` on each line, or nothing |
 | `SwiftAttributes(attributes)` | Each attribute on a line of its own above a declaration, or nothing |
-| `SwiftDeprecated(message?)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
+| `SwiftDeprecated(message)` | `@available(*, deprecated)`, or `@available(*, deprecated, message: "…")` |
 
 A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `',\n'`
@@ -229,6 +230,12 @@ items.
 An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`.
+
+An argument for a part that can be absent is a required `Maybe`.
+Each `description` is one. A case has `rawValue` and `payload`, a function
+has `result`, and an argument has `label`. A comment has its text, and
+`SwiftDeprecated` has its message. Pass the `Maybe` that core gives as it is. Pass
+`nothing` for no part, and `new Present(value)` for a plain value.
 
 A producer builds its parts in its constructor. `SwiftMemberSet` is the
 one producer that reads its array when it renders: the members of an
@@ -264,7 +271,13 @@ export class Service extends ServiceBase {
     this.body = new SwiftTypeBody({
       inherits: SERVICE_PROTOCOLS,
       members: [
-        new SwiftProperty({ name: CLIENT_PROPERTY, type: CLIENT, exported: false, constant: true }),
+        new SwiftProperty({
+          name: CLIENT_PROPERTY,
+          type: CLIENT,
+          exported: false,
+          constant: true,
+          description: nothing,
+        }),
         new SwiftMemberSet(this.definitions),
       ],
     })
@@ -345,7 +358,7 @@ has one router. A **type scope** solves this:
 const own = new SwiftOwnType({ context, destinationPath, toTypeName, name: settings.identifier.name })
 const type = toSwiftCodableValue({ schema, destinationPath, required: true, context, scope: own })
 
-this.value = own.value ?? type
+this.value = own.value.valueOr(type)
 this.declareAs(own.kind)
 ```
 

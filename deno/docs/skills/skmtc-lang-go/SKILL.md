@@ -44,7 +44,10 @@ export const GoJsonBase = toGoModelProjectionBase<EnrichmentSchema>({
 ```
 
 The factories are `toGoModelProjectionBase`,
-`toGoOasOperationProjectionBase` and `toGoIndexBase`.
+`toGoOasOperationProjectionBase`, `toGoParamsProjectionBase` and
+`toGoIndexBase`. Use `toGoParamsProjectionBase` for a definition that is for
+no model and no operation: its params say which definition it is. The options
+struct of a method is one (`RequestOptions` in `gen-go-http`).
 
 `toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
 It adds the suffix of generated files. For a file with a fixed name, use
@@ -131,12 +134,13 @@ value of a `func` or a `method` is a `GoFunctionValue`. A projection
 holds one and renders it.
 
 **A comment is above its declaration**, where the value cannot write
-it. A definition reads the `description` field of its value:
+it. A definition reads the `description` field of its value, which must be
+a `Maybe`:
 
 ```ts fragment
 export class GoJsonProjection extends GoJsonBase {
   value: TypeSystemValue
-  description: string | undefined
+  description: Maybe<string>
   …
 }
 ```
@@ -213,14 +217,14 @@ A producer does not align the columns of a struct. A project runs
 | `GoBlock(statements, { separator? })` | `{`, the statements one level deeper, `}`. `{}` for none |
 | `GoIf({ condition, statements })` | `if err != nil { … }` |
 | `GoStruct(fields)` | `struct { … }` |
-| `GoField({ name, type, tags?, description? })` | `Name string` and its tag, with its comment above |
+| `GoField({ name, type, tags?, description })` | `Name string` and its tag, with its comment above |
 | `GoTag({ key, name, options? })` | `json:"name,omitzero"`. The name `-` with no option is written `-,`. A name with a comma, a quote, a backslash or a backtick stops the run |
 | `GoOmitTag({ key })` | `url:"-"`: the package leaves the field out |
 | `isJsonTagName(name)` | Whether `encoding/json` reads the name from a tag: not empty, and letters, digits, spaces and common signs only. For any other name it uses the Go name of the field, with no error. Call it on each property name in your router case for an object, and throw there with the pointer of the schema. `GoTag` does not make this check |
 | `GoFunctionValue({ parameters, results, statements })` | `(ctx context.Context) (*Pet, error) { … }` |
 | `GoParameter({ name, type })` | `petID int64` |
 | `GoPointer({ type, pointer })` | `*string`, or `string` |
-| `GoConstBlock({ description?, constants })`, `GoConstant` | `const ( … )` |
+| `GoConstBlock({ description, constants })`, `GoConstant` | `const ( … )` |
 | `GoMethodSet({ underlying, methods })` | A type, then its methods |
 | `GoPathFormat(path)` | `"pets/%v"`, and `.placeholders` |
 | `GoComment(text)` | `// text` on each line, or nothing |
@@ -233,6 +237,10 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `GoBlock`, `GoStruct` and `GoMethodSet`
 read their array when they render.
+
+A `description`, and the text of a `GoComment`, is a required `Maybe`. Pass
+the `Maybe` that core gives as it is (`parameter.description`). Pass
+`nothing` for no comment, and `new Present(text)` for a plain string.
 
 ## 10. Names and literals
 

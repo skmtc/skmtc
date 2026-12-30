@@ -245,7 +245,7 @@ whole-generator `skip` check, then dispatches by generator type:
 ```ts
 generators.forEach(entry => {
   stackTrail.trace(entry.id, st => {
-    if (this.settings?.skip?.includes(entry.id)) return
+    if (this.settings.skip.includes(entry.id)) return
 
     switch (entry.type) {
       case 'oasOperation': this.#runSubjects(entry, operationSubjects, filters, st); break

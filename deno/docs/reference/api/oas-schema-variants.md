@@ -146,7 +146,7 @@ class OasObject {
   type: 'object'
   properties: Readonly<Record<string, OasFlatSchema | OasRef<'schema'> | CustomValue>>  // {} when left out
   required: readonly string[]                                                           // [] when left out
-  nullable?: boolean
+  nullable: boolean                                                                 // false when left out
   title: Maybe<string>                                                              // nothing when left out or blank
   description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
@@ -191,7 +191,7 @@ class OasUnion {
   oasType: 'schema'
   type: 'union'
   members: (OasFlatSchema | OasRef<'schema'>)[]
-  discriminator?: OasDiscriminator     // from OAS discriminator object
+  discriminator: Maybe<OasDiscriminator>  // nothing when left out
   // ... other fields
 }
 ```
@@ -208,12 +208,12 @@ class OasIntersection {
   oasType: 'schema'
   type: 'intersection'
   members: (OasSchema | OasRef<'schema'>)[]
-  title?: string
-  description?: string
-  nullable?: boolean
-  readOnly?: boolean
-  writeOnly?: boolean
-  deprecated?: boolean
+  title: Maybe<string>          // nothing when left out or blank
+  description: Maybe<string>    // nothing when left out or blank
+  nullable: boolean             // false when left out, as each flag here
+  readOnly: boolean
+  writeOnly: boolean
+  deprecated: boolean
   // ... example, default, externalDocs, extensionFields
 
   isReadOnly(): boolean
@@ -642,7 +642,7 @@ condition to handle (render `unknown`, `any`, or `z.unknown()`).
 
 It's not in the `OasSchema` union. The common parameter type for
 "schema-or-ref-to-schema" is `OasSchema | OasRef<'schema'>`. The schema of a
-media type is only a ref: `OasRef<'schema'> | undefined`.
+media type is only a ref: `Maybe<OasRef<'schema'>>`.
 
 The split lets generators handle refs explicitly without forcing
 them to handle the resolve step on every access. See
@@ -661,7 +661,7 @@ type OasSchema =
 type OasSchemaOrRef = OasSchema | OasRef<'schema'>
 
 // The schema of a request body or a response (may be absent)
-type MediaTypeSchema = OasRef<'schema'> | undefined
+type MediaTypeSchema = Maybe<OasRef<'schema'>>
 
 // The broader union including non-schema components
 type OasComponentType =

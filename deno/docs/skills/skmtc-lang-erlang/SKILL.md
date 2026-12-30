@@ -49,8 +49,10 @@ export const ErlangJsonBase = toErlangModelProjectionBase<EnrichmentSchema>({
 `toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
 It adds the suffix of generated files.
 
-The factories are `toErlangModelProjectionBase` and
-`toErlangOasOperationProjectionBase`.
+The factories are `toErlangModelProjectionBase`,
+`toErlangOasOperationProjectionBase` and `toErlangParamsProjectionBase`.
+Use `toErlangParamsProjectionBase` for a definition that is for no model and
+no operation: its params say which definition it is.
 
 ## 2. A file is a module
 
@@ -89,9 +91,12 @@ the module.
 `args` is `{ definitions?, custom? }`. There is no `imports` and no
 `reExports`.
 
-- A definition is `new ErlangDefinition({ context, identifier, value,
-  description? })`. `defineAndRegister(context, …)` makes one and
-  registers it.
+- For a definition that many callers share, make a projection with params
+  and call `context.insert`. The engine builds it one time.
+- A projection can also register a part of its own file. That is
+  `new ErlangDefinition({ context, identifier, value, description })` in
+  the `definitions` of `this.register`. The `description` is a `Maybe`:
+  pass `nothing` for no `-doc`.
 - A file keeps the first definition of one kind, name and arity. So each
   function of a service can register the module of the service, and the
   file has it one time.
@@ -131,9 +136,10 @@ The value of a `function` is an `ErlangFunction`. It renders its own
 `identifier` has the name and the number of the parameters:
 
 ```ts fragment
-const decode = new ErlangFunction({ name: 'decode', parameters, result, expressions })
+const decode = new ErlangFunction({ name: 'decode', description, parameters, result, expressions })
 
-new ErlangDefinition({ context, identifier: decode.identifier, value: decode })
+// The function renders its own documentation.
+new ErlangDefinition({ context, identifier: decode.identifier, value: decode, description: nothing })
 ```
 
 ## 6. A function is a member of a module
@@ -209,7 +215,7 @@ output.
 | `ErlangClause({ head, body })` | `head ->` and the body one level deeper |
 | `ErlangCase({ subject, clauses })` | `case Subject of … end` |
 | `ErlangFun(clauses)` | `fun … end` with a clause for each case |
-| `ErlangFunction({ name, description?, parameters, result, expressions, exported? })`, `ErlangParameter({ name, type })` | A `-doc`, a `-spec` with a `when` part, and one clause |
+| `ErlangFunction({ name, description, parameters, result, expressions, exported? })`, `ErlangParameter({ name, type })` | A `-doc`, a `-spec` with a `when` part, and one clause |
 | `ErlangDoc({ text, attribute? })` | `-doc "…".` or `-moduledoc "…".`, or nothing |
 | `ErlangComment(text)` | `%% text` on each line, or nothing |
 | `ErlangVariable({ name, depth })` | `Value`, and `Value1` one level deeper |
@@ -229,6 +235,11 @@ An item is a value or a `Maybe` of one, here and in the producers above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `ErlangFunction` needs one parameter or
 more, and each one is an `ErlangParameter`.
+
+The `description` of an `ErlangFunction`, and the text of an `ErlangDoc` and
+an `ErlangComment`, is a required `Maybe`. Pass the `Maybe` that core gives
+as it is. Pass `nothing` for no text, and `new Present(text)` for a plain
+string.
 
 **A variable at each depth.** A `fun` and a comprehension bind variables
 of their own. Erlang warns about an inner variable that has the name of

@@ -445,8 +445,10 @@ config has both keys, `parse` wins and core logs one warning. To move the key, r
     schema that has it.
   - With `all`, the parser keeps each such `$ref`. Each subtype that
     has an `allOf` of two or more members is then an intersection.
-  - With `merge`, the parser keeps none. A `$ref` that closes a cycle can
-    then make the parse run out of memory.
+  - With `merge`, the parser keeps none. A property that `allOf`s the
+    schema it is in is then a model that refers to itself. A merge that
+    needs its own result is an
+    [`INVALID_SCHEMA`](../error-codes.md#invalid_schema--error) error.
 
   A union with an intersection as a member is not discriminable
   (`OasUnion.isDiscriminable`). Some libraries do not take an

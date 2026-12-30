@@ -92,8 +92,20 @@ its last segment, and `refPath` is the pointer before it.
 These getters give the keywords next to the reference (see
 `SiblingKeywords`). Examples are `nullable`, `readOnly`, `description`,
 `format`, `minLength`, `properties` and `required`. You cannot set
-them. A getter gives `undefined` when its keyword is absent, and
-`'nullable' in ref` is always true.
+them. An absent keyword reads as it does on a schema:
+
+- A text or a value, such as `description`, `format`, `minLength` or
+  `default`, is a [`Maybe`](../glossary.md#maybe). It is `nothing` when
+  the keyword is absent.
+- `nullable`, `readOnly` and `writeOnly` are plain booleans, and are
+  `false` when the keyword is absent. `'nullable' in ref` is always true.
+  They say nothing about the target, which can still be nullable.
+  `isReadOnly()` and `isWriteOnly()` also read the target.
+- `deprecated`, `uniqueItems`, `exclusiveMinimum` and `exclusiveMaximum`
+  have three states. `undefined` keeps the value of the target, and
+  `false` replaces it.
+- `properties`, `required` and `extensionFields` are always a collection.
+  The collection is empty when the keyword is absent.
 
 The getters read the read-only
 `siblings` field. It holds only the keywords that are present. All
@@ -272,11 +284,11 @@ A generator that writes the fields of an inline request body under the
 body's heading reads `origin` too:
 
 ```ts
-const schema = operation.toRequestBody(({ schema }) => schema)
-
-if (schema !== undefined && schema.origin !== 'document') {
-  // The author wrote this schema inline: write its fields here.
-}
+// The author wrote this schema inline: write its fields here.
+const inlineBody = operation
+  .toRequestBodySchema()
+  .map(schema => (schema.origin === 'document' ? nothing : schema))
+// → Maybe<OasRef<'schema'>>
 ```
 
 The getter does not resolve the reference, so it does not throw. A copy

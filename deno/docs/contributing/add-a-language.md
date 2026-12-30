@@ -79,7 +79,9 @@ Make `deno/lang-<x>` in this repository. Copy the layout and the
 language package owns.
 
 1. Write the `Lang` object (`src/<X>Lang.ts`) with `createFile`,
-   `toDefinition`, `toImport` and `toIdentifier`.
+   `toDefinition`, `toImport` and `toIdentifier`. `createFile` gets the
+   `path` and the `settings` of the run. The settings are `RunSettings`,
+   from `@skmtc/core/Settings`, and are never absent.
 2. Add `toNameScope` when a name is one definition in a folder, as in a
    package or a namespace. Return `dirname(path)`. When a name is one
    definition in a file, leave it out.
@@ -101,7 +103,8 @@ language package owns.
      needs no Index base: `lang-erlang` has none.
    - `to<X>ParamsProjectionBase`, on `toParamsProjectionBase`, when a
      generator writes a definition that is for no operation and no
-     model. `lang-rust` has one.
+     model. A generator inserts it to make a definition once and use it
+     from many subjects. `lang-go` and `lang-rust` have one.
 
    Give each one a named return type, as `lang-go` does. Write an
    interface for the class (`<X>ModelProjectionBaseClass`). Write an
@@ -126,6 +129,10 @@ language package owns.
    use `List` from `@skmtc/core/List`. A language package has no list
    class of its own. `List` writes no brackets: the producer that owns
    the list writes them in its template (`` `{${this.fields}}` ``).
+
+   An argument for a part that can be absent is a required `Maybe<T>`,
+   such as `description: Maybe<string>`. Do not make it optional. A
+   generator then passes the `Maybe` of core as it is.
 7. In `mod.ts`, export `langId`, `fileExtensions` and each module.
 8. In `deno.json`, give each module its own export path, as `lang-java`
    does.

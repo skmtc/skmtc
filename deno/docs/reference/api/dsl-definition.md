@@ -44,15 +44,17 @@ accepts `DefinitionBase[]`; the `definition` of an `Inserted` is a
 
 ```ts
 class TsDefinition<Value extends GeneratedValue = GeneratedValue> extends DefinitionBase<Value> {
-  description: string | undefined
-  noExport: boolean | undefined
+  description: Maybe<string>
+  leadingComment: Maybe<LineComment>
+  noExport: boolean
 
   constructor(args: {
     context: GenerateContextType
     identifier: Identifier
     value: Value
-    description?: string   // optional JSDoc text
-    noExport?: boolean     // omit the `export` keyword
+    description?: Maybe<string>     // JSDoc text; nothing when left out
+    leadingComment?: Maybe<string>  // `//` comment above the declaration; nothing when left out
+    noExport?: boolean              // omit the `export` keyword
   })
 
   override toString(): string

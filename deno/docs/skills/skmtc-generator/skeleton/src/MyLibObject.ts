@@ -1,13 +1,16 @@
-import { isEmpty } from '@skmtc/core'
+import { isEmpty, nothing, Present, SnippetBase } from '@skmtc/core'
 import { handleKey, TsSnippet } from '@skmtc/lang-typescript'
 import type {
   CustomValue,
   GenerateContextType,
   GeneratorKey,
+  Maybe,
   Modifiers,
   OasObject,
   OasRef,
   OasSchema,
+  TypeSystemObjectProperties,
+  TypeSystemRecord,
   TypeSystemValue,
   WorkspacePath,
 } from '@skmtc/core'
@@ -26,8 +29,12 @@ type MyLibObjectArgs = {
 
 export class MyLibObject extends TsSnippet {
   type = 'object' as const
-  objectProperties: MyLibObjectProperties | null
-  recordProperties: MyLibRecord | null
+  // Part of the TypeSystemObject contract peers rely on: `nothing` for a
+  // form that the schema does not have.
+  objectProperties: Maybe<TypeSystemObjectProperties>
+  recordProperties: Maybe<TypeSystemRecord>
+  /** The form that renders: the properties, the record, or the two together. */
+  content: MyLibObjectProperties | MyLibRecord | MyLibObjectWithRecord
   modifiers: Modifiers
 
   constructor(
@@ -49,51 +56,70 @@ export class MyLibObject extends TsSnippet {
 
     const { properties, required, additionalProperties } = objectSchema
 
-    const hasProperties = properties && !isEmpty(properties)
+    const hasProperties = !isEmpty(properties)
 
-    this.recordProperties = additionalProperties
+    const record: Maybe<MyLibRecord> = additionalProperties
       ? new MyLibRecord({
         context,
         generatorKey,
         destinationPath,
         schema: additionalProperties,
       })
-      : null
+      : nothing
 
-    this.objectProperties = hasProperties
-      ? new MyLibObjectProperties({
-        context,
-        generatorKey,
-        destinationPath,
-        properties,
-        // 'required' lists which PROPERTIES are required — it is not
-        // about the object itself. Each property's optionality renders
-        // at that property's own leaf via its modifiers.
-        required,
-      })
-      : null
+    const object = new MyLibObjectProperties({
+      context,
+      generatorKey,
+      destinationPath,
+      properties,
+      // 'required' lists which PROPERTIES are required — it is not
+      // about the object itself. Each property's optionality renders
+      // at that property's own leaf via its modifiers.
+      required,
+    })
+
+    this.recordProperties = record
+    this.objectProperties = hasProperties ? new Present(object) : nothing
+
+    // The form is chosen here, so `toString()` tests nothing.
+    this.content = record
+      .map((record) =>
+        hasProperties
+          ? new MyLibObjectWithRecord({ context, object, record })
+          : record
+      )
+      .valueOr(object)
 
     this.register({ imports: { [LIB_MODULE]: [LIB] }, destinationPath })
   }
 
   override toString(): string {
-    const { objectProperties, recordProperties } = this
+    return applyModifiers(`${this.content}`, this.modifiers)
+  }
+}
 
+type MyLibObjectWithRecordArgs = {
+  context: GenerateContextType
+  object: MyLibObjectProperties
+  record: MyLibRecord
+}
+
+/** Named keys and others in one schema: `m.object({…}).and(m.record(…))`. */
+class MyLibObjectWithRecord extends SnippetBase {
+  object: MyLibObjectProperties
+  record: MyLibRecord
+
+  constructor({ context, object, record }: MyLibObjectWithRecordArgs) {
+    super({ context })
+
+    this.object = object
+    this.record = record
+  }
+
+  override toString(): string {
     // SLOT(object-intersection): properties + additionalProperties in
     // one schema — the target's intersection syntax.
-    if (objectProperties && recordProperties) {
-      return applyModifiers(
-        `${objectProperties}.and(${recordProperties})`,
-        this.modifiers,
-      )
-    }
-
-    // SLOT(object-empty): a fully unconstrained object.
-    return applyModifiers(
-      recordProperties?.toString() ?? objectProperties?.toString() ??
-        `${LIB}.object({})`,
-      this.modifiers,
-    )
+    return `${this.object}.and(${this.record})`
   }
 }
 
@@ -122,7 +148,7 @@ class MyLibObjectProperties extends TsSnippet {
       generatorKey,
       destinationPath,
       properties,
-      required = [],
+      required,
     }: MyLibObjectPropertiesArgs,
   ) {
     super({ context, generatorKey })
@@ -164,6 +190,9 @@ class MyLibObjectProperties extends TsSnippet {
     // the target needs them: annotate the value (e.g. `.readonly()`),
     // or emit request/response variants via the entry's `variant`
     // threading and drop writeOnly/readOnly fields respectively.
+    //
+    // SLOT(object-empty): with no property and no record, `fields` is
+    // empty and this renders a fully unconstrained object.
     const fields = Object.entries(this.properties)
       .map(([key, value]) => `${handleKey(key)}: ${value}`)
       .join(', ')

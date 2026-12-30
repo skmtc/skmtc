@@ -150,24 +150,26 @@ it:
 
 | Field | Type | Renders |
 |---|---|---|
-| `description` | `Stringable` | The `/// <summary>` comment above the declaration |
-| `remarks` | `Stringable` | The `/// <remarks>` comment below the summary |
+| `description` | `Maybe<Stringable>` | The `/// <summary>` comment above the declaration |
+| `remarks` | `Maybe<Stringable>` | The `/// <remarks>` comment below the summary |
 | `attributes` | `CsAttributes` | Each attribute on a line above the head |
-| `returnType` | `Stringable` | The type before the name of a method |
+| `returnType` | `Maybe<Stringable>` | The type before the name of a method |
 
 ```ts fragment
 export class ServiceMethod extends ServiceMethodBase implements CsDeclared {
-  description: MethodSummary
+  description: Maybe<MethodSummary>
   remarks: Maybe<string>
-  returnType: Stringable
+  returnType: Maybe<Stringable>
   value: CsMethodValue
   …
 }
 ```
 
-- Give each field a producer or a fact. The definition renders it when
-  the file renders. Do not render a comment in a constructor.
-- A method whose value has no `returnType` gets the `typeName` of its
+- Give each field a producer or a fact, in a `Maybe`:
+  `this.returnType = new Present(response.returnType)`. The definition
+  renders it when the file renders. Do not render a comment in a
+  constructor.
+- A method whose value has no `returnType`, or `nothing`, gets the `typeName` of its
   identifier, or `void`.
 - The comment is XML. `CsDocComment` writes `&`, `<` and `>` as
   entities.
@@ -179,7 +181,7 @@ members are the methods:
 
 ```ts fragment
 this.value = new CsClassValue({
-  parameters: [new CsParameter({ name: 'client', type: 'ApiClient' })],
+  parameters: [new CsParameter({ name: 'client', type: 'ApiClient', defaultValue: nothing })],
   members: this.definitions,
 })
 ```
@@ -258,16 +260,16 @@ No formatter runs in the engine. A project can run a command such as
 |---|---|
 | `CsBlock(members, { separator? })` | `{`, the members one level deeper, `}` |
 | `CsRecord(members)` | The body of a record or a class, below the head |
-| `CsProperty({ name, type, required, attributes?, description? })` | `public required string Name { get; init; }`, with its comment and its attributes above |
+| `CsProperty({ name, type, required, attributes?, description })` | `public required string Name { get; init; }`, with its comment and its attributes above |
 | `CsEnum(members)`, `CsEnumMember({ name, attributes? })` | The body of an enum, and one member |
 | `CsAttribute({ name, arguments? })`, `CsAttributes(list)` | `[JsonPropertyName("id")]`, and each attribute on a line |
 | `CsGeneric({ name, arguments })` | `IReadOnlyDictionary<string, Pet>` |
 | `CsNullable({ type, nullable })` | `string?`, or `string` |
-| `CsParameter({ name, type, defaultValue? })` | `long petId` |
+| `CsParameter({ name, type, defaultValue })` | `long petId` |
 | `CsMethodValue({ parameters, statements })` | `(long petId) { … }` |
 | `CsClassValue({ parameters, members })` | `(ApiClient client) { … }` |
 | `CsCallChain({ target, calls })` | A value and the calls on it, each on a line |
-| `CsDocComment(summary, remarks?)` | `/// <summary>` and the text, then `/// <remarks>` and its text. A text that is absent or empty renders nothing |
+| `CsDocComment({ summary, remarks })` | `/// <summary>` and the text, then `/// <remarks>` and its text. A text that is absent or empty renders nothing |
 | `CsStringLiteral(value)` | `"pet_id"`, a string of the document as a C# string |
 
 A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
@@ -278,6 +280,12 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `CsBlock`, `CsRecord` and `CsClassValue`
 read their array when they render.
+
+An argument for a part that can be absent is a required `Maybe`.
+A property has `description`, and a parameter has `defaultValue`. A
+`CsDocComment` has `summary` and `remarks`. Pass the `Maybe` that core gives
+as it is. Pass `nothing` for no part, and `new Present('default')` for a
+plain value.
 
 The package names no attribute and no type of a library. The generator
 that knows the library gives the name and registers its namespace.

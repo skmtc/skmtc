@@ -180,8 +180,9 @@ export class RsSerdeProjection extends RsSerdeBase {
 }
 ```
 
-- `description` is a text, a `Maybe` of one, or a producer that the
-  comment reads when it renders. Use a producer when the comment has more than one part.
+- `description` is a `Maybe` of a text, or of a producer that the
+  comment reads when it renders. A definition does not read a plain string.
+  Use a producer when the comment has more than one part.
 - `attributes` holds a producer for each line: an `RsDerive`, an
   `RsAttribute`.
 - `implementations` holds an `RsTraitImpl` for each block. The
@@ -272,15 +273,15 @@ A producer does not wrap a long line. A project runs `cargo fmt` after
 |---|---|
 | `RsBlock(items, { separator? })` | `{`, the items one level deeper, `}`. `{}` for none |
 | `RsStruct(fields)` | `{ … }`, the body of a struct |
-| `RsField({ name, type, attributes?, description?, exported? })` | `pub name: Type,` with its comment and attributes above. `exported: false` gives a private field |
-| `RsEnum(variants)`, `RsUnitVariant`, `RsTupleVariant` | The body of an enum: `Sold,`, `Text(String),` |
+| `RsField({ name, type, attributes?, description, exported? })` | `pub name: Type,` with its comment and attributes above. `exported: false` gives a private field |
+| `RsEnum(variants)`, `RsUnitVariant({ name, attributes?, description })`, `RsTupleVariant({ name, type, attributes?, description })` | The body of an enum: `Sold,`, `Text(String),` |
 | `RsDerive(traits)` | `#[derive(Debug, Clone)]`, with a line break |
 | `RsAttribute({ name, arguments })` | `#[serde(untagged)]`, with a line break. Nothing with no arguments |
 | `RsNameValue({ name, value })` | `rename = "shipTo"` |
 | `RsOption({ type, modifiers })` | `Option<String>`, or `String` for a value that is always there |
 | `RsVec(item)`, `RsBox(type)`, `RsUnit()` | `Vec<String>`, `Box<Node>`, `()` |
 | `RsGeneric({ name, arguments })` | `HashMap<String, i64>`, `client::Result<Pet>` |
-| `RsFunctionValue({ parameters, result?, statements })` | `(&self, pet_id: i64) -> Pet { … }` |
+| `RsFunctionValue({ parameters, result, statements })` | `(&self, pet_id: i64) -> Pet { … }` |
 | `RsReceiver()`, `RsParameter({ name, type })` | `&self`, `pet_id: i64` |
 | `RsChain({ receiver, links })`, `RsAwait()` | A chain of calls, one on each line, and `.await` |
 | `RsTraitImpl({ generics?, trait, body })` | `impl<'de> Deserialize<'de>`. The definition adds ` for Pet` and the body |
@@ -297,6 +298,11 @@ An item is a value or a `Maybe` of one, here and in each producer above.
 An item that is `nothing` is absent. Do not pass `undefined`: write
 `Maybe.fromUndefined(value)`. `RsBlock` and `RsStruct` read their array
 when they render.
+
+An argument for a part that can be absent is a required `Maybe`.
+A field and a variant have `description`, and a function has `result`. An
+`RsDocComment` has its text. Pass the `Maybe` that core gives as it is. Pass
+`nothing` for no part, and `new Present(type)` for a value that you have.
 
 A constructor stores producers and facts: a name, a path, a flag. Only
 `toString()` writes Rust syntax. For a sign such as `&self`,

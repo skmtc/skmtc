@@ -206,9 +206,9 @@ constructor, and types the field as the union of the classes:
 ```ts
 response: ResponseRead | ResponseVoid
 
-this.response = response === null
-  ? new ResponseVoid({ context })
-  : new ResponseRead({ context, destinationPath, schemaName: response.name })
+this.response = response
+  .map(({ name: schemaName }) => new ResponseRead({ context, destinationPath, schemaName }))
+  .valueOrElse(() => new ResponseVoid({ context }))
 ```
 
 - Type the field as `ResponseRead | ResponseVoid`, not as the snippet
@@ -294,10 +294,45 @@ the large constructor of rule 1.
 (`new Constraint({ keyword: 'minLength', value })`), and
 `Constraint.toString()` writes the wording.
 
-Core gives each keyword and text that the document can leave out as a
-`Maybe<T>`: a `Present` that holds the value, or `nothing`. A `title`,
-`description` or `summary` that is empty is `nothing`, and core removes
-the whitespace around a text.
+Core gives each value that the document can leave out as a `Maybe<T>`: a
+`Present` that holds the value, or `nothing`. A `title`, `description` or
+`summary` that is empty is `nothing`, and core removes the whitespace
+around a text. A collection, such as `properties` or `content`, is never
+absent.
+
+**Hold a `Maybe` of a producer.** A producer that writes a part or
+nothing builds the part with `map` in its constructor. Its `toString()`
+writes the field and has no test. This is `TsMethodValue` of
+`@skmtc/lang-typescript`, before and after:
+
+```ts
+// Before: the text `: ` goes away with the type, so toString() has a test
+this.returnType = returnType
+
+toString(): string {
+  const returns = this.returnType === undefined ? '' : `: ${this.returnType}`
+
+  return `(${this.parameters})${returns} {${this.body ?? ''}}`
+}
+
+// After: TsTypeAnnotation writes `: ` and the type
+this.returnType = returnType.map((type) => new TsTypeAnnotation({ type }))
+this.body = body
+
+toString(): string {
+  return `(${this.parameters})${this.returnType} {${this.body}}`
+}
+```
+
+**Give an argument for an absent part one type: a required `Maybe<T>`.**
+In the second form, `returnType` and `body` are `Maybe<Stringable>`. The
+caller passes the `Maybe` of core as it is, `nothing`, or
+`new Present(x)`. An optional argument lets a caller forget the part.
+
+**A `Maybe` never holds a string of target code.**
+`` returnType.map((type) => `: ${type}`) `` writes code outside a
+`toString()`. The text that goes away with the value belongs to a small
+producer in the `Maybe`, as `TsTypeAnnotation` shows.
 
 Do not test a `Maybe`. Call one of its methods:
 
@@ -306,6 +341,7 @@ Do not test a `Maybe`. Call one of its methods:
 | A part that exists only when the value does | `schema.minimum.map((value) => new Constraint({ context, name: 'gte', value }))` |
 | A second source when the first is absent | `operation.summary.or(operation.description)` |
 | A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
+| Only a yes or no, such as in `isSupported` | `!operation.toRequestBodySchema().isNothing()` |
 | A fallback that does work, such as a producer that registers an import | `operation.toSuccessSchema().map((ref) => new ResponseRead({ context, ref })).valueOrElse(() => new ResponseVoid({ context }))` |
 
 - `map` calls its function for a present value only. Thus the
@@ -324,11 +360,18 @@ Do not test a `Maybe`. Call one of its methods:
 - A `Maybe` renders in a template: `nothing` writes `''`. A `List`
   leaves out an item that is `nothing`, with its separator.
 
-**Wrong.** A truthiness test (`x ? … : ''`, `x || undefined`), `??`,
-`=== undefined`, `typeof x` or `Array.isArray(x)` on a `Maybe`. A
-`Present` and `nothing` are objects, so each of these compiles and gives
-the wrong answer. A truthiness test on the plain value is wrong too: it
-leaves out `minimum: 0` and `default: false`, which must render.
+**Wrong.** An ordinary test on a `Maybe`. A `Present` and `nothing` are
+both objects, so each of these compiles and gives the wrong answer:
+
+| Test | Result |
+|---|---|
+| `if (maybe)`, `maybe ? … : ''`, `Boolean(maybe)`, `invariant(maybe, …)` | Always true, also for `nothing` |
+| `maybe !== undefined`, `maybe !== null` | Always true |
+| `maybe ?? x`, `maybe \|\| x` | Never `x` |
+| `typeof maybe === 'string'`, `Array.isArray(maybe)` | Always false |
+
+A truthiness test on the plain value is wrong too: it leaves out
+`minimum: 0` and `default: false`, which must render.
 
 When a class must read the value itself, such as a ts-pattern arm on
 `enums`, the value is in `inner`: `{ enums: { inner: P.array() } }`.

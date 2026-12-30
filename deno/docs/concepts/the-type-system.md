@@ -75,14 +75,14 @@ keyed by the discriminator.
 
 | Variant | Discriminator | Carries |
 |---|---|---|
-| `TypeSystemString` | `'string'` | `format?`, `enums?`, `modifiers` |
+| `TypeSystemString` | `'string'` | `format: Maybe<string>`, `enums: Maybe<…>`, `modifiers` |
 | `TypeSystemInteger` | `'integer'` | `modifiers` |
 | `TypeSystemNumber` | `'number'` | `modifiers` |
 | `TypeSystemBoolean` | `'boolean'` | `modifiers` |
 | `TypeSystemNull` | `'null'` | `modifiers` |
 | `TypeSystemArray` | `'array'` | `items: TypeSystemValue`, `modifiers` |
-| `TypeSystemObject` | `'object'` | `objectProperties?`, `recordProperties?`, `modifiers` |
-| `TypeSystemUnion` | `'union'` | `members: TypeSystemValue[]`, `discriminator?`, `modifiers` |
+| `TypeSystemObject` | `'object'` | `objectProperties: Maybe<…>`, `recordProperties: Maybe<TypeSystemRecord>`, `modifiers` |
+| `TypeSystemUnion` | `'union'` | `members: TypeSystemValue[]`, `discriminator: Maybe<string>`, `modifiers` |
 | `TypeSystemIntersection` | `'intersection'` | `members: TypeSystemValue[]`, `modifiers` |
 | `TypeSystemRef` | `'ref'` | `name`, `modifiers` |
 | `TypeSystemCustom` | `'custom'` | `value: Stringable` |
@@ -139,8 +139,8 @@ error in every generator that has no case for it. At run time the
 ## A complete `schemaToValueFn` example
 
 `gen-typescript`'s implementation
-(`skmtc-generators/gen-typescript/src/Ts.ts`) for core 0.46. Core 0.47
-adds the `'intersection'` variant, so the switch then needs a case for it:
+(`skmtc-generators/gen-typescript/src/Ts.ts`). The real `'intersection'`
+case also leaves out a member that constrains nothing:
 
 ```ts
 export const toTsValue: SchemaToValueFn = ({
@@ -156,12 +156,12 @@ export const toTsValue: SchemaToValueFn = ({
   const schema: SchemaType = schemaNode
 
   const modifiers: Modifiers = {
-    required,
-    // description: 'description' in schema ? schema.description : undefined,
-    nullable: 'nullable' in schema ? schema.nullable : undefined
+    // `undefined` is a caller that does not say it: the value can be absent.
+    required: required === true,
+    nullable: 'nullable' in schema && schema.nullable
   }
 
-  const generatorKey = toGeneratorOnlyKey({ generatorId: typescriptEntry.id })
+  const generatorKey = toGeneratorOnlyKey({ generatorId: denoJson.name })
 
   switch (schema.type) {
     case 'custom':
@@ -171,15 +171,13 @@ export const toTsValue: SchemaToValueFn = ({
         context,
         destinationPath,
         ref: schema,
-        modifiers,
-        schema
+        modifiers
       })
     case 'array':
       return new TsArray({
         context,
         destinationPath,
         modifiers,
-        items: schema.items,
         generatorKey,
         schema
       })
@@ -195,11 +193,18 @@ export const toTsValue: SchemaToValueFn = ({
       return new TsUnion({
         context,
         destinationPath,
-        members: schema.members,
-        discriminator: schema.discriminator,
         modifiers,
         generatorKey,
         schema
+      })
+    case 'intersection':
+      return new TsIntersection({
+        context,
+        destinationPath,
+        modifiers,
+        generatorKey,
+        schema,
+        members: schema.members
       })
     case 'number':
       return new TsNumber({ context, modifiers, generatorKey, schema })
@@ -212,7 +217,7 @@ export const toTsValue: SchemaToValueFn = ({
     case 'string':
       return new TsString({ context, stringSchema: schema, modifiers, generatorKey })
     case 'unknown':
-      return new TsUnknown({ context, generatorKey, schema })
+      return new TsUnknown({ context, generatorKey, schema, modifiers })
     default: {
       const _exhaustive: never = schema
       throw new Error(`Unhandled schema type: ${Reflect.get(_exhaustive, 'type')}`)
@@ -282,20 +287,23 @@ Every typed `TypeSystemValue` carries a `modifiers` field
 
 ```ts
 export type Modifiers = {
-  required?: boolean
-  nullable?: boolean
+  required: boolean
+  nullable: boolean
   description?: Maybe<string>   // a schema's description, passed as it is
 }
 ```
 
+The two flags are plain booleans, so a modifiers literal always gives
+both: `{ required: true, nullable: false }`.
+
 The polarity is **`required`**, not `optional` — the same as OAS's
 field requirement semantics. So:
 
-- `modifiers.required === true` → field appears as `name: T`
+- `modifiers.required` is `true` → field appears as `name: T`
   (no `?`).
-- `modifiers.required === false` or `undefined` → field appears
-  as `name?: T` (with `?`).
-- `modifiers.nullable === true` → type gains `| null`.
+- `modifiers.required` is `false` → field appears as `name?: T`
+  (with `?`).
+- `modifiers.nullable` is `true` → type gains `| null`.
 
 `gen-typescript`'s `withOptional` (`src/withOptional.ts`) shows
 the consumption pattern:
@@ -548,7 +556,8 @@ constructed further up the stack`.
 TypeScript cannot infer the type of a `const` that refers to its own
 initializer (TS7022/TS7024). So a projection that `isReferencedBack`
 reports as recursive sets `settings.identifier.typeName`, for
-example `z.ZodType<User>`.
+example `z.ZodType<User>`. The field is a `Maybe`, so the projection
+gives it `new Present('z.ZodType<User>')`.
 
 ### What a model-generator author must do
 
@@ -591,10 +600,9 @@ only fans out within the model graph.
 `undefined` is the "not yet specified" case — when
 `schemaToValueFn` is called from a context that hasn't decided
 requirement-ness (e.g., a top-level schema where the
-property-vs-not distinction doesn't apply). Branches typically
-treat `undefined` like `false` (optional). The explicit `undefined`
-lets `schemaToValueFn` preserve "unknown requirement" through
-nested calls instead of coercing it.
+property-vs-not distinction doesn't apply). `Modifiers.required` is a
+plain `boolean`, so the router decides once: `required: required === true`.
+A caller that does not say it gets `false` (optional).
 
 ### Why does `schemaToValueFn` take `destinationPath`?
 

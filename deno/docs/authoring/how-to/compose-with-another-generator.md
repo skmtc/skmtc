@@ -50,14 +50,18 @@ class CreateHook extends CreateHookBase {
     super(args)
 
     // `isSupported` of the entry takes only operations with a body
-    const ref = args.operation.toRequestBody(({ schema }) => schema)
-
-    invariant(ref, 'The operation has no request body')
+    const ref = args.operation.toRequestBodySchema().valueOrElse(() => {
+      throw new Error('The operation has no request body')
+    })
 
     this.bodyName = this.insert({ projection: ZodProjection, ref }).toName()
   }
 }
 ```
+
+When your generator also takes operations with no body, insert the peer
+inside `map`. The field is then a `Maybe<string>`:
+`toRequestBodySchema().map(ref => this.insert({ projection: ZodProjection, ref }).toName())`.
 
 `this.insert` takes one object: the peer Projection, and next to it what
 says which definition you need. The schema of a request body or of a

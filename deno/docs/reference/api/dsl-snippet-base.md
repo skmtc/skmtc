@@ -148,7 +148,10 @@ imports).
 
 Build a `TsDefinition` from `{ identifier, value, destinationPath,
 description?, leadingComment?, noExport? }` and register it in one
-call.
+call. `description` and `leadingComment` are `Maybe<string>`. Each call
+builds a definition. To make a definition once and use it from many
+subjects, `insert` a
+[projection with params](projection-bases.md#totsparamsprojectionbaseparamsconfig).
 
 ## Extending the snippet base
 

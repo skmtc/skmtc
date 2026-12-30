@@ -71,9 +71,11 @@ shape dispatch (object+props → `data-class`; string+enums →
 ## 2. Register shapes — Kotlin differences
 
 Same three shapes as TS (projection own-file / `registerInto` / snippet
-with required `destinationPath`), plus `defineAndRegister` (no cache
-check; no `noExport` — visibility is the identifier's fact: pass
-`exported: false` to the factory). Compile-time differences: **no
+with required `destinationPath`). A definition that many callers share is
+a projection with params (`toKtParamsProjectionBase`): `context.insert`
+builds it one time. There is no `noExport`, because visibility is the
+identifier's fact: pass `exported: false` to the factory. Compile-time
+differences: **no
 `reExports` field** (Kotlin has none) and **no `type` tag on imports**
 (no type-only imports). `custom` renders above the `package` directive.
 
@@ -130,8 +132,8 @@ bodies; an empty value yields the bodyless idiom
 Two things ride on value-carried protocols (the neutral Lang signature
 has no slot for them): `KtAnnotated` (`annotations: KtAnnotation[]`,
 strict — string look-alikes are silently dropped) and `KtDocumented`
-(`description`, guard `isKtDocumented`, rendered as KDoc above the
-annotations). **The mirroring gotcha**: the Driver wraps the
+(`description: Maybe<string>`, guard `isKtDocumented`, rendered as KDoc
+above the annotations). The guard refuses a plain string. **The mirroring gotcha**: the Driver wraps the
 PROJECTION as the definition's value, so mirror both onto the projection
 — canon is **reference assignment in the constructor**
 (`this.annotations = this.value.annotations` — one array, two names;
@@ -139,15 +141,25 @@ never copy) — or class-level annotations and KDoc silently vanish.
 
 ## 6. Composition classes (current API)
 
+An argument for a part that can be absent is a required `Maybe`.
+These are `returnType`, `body`, `defaultValue`, `visibility`, `description`,
+`target`, `packageName`, and the `modifiers` of a primary constructor. Pass
+the `Maybe` that you have as it is. Pass `nothing` for no part, and
+`new Present('null')` for a plain value.
+
 - `KtParameterList(parameters)` — parens included; each
-  `{ name, type: Stringable, nullable?, defaultValue?, annotations?,
-  visibility? }` renders as an indented `val`, annotations one per line.
-- `KtPrimaryConstructor({ parameters, modifiers? })` — modifiers force
+  `{ name, type: Stringable, nullable?, defaultValue, annotations?,
+  visibility }` renders as an indented `val`, annotations one per line.
+- `KtPrimaryConstructor({ parameters, modifiers })` — modifiers force
   the explicit `constructor` keyword.
-- `KtFunctionSignature({ name, parameters, returnType?, annotations?,
-  body? })` — abstract by default, expression body only.
-- `KtAnnotation({ context, name, args?, target?, packageName?,
-  destinationPath })` — a **registering leaf**: with `packageName` it
+- `KtFunctionSignature({ name, modifiers?, parameters, returnType,
+  annotations?, description, body })` — with `nothing` for the `body` it is
+  abstract. A body is an expression only. Its `modifiers` are a list.
+- `KtFunctionValue({ parameters, returnType, body })` — the value of a
+  `fun`. Each parameter here and in a signature is
+  `{ name, type, nullable?, defaultValue, annotations? }`.
+- `KtAnnotation({ context, name, args?, target, packageName,
+  destinationPath })` — a **registering leaf**: with a `packageName` it
   registers its own import (register unconditionally; suppression
   handles same-package). `args` are pre-quoted (`['"user_id"']`,
   `['Foo::class']`). `target` is the use-site target
@@ -159,7 +171,8 @@ never copy) — or class-level annotations and KDoc silently vanish.
   the parameter, where Jackson never looks. (Shipped in lang-kotlin
   0.10.0, 2026-08-04 — pre-`target` versions cannot express use-site
   targets at all.)
-- `withDescription(value, { description })` — KDoc.
+- `withDescription(value, { description })` — KDoc. The `description` is
+  a `Maybe<string>`.
 
 ## 7. Sanitization and @SerialName
 
@@ -198,20 +211,27 @@ const propertyName = sanitize(camelCase(key), { type: 'identifier' })
 const annotations: KtAnnotation[] = []
 if (propertyName.name !== key) {
   annotations.push(new KtAnnotation({
-    context, destinationPath,
-    name: 'SerialName', packageName: 'kotlinx.serialization', args: [`"${key}"`]
+    context,
+    destinationPath,
+    name: 'SerialName',
+    target: nothing,
+    packageName: new Present('kotlinx.serialization'),
+    args: [`"${key}"`]
   }))
 }
 parameters.push({
   name: propertyName.toString(),
   type: value,                     // the SNIPPET — never `${value}`
-  defaultValue: isRequired ? undefined : 'null',
+  defaultValue: required ? nothing : new Present('null'),
+  visibility: nothing,
   annotations
 })
 // this.parameterList = new KtParameterList(parameters)
-// class-level: this.annotations = [new KtAnnotation({ context,
-//   destinationPath, name: 'Serializable', packageName: 'kotlinx.serialization' })]
+// class-level: this.annotations = [new KtAnnotation({ context, destinationPath,
+//   name: 'Serializable', target: nothing,
+//   packageName: new Present('kotlinx.serialization') })]
 // projection mirrors by REFERENCE: this.annotations = this.value.annotations
+//   and this.description = this.value.description, a Maybe<string>
 ```
 
 Renders (verified byte-for-byte through the engine):
