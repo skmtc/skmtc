@@ -241,6 +241,10 @@ form of the declaration. When it is not what you want:
     member has no file, and the engine writes it only in the Index. With
     `toExportPath`, the member has a file of its own. The Index holds the
     member, and the file of the Index imports it.
+  - Set `importsMembers: false` in the config of the base when the code
+    of the Index reaches its members another way, such as an `import()`
+    at run time. The Index still holds each member, and its file gets no
+    import of them.
   - Go lets a file have any name, so this path comes from `params`. Where
     the file must have the name of its declaration, as in Java, build the
     path from `name`: `({ name, toWorkspacePath }) => …`.
@@ -278,11 +282,100 @@ The variant axis fans out at the engine, not the generator. One subject
 can give several definitions through variants that the consumer
 declares in enrichments. `'main'` is always present.
 
-- Take `variant` in `transform({ context, operation, variant })` and
-  pass it to `insert`.
-- Put it in names with `withVariant`.
-- A variant that is not passed on makes every variant `'main'`, and the
-  second fails with `Registered definition mismatch`.
+The consumer writes each variant as a key below the subject. The value
+of the key is the `subject` enrichment of that variant:
+
+```json
+{
+  "settings": {
+    "enrichments": {
+      "@scope/gen-forms": {
+        "/quotes/{id}": {
+          "patch": {
+            "main": { "title": "Edit quote" },
+            "customer": { "title": "Customer details" }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+- The engine calls `transform` once for each key, in the order of the
+  keys. A subject with no keys gets one call, with `'main'`.
+- A subject that has keys must have `main`. If it does not, the run
+  stops with `must include a 'main' variant`. A value that the consumer
+  writes with no variant level gives the same message, with the names of
+  the settings as the variants: `Found variants: title`.
+- A generator whose schema is `emptyEnrichmentSchema` has no variants.
+  A key under its id fails the run with
+  `reads no enrichments here. Remove the value.`
+
+Where you get the variant:
+
+| Place | `variant` |
+|---|---|
+| `transform`, `isSupported` and `toPreviewModule` of the entry | An argument |
+| `toIdentifierName` and `toExportPath` of the base | An argument |
+| A projection | `this.settings.variant` |
+| `insert` of an operation, a model or a webhook | A key that you can leave out. The default is `'main'` |
+| `insert` with `params` or with `schema` | No key. Put the variant in the `params` or in the `name` |
+
+Your own definitions need these steps:
+
+1. Take `variant` in `transform({ context, operation, variant })` and
+   pass it to the `insert` of your projection.
+2. Put it in the name, with `withVariant(name, variant)` in
+   `toIdentifierName`. `'main'` gives the name as it is, and
+   `'line-items'` adds `LineItems`. Build the export path from that
+   name, so that each variant has its file.
+3. When a projection inserts another projection of your generator, pass
+   `variant: this.settings.variant` to that insert. Without it, that
+   definition has the settings of `main` in each variant.
+4. When the entry has `toPreviewModule`, put the variant in the name of
+   the preview too. Two previews with one name fail the run with
+   `Cannot override preview module`.
+
+A generator that leaves out step 1 or step 2 does not always fail:
+
+| Fault | Result |
+|---|---|
+| `transform` does not pass `variant` to `insert` | Each call inserts the `main` definition, and the later calls find it. The run reports success, and the other variants have no output |
+| The `insert` gets `variant`, and the name does not | The second variant of an operation or a model gets a counter (`Form2`) and a `DUPLICATE_NAME` warning. With `settings.generate.deduplicate` set to `none`, the run fails with `Registered definition mismatch`. A webhook gets no counter and always fails with that message |
+
+The skeleton does neither of the first two steps, and some stock
+generators that have settings for a subject do neither, such as
+`@skmtc/gen-zod`. A clone of one of them gives only the `main` variant
+until you add the steps. `@skmtc/gen-shadcn-form` has both, in `mod.ts`
+and `base.ts`, and `@skmtc/gen-hono` has step 3.
+
+A peer is different:
+
+- Insert a peer with no `variant`. Each variant of your definition then
+  uses the peer's `main` definition, and the file of each imports it.
+- Pass a variant to a peer only when the consumer declares that variant
+  under the id of the peer too. If the peer does not have it, the run
+  fails with `Cannot insert variant 'customer' for 'PATCH /quotes/{id}'`,
+  and the message lists the variants that the peer has.
+
+Use a variant when the consumer wants more than one definition from one
+subject. For one definition with other content, declare a setting. For a
+form that the calling generator chooses, declare options.
+
+A variant can also come from the document, such as an operation with
+two commands:
+
+- Make each one a variant. Name them in the entry's `toVariants`, and
+  give the settings of each in `toEnrichmentDefaults`. The engine runs
+  the subject one time for each variant that the config has. Do not loop
+  over them in `transform`.
+- The seed must be in the config before the run. The hub saves it.
+  `skmtc generate` does not: copy `enrichmentDefaults` from
+  `skmtc describe --json` into `settings.enrichments`. With no seed, the
+  subject has only `main`. Say this in the README of the generator.
+- When each variant has a name of its own from its settings, such as a
+  command name, `withVariant` is not needed in the name.
 
 ## Enrichments and options
 
@@ -449,7 +542,10 @@ rules are in `typescript.md`.
 |---|---|
 | An import is missing, or is in the middle of a file | Register it. A string held a producer |
 | A shared model has two definitions | Refer to the peer through `insert`, not by its name |
-| `Registered definition mismatch` | Pass `variant` on. Or two generators claim one name and path |
+| `Registered definition mismatch` | Two definitions claim one name and path, and the engine cannot give the second a counter ("The cache") |
+| A variant in `skmtc.config.json` has no output, and the run reports success | `transform` does not pass `variant` to `insert` ("Variants") |
+| The second variant of a subject has a counter (`Form2`), or a webhook with variants fails with `Registered definition mismatch` | The name does not have the variant. Use `withVariant` in `toIdentifierName` |
+| `Cannot insert variant` | Insert the peer with no `variant`, or declare the variant under the id of the peer |
 | A model or an operation has a name with a counter (`AuditLog2`) | Two of them have one name. Read the `DUPLICATE_NAME` warning in the manifest, and give one of them another name in `toIdentifierName` |
 | A file does not have the name of its declaration (`Interval2` in `Interval.java`) | Build the path from the argument `name` of `toExportPath` |
 | `Registered definition mismatch` that names `Cached options` | The peer's output depends on its options and its name does not. Put the options in `toIdentifierName` |

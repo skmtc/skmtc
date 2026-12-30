@@ -199,6 +199,39 @@ When the function throws, that item has no default, and the other
 defaults stay. The result then has one `RUN_FAILED` issue for the
 generator.
 
+### `toVariants?: ({ context, <operation|ref|webhook> }) => string[]` (optional)
+
+The variants that the seed has for a subject beside `main`. Use it when
+the document says that a subject has more than one definition, such as
+an operation with two commands.
+
+- `main` decides if a subject has a seed. A subject has none when
+  `isSupported` refuses `main`, or when `main` has no default. Core
+  does not call `toVariants` for such a subject.
+- `main` is always in the seed of a subject. The list can name it or
+  leave it out.
+- Core calls `toEnrichmentDefaults` one time for each name. The name is
+  the `variant` argument.
+- Core writes each result under that name: `[id][path][method][variant]`.
+- Without it, the seed has `main` only.
+- Core leaves out another variant that `isSupported` refuses, and one
+  that has no default.
+- When the function throws, the seed of the subject has `main` only. The
+  result then has one `RUN_FAILED` issue for the generator.
+- An entry with `toVariants` reports `supportsVariant: true`, unless it
+  sets `supportsVariant` itself.
+
+A run does not call `toVariants`. The variants of a run are the keys of
+the subject in `skmtc.config.json`. So the seed must be in the config
+before the run:
+
+- The hub saves the seed into the config of a project.
+- `skmtc generate` does not read the seed. `skmtc describe --json`
+  prints it as `enrichmentDefaults`. Copy the block of the generator
+  into `settings.enrichments`.
+
+With no seed in the config, such a subject has only `main`.
+
 ### `toPreviewModule?: ({ context, <operation|ref> }) => PreviewModule` (optional)
 
 Generates an entry for the manifest's `previews` section, which the
@@ -315,7 +348,8 @@ config you handed in, plus:
   per-kind loop.
 - `isSupported` — always present on a built entry (defaulted to
   `() => true` when omitted).
-- `supportsVariant` — always present (defaulted to `() => false`).
+- `supportsVariant` — always present. The default is `() => false`, and
+  `() => true` for an entry with `toVariants`.
 - `toEnrichments` — see the next section.
 
 ### `toEnrichments` (made by the factory)
@@ -365,6 +399,7 @@ type OasOperationEntry<E = undefined> = {
   toPreviewModule?: (args: ToOasOperationPreviewModuleArgs) => PreviewModule
   toEnrichmentRequest?: <R extends E>(op: OasOperation) => EnrichmentRequest<R> | undefined
   toEnrichmentDefaults?: (args: ToOasOperationEnrichmentsArgs) => E | undefined
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
   projections?: readonly DeclaredProjection[]
 }
 
@@ -380,6 +415,7 @@ type ModelEntry<E = undefined> = {
   toPreviewModule?: (args: ToModelPreviewModuleArgs) => PreviewModule
   toEnrichmentRequest?: <R extends E>(ref: RefParts) => EnrichmentRequest<R> | undefined
   toEnrichmentDefaults?: (args: ToModelEnrichmentsArgs) => E | undefined
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
   projections?: readonly DeclaredProjection[]
 }
 ```

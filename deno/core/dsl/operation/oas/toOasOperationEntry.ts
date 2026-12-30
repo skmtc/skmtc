@@ -51,6 +51,17 @@ export type ToOasOperationConfigArgs<EnrichmentType = undefined> = {
     context,
     variant
   }: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
+  /**
+   * Optional: the variants that the seed has for a subject beside `main`.
+   * The engine calls `toEnrichmentDefaults` one time for `main` and one time
+   * for each name, and writes each result under its name. `main` is always
+   * in the seed of a subject, named here or not. The engine asks only for a
+   * subject that has a seed as `main`. Without it the seed has `main` only.
+   * A run does not call it: the variants of a run are the keys of the
+   * subject in the config. An entry with `toVariants` reports
+   * `supportsVariant: true`, unless it sets that key.
+   */
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -88,6 +99,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
     context,
     variant
   }: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -125,7 +137,8 @@ export const toOasOperationEntry = <EnrichmentType = undefined>({
   supportsVariant,
   toPreviewModule,
   toEnrichmentRequest,
-  toEnrichmentDefaults
+  toEnrichmentDefaults,
+  toVariants
 }: ToOasOperationConfigArgs<EnrichmentType>): OasOperationEntry<EnrichmentType> => {
   return {
     id,
@@ -140,9 +153,11 @@ export const toOasOperationEntry = <EnrichmentType = undefined>({
         schema: toEnrichmentSchema()
       }),
     isSupported: isSupported ?? (() => true),
-    supportsVariant: supportsVariant ?? (() => false),
+    // An entry that names variants for the seed has a variant axis.
+    supportsVariant: supportsVariant ?? (() => toVariants !== undefined),
     toPreviewModule,
     toEnrichmentRequest,
-    toEnrichmentDefaults
+    toEnrichmentDefaults,
+    toVariants
   }
 }

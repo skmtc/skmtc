@@ -50,6 +50,17 @@ type ToModelEntryArgs<EnrichmentType = undefined> = {
     context,
     variant
   }: ToModelEnrichmentsArgs) => EnrichmentType | undefined
+  /**
+   * Optional: the variants that the seed has for a subject beside `main`.
+   * The engine calls `toEnrichmentDefaults` one time for `main` and one time
+   * for each name, and writes each result under its name. `main` is always
+   * in the seed of a subject, named here or not. The engine asks only for a
+   * subject that has a seed as `main`. Without it the seed has `main` only.
+   * A run does not call it: the variants of a run are the keys of the
+   * subject in the config. An entry with `toVariants` reports
+   * `supportsVariant: true`, unless it sets that key.
+   */
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -87,6 +98,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
     context,
     variant
   }: ToModelEnrichmentsArgs) => EnrichmentType | undefined
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -126,7 +138,8 @@ export const toModelEntry = <EnrichmentType = undefined>({
   toPreviewModule,
   toEnrichmentSchema,
   toEnrichmentRequest,
-  toEnrichmentDefaults
+  toEnrichmentDefaults,
+  toVariants
 }: ToModelEntryArgs<EnrichmentType>): ModelEntry<EnrichmentType> => {
   return {
     id,
@@ -134,7 +147,8 @@ export const toModelEntry = <EnrichmentType = undefined>({
     projections,
     transform,
     isSupported: isSupported ?? (() => true),
-    supportsVariant: supportsVariant ?? (() => false),
+    // An entry that names variants for the seed has a variant axis.
+    supportsVariant: supportsVariant ?? (() => toVariants !== undefined),
     toPreviewModule,
     toEnrichmentSchema,
     toEnrichments: ({ context, ref, variant }) =>
@@ -144,6 +158,7 @@ export const toModelEntry = <EnrichmentType = undefined>({
         schema: toEnrichmentSchema()
       }),
     toEnrichmentRequest,
-    toEnrichmentDefaults
+    toEnrichmentDefaults,
+    toVariants
   }
 }

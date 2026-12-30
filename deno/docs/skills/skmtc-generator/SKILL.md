@@ -1,6 +1,6 @@
 ---
 name: skmtc-generator
-version: 0.18.1
+version: 0.18.2
 description: >
   Write and edit Skmtc generators: packages that turn an OpenAPI
   document into application code as a tree of producer classes. Use
@@ -10,8 +10,8 @@ description: >
   output, or an edge case it renders wrongly.
 metadata:
   describes:
-    '@skmtc/core': '0.85'
-    '@skmtc/lang-typescript': '0.21'
+    '@skmtc/core': '0.86'
+    '@skmtc/lang-typescript': '0.22'
 ---
 
 # Write a Skmtc generator
@@ -146,7 +146,7 @@ this table.** If the job is here, use what does it.
 | Read the keys of an object that `properties` does not name | `schema.additionalProperties` | A `Maybe` of the schema of the values. `true` and `{}` mean the same, so give the same output for both. They arrive as an unknown schema, which goes through your router as any other. `false` reads as `nothing`, as an absent keyword does |
 | Join a list and leave out absent items | `List` from `@skmtc/core/List`, built in the constructor | The separators, and no code for an absent item. The producer that owns the list writes the brackets in its template |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
-| Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
+| Make more than one definition from one subject | Variants. Pass `variant` to the insert of your own projection, and put it in the name with `withVariant` (`references/engine.md`, "Variants") | A definition and a file for each variant that the consumer declares |
 | Take a setting from the consumer | Enrichments, declared as a schema on the entry | Core parses the values. A projection reads the typed result from `this.settings.enrichments`. A key that you wrap in `setting(schema)` can be left out, and arrives as a `Maybe`. A wrong value fails the run and names its place in `skmtc.config.json` |
 | Resolve two definitions that claim one name | The engine. The second model or operation of a name gets a counter (`AuditLog2`) and a `DUPLICATE_NAME` warning (`settings.generate.deduplicate`). An inline definition that asks for that name gets a counter too | Nothing to write. Ask `context.claimInlineName` for the name of an inline definition that you name yourself |
 | Give a definition with a counter the file of its name | The engine: `toExportPath` gets the argument `name` | Build the path from `name` where a file must have the name of its declaration |
