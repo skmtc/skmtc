@@ -1575,13 +1575,18 @@ export class GenerateContext implements GenerateContextType {
    * would hold, so a `Maybe` in it (see `setting`) is its value, or no key.
    */
   /**
-   * The seed of one subject: the leaf of each variant that the entry names
-   * for it (`toVariants`), or of `main` when the entry names none. A variant
-   * that the entry does not support, or has no leaf for, is left out.
-   * `undefined` when no variant has a leaf.
+   * The seed of one subject: the leaf of `main`, and the leaf of each other
+   * variant that the entry names for it (`toVariants`).
    *
-   * A config needs `main` beside any other variant of a subject. So when
-   * `main` has no leaf and another variant has one, `main` gets an empty one.
+   * `main` decides whether the subject is in the seed, as it decides whether
+   * the subject is a supported one ({@link toSupportedSubjects}). So a
+   * subject that the entry does not support as `main`, or has no leaf for
+   * as `main`, has no seed, and the entry is not asked for its variants. A
+   * config needs `main` beside any other variant, and each seeded subject
+   * has it.
+   *
+   * Another variant that the entry does not support, or has no leaf for, is
+   * left out.
    */
   #variantDefaults({
     generatorId,
@@ -1589,33 +1594,36 @@ export class GenerateContext implements GenerateContextType {
     isSupported,
     toDefaults
   }: VariantDefaultsArgs): Record<string, EnrichmentDefaultsLeaf> | undefined {
-    const leaves: Record<string, EnrichmentDefaultsLeaf> = {}
+    const toLeaf = (variant: string) =>
+      this.#subjectDefaults(generatorId, () => (isSupported(variant) ? toDefaults(variant) : undefined))
+
+    const main = toLeaf(DEFAULT_VARIANT)
+
+    if (main === undefined) {
+      return undefined
+    }
+
+    const leaves: Record<string, EnrichmentDefaultsLeaf> = { [DEFAULT_VARIANT]: main }
 
     this.#seedVariants(generatorId, toVariants).forEach(variant => {
-      const leaf = this.#subjectDefaults(generatorId, () =>
-        isSupported(variant) ? toDefaults(variant) : undefined
-      )
+      const leaf = variant === DEFAULT_VARIANT ? undefined : toLeaf(variant)
 
       if (leaf !== undefined) {
         setOwn(leaves, variant, leaf)
       }
     })
 
-    if (Object.keys(leaves).length === 0) {
-      return undefined
-    }
-
-    return Object.hasOwn(leaves, DEFAULT_VARIANT) ? leaves : { [DEFAULT_VARIANT]: {}, ...leaves }
+    return leaves
   }
 
-  /** The variants that an entry names for the seed of a subject. `main` only when it names none, or its hook throws. */
+  /** The variants that an entry names for the seed of a subject. None when it has no `toVariants`, or its hook throws. */
   #seedVariants(generatorId: string, toVariants: () => string[] | undefined): string[] {
     try {
-      return toVariants() ?? [DEFAULT_VARIANT]
+      return toVariants() ?? []
     } catch (error) {
       this.#logError(error)
       this.#reportFailedDefaults(generatorId, error)
-      return [DEFAULT_VARIANT]
+      return []
     }
   }
 

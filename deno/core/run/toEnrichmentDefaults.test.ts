@@ -261,14 +261,15 @@ const variantGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     toEnrichmentSchema: () => opSchema,
     isSupported: ({ operation, variant }) => operation.path === '/pets' && variant !== 'refused',
     transform: () => {},
+    // `main` is not named for the POST: the seed has it all the same.
     toVariants: ({ operation }) =>
-      operation.method === 'post' ? ['main', 'adopt', 'refused', 'silent'] : ['main'],
+      operation.method === 'post' ? ['adopt', 'refused', 'silent'] : ['main'],
     toEnrichmentDefaults: ({ operation, variant }) =>
       variant === 'silent'
         ? undefined
         : { subject: { title: `${variant} ${operation.method}` }, generator: undefined, stack: undefined }
   }),
-  // A generator with a leaf for a named variant and none for `main`.
+  // A generator with a leaf for a named variant and none for `main`: the subject has no seed.
   // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
   'no-main': toModelEntry<ModelEnrichment>({
     id: 'no-main',
@@ -278,6 +279,22 @@ const variantGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
     toVariants: () => ['main', 'short'],
     toEnrichmentDefaults: ({ variant }) =>
       variant === 'main' ? undefined : { subject: { note: variant }, generator: undefined, stack: undefined }
+  }),
+  // A `toVariants` that fails for each model that the entry does not support: it is not asked for them.
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  'supported-only': toModelEntry<ModelEnrichment>({
+    id: 'supported-only',
+    toEnrichmentSchema: () => modelSchema,
+    isSupported: ({ ref }) => ref.refName === 'Pet',
+    transform: () => {},
+    toVariants: ({ ref }) => {
+      if (ref.refName !== 'Pet') {
+        throw new Error('not a pet')
+      }
+
+      return ['short']
+    },
+    toEnrichmentDefaults: ({ variant }) => ({ subject: { note: variant }, generator: undefined, stack: undefined })
   }),
   // A hook that throws: the subject is seeded as `main` only.
   // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
@@ -294,7 +311,7 @@ const variantGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
 })
 
 Deno.test('toEnrichmentDefaults - toVariants', async t => {
-  const { enrichmentDefaults } = toEnrichmentDefaults({
+  const { enrichmentDefaults, parseIssues } = toEnrichmentDefaults({
     traceId: 'trace',
     spanId: 'span',
     document: { type: 'oas', value: doc },
@@ -315,8 +332,22 @@ Deno.test('toEnrichmentDefaults - toVariants', async t => {
     assertEquals(Object.keys(Object(enrichmentDefaults['commands'])['/pets'].post), ['main', 'adopt'])
   })
 
-  await t.step('main gets an empty leaf when only another variant has one: a config needs main', () => {
-    assertEquals(enrichmentDefaults['no-main'], { Pet: { main: {}, short: { note: 'short' } } })
+  await t.step('a subject with no leaf for main has no seed: a config needs main, and core makes none up', () => {
+    assertEquals('no-main' in enrichmentDefaults, false)
+  })
+
+  await t.step('toVariants is asked only for a subject that has a seed as main', () => {
+    assertEquals(enrichmentDefaults['supported-only'], { Pet: { main: { note: 'main' }, short: { note: 'short' } } })
+    // The trap: a throw for `Owner`, which the entry does not support, would be an issue of the run.
+    assertEquals(parseIssues.filter(issue => JSON.stringify(issue).includes('supported-only')), [])
+  })
+
+  await t.step('an entry with toVariants reports supportsVariant, unless it sets the flag', () => {
+    const named = { id: 'x', toEnrichmentSchema: () => modelSchema, transform: () => {}, toVariants: () => ['short'] }
+
+    assertEquals(toModelEntry<ModelEnrichment>(named).supportsVariant(), true)
+    assertEquals(toModelEntry<ModelEnrichment>({ ...named, supportsVariant: () => false }).supportsVariant(), false)
+    assertEquals(toModelEntry<ModelEnrichment>({ ...named, toVariants: undefined }).supportsVariant(), false)
   })
 
   await t.step('a toVariants that throws seeds main only', () => {

@@ -290,9 +290,12 @@ declares in enrichments. `'main'` is always present.
 - When the document gives a subject more than one definition, such as an
   operation with two commands, make each one a variant. Name them in the
   entry's `toVariants`, and give the settings of each in
-  `toEnrichmentDefaults`. The host writes that seed into the config, and
-  the engine runs the subject one time for each. Do not loop over them in
-  `transform`.
+  `toEnrichmentDefaults`. The engine runs the subject one time for each
+  variant that the config has. Do not loop over them in `transform`.
+- The seed must be in the config before the run. The hub saves it.
+  `skmtc generate` does not: copy `enrichmentDefaults` from
+  `skmtc describe --json` into `settings.enrichments`. With no seed, the
+  subject has only `main`. Say this in the README of the generator.
 
 ## Enrichments and options
 

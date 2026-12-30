@@ -353,18 +353,21 @@ that variant for the requested model.
 The consumer declares variants in the config. Some variants come from
 the document: an operation with two commands, or a model with two
 forms. The generator does not add these in a run. It puts them in the
-seed, and the host writes the seed into the config.
+seed, and the seed goes into the config before the run.
 
-1. The entry names the variants of a subject in `toVariants`.
+1. The entry names the variants of a subject in `toVariants`. `main` is
+   always one of them.
 2. Core calls `toEnrichmentDefaults` one time for each name, and writes
    each result under that name in the seed.
-3. The host writes the seed into `settings.enrichments`.
+3. The seed goes into `settings.enrichments`. The hub saves it into the
+   config of a project. `skmtc generate` does not: copy
+   `enrichmentDefaults` from `skmtc describe --json` into the config.
 4. The run reads the keys of the subject, as for each other variant.
 
 ```ts fragment
 toOasOperationEntry({
   // One variant for each command that the document gives the operation.
-  toVariants: ({ operation }) => ['main', ...toExtraCommandNames(operation)],
+  toVariants: ({ operation }) => toExtraCommandNames(operation),
   toEnrichmentDefaults: ({ operation, variant }) => toCommandDefaults(operation, variant),
   transform({ context, operation, variant }) {
     context.insert({ projection: Command, operation, variant })
@@ -376,7 +379,8 @@ Do not loop over these in `transform`. A loop gives the definitions no
 place in the config, so the consumer cannot change or remove one of them.
 
 A run does not call `toVariants`. A config with no seed has only `main`
-for such a subject. See
+for such a subject. Under `skmtc generate`, the other definitions are
+absent until the seed is in the config. See
 [entry factories](../reference/api/entry-factories.md).
 
 ## Authoring a variants-aware generator
