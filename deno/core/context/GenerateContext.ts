@@ -2402,6 +2402,17 @@ export class GenerateContext implements GenerateContextType {
     return identity
   }
 
+  /**
+   * The ref of an insert, as the engine gives the same model to a model
+   * generator: with the origin that the document states. A ref that a
+   * generator makes from a name says `document` for each model.
+   */
+  #toInsertSubjectRef({ refName, refPath, origin }: RefParts): RefParts {
+    const ref = { refName, refPath, origin }
+
+    return this.document.type === 'oas' ? toSubjectRef(this.document.value, ref) : ref
+  }
+
   /** The ref of the component `refName`, as the engine gives it to a model generator. */
   #toSubjectRef(refName: RefName): RefParts {
     const ref = toSchemaComponentRef(refName)
@@ -2546,7 +2557,7 @@ export class GenerateContext implements GenerateContextType {
 
     assertInsertSupported({
       generatorId: entry.id,
-      isSupported: entry.isSupported?.({ context: this, ref, variant }),
+      isSupported: entry.isSupported?.({ context: this, ref: this.#toInsertSubjectRef(ref), variant }),
       subject: `model '${ref.refName}'`,
       variant
     })

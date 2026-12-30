@@ -469,9 +469,9 @@ const operation = field.references.map(tag =>
   //    consumer-generator's enrichment schema, not core.
   Maybe.fromUndefined(context.document.value.operations.find(op =>
     op.tags.includes(tag) &&
-    // 2. Make sure that the producer can render this operation. An
-    //    insert does not ask. The producer's package exports the
-    //    predicate, which is the function its entry uses.
+    // 2. Take only an operation that the producer can render. An
+    //    insert of another operation throws. The producer's package
+    //    exports the predicate, which is the function its entry uses.
     isSelectInputSupported({ context, operation: op })
   ))
 )

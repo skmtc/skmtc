@@ -18,6 +18,7 @@ This file is the lookup reference for specific codes.
 | Thrown on stderr during generate | `Registered definition mismatch: '<X>' in file '<Y>' …` | [Registered definition mismatch](#registered-definition-mismatch) |
 | Thrown on stderr during generate | `File '<X>' differs from '<Y>' only in case …` | [Files that differ only in case](#file-x-differs-from-y-only-in-case) |
 | Thrown on stderr during generate | `No entry in the stack has the id '<X>'` / `… generator(s) that are not in the stack` | [No entry in the stack](#no-entry-in-the-stack-has-the-id-x) |
+| Thrown on stderr during generate | `Insert of a projection of '<X>' for <subject> … the isSupported of '<X>' rejects this subject` | [Insert of a subject that is not supported](#insert-of-a-projection-of-x-for-subject) |
 | Thrown on stderr during generate | `A projection of '<X>' has the type '<T>', and the entry of '<X>' has the type '<U>'` | [Projection and entry types](#a-projection-of-x-has-the-type-t-and-the-entry-of-x-has-the-type-u) |
 | Thrown on stderr during generate | `Max lookups reached` | [Max lookups reached](#max-lookups-reached) |
 | Thrown on stderr during generate | `Ref "<$ref>" not found` / `Ref type mismatch for "<$ref>"` | [Ref not found](#ref-ref-not-found) · [Ref type mismatch](#ref-type-mismatch-for-ref) |
@@ -945,6 +946,25 @@ definition.
   in `settings.skip`.
 - A projection base and its entry state different ids. Make the `id`
   of each base the `id` of its generator's entry.
+
+### `Insert of a projection of '<X>' for <subject>`
+
+**Full message format:** `Insert of a projection of '<X>' for <subject>
+(variant '<V>'): the isSupported of '<X>' rejects this subject. …`
+
+**When:** A generator inserts a definition of generator `<X>` for an
+operation, a webhook or a model. The `isSupported` of the entry of
+`<X>` gives `false` for that subject and variant. The generator that
+inserts can be another generator or `<X>` itself. From core 0.87.0.
+
+**Remediation:** Two causes are possible.
+
+- The generator that inserts takes a subject that `<X>` cannot render.
+  Make its `isSupported` take only the subjects that `<X>` supports, or
+  render that part without `<X>`.
+- The `isSupported` of `<X>` names only the subjects that its
+  `transform` starts from. Make it name each subject that `<X>` can
+  render, and choose the projection in `transform`.
 
 ### `A generator in the stack inserts definitions of <N> generator(s) that are not in the stack`
 

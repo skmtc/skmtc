@@ -264,7 +264,8 @@ Deno.test('isSupported gets the variant of the insert, and an entry with no isSu
   ])
 
   context.toModelContentSettings({ ref: pet, projection: Model })
+  context.toModelContentSettings({ ref: pet, projection: Model, variant: 'admin' })
   context.toOperationContentSettings({ operation, projection: Operation })
 
-  assertEquals(asked, ['Pet main'])
+  assertEquals(asked, ['Pet main', 'Pet admin'])
 })
