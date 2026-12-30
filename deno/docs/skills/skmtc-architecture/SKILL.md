@@ -362,7 +362,8 @@ type ManifestContent = {
   region?: string           // core does not set it
   files:    Record<path, { lines, characters, destinationPath }>
   results:  ResultsItem     // nested tree of per-(generator × item × variant) outcomes
-  previews                  // UI metadata: a module and a source descriptor for each Definition
+  previews                  // UI metadata: a module and a source descriptor for each subject and variant,
+                            //   only from a generator with toPreviewModule
   parseIssues: ParseIssue[] // every Parse-phase diagnostic, then the DUPLICATE_NAME warnings of the Generate phase
   enrichmentWarnings?: EnrichmentWarning[] // enrichment values at a key that no generator read
   startAt, endAt: number    // unix ms; endAt - startAt = worker wall time
@@ -414,32 +415,37 @@ user-facing toggle). When emission is on, the run produces two extra
 artifact types alongside the code:
 
 - **Sidecar** (`<file>.skm.json`) — one per generated file. A
-  pooled, position-indexed map: byte ranges in the rendered file →
+  pooled, position-indexed map: text ranges in the rendered file
+  (UTF-16 code-unit offsets, as `String.slice` takes them, not bytes) →
   **attribution tuples** `{ genId, srcPtr, variant, defName }`, plus
   generator version and source registry. It is a *source map for
   provenance* — it answers "which generator, which schema location,
   which variant produced *this span* of code?". `srcPtr` is a schema
-  pointer like `oas:#/components/schemas/User`.
+  pointer like `#/components/schemas/User`.
 - **Generation map** (`_map.ndjson`) — a project-level, per-Definition
   **reverse-query index**: "which files came from refName `User`?",
   "which files did `gen-zod` produce?". Wholly rewritten each run.
 
-Both live under `.skmtc/<project>/.maps/` (gitignored by default).
+Both live under `.skmtc/<project>/.maps/`. The CLI does not add this
+folder to `.gitignore`. Add it yourself.
 Mechanism: `SnippetBase` instrumentation caches each producer's
 rendered text; a post-pass walks the producer tree and AST-resolves
-byte spans to landmarks. The AST parser (`oxc-parser`) does not
+the spans to landmarks. The AST parser (`oxc-parser`) does not
 bundle into a Worker, so **inside the Worker** landmark names come
 from `Definition` identifiers, and a sidecar from the Worker has
 `parser: 'none'`. The CLI then runs `upgradeSidecar` with the `oxc`
-adapter on each sidecar, on the host (`cli/lib/generate-local.ts`). A
-sidecar that the CLI writes thus has the landmarks and the AST paths.
-Another host that wants them calls `upgradeSidecar` itself.
+adapter on each sidecar, on the host (`cli/lib/generate-local.ts`).
+This fills the AST paths of a TypeScript or JavaScript file whose text
+is all ASCII. A file with a non-ASCII character keeps `parser: 'none'`
+and empty paths. A file in another language has empty paths too.
+Another host that wants the paths calls `upgradeSidecar` itself.
 
-A lighter, always-on channel exists too: the manifest's `previews`
-pair a per-Definition module with a **source
+A lighter channel exists too: the manifest's `previews`
+pair a module with a **source
 descriptor** (`{ generatorId, operationPath, operationMethod }` etc.)
-— enough for a UI to say "this form was generated from `POST
-/contacts`".
+for each subject and variant — enough for a UI to say "this form was
+generated from `POST /contacts`". Only a generator whose entry has
+`toPreviewModule` adds to it, so `previews` is often `{}`.
 
 **If you are building provenance or "trace generated code back to
 its schema" tooling, build on this subsystem** (`Sidecar`,
@@ -534,8 +540,9 @@ and with `attribution: true` in the body also `sidecars` and
 `generationMap`. A run that fails has no `sidecars` or
 `generationMap`. The other routes are `GET /generators`,
 `POST /subjects`, `POST /enrichment-defaults`, `POST /descriptors`,
-`POST /validate`, `POST /to-v3-json` and `GET /openapi.json`. A
-production run service is this pattern with
+`POST /validate`, `POST /to-v3-json` and `GET /openapi.json`.
+`GET /`, `GET /index.md` and `GET /llms.txt` give the home page of the
+stack. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.
 

@@ -92,7 +92,7 @@ Then find the symptom in the table, and do the steps in order.
 |---|---|---|
 | No output for operation X | Step 0. Then check `manifest.results` for X's per-operation status | Check `isSupported` predicate; check `skmtc.config.json` `skip`/`include` |
 | A variant in `skmtc.config.json` has no output, and each variant reports `success` | The entry's `transform` does not pass `variant` to `insert`, so each call gives the `main` definition (Scenario I) | In a clone, pass `variant` to the insert of the generator's own projection |
-| The second variant of a subject has a counter (`Form2`), with a `DUPLICATE_NAME` warning | The `insert` gets `variant`, and `toIdentifierName` does not use it | Use `withVariant` in `toIdentifierName`. Or remove a variant key that is there by mistake |
+| The second variant of an operation or a model has a counter (`Form2`), with a `DUPLICATE_NAME` warning. A webhook with variants fails with `Registered definition mismatch` | The `insert` gets `variant`, and `toIdentifierName` does not use it | Use `withVariant` in `toIdentifierName`. Or remove a variant key that is there by mistake |
 | `must include a 'main' variant. Found variants: title` (the names are settings, not variants) | A subject value is written with no variant level | Put the value under `"main": { … }` (Scenario F) |
 | `The projection has no file of its own. Insert it into an Index.` or `A projection of '<id>' has no file of its own. Insert it into an Index.` | `context.insert` got a projection whose base has no `toExportPath` | Call `insert` on the Index: `index.toValue().insert({ … })`. Or give the base a `toExportPath` |
 | `The params {…} and {…} give one definition, 'X' in file 'Y'. Build its name or its path from the params.` | Two inserts of a projection with params have different params and one name and path | Build the name or the path from the params in the base |
@@ -105,7 +105,7 @@ Then find the symptom in the table, and do the steps in order.
 | `parseIssue` at `level: 'error'` | Read the issue's `location` | Walk to that path in the OpenAPI doc; check schema validity |
 | `INVALID_DEPENDENCY_REF` | Find the upstream `INVALID_SCHEMA` | Fix the upstream schema; dependent issues should heal |
 | `Registered definition mismatch: 'X' in 'Y'` | Read the two `generatorKey` values from the error | Clone one generator and disambiguate `toIdentifierName` |
-| A model, an operation or an inline definition has a name with a counter (`AuditLog2`, `createApiOrders2`), or a `DUPLICATE_NAME` warning in `manifest.parseIssues` | Read the warning: it names the two definitions with one name, and its `location` is the generator key of the one with the counter | Give one of the two another name: the generator's name enrichment, or `toIdentifierName` in a clone. `settings.generate.deduplicate: none` makes the second fail |
+| A model, an operation or an inline definition has a name with a counter (`AuditLog2`, `createApiOrders2`), or a `DUPLICATE_NAME` warning in `manifest.parseIssues` | Read the warning: it names the two definitions with one name. For a model or an operation, its `location` is the generator key of the one with the counter. For an inline definition, `location` is the key of the definition that keeps the name | Give one of the two another name: the generator's name enrichment, or `toIdentifierName` in a clone. `settings.generate.deduplicate: none` makes the second fail |
 | `File 'X' differs from 'Y' only in case` | `settings.generate.fileCase` is `strict`, or a generator gave one of the paths as written (`registerInto`, `registerJson`, `registerMarkdown`, a `destinationPath`) | For two export paths: give one another path in `toExportPath`, or set `fileCase` to `merge` (the default). For a path given as written: write it in the same case as the other |
 | `generate` exits 1 with `Failed to create bundle` | Read the `deno bundle` error it prints (also in `.settings/error-logs.txt`) | Fix the import or pin it names in the project's `deno.json`, then re-run `generate` |
 | `DANGLING_REF` whose message says `leads into a loop of $refs (…)` | A chain of `$ref`s comes back to one it has passed (`A` → `B` → `A`), so it names no component | Point one `$ref` of the loop at a real component. To keep it, list its kind in `parse.danglingRefs`; `resolve()` then throws `DanglingRefError` for it |
@@ -197,6 +197,8 @@ Each key is a stack trail frame as it is, with no `%3A` escapes:
 
 The item levels: `[path][method]` for an OAS operation,
 `["webhook"][name][method]` for a webhook and `[refName]` for a model.
+Beside `"generate"` there is `"render"`, with one `success` for each
+file.
 
 Each leaf is a `ResultType`:
 
@@ -210,8 +212,8 @@ Each leaf is a `ResultType`:
 
 ### Diagnostic workflow against the manifest
 
-1. **"It generated nothing"** — open `results`. If every leaf is
-   `notSupported`, no generator's `isSupported` matched any
+1. **"It generated nothing"** — open `results`. If every leaf below
+   `generate` is `notSupported`, no generator's `isSupported` matched any
    operation/model. Check the schema actually has the operations
    expected and that the right generators are installed.
 
@@ -239,7 +241,7 @@ Each leaf is a `ResultType`:
 M=<root>/.skmtc/<project>/.settings/manifest.json
 
 # Count by status across all generators in the most recent run:
-jq '[.results | .. | strings] | group_by(.) | map({status: .[0], n: length})' "$M"
+jq '[.results[][].generate | .. | strings] | group_by(.) | map({status: .[0], n: length})' "$M"
 
 # Path and status of every non-success item under a specific generator:
 jq '.results[][].generate["@skmtc/gen-shadcn-form"]
@@ -353,14 +355,12 @@ operation produced no files.
      its place in `settings.enrichments`). Fix every one before you
      look for missing files.
 3. If the result is missing entirely (the operation is not in
-   `manifest.results`), there are three causes:
+   `manifest.results`), there are two causes:
    - The operation was pruned at parse time. Look for `INVALID_SCHEMA`
      or `INVALID_DEPENDENCY_REF` in `parseIssues` at the operation's
      path.
    - `settings.skip` names the whole generator. The engine then
      records no results for it, not `skipped`.
-   - The run stopped before the generator ran its subjects, as for a
-     subject with variants and no `main` (Scenario F).
 
 ### Scenario B: Wrong output (compiles)
 
@@ -452,11 +452,12 @@ caller.
    the colliding generators. The 4-segment OAS format is
    `generatorId|path|method|variant`. **If the only segment that
    differs is `variant`**, the generator does not put the variant in
-   its name, and the project has `settings.generate.deduplicate: none`.
-   Use `withVariant` in `toIdentifierName`, or remove a variant key
-   that is there by mistake. With the default, `increment`, this is
-   not an error: the second variant gets a counter (`Form2`) and a
-   `DUPLICATE_NAME` warning.
+   its name. For an operation or a model, this is an error only with
+   `settings.generate.deduplicate: none`. With the default,
+   `increment`, the second variant gets a counter (`Form2`) and a
+   `DUPLICATE_NAME` warning. For a webhook it is an error with each
+   value. Use `withVariant` in `toIdentifierName`, or remove a variant
+   key that is there by mistake.
 3. Branches:
    - **Both are stock generators**: Clone one and change its
      `toIdentifierName` to disambiguate.
@@ -491,11 +492,14 @@ caller.
    |---|---|
    | Operations with no file of their own, default setting | The second gets a counter (`same2`) and a `DUPLICATE_NAME` warning |
    | Operations with no file of their own, `deduplicate: none` | `Registered definition mismatch` |
-   | Members that each have a file of their own | `Index rule:`, for each value of `deduplicate` |
+   | Operations in two files that are two scopes of names (TypeScript: each file) | `Index rule:`, for each value of `deduplicate` |
+   | Operations in two files of one scope (Go: one folder) | By default, the second gets a counter. With `deduplicate: none`, `Index rule:` |
 
-   Each file is a scope of names, so two members in two files do not
-   clash until both go into the Index. To correct `Index rule:`, give
-   one member another name in `toIdentifierName`.
+   The language package decides the scope of names (`toNameScope`):
+   the file for TypeScript and Python, the folder for Go, Java, Kotlin
+   and most others, the whole output for Swift and Erlang. Two members
+   in two scopes do not clash until both go into the Index. To correct
+   `Index rule:`, give one member another name in `toIdentifierName`.
 
 ### Scenario F: Engine throws "must include a 'main' variant"
 
@@ -514,8 +518,9 @@ The label in the message says which kind of subject it is: `'PATCH
      record has no `main`. Go to step 3.
 2. The failure stops the whole run, and not one item. The engine reads
    the variants of a subject before it runs the subject, outside the
-   step that records a failure for one item. The run has `RUN_FAILED`,
-   the generator has no `results`, and the message names only the first
+   step that records a failure for one item. The run has `RUN_FAILED`.
+   The subjects that ran before it have `results`, and the later
+   subjects and generators have none. The message names only the first
    such record. Correct it, run again, and expect the next one.
 3. Fix: open `skmtc.config.json` and either:
    - Add `"main": {}` (or `"main": { ... }`) to the variants record, OR
@@ -574,15 +579,15 @@ in §3), so this error comes only from a host without that check.
 `skmtc doctor`'s `project-package-copies/<project>` names each copy and
 the packages that import it.
 
-One cause shows only in a log. A local workspace member declares a
-version outside a generator's range, so Deno fetches a second copy from
-JSR:
+One cause does not show in the message. A local workspace member
+declares a version outside a generator's range, so Deno fetches a second
+copy from JSR. To see it, run `deno info` on the worker of the project:
 
 ```bash
-grep -i "Workspace member" .skmtc/<project>/.settings/error-logs.txt
+cd .skmtc/<project> && deno info worker.ts 2>&1 | grep -i "Workspace member"
 ```
 
-The line is `Warning: Workspace member '@skmtc/core@X' was not used
+The line is `Warning Workspace member '@skmtc/core@X' was not used
 because it did not match '@skmtc/core@Y'`. Give the workspace member a
 version that the range accepts, then run `skmtc generate <project>`.
 
@@ -604,16 +609,17 @@ definition, with the `main` settings. There is no error, no
    add two steps: pass `variant` to the insert of its own projection,
    and use `withVariant` in `toIdentifierName` (`skmtc-generator`
    skill, `references/engine.md`, "Variants").
-4. With the first step only, the second variant gets a counter
-   (`Form2`) and a `DUPLICATE_NAME` warning. With
-   `settings.generate.deduplicate: none`, the run fails with
-   `Registered definition mismatch` (Scenario E).
+4. With the first step only, the second variant of an operation or a
+   model gets a counter (`Form2`) and a `DUPLICATE_NAME` warning. With
+   `settings.generate.deduplicate: none`, and for a webhook always, the
+   run fails with `Registered definition mismatch` (Scenario E).
 
 ### Scenario J: An enrichment has no effect, or fails the run
 
 A value at a wrong key gives no error. The engine reports it in
-`manifest.enrichmentWarnings`, and `skmtc generate` prints the same
-list:
+`manifest.enrichmentWarnings`. `skmtc generate` prints the entries of
+level `warning`. The `info` entries are only in the manifest and in the
+output of `--json`:
 
 | Type | Level | Meaning |
 |---|---|---|

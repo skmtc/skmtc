@@ -2,7 +2,7 @@
 
 > Skmtc's **provenance** subsystem. When emission is enabled, a
 > generation run produces — alongside the code — a **sidecar** per
-> file that maps byte ranges in the generated output back to the
+> file that maps text ranges in the generated output back to the
 > generator, schema location, and variant that produced them, plus a
 > project-level **generation map** for reverse queries ("which files
 > came from `User`?", "which files did `gen-zod` produce?"). It lives
@@ -21,10 +21,10 @@ record it runs *alongside* (but is not part of), see
 
 A **sidecar** is a JSON document carried alongside each generated
 source file, named `<filePath>.skm.json`. It records, for that file,
-every **anchor** — a byte range plus the attribution of whatever
+every **anchor** — a text range plus the attribution of whatever
 producer contributed it. A producer is a `Snippet` or `Definition`;
 a file's Definitions and the Snippets nested inside them each
-contribute one anchor. Sidecar granularity is therefore *byte
+contribute one anchor. Sidecar granularity is therefore *text
 range* — finer than a whole file, finer than a whole Definition.
 
 ### The generation map — one per project
@@ -43,7 +43,8 @@ and falls back to the first anchor of that landmark.
 
 Both are in `<root>/.skmtc/<project>/.maps/` by default
 (`settings.anchors.out`). The CLI wholly rewrites that folder on each
-run, so it is derived output and not a history. Do not commit it. For
+run, so it is derived output and not a history. Do not commit it: the CLI does not add
+the folder to `.gitignore`, so add it yourself. For
 a history, store the `.maps` tree or the `sidecars` field of each run
 yourself.
 
@@ -86,9 +87,11 @@ into the worker's `SerializableAttribution` payload. For
 `@skmtc/server`, the switch is `attribution: true` in the body of the
 request.
 
-Attribution does not change the generated code. The instrumentation
-only observes the render, so a run with attribution and a run without
-it give the same text for each file.
+The instrumentation only observes the render, so it does not change the
+text of a definition. In a run of the whole result, attribution changes
+no file. On `@skmtc/server`, a request without attribution takes each
+file as it is made, so a file that more than one generator inserts into
+can have its definitions in another order (`SKILL.md`, section 3).
 
 ## How it works
 
@@ -110,7 +113,7 @@ capture       instrumentation    build sidecars          write .maps/
    `SnippetBase`. In a run with a `postPass` config
    (`context.capturesRender`), the constructor installs a `toString`
    that records which producer renders, the parent and child edges,
-   and the byte span of each producer. A run with no `postPass`
+   and the text span of each producer. A run with no `postPass`
    installs none. Authors of generators write nothing for it.
 3. **The post-pass, in Render.** There is no separate pass. For each
    code `File`, `RenderContext` renders once with the capture open and
@@ -153,10 +156,13 @@ const sidecarSchema = v.object({
 ```
 
 Each **anchor row** (`anchorRow`) is a 7-tuple of pool indices plus a
-byte range:
+text range. `from` and `to` are UTF-16 code-unit offsets, as
+`String.slice` takes them, and not UTF-8 bytes. The two are the same
+only for ASCII text, so a host in another language must not slice
+bytes with them:
 
 ```
-[ Li, Pi, gi, si, vi, fromByte, toByte ]
+[ Li, Pi, gi, si, vi, from, to ]
    │   │   │   │   │
    │   │   │   │   └─ V[vi]  variant
    │   │   │   └───── S[si]  schema pointer
@@ -186,7 +192,7 @@ returns it (no AST parser):
 
 The single `A` row reads: landmark `L[0]="User"`, path `P[0]=""`
 (the landmark node itself), generator `G[0]`, schema pointer
-`S[0]`, variant `V[0]="main"`, byte range `[0, 142)`.
+`S[0]`, variant `V[0]="main"`, text range `[0, 142)`.
 
 A **landmark** is the top-level export that a span is in: the name of
 a `Definition` (`User`, `createUser`). `buildSidecar` leaves out a span
@@ -242,7 +248,7 @@ The AST step needs a TypeScript/JavaScript parser. The implemented
 napi. **Native parsers do not bundle into a Deno Worker**, so the
 post-pass in the Worker runs with no parser:
 
-- A sidecar from the Worker has `parser: 'none'`. It has the byte
+- A sidecar from the Worker has `parser: 'none'`. It has the text
   ranges, the attributions, the generators, the schema pointers and
   the variants. Its landmark names come from the identifier of the
   enclosing `Definition`, and its AST paths are empty.
@@ -251,8 +257,11 @@ post-pass in the Worker runs with no parser:
   it from `@skmtc/core/Anchors/oxc`.
 - The CLI runs `upgradeSidecar({ sidecar, source, parser: oxcAdapter })`
   on each sidecar after the Worker returns
-  (`cli/lib/generate-local.ts`). A sidecar that the CLI writes thus has
-  the real landmarks and the AST paths. A host that does not call
+  (`cli/lib/generate-local.ts`). This fills the AST paths of a
+  TypeScript or JavaScript file whose text is all ASCII. A file with a
+  non-ASCII character keeps `parser: 'none'` and empty paths, because
+  `upgradeSidecar` returns such a sidecar as it was. A file in another
+  language has empty paths too. A host that does not call
   `upgradeSidecar`, such as `@skmtc/server`, gives the Worker form.
 
 `AttributionState` holds a `parser` (an object with functions) and a
@@ -267,7 +276,7 @@ parser.
 The sidecars and the manifest's `characters` and `lines` describe
 the files that the host gives out. When the host formats them
 (`settings.format` in the CLI, `formatter` in `createServer`),
-`formatRun` of `@skmtc/format` moves the byte ranges to the formatted
+`formatRun` of `@skmtc/format` moves the ranges to the formatted
 text. It matches the words and symbols of the two texts, so it needs
 no parser and works for every language. When a project runs its own
 formatter after `skmtc generate`, nothing moves the ranges, and a
@@ -322,7 +331,7 @@ There are two provenance channels:
 | | `previews` (manifest) | gen-maps (sidecars) |
 |---|---|---|
 | Opt-in? | Always on (if a generator implements the hook) | Opt-in via `anchors` |
-| Granularity | Per `Definition` | Per byte range |
+| Granularity | Per subject and variant | Per text range |
 | Carries | A module + a source descriptor (operation/model) | Full anchor table, AST paths, generator version |
 | Lives in | `manifest.json` | `.maps/*.skm.json` + `_map.ndjson` |
 | Consumer | A UI listing generated artifacts | A viewer mapping code spans ↔ schema |
