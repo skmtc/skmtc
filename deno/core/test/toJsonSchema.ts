@@ -24,6 +24,7 @@ import { OasLink } from '@/oas/link/Link.ts'
 import { OasMediaType } from '@/oas/mediaType/MediaType.ts'
 import { OasNumber } from '@/oas/number/Number.ts'
 import { OasObject } from '@/oas/object/Object.ts'
+import { toWrittenAdditionalProperties } from '@/oas/object/writtenAdditionalProperties.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import { namesNothing } from '@/oas/operation/toEffectiveParameters.ts'
 import { OasParameter } from '@/oas/parameter/Parameter.ts'
@@ -229,13 +230,9 @@ const toStringJson = (node: OasString): OpenAPIV3.NonArraySchemaObject & WithExa
 
 /** An object that says nothing about other properties is written closed. */
 const toAdditionalPropertiesJson = (node: OasObject, options: ToJsonSchemaOptions) => {
-  const { additionalProperties } = node
+  const written = toWrittenAdditionalProperties(node).valueOr(false)
 
-  if (additionalProperties === null || additionalProperties === undefined) {
-    return false
-  }
-
-  return typeof additionalProperties === 'boolean' ? additionalProperties : toJsonSchema(additionalProperties, options)
+  return typeof written === 'boolean' ? written : toJsonSchema(written, options)
 }
 
 const toObjectJson = (node: OasObject, options: ToJsonSchemaOptions): OpenAPIV3.NonArraySchemaObject & WithExamples => ({

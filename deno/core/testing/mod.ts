@@ -147,6 +147,7 @@ export type OasObjectFiller = {
   readonly title: Nothing
   readonly description: Nothing
   readonly default: Nothing
+  readonly additionalProperties: Nothing
   readonly maxProperties: Nothing
   readonly minProperties: Nothing
   readonly enums: Nothing
@@ -440,6 +441,7 @@ export const fillers: Fillers = Object.freeze({
     title: nothing,
     description: nothing,
     default: nothing,
+    additionalProperties: nothing,
     maxProperties: nothing,
     minProperties: nothing,
     enums: nothing,

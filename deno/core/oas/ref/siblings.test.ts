@@ -417,7 +417,7 @@ Deno.test('a ref with nothing next to it gives each keyword as a schema without 
     Array.from({ length: 8 }, () => nothing)
   )
   assertEquals([bare.properties, bare.required, bare.extensionFields], [{}, [], {}])
-  assertEquals([bare.nullable, bare.readOnly, bare.additionalProperties], [false, false, undefined])
+  assertEquals([bare.nullable, bare.readOnly, bare.additionalProperties], [false, false, nothing])
   assertEquals(bare.siblings, {})
   assertEquals(bare.hasSiblings(), false)
 })

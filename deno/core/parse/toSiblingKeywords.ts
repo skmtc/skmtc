@@ -50,7 +50,7 @@ type ToSiblingKeywordsArgs = {
   /** `keywords.properties`, parsed by the caller's version of the parser. */
   properties: Record<string, OasFlatSchema | OasRef<'schema'>> | undefined
   /** `keywords.additionalProperties`, parsed the same way. */
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  additionalProperties: SiblingKeywords['additionalProperties']
   /** The trail of the schema that holds the `allOf`. */
   stackTrail: StackTrail
   context: ParseContextType

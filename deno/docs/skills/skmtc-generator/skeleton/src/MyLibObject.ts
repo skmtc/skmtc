@@ -58,8 +58,8 @@ export class MyLibObject extends TsSnippet {
     const hasProperties = !isEmpty(properties)
 
     // `nothing` when the document has no `additionalProperties`, and when it
-    // is `false`. `objectSchema.isClosed` tells the two apart.
-    const record: Maybe<MyLibRecord> = objectSchema.toRecordValue().map(
+    // is `false`.
+    const record: Maybe<MyLibRecord> = objectSchema.additionalProperties.map(
       (schema) =>
         new MyLibRecord({ context, generatorKey, destinationPath, schema }),
     )

@@ -113,22 +113,21 @@ not add a function that inspects the schema before the router does.
   leaf's `modifiers`; `nullable` sits on the node itself. Both render
   exactly once, in `applyModifiers`, at the leaf — no other owner, and
   never while building stored fields.
-- **additionalProperties** → the record path. Read it with
-  `objectSchema.toRecordValue()`, a `Maybe` of the schema of the values.
+- **additionalProperties** → the record path. Read
+  `objectSchema.additionalProperties`, a `Maybe` of the schema of the values.
   `true` and `{}` mean the same, and a generator gives the same output for
   both. They arrive as an unknown schema, so the router sends them to the
   unknown fallback. Do not write a case for `true`. Properties +
   additionalProperties together → SLOT(object-intersection).
-- **`additionalProperties: false`** → `objectSchema.isClosed` is `true`,
-  and `toRecordValue()` is `nothing`, as for an absent keyword. The
-  skeleton does not read `isClosed`. Read it when the target has a form
-  for an object with no other keys.
+- **`additionalProperties: false`** → the field is `nothing`, as for an
+  absent keyword. Give the same output for both.
 - **An object schema has four forms.** Properties only, a record only
   (`additionalProperties`), both, and empty: each place an object
   renders must handle all four. In TypeScript one expression serves as
-  a type and as a declaration (`z.object({...})`, and
-  `.and(z.record(...))` for both), so the object slots compose. Section
-  6 covers a language where the two positions differ.
+  a type and as a declaration, so the object slots compose. For
+  properties only, `gen-zod` writes `z.object({…})`. For properties and a
+  record of numbers, it writes `z.object({…}).catchall(z.number())`.
+  Section 6 covers a language where the two positions differ.
 - **A discriminated union is one expression in TypeScript**
   (`z.discriminatedUnion("type", [...])`), at SLOT(union). Section 6
   covers a language that has no union type.

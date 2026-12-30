@@ -153,7 +153,7 @@ Deno.test('OasIntersection - object keywords next to a ref that its members alre
   assertEquals(ref('A', { required: new Present(['b']) }).hasValueSiblings(), true)
   assertEquals(ref('A', { properties: new Present({ b: new OasArray({ ...fillers.OasArray, items: new OasString(fillers.OasString) }) }) }).hasValueSiblings(), true)
   assertEquals(ref('A', { minProperties: new Present(2) }).hasValueSiblings(), true)
-  assertEquals(ref('A', { additionalProperties: false }).hasValueSiblings(), true)
+  assertEquals(ref('A', { additionalProperties: new Present(false) }).hasValueSiblings(), true)
 })
 
 Deno.test('OasIntersection - a type next to a ref to a union of many subtypes that allOf it is checked at once', () => {

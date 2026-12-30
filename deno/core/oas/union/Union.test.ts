@@ -6,6 +6,7 @@ import { OasString } from '../string/String.ts'
 import { OasNumber } from '../number/Number.ts'
 import { OasInteger } from '../integer/Integer.ts'
 import { OasObject } from '../object/Object.ts'
+import { OasUnknown } from '../unknown/Unknown.ts'
 import { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 import { fillers } from '@/testing/mod.ts'
@@ -739,7 +740,7 @@ Deno.test('OasUnion', async t => {
     })
 
     await t.step('should handle union of complex object types', () => {
-      const { ref } = toSchemaRefs(() => ({ Data: new OasObject({ ...fillers.OasObject, additionalProperties: true }) }))
+      const { ref } = toSchemaRefs(() => ({ Data: new OasObject({ ...fillers.OasObject, additionalProperties: new Present(new OasUnknown(fillers.OasUnknown)) }) }))
       const successResponse = new OasObject({
         ...fillers.OasObject,
         title: new Present('SuccessResponse'),

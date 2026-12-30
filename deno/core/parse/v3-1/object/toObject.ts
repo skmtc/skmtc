@@ -3,6 +3,7 @@ import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { OasObject } from '@/oas/object/Object.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
 import { toOptionalSchemasV3 } from '../schema/toSchemasV3.ts'
 import { toAdditionalPropertiesV3 } from './toAdditionalPropertiesV3.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
@@ -152,8 +153,11 @@ const toParsedObject = <Nullable extends boolean | undefined>({
           required,
           maxProperties: Maybe.fromUndefined(maxProperties),
           minProperties: Maybe.fromUndefined(minProperties),
-          additionalProperties: stackTrail.trace('additionalProperties', st =>
-            toAdditionalPropertiesV3({ additionalProperties, stackTrail: st, context })
+          ...stackTrail.trace('additionalProperties', st =>
+            toAdditionalProperties({
+              written: toAdditionalPropertiesV3({ additionalProperties, stackTrail: st, context }),
+              stackTrail: st
+            })
           ),
           extensionFields,
           default: Maybe.fromUndefined(defaultValue),

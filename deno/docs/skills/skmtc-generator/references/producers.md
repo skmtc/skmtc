@@ -342,7 +342,7 @@ Do not test a `Maybe`. Call one of its methods:
 | A second source when the first is absent | `operation.summary.or(operation.description)` |
 | A plain value in each case | `schema.enums.map((values) => values.length).valueOr(0)` |
 | Only a yes or no, such as in `isSupported` | `!operation.toRequestBodySchema().isNothing()` |
-| The map part of an object | `schema.toRecordValue().map((value) => new RecordValue({ context, schema: value }))` |
+| The keys of an object that `properties` does not name | `schema.additionalProperties.map((value) => new RecordValue({ context, schema: value }))` |
 | An optional setting of the consumer | `enrichments.subject.map(({ name }) => name).valueOr('pet')` |
 | A fallback that does work, such as a producer that registers an import | `operation.toSuccessSchema().map((ref) => new ResponseRead({ context, ref })).valueOrElse(() => new ResponseVoid({ context }))` |
 

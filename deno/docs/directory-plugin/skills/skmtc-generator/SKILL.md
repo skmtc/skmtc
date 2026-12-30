@@ -132,7 +132,7 @@ this table.** If the job is here, use what does it.
 | Write the imports of a file | `this.register({ imports })` for a library. Nothing for an insert | Imports that match what the file uses |
 | Know a name or a path before anything is built | The base's statics, `toIdentifierName` and `toExportPath`, in `base.ts`. Other files read `settings.identifier` and `settings.exportPath` | One place to change a name. Other generators find your definition |
 | Read an operation's parameters, body and response | `toParams`, `toParametersObject`, `toRequestBodySchema`, `toSuccessSchema` on the operation | The path item's parameters merged in, the JSON media type chosen, a `$ref` resolved |
-| Read the map part of an object (`additionalProperties`) | `schema.toRecordValue()`, and `schema.isClosed` for `additionalProperties: false` | A `Maybe` of the schema of the values. `true` and `{}` mean the same, so give the same output for both. They arrive as an unknown schema, which goes through your router as any other |
+| Read the keys of an object that `properties` does not name | `schema.additionalProperties` | A `Maybe` of the schema of the values. `true` and `{}` mean the same, so give the same output for both. They arrive as an unknown schema, which goes through your router as any other. `false` reads as `nothing`, as an absent keyword does |
 | Join a list and leave out absent items | `List` from `@skmtc/core/List`, built in the constructor | The separators, and no code for an absent item. The producer that owns the list writes the brackets in its template |
 | Put a string from the document into code | `handleKey`, `sanitizeIdentifier`, `toStringLiteral`, `toPathTemplate` (`references/typescript.md`) | Correct quotes and escapes for any character |
 | Make more than one definition from one subject | Variants. Pass `variant` on | Names and files that stay apart |
@@ -292,8 +292,8 @@ use it. They have no exceptions.
 - **A value that the document leaves out is `nothing`.** Core gives it as
   `Maybe<T>`, and never as `undefined` or `null`. This holds for each text,
   keyword, `default`, `example` and `enum`, also next to a `$ref`. It holds
-  for the request body, the success response, their schemas, and a union's
-  `discriminator`. For the map part of an object, call `toRecordValue()`.
+  for the request body, the success response, their schemas, a union's
+  `discriminator`, and an object's `additionalProperties`.
   - **Hold a `Maybe` of a producer.** Build it with `map` in the
     constructor, and give a fallback with `or` or `valueOr`. `toString()`
     writes the field and has no test (`references/producers.md`, rule 8).

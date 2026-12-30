@@ -151,13 +151,11 @@ class OasObject {
   description: Maybe<string>                                                        // nothing when left out or blank
   // ... other JSON Schema object fields
   extensionFields: Readonly<Record<string, unknown>>                                // {} when left out
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined      // as written: read `toRecordValue()`
+  additionalProperties: Maybe<OasFlatSchema | OasRef<'schema'>>                     // nothing when left out or `false`
 
   isRef(): false
   resolve(): this
   resolveOnce(): this
-  toRecordValue(): Maybe<OasFlatSchema | OasRef<'schema'>>  // the schema of the map part
-  get isClosed(): boolean                                   // `additionalProperties: false`
   addProperty(args: { name, schema, required }): OasObject  // builder; returns mutated this
   // ... methods specific to objects
 }
@@ -167,19 +165,18 @@ The `addProperty` builder method enables the
 `operation.toParametersObject().addProperty(...)` pattern that form
 generators use to augment OAS parameters with form-specific fields.
 
-#### The map part: `toRecordValue()` and `isClosed`
+#### The field `additionalProperties`
 
-An object can have keys that `properties` does not name. The keyword
-`additionalProperties` describes them, and a generator reads it through
-two members:
+An object can have keys that `properties` does not name. The field
+`additionalProperties` holds the schema of their values. It is a `Maybe`,
+as other keywords are:
 
-| The document has | `toRecordValue()` | `isClosed` |
-|---|---|---|
-| no `additionalProperties` | `nothing` | `false` |
-| `false` | `nothing` | `true` |
-| `true` | a `Present` of an `OasUnknown` | `false` |
-| `{}` | a `Present` of an `OasUnknown` | `false` |
-| a schema or a `$ref` | a `Present` of it | `false` |
+| The document has | `additionalProperties` |
+|---|---|
+| no `additionalProperties` | `nothing` |
+| `false` | `nothing` |
+| `true` or `{}` | a `Present` of an `OasUnknown` |
+| a schema or a `$ref` | a `Present` of it |
 
 `true` and `{}` mean the same: the object can have other keys, and the
 document says nothing about their values. A generator gives the same
@@ -189,17 +186,18 @@ Thus `true` needs no case of its own. The value is a schema or a ref in
 each case, and it goes through the router of the generator:
 
 ```ts
-const record = objectSchema
-  .toRecordValue()
+const record = objectSchema.additionalProperties
   .map(schema => new RecordValue({ context, schema, destinationPath }))
 ```
 
-To learn if the document leaves the keyword out, test both members:
-`schema.toRecordValue().isNothing() && !schema.isClosed`.
+`false` reads as `nothing`, as an absent keyword does. A generator gives
+the same output for both. The JSON that `toJSON()` gives still has the
+keyword as the document has it.
 
-The field `additionalProperties` holds the keyword as the document has
-it. A generator does not read it. An `OasRef` has neither member, so call
-them on the object that `resolve()` gives.
+An `OasRef` has a field of the same name and type. It holds only the
+keyword next to the `$ref`, so read the field on the object that
+`resolve()` gives. `ref.siblings.additionalProperties` keeps the keyword
+as written: a `Maybe` of a boolean, a schema or a ref.
 
 ### `OasArray` — `type: 'array'`
 

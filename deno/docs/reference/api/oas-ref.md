@@ -106,6 +106,10 @@ them. An absent keyword reads as it does on a schema:
   `false` replaces it.
 - `properties`, `required` and `extensionFields` are always a collection.
   The collection is empty when the keyword is absent.
+- `additionalProperties` is a `Maybe` of a schema or a ref, as
+  [on an object](./oas-schema-variants.md#the-field-additionalproperties).
+  `false` reads as `nothing`. `siblings.additionalProperties` keeps the
+  keyword as written, because `false` replaces the value of the target.
 
 The getters read the read-only
 `siblings` field. It holds only the keywords that are present. All

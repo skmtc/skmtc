@@ -2,6 +2,7 @@ import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRefData } from './ref-types.ts'
 import {
@@ -13,6 +14,7 @@ import {
   toRefPointer
 } from '@/helpers/refFns.ts'
 import type { OasFlatSchema, OasSchema } from '../schema/Schema.ts'
+import type { OasObject } from '../object/Object.ts'
 import type { OasResponse } from '../response/Response.ts'
 import type { OasParameter } from '../parameter/Parameter.ts'
 import type { OasExample } from '../example/Example.ts'
@@ -340,9 +342,17 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     return this.siblings.required?.valueOr(emptyArray) ?? emptyArray
   }
 
-  /** The `additionalProperties` next to this reference (see {@link SiblingKeywords}). */
-  get additionalProperties(): SiblingKeywords['additionalProperties'] {
-    return this.siblings.additionalProperties
+  /**
+   * The `additionalProperties` next to this reference, or `nothing`. As on
+   * an object, `false` is `nothing` and `true` is an `OasUnknown`.
+   * {@link siblings} keeps it as written, because `false` closes a target
+   * that is open in what {@link resolve} gives.
+   */
+  get additionalProperties(): OasObject['additionalProperties'] {
+    return toAdditionalProperties({
+      written: this.siblings.additionalProperties ?? nothing,
+      stackTrail: this.stackTrail
+    }).additionalProperties
   }
 
   /** The `minProperties` next to this reference, or `nothing` (see {@link SiblingKeywords}). */

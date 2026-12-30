@@ -4,6 +4,7 @@ import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { OasObject } from '@/oas/object/Object.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
 import { removeLimitedExamples, toSiteExamples, toChangedObjectKeywords, toSiblingAnnotations, toSiblingValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
@@ -252,7 +253,7 @@ const toSiblingMember = (ref: OasRef<'schema'>): OasObject => {
     example: nothing,
     properties: ref.properties,
     required: ref.required,
-    additionalProperties: ref.additionalProperties,
+    ...toAdditionalProperties({ written: ref.siblings.additionalProperties ?? nothing, stackTrail: ref.stackTrail }),
     minProperties: ref.minProperties,
     maxProperties: ref.maxProperties
   })

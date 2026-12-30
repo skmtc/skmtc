@@ -25,8 +25,8 @@ import { join } from '@std/path/join'
  * - Throws, because a guess would be wrong and silent: `union` (sealed
  *   hierarchy vs typealias vs collapsed supertype), `unknown` (no
  *   honest Kotlin type — `Any` is not an answer, it is the absence of
- *   one), and an `object` whose shape is a map (`toRecordValue()` gives
- *   a schema — Map<String, V> vs a hybrid class, plus the default-value
+ *   one), and an `object` whose shape is a map (`additionalProperties`
+ *   has a schema — Map<String, V> vs a hybrid class, plus the default-value
  *   and nullability pairing, are generator policy).
  *
  * So `generate` is green from the first run and emits plain, valid,
@@ -620,7 +620,7 @@ export class DataClassValue extends KtSnippet {
 
     this.modifiers = modifiers
 
-    if (!objectSchema.toRecordValue().isNothing()) {
+    if (!objectSchema.additionalProperties.isNothing()) {
       throw new Error(
         'DataClassValue: additionalProperties makes this a map-shaped object — decide the Kotlin shape (Map<String, V> vs a hybrid class, default value, nullability)'
       )

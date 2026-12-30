@@ -5,6 +5,7 @@ import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
+import { toWrittenAdditionalProperties, type WrittenAdditionalProperties } from '@/oas/object/writtenAdditionalProperties.ts'
 import type { OasIntersection } from '@/oas/intersection/Intersection.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import { numberFormat } from '@/oas/number/number-types.ts'
@@ -24,8 +25,8 @@ import { integerFormat } from '@/oas/integer/integer-types.ts'
  * `clone` leaves out, for a generator to log.
  *
  * Each field overrides the target's field of the same name, so a field that
- * is `nothing` (`undefined` for a flag and for `additionalProperties`) does
- * not override: the target's value stays. This is why `properties`,
+ * is `nothing` (`undefined` for a flag) does not override: the target's
+ * value stays. This is why `properties`,
  * `required` and `extensionFields` are each a `Maybe` here, while a schema
  * class gives them an empty default. A field that is present overrides even
  * when it is empty: `description: ''` removes the target's description.
@@ -83,7 +84,11 @@ export type SiblingKeywords = {
   uniqueItems: boolean | undefined
   properties: Maybe<Readonly<Record<string, OasFlatSchema | OasRef<'schema'>>>>
   required: Maybe<readonly string[]>
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  /**
+   * As written, because `false` next to a reference closes a target that is
+   * open. Read it through `OasRef.additionalProperties`.
+   */
+  additionalProperties: Maybe<WrittenAdditionalProperties>
   minProperties: Maybe<number>
   maxProperties: Maybe<number>
 }
@@ -119,7 +124,7 @@ const noSiblings: Readonly<SiblingKeywords> = Object.freeze({
   uniqueItems: undefined,
   properties: nothing,
   required: nothing,
-  additionalProperties: undefined,
+  additionalProperties: nothing,
   minProperties: nothing,
   maxProperties: nothing
 })
@@ -239,7 +244,7 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
   required: over.required
     .map(names => [...new Set([...base.required.valueOr([]), ...names])])
     .or(base.required),
-  additionalProperties: over.additionalProperties ?? base.additionalProperties,
+  additionalProperties: over.additionalProperties.or(base.additionalProperties),
   minProperties: over.minProperties.or(base.minProperties),
   maxProperties: over.maxProperties.or(base.maxProperties)
 })
@@ -292,9 +297,18 @@ const BOOLEAN_KEYWORDS: SiblingKeyword[] = [
   'uniqueItems'
 ]
 
-/** The field of a schema class that holds a keyword. An `OasArray` holds its `default` as `defaultValue`. */
-const toFieldName = (schema: OasSchema, keyword: SiblingKeyword): string =>
-  schema.type === 'array' && keyword === 'default' ? 'defaultValue' : keyword
+/**
+ * The value that a schema has for a keyword. An `OasArray` holds its
+ * `default` as `defaultValue`. The `additionalProperties` of an object is
+ * read as written, because its field gives `nothing` for `false` too.
+ */
+const toKeywordValue = (schema: OasSchema, keyword: SiblingKeyword): unknown => {
+  if (schema.type === 'object' && keyword === 'additionalProperties') {
+    return toWrittenAdditionalProperties(schema)
+  }
+
+  return Reflect.get(schema, schema.type === 'array' && keyword === 'default' ? 'defaultValue' : keyword)
+}
 
 /**
  * The keywords next to a reference that make `copy` (the target with them
@@ -315,9 +329,8 @@ const toChangedKeywords = (copy: OasSchema, target: OasSchema, siblings: Sibling
       return objectKeywords.includes(keyword)
     }
 
-    const field = toFieldName(target, keyword)
-    const applied: unknown = Reflect.get(copy, field)
-    const original: unknown = Reflect.get(target, field)
+    const applied = toKeywordValue(copy, keyword)
+    const original = toKeywordValue(target, keyword)
 
     return BOOLEAN_KEYWORDS.includes(keyword)
       ? (applied === true) !== (original === true)
@@ -468,7 +481,7 @@ export const toChangedObjectKeywords = (target: OasIntersection, siblings: Sibli
           objects.some(object => isDeepEqual(object.properties[name], property))
         )
       case 'additionalProperties':
-        return objects.some(object => isDeepEqual(object.additionalProperties, siblings.additionalProperties))
+        return objects.some(object => isDeepEqual(toWrittenAdditionalProperties(object), siblings.additionalProperties))
       case 'minProperties':
       case 'maxProperties':
         return isSameCount(keyword)

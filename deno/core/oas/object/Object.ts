@@ -2,8 +2,7 @@ import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
-import type { StackTrail } from '@/context/StackTrail.ts'
-import { OasUnknown } from '@/oas/unknown/Unknown.ts'
+import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isObjectValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
@@ -13,6 +12,8 @@ import type { OasSchema } from '../schema/Schema.ts'
 import type { CustomValue } from '../../dsl/CustomValue.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields, toWrittenFlag } from '@/oas/writtenFlags.ts'
+import { toAdditionalProperties } from '@/oas/object/toAdditionalProperties.ts'
+import { type HasWrittenBoolean, toWrittenAdditionalProperties, writtenBoolean } from '@/oas/object/writtenAdditionalProperties.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 /**
@@ -33,8 +34,8 @@ export type OasObjectFields<Nullable extends boolean | undefined> = {
   required?: readonly string[] | undefined
   /** Default value for the object (null allowed if Nullable is true) */
   default: Maybe<Nullable extends true ? Record<string, unknown> | null : Record<string, unknown>>
-  /** Whether additional properties are allowed (true/false/schema) */
-  additionalProperties?: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  /** The schema of the keys that `properties` does not name. Left out, it is `nothing`. */
+  additionalProperties?: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Whether the object value can be null */
   nullable?: Nullable
   /** Maximum number of properties allowed */
@@ -122,7 +123,7 @@ export type AddPropertyArgs = {
  *     email: toString('Email', 'email')
  *   },
  *   required: ['id', 'name'],
- *   additionalProperties: false
+ *   additionalProperties: nothing
  * });
  * ```
  *
@@ -159,7 +160,7 @@ export type AddPropertyArgs = {
  *   minProperties: new Present(1), // At least one property required
  *   enums: nothing,
  *   example: nothing,
- *   additionalProperties: valueSchema // Any string key -> string value
+ *   additionalProperties: new Present(valueSchema) // Any string key -> string value
  * });
  *
  * // This allows: { [key: string]: string }
@@ -225,11 +226,21 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    */
   required: readonly string[]
   /**
-   * Indicates whether additional properties are allowed.
+   * The schema of the values of the keys that `properties` does not name,
+   * which is a Record type in TypeScript. `nothing` when the document has no
+   * `additionalProperties`, or has `false`. For `true` it is an
+   * `OasUnknown`, as for an empty schema.
    *
-   * This is equivalent to a Record type in TypeScript.
+   * @example
+   * ```typescript
+   * import { OasObject } from '@skmtc/core';
+   *
+   * declare const schema: OasObject
+   *
+   * const valueType = schema.additionalProperties.map(value => value.type).valueOr('no other keys')
+   * ```
    */
-  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  additionalProperties: Maybe<OasFlatSchema | OasRef<'schema'>>
 
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>
@@ -286,7 +297,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
    *     name: nameSchema
    *   },
    *   required: ['id'],
-   *   additionalProperties: false
+   *   additionalProperties: nothing
    * });
    * ```
    */
@@ -300,17 +311,18 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
   /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
   readonly [leftOutFlags]: LeftOutFlags
 
-  /** The schema that {@link toRecordValue} gives for `additionalProperties: true`, made on the first call. */
-  #anyValue: OasUnknown | undefined
+  /** The boolean that the document wrote for `additionalProperties`, for `toJSON`: see {@link toWrittenAdditionalProperties}. */
+  readonly [writtenBoolean]: boolean | undefined
 
-  constructor(fields: OasObjectFields<Nullable>, context?: ParseContextType) {
+  constructor(fields: OasObjectFields<Nullable> & Partial<HasWrittenBoolean>, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
     this.properties = fields.properties ?? emptyRecord
     this.required = fields.required ?? emptyArray
-    this.additionalProperties = fields.additionalProperties
+    this.additionalProperties = fields.additionalProperties ?? nothing
+    this[writtenBoolean] = fields[writtenBoolean]
     this.nullable = fields.nullable ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
@@ -423,6 +435,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       },
       required: required ? [...this.required, name] : this.required,
       additionalProperties: this.additionalProperties,
+      [writtenBoolean]: this[writtenBoolean],
       nullable: toWrittenFlag(this, 'nullable'),
       extensionFields: this.extensionFields,
       // The external documentation, the limits, the default, the enum and the example describe the object as it was.
@@ -490,6 +503,7 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       properties,
       required: this.required.filter(n => n !== name),
       additionalProperties: this.additionalProperties,
+      [writtenBoolean]: this[writtenBoolean],
       nullable: toWrittenFlag(this, 'nullable'),
       extensionFields: this.extensionFields,
       // The external documentation, the limits, the default, the enum and the example describe the object as it was.
@@ -500,40 +514,6 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       minProperties: nothing,
       maxProperties: nothing
     })
-  }
-
-  /**
-   * The schema of the values of the map part: the keys that `properties` does
-   * not name. `nothing` when the document gives the object no map part
-   * (`additionalProperties` is absent or `false`, which {@link isClosed} tells
-   * apart). `additionalProperties: true` gives an `OasUnknown`, as an empty
-   * schema does, and the same one on each call.
-   *
-   * @example
-   * ```typescript
-   * import { OasObject } from '@skmtc/core';
-   *
-   * declare const schema: OasObject
-   *
-   * const valueType = schema.toRecordValue().map(value => value.type).valueOr('no map part')
-   * ```
-   */
-  toRecordValue(): Maybe<OasFlatSchema | OasRef<'schema'>> {
-    switch (this.additionalProperties) {
-      case undefined:
-      case false:
-        return nothing
-      case true:
-        this.#anyValue ??= toAnyValue(toKeywordTrail(this.stackTrail))
-        return new Present(this.#anyValue)
-      default:
-        return new Present(this.additionalProperties)
-    }
-  }
-
-  /** True when the document says that the object has no other keys: `additionalProperties: false`. */
-  get isClosed(): boolean {
-    return this.additionalProperties === false
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -570,7 +550,12 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
       externalDocs: this.externalDocs,
       properties: { ...this.properties, ...siblings.properties.valueOr({}) },
       required: siblings.required.map(names => [...new Set([...this.required, ...names])]).valueOr(this.required),
-      additionalProperties: siblings.additionalProperties ?? this.additionalProperties,
+      // `ref` does not keep the trail of the keyword, so the schema that `true` gives is at the reference.
+      ...siblings.additionalProperties
+        .map(written =>
+          toAdditionalProperties({ written: new Present(written), stackTrail: ref?.stackTrail ?? this.stackTrail })
+        )
+        .valueOr({ additionalProperties: this.additionalProperties, [writtenBoolean]: this[writtenBoolean] }),
       nullable,
       default: toSiblingValue(siblings.default, isObjectValue, nullable).or(this.default),
       maxProperties: siblings.maxProperties.or(this.maxProperties),
@@ -582,12 +567,6 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
-
-    if (ref !== undefined && siblings.additionalProperties === true) {
-      // The keyword is next to `ref`, and not in this schema. `ref` does not keep the
-      // trail of the keyword, so the value is at the reference.
-      copy.#anyValue = toAnyValue(ref.stackTrail)
-    }
 
     if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
@@ -609,20 +588,8 @@ export class OasObject<Nullable extends boolean | undefined = boolean | undefine
     return this
   }
 
-  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  /** The fields for `JSON.stringify`. A flag that was left out is not written, and `additionalProperties` is as the document wrote it. */
   toJSON(): object {
-    return toWrittenFields(this)
+    return { ...toWrittenFields(this), additionalProperties: toWrittenAdditionalProperties(this) }
   }
 }
-
-/** The schema of `additionalProperties: true`, at `stackTrail`. */
-const toAnyValue = (stackTrail: StackTrail): OasUnknown => {
-  const anyValue = new OasUnknown({ title: nothing, description: nothing, example: nothing })
-  anyValue.stackTrail = stackTrail
-
-  return anyValue
-}
-
-/** The trail of `additionalProperties` in the object at `objectTrail`. An object that no document has has the empty trail, and so has its keyword. */
-const toKeywordTrail = (objectTrail: StackTrail): StackTrail =>
-  objectTrail.isEmpty() ? objectTrail : objectTrail.append('additionalProperties')

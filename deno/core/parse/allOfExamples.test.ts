@@ -237,9 +237,11 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         D: { allOf: [{ type: 'object', additionalProperties: first }, { type: 'object', additionalProperties: second }] }
       })
 
-      assert(map.type === 'object' && typeof map.additionalProperties === 'object')
+      assert(map.type === 'object')
+      const value = map.additionalProperties.valueOr(undefined)
+      assert(value !== undefined)
 
-      return toExamples(map.additionalProperties.resolve()).example
+      return toExamples(value.resolve()).example
     }
 
     assertEquals(toItems({ description: 'Only a description.' }), new Present('first'))

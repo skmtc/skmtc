@@ -146,8 +146,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const input = toSchema('ObjectInput')
     assert(input !== undefined && !input.isRef() && input.type === 'object')
 
-    const ref = input.additionalProperties
-    assert(typeof ref === 'object' && ref.isRef())
+    const ref = input.additionalProperties.valueOr(undefined)
+    assert(ref?.isRef())
     assertEquals({ refName: ref.refName, refPath: ref.refPath }, {
       refName: 'schema0',
       refPath: '#/components/schemas/__sharedInput/$defs'
