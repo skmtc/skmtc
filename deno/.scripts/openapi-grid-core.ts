@@ -17,6 +17,7 @@ import {
   StackTrail
 } from '@skmtc/core'
 import { toJsonSchema } from '../core/test/toJsonSchema.ts'
+import { toWrittenAdditionalProperties } from '../core/oas/object/writtenAdditionalProperties.ts'
 import { isRecord } from './api-surface.ts'
 import { mapSchemas } from './openapi-grid-rules.ts'
 
@@ -95,7 +96,7 @@ export const toCoreJson = (schema: Schema): Record<string, unknown> => {
         enum: omitNothing(enums),
         minProperties: omitNothing(minProperties),
         maxProperties: omitNothing(maxProperties),
-        additionalProperties: toAdditionalProperties(schema.additionalProperties)
+        additionalProperties: toAdditionalProperties(omitNothing(toWrittenAdditionalProperties(schema)))
       }
     }
     case 'array':

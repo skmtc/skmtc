@@ -300,7 +300,7 @@ type WorkRecordPropertiesArgs = {
   context: GenerateContextType
   destinationPath: WorkspacePath
   generatorKey: GeneratorKey
-  schema: true | OasSchema | OasRef<'schema'>
+  schema: OasSchema | OasRef<'schema'>
 }
 
 class WorkRecordProperties extends TsSnippet {
@@ -311,10 +311,7 @@ class WorkRecordProperties extends TsSnippet {
 
     super({ context, generatorKey })
 
-    this.value =
-      schema === true || isEmpty(schema)
-        ? new WorkUnknown({ context, generatorKey })
-        : toWorkValue({ context, destinationPath, required: true, schema })
+    this.value = toWorkValue({ context, destinationPath, required: true, schema })
   }
 
   override toString(): string {
@@ -346,14 +343,9 @@ class WorkObject extends TsSnippet {
           properties,
           required
         })
-    this.recordProperties = additionalProperties
-      ? new WorkRecordProperties({
-          context,
-          destinationPath,
-          generatorKey,
-          schema: additionalProperties
-        })
-      : nothing
+    this.recordProperties = additionalProperties.map(
+      schema => new WorkRecordProperties({ context, destinationPath, generatorKey, schema })
+    )
     this.parts = new List<Stringable>([this.objectProperties, this.recordProperties], ' & ')
   }
 
