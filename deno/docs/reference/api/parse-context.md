@@ -92,8 +92,9 @@ type ParseIssue = {
 }
 ```
 
-After parse, the issues are written into the manifest's
-`parseIssues` field.
+After the run, the issues are written into the manifest's
+`parseIssues` field. There, an error in an operation that no generator
+takes also has `leftOut: true`.
 
 ### `logger: Logger`
 

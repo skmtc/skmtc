@@ -67,13 +67,19 @@ The `--no-input` flag enforces strict mode (no interactive
 prompts). `--json` produces machine-parseable output for
 downstream verification.
 
+The command exits 1 for an error in a part of the document that the
+project generates. An error in an operation that the project leaves out,
+with `include` or `skip`, has `leftOut: true` in `parseIssues`, and the
+command exits 0. See
+[the full rule](../../reference/cli/generate.md#an-invalid-part-of-the-document).
+
 Pipe to `jq` for any post-checks you need:
 
 ```bash
-fails=$(jq '.manifest.parseIssues | map(select(.level == "error")) | length' generate-output.json)
+fails=$(jq '.parseIssues | map(select(.level == "error" and .leftOut != true)) | length' generate-output.json)
 if [ "$fails" -gt 0 ]; then
   echo "Generation produced $fails errors"
-  jq '.manifest.parseIssues' generate-output.json
+  jq '.parseIssues' generate-output.json
   exit 1
 fi
 ```

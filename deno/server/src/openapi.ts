@@ -167,6 +167,13 @@ const parseIssue: Schema = {
       ...ref("SerializedError"),
       description: "The error that caused an `error` issue, as data.",
     },
+    leftOut: {
+      type: "boolean",
+      enum: [true],
+      description:
+        "Only on an `error` issue of a generate run: the error is in an " +
+        "operation or a webhook that no generator in the stack takes.",
+    },
   },
 };
 

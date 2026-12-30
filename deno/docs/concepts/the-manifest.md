@@ -238,7 +238,7 @@ output or exit codes.
 
 ```ts
 type ParseIssue =
-  | { protocol: 'oas'; level: 'error'; type, location, message, cause? }
+  | { protocol: 'oas'; level: 'error'; type, location, message, cause?, leftOut? }
   | { protocol: 'oas'; level: 'warning'; type, location, message }
 ```
 
@@ -261,9 +261,15 @@ colon-separated path to where the issue originated. See
 [the StackTrail reference](../reference/api/stack-trail.md).
 
 This array is the **exit-code source of truth**: the CLI returns
-exit 1 if `parseIssues.some(i => i.level === 'error')` is true,
-exit 0 otherwise (unless `--typecheck` failed). Whole-run failure
-is achieved by logging an error-level parse issue.
+exit 1 if `parseIssues.some(i => i.level === 'error' && !i.leftOut)`
+is true, exit 0 otherwise (unless `--typecheck` failed). Whole-run
+failure is achieved by logging an error-level parse issue.
+
+Core sets `leftOut: true` on an error in an operation or a webhook that
+no generator in the stack takes. For example, `include` does not name
+the operation. The run then passes with a document that is invalid only
+in a part that the project does not use. See
+[the full rule](../reference/cli/generate.md#an-invalid-part-of-the-document).
 
 ## Lifecycle
 
@@ -300,8 +306,8 @@ the manifest before re-running (e.g., to a CI artifact store).
 
 ```bash
 skmtc generate my-project
-# Exit code 0: parseIssues had no error-level entries
-# Exit code 1: any error-level parseIssue, or --typecheck failed
+# Exit code 0: parseIssues had no error-level entries, or only with leftOut: true
+# Exit code 1: any other error-level parseIssue, or --typecheck failed
 # Exit code 2: missing required CLI args in strict mode
 ```
 

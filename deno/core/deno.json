@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/core",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "license": "Apache-2.0",
   "imports": {
     "@/": "./",
@@ -44,7 +44,6 @@
     "./toProse": "./helpers/toProse.ts",
     "./toResolvedArtifactPath": "./helpers/toResolvedArtifactPath.ts",
     "./normalizeWorkspacePath": "./helpers/normalizeWorkspacePath.ts",
-    "./WorkspacePath": "./types/WorkspacePath.ts",
     "./toWorkspacePath": "./helpers/toWorkspacePath.ts",
     "./applyGeneratedSuffix": "./helpers/applyGeneratedSuffix.ts",
     "./ParseIssue": "./context/ParseIssue.ts",
@@ -88,8 +87,7 @@
     "./ModelDriver": "./dsl/model/ModelDriver.ts",
     "./toModelProjectionBase": "./dsl/model/toModelProjectionBase.ts",
     "./modelTypes": "./dsl/model/types.ts",
-    "./toIndexBase": "./dsl/toIndexBase.ts",
-    "./toParamsProjectionBase": "./dsl/toParamsProjectionBase.ts",
+    "./toOasOperationIndexBase": "./dsl/operation/oas/toOasOperationIndexBase.ts",
     "./toOasOperationProjectionBase": "./dsl/operation/oas/toOasOperationProjectionBase.ts",
     "./oasOperationTypes": "./dsl/operation/oas/types.ts",
     "./ReExportBase": "./dsl/ReExportBase.ts",

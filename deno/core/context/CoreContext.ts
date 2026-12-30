@@ -656,7 +656,10 @@ export class CoreContext {
           ? { artifacts: {}, files: { ...given.files, ...renderOutput.files } }
           : {}),
         results: this.#results.toTree(),
-        parseIssues: [...phase.context.issues, ...this.#generateIssues],
+        parseIssues: [
+          ...generateRun.markLeftOut(phase.context.issues),
+          ...this.#generateIssues
+        ],
         enrichmentWarnings,
         inspection,
         logs: [...this.#logLines.lines]

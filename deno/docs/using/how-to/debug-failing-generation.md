@@ -192,7 +192,10 @@ After the fix, regenerate and confirm:
 ## Troubleshooting
 
 - **`skmtc generate` exits non-zero but artifacts look fine** —
-  Likely a parse warning at error severity. Check `manifest.parseIssues`.
+  Likely a parse issue at level `error`. Check `manifest.parseIssues` for
+  one without `leftOut: true`. If you do not need that operation, leave
+  it out of each operation generator with `include` or `skip`. The run then
+  exits 0.
 - **Different output on each run** — Should be impossible; the
   engine is deterministic. If you see this, file an issue —
   likely a memoization or impurity bug.

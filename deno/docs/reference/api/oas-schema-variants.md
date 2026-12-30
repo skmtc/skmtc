@@ -260,8 +260,16 @@ class OasString {
   pattern: Maybe<string>       // nothing when left out
   minLength: Maybe<number>     // nothing when left out; 0 is a limit
   maxLength: Maybe<number>     // nothing when left out
+  contentMediaType: Maybe<string>   // what the text is, such as 'application/json'; nothing when left out
+  contentSchema: OasFlatSchema | OasRef<'schema'> | undefined   // the schema of the value in the text
 }
 ```
+
+A string can hold a value of its own. The `data` of a server-sent event is
+text, and many APIs put JSON in it. OAS 3.1 and 3.2 describe that value with
+`contentMediaType` and `contentSchema`. The schema is still a string, and the
+generator decides whether to parse it. To go to the value with a schema path,
+use the segment `contentSchema`: `event.traverse(['data', 'contentSchema'])`.
 
 A constraint that the schema leaves out is `nothing`, never `undefined`. A
 constraint that the schema gives is a `Present`, with the value in `inner`.

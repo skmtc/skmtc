@@ -320,7 +320,8 @@ curl -fsSL https://skmtc.dev/install | SKMTC_VERSION=<version> sh
 # when it checked nothing (skmtc/skmtc#353).
 # Run (builds the project's bundle.js first):
 skmtc generate <project> --json --no-input --typecheck
-# Exit 0 on success, 1 on fatal parseIssue or typecheck failure.
+# Exit 0 on success, 1 on fatal parseIssue or typecheck failure. An error in
+# an operation that the project leaves out (leftOut: true) is not fatal.
 
 # Archive for forensics:
 cp <basePath>/../.skmtc/<project>/.settings/manifest.json ci-artifacts/

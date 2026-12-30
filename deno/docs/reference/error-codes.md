@@ -32,7 +32,9 @@ Three levels in the parse-issue stream:
 
 - **`error`** — fatal for the affected item. The item is dropped from
   output; consumers of failed refs are cascade-pruned. The CLI exits
-  with code 1 when any error-level issue is present.
+  with code 1 when any error-level issue has no `leftOut: true`. An
+  issue has `leftOut: true` when it is in an operation that
+  [no generator in the stack takes](cli/generate.md#an-invalid-part-of-the-document).
 - **`warning`** — a real deviation that was handled. Output is still
   produced; the warning is logged for diagnosis. The CLI exit code is
   unaffected.
@@ -1086,7 +1088,7 @@ entry, so make sure that each key is correct.
 | Code | Meaning |
 |---|---|
 | `0` | Success (including documented no-ops, e.g. `clean` on a project with no manifest) |
-| `1` | Fatal failure — parseIssue at level `error`, typecheck failed, or other unrecoverable error |
+| `1` | Fatal failure — parseIssue at level `error` without `leftOut: true`, typecheck failed, or other unrecoverable error |
 | `2` | Required input missing or invalid — recipe error printed to stderr. Also a named project that did not load (see below) |
 
 Recipe errors at exit code 2 always include:

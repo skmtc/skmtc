@@ -344,16 +344,20 @@ operations did this generator process, and how?"
 
 ## Exit code derivation
 
-The CLI exits non-zero when any `parseIssue.level === 'error'` is present:
+The CLI exits non-zero when any parse issue has `level: 'error'` and no
+`leftOut: true`. An issue has `leftOut: true` when it is in an operation that
+[no generator in the stack takes](../reference/cli/generate.md#an-invalid-part-of-the-document).
+The output does not need that part of the document, and the user often cannot
+fix it.
 
 ```
-1. parseIssues is empty or has only level: 'warning' entries
+1. parseIssues has no level: 'error' entry without leftOut: true
 2. typecheck (if --typecheck) passed
    → Exit 0
 
 vs
 
-1. parseIssues contains any level: 'error' entry
+1. parseIssues contains any level: 'error' entry without leftOut: true
    → Exit 1
 
 or
@@ -403,7 +407,8 @@ Generators _can_ throw. The catch in `#runSubjects` records
 run. A generator that cannot make correct output for an operation should
 throw: the run then writes nothing, rather than code that is wrong.
 
-Whole-run failure (exit 1) comes from any `error` issue. A throw outside the
+Whole-run failure (exit 1) comes from any `error` issue without
+`leftOut: true`. A throw outside the
 per-item catches, or any per-item error during generation, gives a `RUN_FAILED`
 issue that names the phase that failed.
 
@@ -423,8 +428,8 @@ answer is to fix the source schema, not silence the warning.
 ### What if I want to abort generation on the first error?
 
 There's no `--strict-parse` flag. You can post-process the manifest: if
-`parseIssues.some(i => i.level === 'error')`, treat the run as failed and
-discard the partial output. CI flows often do this with a follow-up `jq` check
+`parseIssues.some(i => i.level === 'error' && !i.leftOut)`, treat the run as
+failed and discard the partial output. CI flows often do this with a follow-up `jq` check
 after `skmtc generate`.
 
 ### Does this philosophy apply to errors during generation too?

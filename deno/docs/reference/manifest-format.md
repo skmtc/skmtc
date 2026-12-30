@@ -222,13 +222,19 @@ not "old core version".
 
 ```ts
 type ParseIssue =
-  | { protocol: 'oas'; level: 'error';   type: OasIssueType; location: string; message: string; cause?: SerializedError }
+  | { protocol: 'oas'; level: 'error';   type: OasIssueType; location: string; message: string; cause?: SerializedError; leftOut?: true }
   | { protocol: 'oas'; level: 'warning'; type: OasIssueType; location: string; message: string }
   | { protocol: 'oas'; level: 'debug';   type: OasIssueType; location: string; message: string }
 ```
 
 Note that `cause` exists **only** on `level: 'error'` shapes (and
 is optional there) — warnings and debug entries never carry it.
+
+`leftOut` is also only on `level: 'error'` shapes. It is `true` when the
+issue is at or below one operation or one webhook that
+[no generator in the stack takes](cli/generate.md#an-invalid-part-of-the-document).
+Otherwise the key is absent. A run that fails (`RUN_FAILED`) marks no
+issue, and a core before this field writes none.
 
 `cause` is the error that caused the issue, as data. Its name,
 message and stack stay in the JSON:
@@ -256,9 +262,9 @@ and is recording what it did. The `type` field is constrained to
 the `OasIssueType` literal union — see
 [reference/error-codes.md](error-codes.md) for the full list.
 
-The CLI exits with code `1` when any `parseIssues[].level ===
-'error'` is present; an array containing only warnings and debug
-entries (or an empty array) exits cleanly.
+The CLI exits with code `1` when any issue has `level: 'error'` and no
+`leftOut: true`. Warnings, debug entries and errors with
+`leftOut: true` do not change the exit code.
 
 ### `enrichmentWarnings`
 
@@ -449,11 +455,11 @@ jq '.files | to_entries | group_by(.value.destinationPath | split("/")[1])
 ### "Fatal parse issues only"
 
 ```bash
-jq '.parseIssues // [] | map(select(.level == "error"))' manifest.json
+jq '.parseIssues // [] | map(select(.level == "error" and .leftOut != true))' manifest.json
 ```
 
-The presence of any `level: "error"` entry causes the CLI to exit
-non-zero (typically code 1).
+The presence of any such entry causes the CLI to exit non-zero
+(typically code 1).
 
 ## Update behavior
 
@@ -473,7 +479,8 @@ analysis of failed runs.
 
 The CLI exits non-zero when:
 
-- Any `parseIssue.level === 'error'` is present → exit 1
+- Any parse issue with `level: 'error'` and no `leftOut: true` is
+  present → exit 1
 - `--typecheck` was passed and the typecheck failed → exit 1
 - Required arguments were missing in strict mode → exit 2
 - The named project's folder did not load → exit 2

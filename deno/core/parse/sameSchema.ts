@@ -14,7 +14,7 @@ export const isSameSchema = (left: unknown, right: unknown): boolean =>
   isDeepEqual(toComparable(left), toComparable(right))
 
 /** The keywords whose value is one schema. */
-const SCHEMA_KEYWORDS = ['items', 'additionalProperties', 'not']
+const SCHEMA_KEYWORDS = ['items', 'additionalProperties', 'not', 'contentSchema']
 
 /** The keywords whose value is a list of schemas. */
 const SCHEMA_LIST_KEYWORDS = ['allOf', 'oneOf', 'anyOf', 'prefixItems']

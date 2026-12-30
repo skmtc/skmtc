@@ -1,6 +1,6 @@
 {
   "name": "@skmtc/lang-scala",
-  "version": "0.3.0",
+  "version": "0.2.30",
   "private": false,
   "license": "Apache-2.0",
   "exports": {
@@ -15,7 +15,8 @@
     "./register": "./src/register.ts",
     "./toScalaModelProjectionBase": "./src/toScalaModelProjectionBase.ts",
     "./toScalaOasOperationProjectionBase": "./src/toScalaOasOperationProjectionBase.ts",
-    "./toScalaIndexBase": "./src/toScalaIndexBase.ts",
+    "./toScalaOasOperationIndexBase": "./src/toScalaOasOperationIndexBase.ts",
+    "./ScalaList": "./src/ScalaList.ts",
     "./ScalaIndented": "./src/ScalaIndented.ts",
     "./ScalaDoc": "./src/ScalaDoc.ts",
     "./ScalaOption": "./src/ScalaOption.ts",
@@ -34,6 +35,7 @@
     "./ScalaParameter": "./src/ScalaParameter.ts",
     "./ScalaQualified": "./src/ScalaQualified.ts",
     "./scalaTypes": "./src/scalaTypes.ts",
+    "./toGeneratedPath": "./src/toGeneratedPath.ts",
     "./toStringLiteral": "./src/toStringLiteral.ts",
     "./toPackageName": "./src/toPackageName.ts"
   },
@@ -55,7 +57,7 @@
   },
   "imports": {
     "@/": "./",
-    "@skmtc/core": "jsr:@skmtc/core@^0.83.0",
+    "@skmtc/core": "jsr:@skmtc/core@^0.84.0",
     "@std/path": "jsr:@std/path@^1.0.9",
     "tiny-invariant": "npm:tiny-invariant@1.3.3"
   }

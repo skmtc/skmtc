@@ -396,10 +396,29 @@ generator.
   ],
   "parseIssues": [
     { "protocol": "oas", "level": "warning", "type": "MISSING_OBJECT_TYPE",
-      "location": "components:schemas:User", "message": "..." }
+      "location": "components:schemas:User", "message": "..." },
+    // leftOut: only on an error in an operation that no generator takes
+    { "protocol": "oas", "level": "error", "type": "INVALID_OPERATION",
+      "location": "paths:/bad/{id}:get", "message": "...", "leftOut": true }
   ]
 }
 ```
+
+What makes a run exit `1`:
+
+| What is wrong | Exit |
+| --- | --- |
+| An operation or a webhook that no generator in the stack takes is invalid | `0`: the issue has `leftOut: true` |
+| An operation or a webhook that a generator in the stack takes is invalid | `1`: the other files are written |
+| A component schema is invalid, or another part outside one operation | `1`: the other files are written |
+| A generator throws | `1`: no files are written. `errors` names each subject, and the `RUN_FAILED` issue has the message |
+| `--typecheck` fails | `1`: the files are written |
+
+A generator does not take an operation when `settings.skip` names the
+generator, when its `include` filter does not name the operation, or when
+its `skip` filter names the operation with an empty list. A model
+generator takes no operation. So a project that generates a part of
+another company's document passes when only the other part is invalid.
 
 When `generate` cannot read the config or the schema, or apply an
 overlay, it prints this object and exits `1`. A bundle that does not build, and `--save`
@@ -415,7 +434,8 @@ A `failed` typecheck → exit 1; generated files stay on disk.
 With `--save`, gains a `savedSource` field (`{ source, configPath, changed, stored }`):
 the schema argument, the config file it was written to, and `changed: false`
 when that source was already stored. `stored: false` when the run had an
-`error` level issue: the source is then not written, and exit is 1.
+`error` level issue without `leftOut: true`: the source is then not
+written, and exit is 1.
 
 `stats.tokens` is there only with `--count-tokens`, which counts the
 GPT tokens of the output. Without the flag the run does not load the
