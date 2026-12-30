@@ -301,9 +301,14 @@ Three rules:
    already-authored enrichment values reads them with
    `myEntry.toEnrichments({ context, operation, variant })` (models:
    `{ context, ref, variant }`).
-3. **Only the entry has it.** A projection base has no
-   `isSupported`, and an insert does not ask a peer. A generator that
-   inserts a peer takes only the subjects that the peer can render.
+3. **Only the entry has it, and an insert asks it.** A projection
+   base has no `isSupported`. From core 0.87.0, an insert asks the
+   entry of the projection's generator, with the subject and the
+   variant of the insert. If the answer is `false`, the insert throws
+   and names the generator and the subject. This holds for an insert
+   from another generator and for an insert from the generator
+   itself. Thus `isSupported` names each subject that the generator
+   can render, not only the subjects that its `transform` starts from.
    To share a predicate with other generators, export the function
    from your package.
 

@@ -250,6 +250,35 @@ const SKIP_HINT =
   `To keep a generator from generating for every subject, name it in settings.skip: ` +
   `its entry stays in the stack, and only what another generator inserts is generated.`
 
+type AssertInsertSupportedArgs = {
+  generatorId: string
+  /** The answer of the entry's `isSupported`. An entry with none supports each subject. */
+  isSupported: boolean | undefined
+  /** The subject, as a message names it. */
+  subject: string
+  variant: string
+}
+
+/**
+ * An insert is held to the `isSupported` of the projection's generator, as
+ * the run is before `transform`. A generator thus renders only the subjects
+ * that it says it can render, whoever asks.
+ */
+const assertInsertSupported = ({
+  generatorId,
+  isSupported = true,
+  subject,
+  variant
+}: AssertInsertSupportedArgs): void => {
+  if (isSupported) return
+
+  throw new Error(
+    `Insert of a projection of '${generatorId}' for ${subject} (variant '${variant}'): the ` +
+      `isSupported of '${generatorId}' rejects this subject. Insert it only for a subject that ` +
+      `'${generatorId}' supports, or make its isSupported accept the subject.`
+  )
+}
+
 /** What an insert says when no entry in the stack has the id of its projection. */
 const toMissingEntryMessage = (generatorId: string, stackIds: string[]): string =>
   `No entry in the stack has the id '${generatorId}'. The engine reads the enrichments of a ` +
@@ -2403,11 +2432,16 @@ export class GenerateContext implements GenerateContextType {
     const options = readProjectionOptions<ProjectionOptions>(settingsArgs)
     const args: ToOasOperationSettingsFields<V, EnrichmentType, ProjectionOptions> = settingsArgs
 
-    const enrichments = this.#findOperationEntry<EnrichmentType>(args.projection.id).toEnrichments({
-      context: this,
-      operation: args.operation,
+    const entry = this.#findOperationEntry<EnrichmentType>(args.projection.id)
+
+    assertInsertSupported({
+      generatorId: entry.id,
+      isSupported: entry.isSupported?.({ context: this, operation: args.operation, variant }),
+      subject: `${args.operation.method.toUpperCase()} ${args.operation.path}`,
       variant
     })
+
+    const enrichments = entry.toEnrichments({ context: this, operation: args.operation, variant })
 
     const identity = this.#toOperationIdentity({
       projection: args.projection,
@@ -2454,6 +2488,13 @@ export class GenerateContext implements GenerateContextType {
     if (entry.type !== 'webhook') {
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'webhook' }))
     }
+
+    assertInsertSupported({
+      generatorId: entry.id,
+      isSupported: entry.isSupported?.({ context: this, webhook: args.webhook, variant }),
+      subject: `webhook '${args.webhook.name}' (${args.webhook.method.toUpperCase()})`,
+      variant
+    })
 
     const enrichments = entry.toEnrichments({ context: this, webhook: args.webhook, variant })
 
@@ -2502,6 +2543,13 @@ export class GenerateContext implements GenerateContextType {
     if (entry.type !== 'model') {
       throw new Error(toWrongEntryTypeMessage({ entry, projectionType: 'model' }))
     }
+
+    assertInsertSupported({
+      generatorId: entry.id,
+      isSupported: entry.isSupported?.({ context: this, ref, variant }),
+      subject: `model '${ref.refName}'`,
+      variant
+    })
 
     const enrichments = entry.toEnrichments({ context: this, ref, variant })
 

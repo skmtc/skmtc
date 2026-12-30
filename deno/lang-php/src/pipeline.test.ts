@@ -135,9 +135,14 @@ const entry = toModelEntry<EmptyEnrichments>({
   id: ID,
   toEnrichmentSchema: () => emptyEnrichmentSchema,
   projections: [PetModel, StatusModel],
-  isSupported: ({ ref }) => ref.refName === 'pet',
+  isSupported: ({ ref }) => ref.refName === 'pet' || ref.refName === 'pet_status',
   transform({ context, ref }) {
-    context.insert({ projection: PetModel, ref })
+    if (ref.refName === 'pet') {
+      context.insert({ projection: PetModel, ref })
+      return
+    }
+
+    context.insert({ projection: StatusModel, ref })
   },
 })
 
