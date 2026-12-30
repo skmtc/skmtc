@@ -28,6 +28,10 @@ gen-x/  deno.json          name @scope/gen-*, @skmtc/* as caret ranges (^x.y.z),
 - Declare `@skmtc/*` dependencies as caret ranges, also where the
   source you cloned pins them exactly. An exact pin of core puts a
   second copy of core in the bundle when the project pins another one.
+  Name `@skmtc/core` in your own `deno.json`, and not only the language
+  package. A caret range on a version before 1.0 accepts patches only:
+  `^0.85.0` accepts `0.85.1` and refuses `0.86.0`. A minor of a `@skmtc`
+  package can break your generator, and a patch does not.
 - Change the names and paths in `base.ts` and the classes behind the
   router. Keep the rest of the shape.
 

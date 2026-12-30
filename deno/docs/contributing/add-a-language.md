@@ -232,7 +232,9 @@ HTTP client generator on it.
 3. The client generator inserts each schema from the model generator. It
    uses the router of the model generator. Pin the model generator at its
    exact version (`"jsr:@skmtc/gen-java-jackson@0.1.0"`).
-4. Pin `@skmtc/core` at the root pin of skmtc-generators.
+4. Pin `@skmtc/core` at the root pin of skmtc-generators. The stock
+   generators use exact pins, and one test keeps them equal. A generator
+   outside that repository uses caret ranges (`^0.85.0`).
 5. Pin `@skmtc/lang-<x>` at the exact version in
    `deno/lang-<x>/deno.json` (`"jsr:@skmtc/lang-java@0.1.0"`).
 6. While JSR does not have `lang-<x>`, add a `links` line to the root
