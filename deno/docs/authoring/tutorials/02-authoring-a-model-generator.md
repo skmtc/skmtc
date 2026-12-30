@@ -237,8 +237,8 @@ no-op.
 `emptyEnrichmentSchema` (no user options). When you need user-facing
 options, replace it with your own three-scope umbrella schema; see
 [how to add enrichment options](../how-to/add-enrichment-options.md).
-The rest of the config surface — `toPreviewModule`, `toMappingModule`,
-and the rarely-used `toEnrichmentRequest` — is documented in the
+The rest of the config surface — `toPreviewModule` and the
+rarely-used `toEnrichmentRequest` — is documented in the
 [entry-factories reference](../../reference/api/entry-factories.md).
 
 ## Step 5: Compose with peer Projections

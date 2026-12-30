@@ -28,7 +28,8 @@ run-constant scopes (`generator`, `stack`) are declared
 `v.undefined()` when you don't use them.
 
 ```ts
-// Stock gen-zod (no enrichments): re-exports core's empty umbrella.
+// A generator with no enrichments, such as the one that `skmtc create`
+// writes: it re-exports core's empty umbrella.
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core'
 export const toEnrichmentSchema = () => emptyEnrichmentSchema
 export type EnrichmentSchema = EmptyEnrichments

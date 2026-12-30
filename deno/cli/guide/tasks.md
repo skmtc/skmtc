@@ -60,9 +60,15 @@ names the generators that you named and that `skip` still names.
    `settings.enrichments[generatorId][...routingKeys][variant]`.
    Routing keys depend on the generator's factory:
    `[path][method][variant]` for OAS ops, `[refName][variant]` for
-   models. The
+   models, `[name][method][variant]` for webhooks. The method is in
+   lower case. The
    variant level defaults to `'main'`; declare extra variants to
    get N artifacts per item from a variants-aware generator.
+   A model that the parser made from an inline schema has a component
+   name, such as `Pet_properties_tag`, and that name is its key. A
+   model that a `$ref` points at inside a component has the whole
+   pointer as its key: `#/components/schemas/Pet/properties/tag`.
+   `config.schema.json` lists the keys that each generator takes.
 3. Single-variant case (most common):
    ```jsonc
    { "@skmtc/gen-shadcn-form": { "/contacts": { "post":
@@ -83,7 +89,20 @@ names the generators that you named and that `skip` still names.
 
 If you see `must include a 'main' variant` at engine start, you wrote
 non-`'main'` variant keys without `'main'`. Add it (often `"main": {}`
-is enough) or remove the other variants.
+is enough) or remove the other variants. When `Found variants:` lists
+the names of settings, such as `title`, the value has no variant
+level: put it below `"main"`.
+
+A value for the whole generator goes in `[generatorId]._generator`,
+and a value for every generator of the run in `_stack`. A generator
+takes each only when it declares that scope
+(`skmtc guide config-shape`).
+
+A value at a wrong key gives no error and has no effect. Read
+`manifest.enrichmentWarnings`, which `generate` prints: it names each
+key that no generator read, and each setting that the schema does not
+have. A value of the wrong type, and a value for a generator that
+declares no settings, fail the run.
 
 <!-- topic pin-source: Store the schema source, so generate needs no schema argument -->
 ## Pinning the schema source
@@ -332,6 +351,10 @@ skmtc generate <project> --json --no-input --typecheck
 
 # Archive for forensics:
 cp <basePath>/../.skmtc/<project>/.settings/manifest.json ci-artifacts/
+
+# Optional: fail when the committed config.schema.json is missing or out
+# of date. It writes nothing:
+skmtc config-schema <project> --check
 ```
 
 `--unstable-worker-options` is required: `@skmtc/worker` constructs

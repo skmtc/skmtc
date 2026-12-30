@@ -416,8 +416,12 @@ The most common diagnostic paths:
 ### "It generated nothing"
 
 ```bash
-jq '[.. | strings] | group_by(.) | map({status: .[0], n: length})' manifest.json
+jq '[.results[][].generate | .. | strings] | group_by(.) | map({status: .[0], n: length})' manifest.json
 ```
+
+The query starts at `generate`. The `results` of a run also have a
+`render` subtree with one leaf for each file, and other strings of the
+manifest are not statuses.
 
 If every leaf is `notSupported`, no generator's `isSupported` matched
 any operation/model. Check that the schema has the operations
@@ -445,11 +449,12 @@ generator failed; `notSupported` means the engine never reached it.
 ### "Cost / size accounting"
 
 `files` has `lines` and `characters` per output. `(endAt - startAt)`
-is wall-clock duration. To group files by output subdirectory:
+is wall-clock duration. To group files by output folder:
 
 ```bash
-jq '.files | to_entries | group_by(.value.destinationPath | split("/")[1])
-    | map({dir: .[0].value.destinationPath, n: length})' manifest.json
+jq '.files | to_entries
+    | group_by(.value.destinationPath | split("/")[:-1] | join("/"))
+    | map({dir: (.[0].value.destinationPath | split("/")[:-1] | join("/")), n: length})' manifest.json
 ```
 
 ### "Fatal parse issues only"
@@ -489,8 +494,12 @@ Exit 0 means: no fatal parse issues, no typecheck failures, and (if
 typecheck was requested) the consumer's `tsc --noEmit` passed for
 the files this run wrote.
 
-The manifest persists regardless of exit code. Even a failed run
-writes the manifest — the diagnostic record survives.
+An exit code of 1 does not always mean a new manifest. A run that has
+an `error` issue and no `RUN_FAILED` issue writes its files and its
+manifest. A run with a `RUN_FAILED` issue writes neither: the CLI
+keeps the files and the manifest of the last run that did not fail.
+After such a run, read the output of `skmtc generate` and the `ERROR`
+lines of `logs.ndjson`, not the manifest on disk.
 
 ## Common questions
 

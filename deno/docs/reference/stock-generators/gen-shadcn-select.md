@@ -40,11 +40,10 @@ export const OfficeSelect = ({ value, onChange }) => {
 
   Cross-package utility import — a deliberate clone seam, not a
   refactoring target.
-- **`toPreviewModule` and `toMappingModule` hooks.** The entry
-  declares two extra hooks beyond `transform` — `toPreviewModule`
-  for IDE preview integration, `toMappingModule` for the form
-  generator's `references` dispatch to know which select to
-  reach for.
+- **A `toPreviewModule` hook.** The entry declares one extra hook
+  beyond `transform`: `toPreviewModule`, for IDE preview
+  integration. It returns the name and the export path of the
+  select.
 - **Combobox-based.** The stock produces a searchable combobox, not a
   plain `<select>`. The shadcn/ui Combobox component is the target.
 
@@ -54,10 +53,6 @@ export const OfficeSelect = ({ value, onChange }) => {
   is exported by `gen-tanstack-query-supabase-zod` and imported
   by this generator. Generator packages can ship reusable helpers,
   not just `Entry`s.
-- **`toMappingModule` for cross-generator addressing.** A second
-  generator (`gen-shadcn-form`) reads the mapping module to
-  discover "for this operationId, which select component should I
-  embed?" The hook makes the lookup deterministic.
 - **GET-list-response as a generator-specific shape.** When your
   generator produces something meaningful only for a narrow operation
   shape, encode that in `isSupported` and let everything else fall

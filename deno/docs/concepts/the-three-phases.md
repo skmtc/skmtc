@@ -230,7 +230,7 @@ an in-memory map of files-to-render.
 **Input:** `SkmtcParsedDocument`, `ClientSettings`, `toGeneratorConfigMap()`
 (provides the registered generators).
 
-**Output:** `{ files: Map<string, FileBase>, previews, mappings }`.
+**Output:** `{ files: Map<string, FileBase>, previews }`.
 
 **Where it runs:** Inside the Worker.
 

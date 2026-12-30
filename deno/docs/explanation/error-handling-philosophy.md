@@ -286,7 +286,6 @@ reports a summary; the manifest reports every decision.
     lines, characters, destinationPath
   }>
   previews: Record<…, Preview>
-  mappings?: Record<…, Mapping>
   results: ResultsItem         // per-(generator × item) outcome
   parseIssues: ParseIssue[]    // always present; empty array = no issues
 }
@@ -458,7 +457,7 @@ rather than a recoverable diagnostic.
 - [StackTrail reference](../reference/api/stack-trail.md) — the mutable position-stack that
   addresses, locates, and bridges to `$ref` strings
 - [The manifest](../concepts/the-manifest.md) — the structured run record `parseIssues`
-  lives in, plus the `results` tree and `previews` / `mappings`
+  lives in, plus the `results` tree and `previews`
 - [Manifest format reference](../reference/manifest-format.md) — the full
   Valibot schema
 - [Error codes reference](../reference/error-codes.md) — the full list of issue
