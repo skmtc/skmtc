@@ -145,6 +145,13 @@ deno test
 deno test path/to/test.ts
 ```
 
+**A new npm dependency of core needs the root `pnpm-lock.yaml` too.** The npm
+build installs with a frozen lockfile in CI. After you add an `npm:` import to
+`core/deno.json`, run `deno task build` in `core/` and commit the change to
+`pnpm-lock.yaml` in the same PR. Do not commit the change that the build makes
+to `deno/deno.lock`. Without the lockfile, JSR gets the release and the npm
+publish fails (core 0.85.1, `@valibot/to-json-schema`).
+
 ### CLI (`/cli/`)
 ```bash
 # Publish to JSR
