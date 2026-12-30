@@ -21,7 +21,7 @@ import type { JsonSchema, OverrideSchemaContext } from '@valibot/to-json-schema'
 import * as v from 'valibot'
 import { clientSettings, skmtcClientConfig } from '@/types/Settings.ts'
 import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, variantNameRegex } from '@/types/Variant.ts'
 import type { GeneratorSupport, SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import { isOmittedMember, type EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
 import { toInputJsonSchema } from '@/enrichments/toInputJsonSchema.ts'
@@ -123,16 +123,23 @@ const toScopes = ({ toEnrichmentSchema }: EnrichmentSource): EnrichmentScopes =>
   return { subject: toScope(subject), generator: toScope(generator), stack: toScope(stack) }
 }
 
+/** A key that is a variant name: a JSON Schema has it as `propertyNames`. */
+const variantName = v.pipe(v.string(), v.regex(variantNameRegex))
+
 /**
  * The variants of one subject. The user names them, so each key takes the
  * same leaf. A run reads a subject with no variants (`{}`) as `main` alone,
- * and refuses a subject that has variants and no `main`.
+ * and refuses a subject that has variants and no `main`, or a key that is
+ * not a variant name.
  */
 const toVariants = (subject: v.GenericSchema): v.GenericSchema =>
   v.union([
     v.strictObject({}),
-    // The scope is often a `v.optional`, which would make `main` optional too. A union is not.
-    v.objectWithRest({ [DEFAULT_VARIANT]: v.union([subject]) }, subject)
+    v.intersect([
+      // The scope is often a `v.optional`, which would make `main` optional too. A union is not.
+      v.looseObject({ [DEFAULT_VARIANT]: v.union([subject]) }),
+      v.record(variantName, subject)
+    ])
   ])
 
 const toStackGenerator = (source: EnrichmentSource, subjects: SupportedSubjects): StackGenerator => {

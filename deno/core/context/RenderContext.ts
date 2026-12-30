@@ -48,8 +48,8 @@ type CaptureState = {
 }
 
 /**
- * Result of the render phase: artifacts + file metadata + previews +
- * mappings, plus the attribution sidecars / generation-map when the run
+ * Result of the render phase: artifacts + file metadata + previews,
+ * plus the attribution sidecars / generation-map when the run
  * configured `attribution.postPass`.
  */
 type RenderPhaseResult = Omit<RenderResult, 'results'> & {
@@ -168,14 +168,13 @@ export class RenderContext {
    * all generated files. It resolves paths and produces the final
    * artifacts ready for writing to the filesystem.
    *
-   * @returns Promise resolving to render result containing artifacts, file metadata, previews, and mappings
+   * @returns Promise resolving to render result containing artifacts, file metadata and previews
    *
    * @example
    * ```typescript
    * const renderContext = new RenderContext({
    *   files: generatedFiles,
    *   previews: previewData,
-   *   mappings: mappingData,
    *   basePath: './src/generated',
    *   stackTrail: traceStack,
    *   logger: logger,

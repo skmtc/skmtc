@@ -1,4 +1,4 @@
-import { DEFAULT_VARIANT } from '@/types/Variant.ts'
+import { DEFAULT_VARIANT, toWrongVariantNames, variantNameRule } from '@/types/Variant.ts'
 
 type ToVariantListArgs = {
   /**
@@ -26,7 +26,9 @@ type ToVariantListArgs = {
  *   variants, fall back to default).
  * - Object enrichment block with keys → its keys, in JSON-insertion
  *   order. `'main'` must be among them or we throw — silent
- *   zero-output downstream is the worse failure mode.
+ *   zero-output downstream is the worse failure mode. Each key must be a
+ *   variant name ({@link variantNameRegex}) or we throw: a name goes into
+ *   identifiers and file names through `withVariant`.
  */
 export const toVariantList = ({
   opEnrichments,
@@ -51,6 +53,15 @@ export const toVariantList = ({
     throw new Error(
       `[${generatorId}] Enrichments for '${operationLabel}' must include a ` +
         `'${DEFAULT_VARIANT}' variant. Found variants: ${keys.join(', ')}.`
+    )
+  }
+
+  const wrong = toWrongVariantNames(keys)
+
+  if (wrong.length > 0) {
+    throw new Error(
+      `[${generatorId}] Enrichments for '${operationLabel}' have a variant name that is not valid: ` +
+        `${wrong.join(', ')}. ${variantNameRule}`
     )
   }
 

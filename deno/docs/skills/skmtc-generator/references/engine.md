@@ -336,6 +336,10 @@ of the key is the `subject` enrichment of that variant:
   stops with `must include a 'main' variant`. A value that the consumer
   writes with no variant level gives the same message, with the names of
   the settings as the variants: `Found variants: title`.
+- A variant name has lower-case letters and digits, in words with one
+  `-` between them: `line-items`. Another key stops the run with
+  `have a variant name that is not valid`. The names that your
+  `toVariants` gives must have this form too.
 - A generator whose schema is `emptyEnrichmentSchema` has no variants.
   A key under its id fails the run with
   `reads no enrichments here. Remove the value.`

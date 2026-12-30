@@ -212,6 +212,10 @@ an operation with two commands.
   leave it out.
 - Core calls `toEnrichmentDefaults` one time for each name. The name is
   the `variant` argument.
+- Each name is a variant name: lower-case letters and digits, in words
+  with one `-` between them (`variantNameRegex`). For another name, the
+  seed of the subject has `main` only. The result then has one
+  `RUN_FAILED` issue for the generator.
 - Core writes each result under that name: `[id][path][method][variant]`.
 - Without it, the seed has `main` only.
 - Core leaves out another variant that `isSupported` refuses, and one

@@ -307,6 +307,16 @@ const variantGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
       throw new Error('no variants')
     },
     toEnrichmentDefaults: ({ variant }) => ({ subject: { note: variant }, generator: undefined, stack: undefined })
+  }),
+  // A name that is not a variant name: the subject is seeded as `main` only.
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  'wrong-name': toModelEntry<ModelEnrichment>({
+    id: 'wrong-name',
+    toEnrichmentSchema: () => modelSchema,
+    isSupported: ({ ref }) => ref.refName === 'Pet',
+    transform: () => {},
+    toVariants: () => ['short', 'lineItems'],
+    toEnrichmentDefaults: ({ variant }) => ({ subject: { note: variant }, generator: undefined, stack: undefined })
   })
 })
 
@@ -352,5 +362,13 @@ Deno.test('toEnrichmentDefaults - toVariants', async t => {
 
   await t.step('a toVariants that throws seeds main only', () => {
     assertEquals(enrichmentDefaults['throwing'], { Pet: { main: { note: 'main' } } })
+  })
+
+  await t.step('a name that is not a variant name seeds main only, with an issue that names it', () => {
+    assertEquals(enrichmentDefaults['wrong-name'], { Pet: { main: { note: 'main' } } })
+    assertEquals(
+      parseIssues.some(issue => JSON.stringify(issue).includes('not valid: lineItems')),
+      true
+    )
   })
 })

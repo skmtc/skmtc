@@ -164,13 +164,26 @@ the message lists the available variants. Same for missing-
 
 ### 6. Variant names are kebab-case, case-sensitive at runtime
 
-Write a variant name as lowercase ASCII letters and digits joined by
-single hyphens: `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. Core exports this
-pattern as `variantNameRegex`, but no code applies it: the engine
-takes each key of the variant level as it is. The convention is what
-defuses the only realistic collision: `withVariant('Form', 'line-items')`
-produces `'FormLineItems'`, and a variant named `lineItems` gives the
-same suffix. Two such keys on one subject then claim one name.
+A variant name is lowercase ASCII letters and digits joined by single
+hyphens: `^[a-z0-9]+(-[a-z0-9]+)*$`. Core exports this pattern as
+`variantNameRegex`, and applies it in three places:
+
+- A run stops when a key of the variant level is not a variant name.
+  The message names each such key:
+  `have a variant name that is not valid: lineItems`.
+- The entry's `toVariants` can give such a name. The seed of that
+  subject then has `main` only. The result has a `RUN_FAILED` issue for
+  the generator.
+- The JSON Schema of the config marks such a key in an editor.
+
+The rule is what defuses the only realistic collision:
+`withVariant('Form', 'line-items')` produces `'FormLineItems'`, and a
+variant named `lineItems` would give the same suffix. It also keeps a
+space or a dot out of the identifiers and the file names that
+`withVariant` makes.
+
+The check for `main` comes first. A value with no variant level thus
+still gets the message `must include a 'main' variant`.
 
 ## Lifecycle: how a variant flows through the engine
 

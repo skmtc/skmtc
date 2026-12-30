@@ -1,6 +1,6 @@
 ---
 name: skmtc-debug
-version: 0.2.2
+version: 0.2.3
 description: |
   Diagnose failures in Skmtc sessions — no output, wrong output, error
   messages, failed bundle builds, parseIssues, "Registered definition
@@ -93,6 +93,7 @@ Then find the symptom in the table, and do the steps in order.
 | No output for operation X | Step 0. Then check `manifest.results` for X's per-operation status | Check `isSupported` predicate; check `skmtc.config.json` `skip`/`include` |
 | A variant in `skmtc.config.json` has no output, and each variant reports `success` | The entry's `transform` does not pass `variant` to `insert`, so each call gives the `main` definition (Scenario I) | In a clone, pass `variant` to the insert of the generator's own projection |
 | The second variant of an operation or a model has a counter (`Form2`), with a `DUPLICATE_NAME` warning. A webhook with variants fails with `Registered definition mismatch` | The `insert` gets `variant`, and `toIdentifierName` does not use it | Use `withVariant` in `toIdentifierName`. Or remove a variant key that is there by mistake |
+| `have a variant name that is not valid: lineItems` | A key of the variant level is not lower-case words with one `-` between them | Rename the key in `skmtc.config.json`: `line-items`. When the name comes from a seed, the generator's `toVariants` gives it: change it in a clone |
 | `must include a 'main' variant. Found variants: title` (the names are settings, not variants) | A subject value is written with no variant level | Put the value under `"main": { … }` (Scenario F) |
 | `The projection has no file of its own. Insert it into an Index.` or `A projection of '<id>' has no file of its own. Insert it into an Index.` | `context.insert` got a projection whose base has no `toExportPath` | Call `insert` on the Index: `index.toValue().insert({ … })`. Or give the base a `toExportPath` |
 | `The params {…} and {…} give one definition, 'X' in file 'Y'. Build its name or its path from the params.` | Two inserts of a projection with params have different params and one name and path | Build the name or the path from the params in the base |

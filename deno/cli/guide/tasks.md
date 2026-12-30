@@ -95,6 +95,10 @@ is enough) or remove the other variants. When `Found variants:` lists
 the names of settings, such as `title`, the value has no variant
 level: put it below `"main"`.
 
+If you see `have a variant name that is not valid`, rename the key. A
+variant name has lower-case letters and digits, in words with one `-`
+between them: `line-items`, not `lineItems`.
+
 A value for the whole generator goes in `[generatorId]._generator`,
 and a value for every generator of the run in `_stack`. A generator
 takes each only when it declares that scope

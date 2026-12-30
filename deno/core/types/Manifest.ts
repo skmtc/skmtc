@@ -47,8 +47,7 @@
  *     totalCharacters: 4200,
  *     generatedAt: new Date().toISOString()
  *   },
- *   previews: [],
- *   mappings: []
+ *   previews: []
  * };
  * ```
  *

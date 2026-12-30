@@ -52,8 +52,8 @@ export type Variant = string
  * Regex describing the conventional shape of a variant name.
  *
  * Allows: lowercase ASCII letter or digit segments joined by single
- * hyphens, starting with a lowercase letter. Examples that match:
- * `main`, `customer`, `line-items`, `customer-data-v2`.
+ * hyphens. Examples that match: `main`, `customer`, `line-items`,
+ * `customer-data-v2`, `2fa-enable`.
  *
  * Rejects: uppercase (`Customer`), leading/trailing hyphen (`-foo`,
  * `foo-`), double hyphens (`line--items`), other separators (`foo_bar`).
@@ -63,4 +63,13 @@ export type Variant = string
  * both would suffix to `LineItems`. Banning uppercase keeps the
  * kebab → PascalCase transform invertible.
  */
-export const variantNameRegex: RegExp = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+export const variantNameRegex: RegExp = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/** What a variant name is, for the message of a name that is not one. */
+export const variantNameRule: string =
+  "A variant name has lower-case letters and digits, in words with one '-' between them, such as 'line-items'."
+
+/** The names that are not variant names. */
+export const toWrongVariantNames = (names: string[]): string[] => {
+  return names.filter(name => !variantNameRegex.test(name))
+}

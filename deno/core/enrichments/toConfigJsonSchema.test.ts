@@ -128,6 +128,11 @@ Deno.test('variants with no `main` are refused, as a run refuses them', () => {
   assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, customer: {} } } } }), true)
 })
 
+Deno.test('a key that is not a variant name is refused, as a run refuses it', () => {
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, lineItems: {} } } } }), false)
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, 'line-items': {} } } } }), true)
+})
+
 Deno.test('a subject with no variants is accepted: a run reads it as `main` alone', () => {
   // The trap: `required: ['main']` alone refuses `{}`, which a run takes.
   assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: {} } } }), true)
