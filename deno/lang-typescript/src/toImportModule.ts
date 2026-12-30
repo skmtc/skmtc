@@ -211,9 +211,20 @@ export type ToFileImportArgs = {
   imports: ImportSettings
 }
 
-/** The path with `extension` in place of its last extension. */
+/** The extensions of a TypeScript source file. Only an import that ends with one takes `extension`. */
+const SOURCE_EXTENSION = /\.(?:ts|tsx|mts|cts)$/
+
+/**
+ * The path with `extension` in place of its TypeScript extension. An import
+ * of a folder, of a file of another kind (`pets.json`) or of a name with a
+ * dot and no extension (`api.client`) stays as it is: the setting names the
+ * extension that the build gives a TypeScript file.
+ */
 const withExtension = (path: string, extension: string | undefined): string =>
-  extension === undefined ? path : path.replace(/\.[^./]+$/, '') + extension
+  extension === undefined ? path : path.replace(SOURCE_EXTENSION, extension)
+
+/** The folders and the file of a workspace path. A doubled slash is one slash. */
+const toSegments = (path: string): string[] => toWorkspacePath(path).split('/').filter(Boolean)
 
 /**
  * The import of a file of the same package, as `settings.imports` asks for
@@ -243,8 +254,8 @@ export const toFileImport = ({
     return withExtension(alias, imports.extension)
   }
 
-  const from = toWorkspacePath(destinationPath).split('/').slice(0, -1)
-  const to = toWorkspacePath(module).split('/')
+  const from = toSegments(destinationPath).slice(0, -1)
+  const to = toSegments(module)
   const shared = from.findIndex((segment, index) => segment !== to[index])
   const depth = shared === -1 ? from.length : shared
   const up = from.slice(depth).map(() => '..')
@@ -283,9 +294,15 @@ export const toRenderedModule = ({
 }: ToRenderedModuleArgs): string => {
   const rendered = packages ? toImportModule({ destinationPath, module, packages }) : module
 
-  // What `toImportModule` writes for a file of another package is that
-  // package's name, which has no workspace anchor.
-  if (!imports || !hasWorkspaceAnchor(module) || !hasWorkspaceAnchor(rendered)) {
+  if (!imports || !hasWorkspaceAnchor(module)) {
+    return rendered
+  }
+
+  // A file of another package is imported by the name of that package, which
+  // can itself start with `@/`. So the package decides, not the text.
+  const target = matchPackage({ path: module, packages })
+
+  if (target && !isUnderRoot({ path: destinationPath, rootPath: target.outermost.rootPath })) {
     return rendered
   }
 

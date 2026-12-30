@@ -419,3 +419,49 @@ Deno.test('toRenderedModule: a relative import in a package is the same as from 
     '../models/User.js'
   )
 })
+
+Deno.test('toRenderedModule: only a TypeScript extension is replaced', () => {
+  const imports = { style: 'relative' as const, extension: '.js' }
+  const from = '@/client/getRun.ts'
+
+  const render = (module: string) =>
+    toRenderedModule({ destinationPath: from, module, packages: undefined, imports })
+
+  assertEquals(render('@/client/run.tsx'), './run.js')
+  assertEquals(render('@/client/run.mts'), './run.js')
+  // A file of another kind is not built to `.js`.
+  assertEquals(render('@/client/pets.json'), './pets.json')
+  assertEquals(render('@/client/pets.css'), './pets.css')
+  // A dot in a name is not an extension.
+  assertEquals(render('@/lib/api.client'), '../lib/api.client')
+  // A folder.
+  assertEquals(render('@/models'), '../models')
+  assertEquals(render('@/client'), '.')
+})
+
+Deno.test('toRenderedModule: a moduleName that starts with @/ is still the name of another package', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: 'packages/client/src/api.ts',
+      module: './packages/types/models/User.ts',
+      packages: [
+        { rootPath: 'packages/types', moduleName: '@/sdk' },
+        { rootPath: 'packages/client', moduleName: '@company/client' }
+      ],
+      imports: { style: 'relative', extension: '.js' }
+    }),
+    '@/sdk'
+  )
+})
+
+Deno.test('toRenderedModule: a doubled slash in a path is one slash', () => {
+  assertEquals(
+    toRenderedModule({
+      destinationPath: '@/client//a.ts',
+      module: '@/client/b.ts',
+      packages: undefined,
+      imports: { style: 'relative' }
+    }),
+    './b.ts'
+  )
+})

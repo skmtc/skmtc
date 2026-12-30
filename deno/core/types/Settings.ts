@@ -246,7 +246,11 @@ const include: v.GenericSchema<Include> = v.union([includeOperations, includeMod
 export type ImportSettings = {
   /** `alias` (the default): from the package root, as `@/…`. `relative`: from the folder of the importing file. */
   style?: 'alias' | 'relative'
-  /** What replaces the extension of the imported file: `.js`, or `''` for none. Not set: the extension stays. */
+  /**
+   * What replaces the TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`) of the imported
+   * file: `.js`, or `''` for none. Not set: the extension stays. An import of a folder or of
+   * a file of another kind (`pets.json`) keeps its text.
+   */
   extension?: string
 }
 

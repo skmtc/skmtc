@@ -9,7 +9,12 @@
  * malformed manifest, etc.) without having to read stack traces.
  */
 
-import { type ConfigDeprecation, readConfigDeprecations, toConfigLocation, toConfigPath } from '@/lib/project-config.ts'
+import {
+  type ConfigDeprecation,
+  readConfigDeprecations,
+  toConfigLocation,
+  toConfigPath
+} from '@/lib/project-config.ts'
 import { join } from '@std/path/join'
 import { isAbsolute } from '@std/path/is-absolute'
 import { existsSync } from '@std/fs/exists'
@@ -551,7 +556,8 @@ export const checkProjectConfigNames = (projectName: string, projectPath: string
   const deprecations = readConfigDeprecations(projectPath)
   const names = deprecations
     .filter(deprecation => deprecation.kind !== 'ignoredConfigFile')
-    .map(deprecation => `${deprecation.old} (now ${deprecation.new})`).join(', ')
+    .map(deprecation => `${deprecation.old} (now ${deprecation.new})`)
+    .join(', ')
 
   if (location.ignoredLegacyPath) {
     return {
@@ -614,7 +620,6 @@ export const readCliLowerBound = (packageName: string): string | null => {
  * BEFORE downloading).
  */
 export const readCliCorePin = (): string | null => readCliLowerBound('@skmtc/core')
-
 
 /** The CLI's `@skmtc/server` version, which `ensureServerDeps` pins. */
 export const readCliServerPin = (): string | null => readCliLowerBound('@skmtc/server')
@@ -939,9 +944,7 @@ const toInstallSpecifier = (
 
 const readServerUrl = (projectPath: string): string | undefined => {
   try {
-    const parsed: unknown = JSON.parse(
-      Deno.readTextFileSync(toConfigPath(projectPath))
-    )
+    const parsed: unknown = JSON.parse(Deno.readTextFileSync(toConfigPath(projectPath)))
     return parsed &&
       typeof parsed === 'object' &&
       'serverUrl' in parsed &&
@@ -998,16 +1001,25 @@ const checkProjectDenoJson = (projectName: string, denoJsonPath: string): Check 
 const outputSettings = v.object({
   settings: v.object({
     basePath: v.string(),
-    packages: v.optional(v.array(v.unknown()))
+    packages: v.optional(v.array(v.unknown())),
+    imports: v.optional(v.object({ style: v.optional(v.string()) }))
   })
 })
 
 type OutputSettings = {
   basePath: string | undefined
   hasPackages: boolean
+  /** Whether `settings.imports.style` is `relative`, so no generated import uses `@/`. */
+  hasRelativeImports: boolean
 }
 
-/** `settings.basePath`, and whether `settings.packages` has entries. Nothing for a file that does not read. */
+const noOutputSettings: OutputSettings = {
+  basePath: undefined,
+  hasPackages: false,
+  hasRelativeImports: false
+}
+
+/** `settings.basePath`, whether `settings.packages` has entries, and the import style. Nothing for a file that does not read. */
 const readOutputSettings = (clientJsonPath: string): OutputSettings => {
   try {
     const parsed = v.safeParse(outputSettings, JSON.parse(Deno.readTextFileSync(clientJsonPath)))
@@ -1015,11 +1027,12 @@ const readOutputSettings = (clientJsonPath: string): OutputSettings => {
     return parsed.success
       ? {
           basePath: parsed.output.settings.basePath,
-          hasPackages: (parsed.output.settings.packages ?? []).length > 0
+          hasPackages: (parsed.output.settings.packages ?? []).length > 0,
+          hasRelativeImports: parsed.output.settings.imports?.style === 'relative'
         }
-      : { basePath: undefined, hasPackages: false }
+      : noOutputSettings
   } catch {
-    return { basePath: undefined, hasPackages: false }
+    return noOutputSettings
   }
 }
 
@@ -1041,10 +1054,14 @@ const checkProjectAlias = (
   aliasSearch: AliasSearch
 ): Check => {
   const id = `project-alias/${projectName}`
-  const { basePath, hasPackages } = readOutputSettings(clientJsonPath)
+  const { basePath, hasPackages, hasRelativeImports } = readOutputSettings(clientJsonPath)
 
   if (basePath === undefined) {
-    return { id, status: 'skipped', message: `Project "${projectName}" has no basePath to compare.` }
+    return {
+      id,
+      status: 'skipped',
+      message: `Project "${projectName}" has no basePath to compare.`
+    }
   }
 
   if (hasPackages) {
@@ -1052,6 +1069,14 @@ const checkProjectAlias = (
       id,
       status: 'skipped',
       message: `Project "${projectName}" sets settings.packages, so each package root has its own "@/".`
+    }
+  }
+
+  if (hasRelativeImports) {
+    return {
+      id,
+      status: 'skipped',
+      message: `Project "${projectName}" sets settings.imports.style to "relative", so no generated import uses "@/".`
     }
   }
 
@@ -1181,7 +1206,9 @@ const checkProjectWorkerPin = (
   }
 
   const stringImports = Object.fromEntries(
-    Object.entries(imports).flatMap(([key, value]) => (typeof value === 'string' ? [[key, value]] : []))
+    Object.entries(imports).flatMap(([key, value]) =>
+      typeof value === 'string' ? [[key, value]] : []
+    )
   )
   if (toWorkerModule(stringImports) === '@skmtc/core/worker') {
     return {

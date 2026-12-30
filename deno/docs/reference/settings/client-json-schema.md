@@ -344,6 +344,8 @@ outside it imports it by (`moduleName`). The language package reads
 this at render time to write cross-file imports: same package →
 `@/` from that package's root; another package → the target root's
 `moduleName`; no package → the path as the generator wrote it.
+[`settings.imports`](#settingsimports-optional) changes how the import
+of a file of the same package is written.
 
 A root is a folder, not a string prefix — `packages/sdk` does not
 contain `packages/sdk-legacy` — and spelling does not matter
@@ -645,7 +647,7 @@ another package) does not change.
 | Key | Values | Default |
 |---|---|---|
 | `style` | `"alias"`: from the package root, as `@/…`. `"relative"`: from the folder of the importing file. | `"alias"` |
-| `extension` | What replaces the extension of the imported file: `".js"`, or `""` for none. | The extension of the file |
+| `extension` | What replaces the TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`) of the imported file: `".js"`, or `""` for none. An import of a folder or of a file of another kind, such as `pets.json`, keeps its text. | The extension of the file |
 
 In `src/client/getUser.ts`, an import of `src/models/User.ts` is:
 

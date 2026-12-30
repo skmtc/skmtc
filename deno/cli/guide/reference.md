@@ -83,7 +83,7 @@ of `settings.parse`) still work and are deprecated: run
     // Optional. How a generated TypeScript file imports another file
     // of its package. `style`: "alias" (the default, `@/models/User.ts`)
     // or "relative" (`../models/User.ts`). `extension`: what replaces
-    // the extension of the imported file, such as ".js" for a package
+    // the TypeScript extension of the imported file, such as ".js" for a package
     // that TypeScript builds with `NodeNext`. An import of a module by
     // its name (`zod`) does not change.
     "imports": { "style": "relative", "extension": ".js" },
