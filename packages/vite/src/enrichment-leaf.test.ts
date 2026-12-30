@@ -184,5 +184,9 @@ describe('validateVariantName', () => {
     expect(validateVariantName('Bad_Name', [])).toMatch(/kebab/)
     expect(validateVariantName('customer', ['customer'])).toMatch(/already/)
     expect(validateVariantName('line-items', [])).toBeNull()
+    // The names of core 0.88: a first word can start with a digit, and needs a letter.
+    expect(validateVariantName('2fa-enable', [])).toBeNull()
+    expect(validateVariantName('2', [])).toMatch(/kebab/)
+    expect(validateVariantName('2-create', [])).toMatch(/kebab/)
   })
 })
