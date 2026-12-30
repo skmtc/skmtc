@@ -571,10 +571,17 @@ enrichments under `skmtc.config.json#settings.enrichments[id]`. Use
 ### How do `isSupported` and `transform` read enrichments?
 
 Neither receives an enrichment argument — both get
-`{ context, <operation|ref>, variant }`. Code that needs the
-parsed `{ subject, generator, stack }` umbrella calls
+`{ context, <operation|ref>, variant }`. In `transform`, code that needs
+the parsed `{ subject, generator, stack }` umbrella calls
 [`toEnrichments`](#toenrichments-made-by-the-factory) on its Entry. A
 Projection gets the same umbrella as `this.settings.enrichments`.
+
+Do not read enrichments in `isSupported`. It says what the generator can
+render, from the document alone (see
+[Enrichments aren't a filter](../../authoring/how-to/add-enrichment-options.md#enrichments-arent-a-filter--dont-gate-issupported-on-them)).
+The step that makes the JSON Schema of a project's config calls
+`isSupported` without the enrichments of the config. An `isSupported` that
+reads a required setting throws there, and the project gets no schema.
 
 ### What happens when `transform` throws?
 

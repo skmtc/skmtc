@@ -151,3 +151,76 @@ Deno.test('config-schema - no project argument fails with a recipe (exit 2)', as
 
   assertEquals(exitCode, 2)
 })
+
+Deno.test('config-schema --json - a failure before the schema step is an object on stdout too', async () => {
+  const projectPath = await Deno.makeTempDir()
+  const logs: string[] = []
+  const originalLog = console.log
+  console.log = (msg?: unknown) => logs.push(String(msg ?? ''))
+
+  try {
+    const manager = createMockManager()
+    const project = createMockProject(manager, { name: 'my-api' })
+    project.toPath = () => projectPath
+    project.clientJson.contents = { settings: mockClientJsonContents.settings }
+    const skmtcRoot = createMockSkmtcRoot(manager, { projects: [project] })
+    const synced: string[] = []
+    const syncFn = () => {
+      synced.push('schema')
+      return Promise.resolve({ type: 'current' as const, path: 'config.schema.json' })
+    }
+
+    // The API document does not exist.
+    const unread = await withCapturedExit(async () => {
+      await renderConfigSchema({
+        projectName: 'my-api',
+        schemaSourceString: join(projectPath, 'missing.json'),
+        jsonFlag: true,
+        skmtcRoot,
+        buildBundleFn: () => Promise.resolve(toStubBundle()),
+        syncFn
+      })
+    })
+
+    // The trap: an empty stdout. A script that parses stdout then fails on
+    // the parse, and never gets to the reason.
+    const unreadResult = JSON.parse(logs[0] ?? '{}')
+
+    assertEquals(unread.exitCode, 1)
+    assertEquals(logs.length, 1)
+    assertEquals(unreadResult.type, 'unavailable')
+    assertEquals(unreadResult.projectName, 'my-api')
+    assertEquals(unreadResult.reason.startsWith('could not read the schema for "my-api"'), true)
+
+    // The bundle does not build.
+    const schemaPath = join(projectPath, 'openapi.json')
+    await Deno.writeTextFile(
+      schemaPath,
+      '{"openapi":"3.0.0","info":{"title":"T","version":"1"},"paths":{}}'
+    )
+    logs.length = 0
+
+    const unbuilt = await withCapturedExit(async () => {
+      await renderConfigSchema({
+        projectName: 'my-api',
+        schemaSourceString: schemaPath,
+        jsonFlag: true,
+        skmtcRoot,
+        buildBundleFn: () => Promise.reject(new Error('two copies of @skmtc/core')),
+        syncFn
+      })
+    })
+
+    assertEquals(unbuilt.exitCode, 1)
+    assertEquals(JSON.parse(logs[0] ?? '{}'), {
+      projectName: 'my-api',
+      type: 'unavailable',
+      reason: 'could not build the bundle for "my-api": two copies of @skmtc/core'
+    })
+    // Neither failure reached the schema step.
+    assertEquals(synced, [])
+  } finally {
+    console.log = originalLog
+    await Deno.remove(projectPath, { recursive: true })
+  }
+})

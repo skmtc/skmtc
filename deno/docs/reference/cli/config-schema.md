@@ -84,8 +84,9 @@ else. It does not read the enrichments, `include` or `skip` of the config.
   a key points to a schema that is not a component, and the schema accepts
   each one.
 - **Under a subject** the schema accepts each variant name, because the user
-  names the variants. It needs `main`, as a run does. Each variant takes the
-  generator's own schema for one subject.
+  names the variants. A subject with no variants (`{}`) is right: a run
+  reads it as `main` alone. A subject that has a variant needs `main` too, as
+  in a run. Each variant takes the generator's own schema for one subject.
 - **`_generator`** takes the generator's schema for its run-constant
   settings, when the generator declares one.
 - **`settings.include` and `settings.skip`** take the same generator ids and
@@ -103,11 +104,16 @@ and a run still applies it:
 
 - a `v.check` function
 - a `v.regex` with a flag other than `u`, such as `/…/i`
-- each rule after a `v.transform` in a pipe
+- a `v.regex` that is not valid with the `u` flag, such as one with `\@`
+- each rule after a transformation in a pipe, such as `v.trim`,
+  `v.toLowerCase` or `v.transform`. The rule is about the changed value. A
+  `v.description` after a transformation stays.
+- the `format` of `v.isoTime`, `v.isoDateTime` and `v.url`. Each JSON Schema
+  format is stricter than its rule.
 
-The schema is too strict in one case: a rule on the length of a text after
-`v.trim`. The schema applies the rule to the text as written. It can thus
-refuse a text that has spaces around it.
+A generator whose `toEnrichmentSchema` does not return a plain `v.object`
+gets no check of its settings. `v.intersect`, `v.objectWithRest` and `v.lazy`
+are such schemas. The schema then accepts each value there.
 
 ## When the schema is made again
 
@@ -132,7 +138,9 @@ Three kinds of run leave the schema as it is:
   bundle.
 - A run on a document that the config does not name. That is a run with a
   `[schema]` argument that is not the config's `source`, or with an
-  `--overlay` flag. The schema is for the config's own document.
+  `--overlay` flag. The schema is for the config's own document. With
+  `--save` the config names the document after the run, so the CLI makes the
+  schema then.
 - A run in the interactive view, which asks for the schema in the terminal.
 
 ## Output
@@ -147,14 +155,28 @@ In text, one line. With `--json`, one object with `projectName` and:
 | `stale` | With `--check`: there is no file, or it is out of date. | `path` | 1 |
 | `unavailable` | The schema could not be made. Nothing was written. | `reason` | 1 |
 
-`unavailable` has two usual reasons:
+`unavailable` has these usual reasons:
 
+- The CLI could not read the API document, or could not build the bundle.
 - The project pins an `@skmtc/core` before 0.85.1. That core cannot give the
   enrichments as JSON Schema. Move the project to a newer core.
-- The CLI got no supported subjects, because it could not read the API
-  document or because an `isSupported` threw. The reason has the message of
-  the failure. The CLI does not change the file: a schema with no subjects
-  would refuse every subject key of the config.
+- The step got no supported subjects. It asks each generator which subjects
+  it supports, and it does not send the enrichments of the config. An
+  `isSupported` that reads enrichments can thus fail here while a run works.
+  That is a fault of the generator, not of the config: `isSupported` must
+  not read enrichments. The reason has the message of the failure.
+
+In each case the CLI does not change the file. A schema with no subjects
+would refuse every subject key of the config.
+
+## The file in Git and in a deploy
+
+The CLI compares the content of the file, not its text. A formatter or a
+checkout with other line ends can thus change the file, and it stays up to
+date.
+
+`skmtc deploy` does not upload the file. The CLI makes it again from the
+bundle and the API document.
 
 ## See also
 

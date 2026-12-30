@@ -122,27 +122,32 @@ export const renderConfigSchema = async ({
     })
   }
 
+  // A failure before the schema step is the same result as one in it:
+  // `unavailable`, with a reason. With `--json` it is an object on stdout
+  // too, because a script reads stdout before it reads the exit code.
+  const failEarly = async (reason: string) => {
+    console.error(`Error: ${reason}`)
+
+    if (jsonFlag) {
+      printConfigSchemaResult({ projectName, type: 'unavailable', reason }, { format: 'json' })
+    }
+
+    await skmtcRoot.manager.cleanup()
+
+    return Deno.exit(1)
+  }
+
   const schema = await readDescribeSchema({ project, schemaSourceString }).catch(error => {
     const message = error instanceof Error ? error.message : String(error)
-    console.error(`Error: could not read the schema for "${projectName}": ${message}`)
-    return null
-  })
 
-  if (schema === null) {
-    await skmtcRoot.manager.cleanup()
-    Deno.exit(1)
-  }
+    return failEarly(`could not read the schema for "${projectName}": ${message}`)
+  })
 
   const bundle = await buildBundleFn(project).catch(error => {
     const message = error instanceof Error ? error.message : String(error)
-    console.error(`Error: could not build the bundle for "${projectName}": ${message}`)
-    return null
-  })
 
-  if (bundle === null) {
-    await skmtcRoot.manager.cleanup()
-    Deno.exit(1)
-  }
+    return failEarly(`could not build the bundle for "${projectName}": ${message}`)
+  })
 
   const projectPath = project.toPath()
 

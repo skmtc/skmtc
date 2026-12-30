@@ -406,7 +406,8 @@ The schema is for the document that the config names. These runs leave
 it as it is:
 
 - a run on a deployed stack (`serverUrl`)
-- a run with a `[schema]` argument that is not the config's `source`
+- a run with a `[schema]` argument that is not the config's `source`. With
+  `--save`, the CLI makes the schema after it has stored the source.
 - a run with `--overlay`
 - a run in the interactive view
 

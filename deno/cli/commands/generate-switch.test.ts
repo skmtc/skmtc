@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert/equals'
 import { assertStringIncludes } from '@std/assert/string-includes'
-import { generateSwitch } from '@/commands/generate-switch.ts'
+import { generateSwitch, toSavedConfigSchema } from '@/commands/generate-switch.ts'
 import {
   captureStdout,
   type CapturedExit,
@@ -25,6 +25,10 @@ import {
   withJsrRegistryServer,
   withRegistryProject
 } from '@/tests/mocks/jsr-registry-server.mock.ts'
+
+// The runs of these tests have a stub bundle, which no worker can describe.
+const noSchemaSync = () =>
+  Promise.resolve({ type: 'unavailable' as const, reason: 'a stub bundle' })
 
 Deno.test('generateSwitch - strict mode without a resolvable schema fails with a recipe error', async () => {
   // Reproduces the routing path that previously fell through to
@@ -581,6 +585,7 @@ Deno.test('generateSwitch - --save stores the schema, and the next run needs no 
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn
               })
             )
@@ -631,6 +636,7 @@ Deno.test('generateSwitch - --save stores a relative path that later runs read f
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn
               })
             )
@@ -698,6 +704,7 @@ Deno.test('generateSwitch - --save does not store the source of a run that had a
               watch: undefined,
               jsonFlag: true,
               saveFlag: true,
+              syncConfigSchemaFn: noSchemaSync,
               generateLocalFn: failingGenerateLocal
             })
           )
@@ -767,6 +774,7 @@ for (const { name, parseIssues, exitCode, stored } of [
                 watch: undefined,
                 jsonFlag: true,
                 saveFlag: true,
+                syncConfigSchemaFn: noSchemaSync,
                 generateLocalFn: () =>
                   Promise.resolve({
                     stats: { lines: 0, totalTime: 0, errors: [], files: 0 },
@@ -817,6 +825,7 @@ Deno.test('generateSwitch - --save refuses a config that generate cannot read, b
               watch: undefined,
               jsonFlag: true,
               saveFlag: true,
+              syncConfigSchemaFn: noSchemaSync,
               generateLocalFn
             })
           )
@@ -928,4 +937,74 @@ Deno.test('generateSwitch - with --count-tokens, the success line has the token 
 
   assertEquals(exitCode, 0)
   assertEquals(/^Generated \d+ tokens, 1 files under src in 1ms\.$/.test(logs[0]), true)
+})
+
+// The schema of the config after `--save`. The run itself leaves the schema
+// alone, because the config does not name the document of the run until the
+// save, which comes after the run.
+const savedRun = {
+  projectPath: '/p/.skmtc/my-api',
+  schemaContents: '{"openapi":"3.0.3"}',
+  fileType: 'json' as const,
+  clientSettings: undefined
+}
+
+type SyncCall = {
+  bundlePath: string
+  schemaContents: string
+}
+
+const toSavedArgs = (calls: string[]) => ({
+  savedSource: { type: 'saved' as const, source: 'openapi.json', configPath: '/p/config.json' },
+  hasConfigSchema: false,
+  hasOverlayFlags: false,
+  bundlePath: 'bundle.js',
+  generateLocalArgs: savedRun,
+  syncConfigSchemaFn: ({ bundlePath, schemaContents }: SyncCall) => {
+    calls.push(`${bundlePath} ${schemaContents}`)
+    return Promise.resolve({ type: 'created' as const, path: 'config.schema.json' })
+  }
+})
+
+Deno.test('toSavedConfigSchema - the first run with --save gives the project its schema, from the document of the run', async () => {
+  const calls: string[] = []
+
+  // The trap: after `init` the config has no source, so the documented first
+  // run is `generate <project> <schema> --save`. Without this step it writes
+  // no schema, and `config-schema --check` then says "out of date".
+  assertEquals(await toSavedConfigSchema(toSavedArgs(calls)), {
+    type: 'created',
+    path: 'config.schema.json'
+  })
+  assertEquals(calls, ['bundle.js {"openapi":"3.0.3"}'])
+
+  // A source that was in the config already, with no schema made yet, is the same case.
+  const unchanged = { type: 'unchanged' as const, source: 'openapi.json', configPath: '/p/config.json' }
+  const again = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: unchanged })
+
+  assertEquals(again?.type, 'created')
+})
+
+Deno.test("toSavedConfigSchema - nothing is made when the save did not happen, or the document is not the config's", async () => {
+  const calls: string[] = []
+  const skipped = { type: 'skipped' as const, source: 'openapi.json', configPath: '/p/config.json' }
+
+  // No `--save`, and a run that failed, so that `--save` stored nothing.
+  const noSave = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: undefined })
+  const failedRun = await toSavedConfigSchema({ ...toSavedArgs(calls), savedSource: skipped })
+  // The run made the schema already.
+  const made = await toSavedConfigSchema({ ...toSavedArgs(calls), hasConfigSchema: true })
+  // `--overlay` flags: the config will not give this document on the next run.
+  const overlaid = await toSavedConfigSchema({ ...toSavedArgs(calls), hasOverlayFlags: true })
+  // A run on a deployed stack has no bundle to describe.
+  const deployed = await toSavedConfigSchema({ ...toSavedArgs(calls), bundlePath: undefined })
+
+  assertEquals([noSave, failedRun, made, overlaid, deployed], [
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined
+  ])
+  assertEquals(calls, [])
 })

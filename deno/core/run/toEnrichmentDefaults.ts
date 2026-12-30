@@ -29,6 +29,8 @@ type EnrichmentDefaultsArgs = {
   silent: boolean
   /** Optional path for writing log files */
   logsPath?: string
+  /** Write no log line to stderr: the caller reports a failure from the `RUN_FAILED` issue. */
+  quiet?: boolean
 }
 
 /**
@@ -52,12 +54,13 @@ export const toEnrichmentDefaults = ({
   toGeneratorConfigMap,
   stackTrail,
   silent,
-  logsPath
+  logsPath,
+  quiet
 }: EnrichmentDefaultsArgs): {
   enrichmentDefaults: EnrichmentDefaults
   parseIssues: ParseIssue[]
 } => {
-  const context = new CoreContext({ spanId, logsPath, silent })
+  const context = new CoreContext({ spanId, logsPath, silent, quiet })
 
   return context.toEnrichmentDefaults({
     document,

@@ -97,6 +97,11 @@ type CoreContextArgs = {
   spanId: string
   logsPath?: string
   silent: boolean
+  /**
+   * Write no log line to stderr. For a read-only pass whose caller reports
+   * the failure itself, from the `RUN_FAILED` issue of the result.
+   */
+  quiet?: boolean
   /** The lowest level kept in the returned `logs`. Defaults to `'WARN'`. */
   logLevel?: LogLineLevel
 }
@@ -204,6 +209,7 @@ type SetupLoggerArgs = {
   spanId: string
   logsPath?: string
   logLines: LogLinesHandler
+  quiet: boolean
 }
 
 /**
@@ -322,14 +328,14 @@ export class CoreContext {
    * });
    * ```
    */
-  constructor({ spanId, logsPath, silent, logLevel = 'WARN' }: CoreContextArgs) {
+  constructor({ spanId, logsPath, silent, quiet = false, logLevel = 'WARN' }: CoreContextArgs) {
     this.#results = new ResultsLog()
 
     this.#logLines = new LogLinesHandler(logLevel, {
       toTrail: () => this.currentSubjectTrail?.toString()
     })
 
-    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines })
+    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines, quiet })
 
     this.silent = silent
     this.#logsPhaseLines = !silent && LogLevels[logLevel] <= LogLevels.INFO
@@ -340,7 +346,7 @@ export class CoreContext {
    * `log.getLogger`, which replace or share process-global state, so a
    * host's loggers and other runs' loggers are left alone.
    */
-  #setupLogger({ spanId, logsPath, logLines }: SetupLoggerArgs): Logger {
+  #setupLogger({ spanId, logsPath, logLines, quiet }: SetupLoggerArgs): Logger {
     const fileHandlers = logsPath
       ? [
           new log.FileHandler('DEBUG', {
@@ -354,12 +360,18 @@ export class CoreContext {
 
     fileHandlers.forEach(handler => handler.setup())
 
+    const stderrHandlers = quiet
+      ? []
+      : [
+          new StderrConsoleHandler('DEBUG', {
+            formatter: logRecord => skmtcFormatter({ logRecord, stackTrail: this.#toLogTrail() }),
+            useColors: true
+          })
+        ]
+
     return new log.Logger(spanId, 'DEBUG', {
       handlers: [
-        new StderrConsoleHandler('DEBUG', {
-          formatter: logRecord => skmtcFormatter({ logRecord, stackTrail: this.#toLogTrail() }),
-          useColors: true
-        }),
+        ...stderrHandlers,
         ...fileHandlers,
         logLines,
         new ResultsHandler('WARN', {

@@ -29,6 +29,8 @@ type SupportedSubjectsArgs = {
   silent: boolean
   /** Optional path for writing log files */
   logsPath?: string
+  /** Write no log line to stderr: the caller reports a failure from the `RUN_FAILED` issue. */
+  quiet?: boolean
 }
 
 /**
@@ -49,9 +51,10 @@ export const toSupportedSubjects = ({
   toGeneratorConfigMap,
   stackTrail,
   silent,
-  logsPath
+  logsPath,
+  quiet
 }: SupportedSubjectsArgs): { subjects: SupportedSubjects; parseIssues: ParseIssue[] } => {
-  const context = new CoreContext({ spanId, logsPath, silent })
+  const context = new CoreContext({ spanId, logsPath, silent, quiet })
 
   return context.toSupportedSubjects({
     document,

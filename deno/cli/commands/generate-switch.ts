@@ -12,12 +12,15 @@ import { createBundle } from '@/lib/create-bundle.ts'
 import { openBundleProject } from '@/lib/bundle-project.ts'
 import { Manager } from '@/lib/manager.ts'
 import type { generateLocal } from '@/lib/generate-local.ts'
+import type { ConfigSchemaSync, syncConfigSchemaAndRef } from '@/lib/config-schema.ts'
 import type { generateWatch } from '@/lib/generate-watch.ts'
 import { runTypecheck } from '@/lib/typecheck.ts'
 import { offerConfigMigrations } from '@/lib/config-migration-offer.ts'
 import { saveSource, type SaveReport, toSaveBlocker } from '@/lib/save-source.ts'
 import { printJsonResult, toConfigLocation } from '@/lib/project-config.ts'
 import { resolve } from '@std/path'
+import type { ClientSettings } from '@skmtc/core/Settings'
+import type { FileType } from '@/lib/types.ts'
 
 type GenerateSwitchArgs = {
   projectName: string
@@ -52,6 +55,8 @@ type GenerateSwitchArgs = {
   overlays?: string[]
   /** Override for the generation run — tests stub this to skip the worker. */
   generateLocalFn?: typeof generateLocal
+  /** Makes the schema of the config after `--save`. Tests pass their own. */
+  syncConfigSchemaFn?: typeof syncConfigSchemaAndRef
   /** Override for the watch run — tests stub this: the real one does not return. */
   generateWatchFn?: typeof generateWatch
 }
@@ -120,7 +125,8 @@ export const generateSwitch = async ({
   countTokens,
   overlays,
   generateLocalFn,
-  generateWatchFn
+  generateWatchFn,
+  syncConfigSchemaFn
 }: GenerateSwitchArgs) => {
   // `--save` stores the schema argument, so it needs one. This is a wrong
   // use of a flag in a terminal too, so the error does not name a mode.
@@ -299,6 +305,20 @@ export const generateSwitch = async ({
           })
         : undefined
 
+    // `--save` has made the document of this run the one that the config
+    // names, after the run. The run itself left the schema of the config
+    // alone, because the config did not name the document yet.
+    const savedConfigSchema = await toSavedConfigSchema({
+      savedSource,
+      hasConfigSchema: result.configSchema !== undefined,
+      hasOverlayFlags: overlays !== undefined && overlays.length > 0,
+      bundlePath,
+      generateLocalArgs,
+      syncConfigSchemaFn
+    })
+
+    const reported = savedConfigSchema ? { ...result, configSchema: savedConfigSchema } : result
+
     // Both `--json` and a non-TTY shell route to the structured path;
     // the Ink-free generate flow already wrote plain text, so for
     // strict-mode we just pick the format (text vs JSON) and reuse
@@ -306,7 +326,7 @@ export const generateSwitch = async ({
     const format = mode === 'strict' ? resolveOutputFormat({ jsonFlag }) : 'text'
 
     printGenerateResult({
-      result,
+      result: reported,
       projectName,
       basePath: generateLocalArgs.clientSettings?.basePath,
       manifestPath: toManifestPath(toProjectPath(projectName)),
@@ -343,6 +363,50 @@ const failWithProjectRecipe = (): never =>
  * Builds the project's bundle and returns the URL to run. Exits 2 for a
  * name that isn't a project, and 1 when the build fails or is refused.
  */
+type ToSavedConfigSchemaArgs = {
+  /** What `--save` did. `undefined` without `--save`. */
+  savedSource: SaveReport | undefined
+  /** The run made the schema already: its document was the config's before the run. */
+  hasConfigSchema: boolean
+  /** `--overlay` flags: the document of the run then has other overlays than the config's. */
+  hasOverlayFlags: boolean
+  /** `undefined` for a run on a deployed stack. */
+  bundlePath: string | undefined
+  generateLocalArgs: SavedRunDocument
+  syncConfigSchemaFn: typeof syncConfigSchemaAndRef | undefined
+}
+
+/** The document of a run, as the schema of the config is made from it. */
+type SavedRunDocument = {
+  projectPath: string
+  schemaContents: string
+  fileType: FileType
+  clientSettings: ClientSettings | undefined
+}
+
+/**
+ * The schema of the config after `--save` stored the source of the run, or
+ * `undefined` when there is nothing to do. With `--save` the first run of a
+ * project (`generate <project> <schema> --save`) thus gives it a schema.
+ */
+export const toSavedConfigSchema = async ({
+  savedSource,
+  hasConfigSchema,
+  hasOverlayFlags,
+  bundlePath,
+  generateLocalArgs,
+  syncConfigSchemaFn
+}: ToSavedConfigSchemaArgs): Promise<ConfigSchemaSync | undefined> => {
+  if (savedSource === undefined || savedSource.type === 'skipped') return undefined
+
+  if (hasConfigSchema || hasOverlayFlags || bundlePath === undefined) return undefined
+
+  const { projectPath, schemaContents, fileType, clientSettings } = generateLocalArgs
+  const sync = syncConfigSchemaFn ?? (await import('@/lib/config-schema.ts')).syncConfigSchemaAndRef
+
+  return await sync({ projectPath, bundlePath, schemaContents, fileType, clientSettings })
+}
+
 const buildForRun = async (projectName: string): Promise<string> => {
   if (!isProjectName(projectName)) {
     return failWithProjectRecipe()

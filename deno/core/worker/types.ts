@@ -87,6 +87,12 @@ export type GeneratePayload = {
 export type DescribePayload = {
   clientSettings?: ClientSettings
   document: SkmtcDocumentInput
+  /**
+   * Write no log line to stderr. The host then reports a failure itself,
+   * from the `RUN_FAILED` issue in `parseIssues`. A core before 0.85.1 does
+   * not read it.
+   */
+  quiet?: boolean
 }
 
 /**

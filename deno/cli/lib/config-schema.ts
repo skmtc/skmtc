@@ -46,7 +46,7 @@ export type ConfigSchemaSync =
   /** The schema could not be made. Nothing was written. */
   | { type: 'unavailable'; reason: string }
 
-type SyncConfigSchemaArgs = {
+export type SyncConfigSchemaArgs = {
   /** `.skmtc/<project>`. */
   projectPath: string
   /** URL of the project's `bundle.js`. */
@@ -78,16 +78,24 @@ const withCliKeys = (schema: JsonSchemaNode): JsonSchemaNode => ({
 })
 
 /**
- * Why the pass gave no subjects: the failure that it reports, when it
- * reports one. The cause can be the document or a generator's `isSupported`,
- * so the reason names neither.
+ * This step asks each generator which subjects it supports, and it does not
+ * send the enrichments of the config. A generator whose `isSupported` reads
+ * its enrichments can then throw, although the config is right and a run
+ * works. So the reason names the step and the generator's part, and does not
+ * tell the user to change the config.
  */
+const NO_SUBJECTS_REASON =
+  'this step could not ask the generators which subjects they support. ' +
+  'It runs each `isSupported` without the enrichments of the config, ' +
+  'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config'
+
+/** Why the pass gave no subjects, with the failure that it reports, when it reports one. */
 const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
   const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
 
-  if (failure === undefined) return 'the supported subjects could not be read'
+  if (failure === undefined) return NO_SUBJECTS_REASON
 
-  return `the supported subjects could not be read: ${failure.message}`
+  return `${NO_SUBJECTS_REASON}. The failure: ${failure.message}`
 }
 
 export const toConfigSchemaText = (schema: JsonSchemaNode): string =>
@@ -167,7 +175,10 @@ export const syncConfigSchema = async ({
       schemaContents,
       fileType,
       clientSettings: { parse: clientSettings?.parse, system: clientSettings?.system },
-      bundlePath
+      bundlePath,
+      // The result of this step says what failed. The engine's own error
+      // line would tell the user to fix a config that can be right.
+      quiet: true
     })
 
     const { enrichmentSchemas, subjects, parseIssues } = described
@@ -188,7 +199,9 @@ export const syncConfigSchema = async ({
     const path = toConfigSchemaPath(projectPath)
     const previous = await readText(path)
 
-    if (previous === text) {
+    // The parsed JSON, not the text: the file is committed, and a formatter
+    // or a checkout with other line ends changes its text and not its content.
+    if (previous !== undefined && isSame(parseSchema(previous), schema)) {
       return { type: 'current', path }
     }
 
@@ -209,6 +222,17 @@ export const syncConfigSchema = async ({
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** `syncConfigSchema`, and `$schema` in the config when the schema file is new. */
+export const syncConfigSchemaAndRef = async (args: SyncConfigSchemaArgs): Promise<ConfigSchemaSync> => {
+  const sync = await syncConfigSchema(args)
+
+  if (sync.type === 'created') {
+    await ensureConfigSchemaRef(args.projectPath)
+  }
+
+  return sync
+}
 
 /**
  * Puts `$schema` first in the project's config file, when the config has no

@@ -194,10 +194,10 @@ Deno.test('a pass that gives no subjects does not replace a good schema with one
       )
     )
 
-    assertEquals(sync, {
-      type: 'unavailable',
-      reason: 'the supported subjects could not be read: isSupported of @acme/gen-form: boom'
-    })
+    assertEquals(
+      sync.type === 'unavailable' && sync.reason.endsWith('The failure: isSupported of @acme/gen-form: boom'),
+      true
+    )
     assertEquals(await readSchemaFile(projectPath), before)
   })
 })
@@ -291,5 +291,72 @@ Deno.test('a real worker describes the stack: the schema names its generators, s
     })
     // The CLI's own key of the config file.
     assertEquals(schema.properties.overlays, { type: 'array', items: { type: 'string' } })
+  })
+})
+
+Deno.test('a schema file that a formatter or a checkout changed, with the same content, is up to date', async () => {
+  await withProject(async projectPath => {
+    await syncConfigSchema(toArgs(projectPath, toDescribed()))
+
+    const path = toConfigSchemaPath(projectPath)
+    const written = await Deno.readTextFile(path)
+
+    // The trap: the file is committed. A formatter puts short lists on one
+    // line, and Git with `autocrlf` gives CRLF line ends. A comparison of the
+    // text then calls a correct file out of date: `--check` fails in CI, and
+    // each run writes the file again.
+    for (const changed of [JSON.stringify(JSON.parse(written)), written.replaceAll('\n', '\r\n')]) {
+      await Deno.writeTextFile(path, changed)
+
+      const check = await syncConfigSchema({ ...toArgs(projectPath, toDescribed()), check: true })
+      const sync = await syncConfigSchema(toArgs(projectPath, toDescribed()))
+      const after = await Deno.readTextFile(path)
+
+      assertEquals(check.type, 'current')
+      assertEquals(sync.type, 'current')
+      // Nothing was written: the file is still as the formatter left it.
+      assertEquals(after, changed)
+    }
+  })
+})
+
+Deno.test('the pass runs quiet, and a failure in it does not tell the user to fix the config', async () => {
+  await withProject(async projectPath => {
+    const quiet: unknown[] = []
+
+    const sync = await syncConfigSchema({
+      ...toArgs(projectPath, toDescribed()),
+      describeFn: args => {
+        quiet.push(args.quiet)
+
+        return Promise.resolve(
+          toDescribed({
+            subjects: {},
+            parseIssues: [
+              {
+                protocol: 'oas',
+                level: 'error',
+                type: 'RUN_FAILED',
+                location: '',
+                message: "Enrichments for '@acme/gen-form' do not match its enrichment schema"
+              }
+            ]
+          })
+        )
+      }
+    })
+
+    // The trap: this step does not send the enrichments. An `isSupported`
+    // that reads them throws here, although the config is right and the run
+    // works. The engine's own error line says "Fix them in skmtc.config.json".
+    assertEquals(quiet, [true])
+    assertEquals(sync, {
+      type: 'unavailable',
+      reason:
+        'this step could not ask the generators which subjects they support. ' +
+        'It runs each `isSupported` without the enrichments of the config, ' +
+        'so an `isSupported` that reads enrichments fails here: that is a fault of the generator, not of the config. ' +
+        "The failure: Enrichments for '@acme/gen-form' do not match its enrichment schema"
+    })
   })
 })
