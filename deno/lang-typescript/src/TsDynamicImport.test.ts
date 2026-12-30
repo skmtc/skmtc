@@ -36,8 +36,11 @@ Deno.test('with no packages, a dynamic import writes the module as registered', 
 })
 
 Deno.test('settings.imports reaches a header import and a dynamic import', () => {
-  const settings: ClientSettings = { imports: { style: 'relative', extension: '.js' } }
-  const destinationPath = '@/client/runs/getRun.ts'
+  const settings: RunSettings = {
+    ...fillers.RunSettings,
+    imports: { style: 'relative', extension: '.js' }
+  }
+  const destinationPath = normalizeWorkspacePath('@/client/runs/getRun.ts')
   const module = '@/client/types/run.ts'
 
   const header = new TsFile({ path: destinationPath, settings })
