@@ -1,6 +1,6 @@
 ---
 name: skmtc-architecture
-version: 0.1.5
+version: 0.1.6
 description: |
   Understand what Skmtc is, how its engine works, and the
   architectural invariants — for agents building or extending
@@ -44,19 +44,19 @@ sibling skills carry.
 Skmtc is **counter-intuitive on purpose**. Most of what generic
 codegen and generic backend-infra training data would suggest is
 actively wrong here. The fastest way to make a bad architectural
-proposal is to extrapolate from another tool. Read §1 and §11 before
+proposal is to extrapolate from another tool. Read §1 and §9 before
 proposing anything.
 
-## 1. The five facts that override default LLM intuitions
+## 1. The facts that override default LLM intuitions
 
 These override what training-data priors suggest about codegen
-tools. They apply across every Skmtc interaction; an infra builder
-needs facts 1, 2 and 5 most.
+tools. The first five are the facts of [`llms.md`](../../llms.md). An
+infra builder needs facts 1, 2, 5 and 6 most.
 
 1. **No plugin registry, no dependency graph, no topological sort.**
    Cross-generator coordination is a `Map` cache keyed by
-   `(identifier.name, exportPath)`. Generator execution order does
-   not affect output.
+   `(identifier.name, exportPath)`. The order of generators does not
+   change which files, definitions and names a run gives.
 
 2. **Render does not run Prettier or Biome.** No formatter runs
    inside `@skmtc/core`. Render is unformatted by design. The host
@@ -73,7 +73,15 @@ needs facts 1, 2 and 5 most.
    a *sibling* with `.isRef()` returning `true`. There is no
    `BaseSchema`.
 
-5. **Every generation run is from cold.** One Deno Worker is spawned
+5. **The variant axis fans out at the engine, not the generator.** The
+   consumer declares variants as keys below a subject in
+   `settings.enrichments`. The engine runs each subject once for each
+   variant, for operations, models and webhooks. `'main'` is always
+   present. Each variant has its own leaf in `results` and its own
+   generator key, and `include` and `skip` can name one variant. See
+   [`concepts/variants.md`](../../concepts/variants.md).
+
+6. **Every generation run is from cold.** One Deno Worker is spawned
    per `generate`, runs Parse → Generate → Render once, posts the
    result back, and is terminated. No warm pool, no cross-run cache,
    no incremental rebuild. `toArtifacts` is a pure function of
@@ -90,7 +98,7 @@ needs facts 1, 2 and 5 most.
 > run, all consistent with each other. The output is committed to the
 > consumer's repository like any other source code; there is **zero
 > Skmtc runtime** in the consumer's bundle. The engine is
-> **language-blind** (core 0.8.0+): a generator declares its target
+> **language-blind**: a generator declares its target
 > language by importing its projection-base factories and snippet
 > base from a `@skmtc/lang-*` package — the import graph alone
 > carries the language; entries have no `lang` field. Each output
@@ -105,54 +113,25 @@ The mental decomposition:
 | Layer | Package | Role |
 |---|---|---|
 | **Engine** | `@skmtc/core` | The three-phase pipeline. Entry point: `core/run/toArtifacts.ts`. |
-| **Worker host** | `@skmtc/worker` | Wraps the engine in a Deno Worker `postMessage` handler. |
+| **Worker host** | `@skmtc/core/worker` | Wraps the engine in a Deno Worker `postMessage` handler. `@skmtc/worker` only re-exports it, for projects whose `worker.ts` still imports that name. |
 | **CLI host** | `@skmtc/cli` | Local developer surface: scaffold, install, bundle, generate, watch. |
 | **HTTP host** | `@skmtc/server` | Hono app — the hosted "Sandbox API". `POST /artifacts`. |
-| **MCP host** | `@skmtc/mcp` | Model Context Protocol server surface. |
+| **MCP host** | `@skmtc/mcp` | Model Context Protocol server surface. It sends requests to a deployed `@skmtc/server`. |
 | **Schema normalizer** | `@skmtc/convert` | Swagger 2 → OAS 3.0; OAS 3.0, 3.1 and 3.2 pass through and are parsed natively. Runs *before* the engine. |
+| **Formatter** | `@skmtc/format` | Formats the files of a run after the engine returns them, and moves the attribution with the text. |
+| **Language packages** | `@skmtc/lang-*` | The base factories and the snippet base for one output language. |
 | **Generators** | `@skmtc/gen-*` | The actual codegen logic, distributed as JSR packages. |
 
 Every host does the same thing: get a schema, call `toArtifacts`,
 do something with `{ artifacts, manifest }`. **A SaaS is just
 another host of the same engine.**
 
-## 3. What you get — the benefits
-
-- **Multi-artifact coherence.** One schema yields N artifact types
-  (types + validators + hooks + forms + mocks + routes) that
-  reference each other correctly. Add a field, regenerate, every
-  artifact updates consistently.
-- **Output is committed source code.** Reviewable in `git diff`,
-  grep-able, refactorable. No runtime library, no peer-dependency
-  package at deploy time. Schema/output drift is visible in version
-  control.
-- **Determinism.** Same inputs → byte-identical output. No hidden
-  state, no order dependence, no warm-cache effects.
-- **Idempotency by construction.** Generators coordinate by
-  memoization, not by a dependency graph — so they can be written,
-  tested, and reasoned about in isolation, and order never matters.
-- **Clone-to-customize.** Generators are owned source code, not
-  opaque configured dependencies (the shadcn/ui model).
-- **Lenient input, strict diagnostics.** One malformed schema does
-  not kill the run; it is logged and its dependents pruned. The
-  `manifest.json` is an exhaustive record even when output is
-  partial.
-
-## 4. When to use Skmtc — and when not to
-
-| Verdict | Situation |
-|---|---|
-| **Strong fit** | An OpenAPI document is the contract; you need *multiple* artifact types from it; you want generated code committed to the repo. |
-| **Overkill** | You only need types (`openapi-typescript`); you only need a typed fetch client (`@hey-api/openapi-ts`); schemas are dynamic at runtime (use a runtime renderer). |
-| **Wrong tool** | Can't run Deno *and* won't use the hosted Sandbox API; no released generator writes your language, or the kind of code you need in it (see the "Writes" column of [`reference/languages.md`](../../reference/languages.md)). Use `openapi-generator`, or write a generator. |
-
-Skmtc's closest peer is `kubb` — multi-target, TypeScript-native.
-The distinguishing bet is the **customization model**: clones (source
-you own) over plugins (configured packages), plus **coordination by
-name** (memoization) over explicit composition. Full landscape:
+Why Skmtc has this design, and when another tool fits better:
+[`explanation/design-philosophy.md`](../../explanation/design-philosophy.md)
+and
 [`explanation/comparison-to-other-tools.md`](../../explanation/comparison-to-other-tools.md).
 
-## 5. How it works — the pipeline
+## 3. How it works — the pipeline
 
 A generation run is a one-way pipeline of three phases, each
 producing an immutable artifact the next consumes:
@@ -181,7 +160,7 @@ producing an immutable artifact the next consumes:
 - **Generate** — walk the configured generators over the parsed
   document, producing an in-memory `Map<path, File>`. Generators
   produce output via side effects (`register` / `insert`), never by
-  return value. Memoized **Drivers** dedupe and coordinate (§6).
+  return value. Memoized **Drivers** dedupe and coordinate (§4).
 - **Render** — serialize each `File` to a string by joining
   re-exports, imports, and definitions. **No formatter runs.** Output
   is `Record<path, content>`.
@@ -193,7 +172,7 @@ never mutates. Detail:
 ### The host / Worker boundary
 
 The engine physically runs in a **Deno Worker** spawned by the host,
-one per run (fact 5). The boundary is `postMessage`, which uses the
+one per run (fact 6). The boundary is `postMessage`, which uses the
 structured-clone algorithm. A plain `OpenAPIV3.Document` is JSON, so
 it survives structured clone. The host upgrades Swagger 2 to OAS 3.0
 via `@skmtc/convert` (OAS 3.0, 3.1 and 3.2 pass through unchanged),
@@ -218,28 +197,50 @@ A host calls one function:
 toArtifacts({
   traceId, spanId, startAt,          // run correlation
   document,                          // SkmtcDocumentInput ({ type: 'oas', value })
-  settings,                          // ClientSettings (basePath, enrichments, skip, include)
+  settings,                          // ClientSettings: basePath, packages, enrichments, include, skip,
+                                     //   parse, generate, format, generatedSuffix, anchors
   toGeneratorConfigMap,              // () => the registered generators
   stackTrail,                        // position/trace stack
   silent,
-  attribution,                       // optional — turns on gen-maps (§9)
+  logLevel,                          // optional — the lowest level kept in `logs`; default 'WARN'
+  attribution,                       // optional — turns on gen-maps (§7)
+  inspect,                           // optional — adds an `inspection` snapshot to the result
   onArtifact                         // optional — gets each file; `artifacts` is then {}
 }): { artifacts: Record<string,string>; manifest: ManifestContent;
-      sidecars?; generationMap? }
+      logs: LogLine[];               // the message and stack of each failed item are here
+      sidecars?; generationMap?; inspection? }
 ```
 
 It is pure with respect to its inputs and does no I/O of its own
-beyond reading. `core/run/toArtifacts.ts`, `worker/mod.ts`, and
-`server/src/createServer.ts` are three independent callers of it —
-study them as the templates for a fourth.
+beyond reading. `core/worker/mod.ts` and `server/src/createServer.ts`
+are two independent callers of it. Study them as the templates for
+another host.
 
-From core 0.80, `toArtifactsSteps` is the same run as a synchronous
+`toArtifactsSteps` is the same run as a synchronous
 generator. It takes the same arguments without `onArtifact`, stops after
 each file, and returns the result. Use it for a host that must write or
 send a file before the run makes the next one. See
 [`to-artifacts.md`](../../reference/api/to-artifacts.md#toartifactssteps).
 
-## 6. How it works — cross-generator coordination
+A host that takes each file as it is made (`onArtifact` or
+`toArtifactsSteps`) has two rules that a host of the whole result does
+not have:
+
+- **The files can differ in the order of their definitions.** Such a
+  run goes subject by subject, and each subject runs every generator.
+  A file that more than one generator inserts into can then have its
+  definitions in another order. The files, the definitions and the
+  names are the same. Do not compare or hash the output of the two
+  kinds of run byte for byte.
+- **A file that the host has is closed.** A generator that reads or
+  writes it later fails the run with `File '…' was complete and given
+  to the host before this subject used it`, or `… before the first
+  insert of '<Index>'`. The causes are in the generator: an entry that
+  does not list a projection it inserts in `projections`, or an Index
+  that has the file of a listed projection. The CLI does not use these
+  calls, so such a generator can pass in the CLI and fail on a server.
+
+## 4. How it works — cross-generator coordination
 
 This is the single most counter-intuitive piece. There is **no
 dependency graph and no topological sort.** Coordination is
@@ -248,7 +249,7 @@ dependency graph and no topological sort.** Coordination is
 - A generator that needs a peer's output calls
   `this.insert({ projection: PeerProjection, operation })`, or gives
   `ref` for a model.
-- A **Driver** (`OasOperationDriver`, `ModelDriver`) computes a cache key `(identifier.name, exportPath)`
+- A **Driver** (`OasOperationDriver`, `ModelDriver`, `WebhookDriver`) computes a cache key `(identifier.name, exportPath)`
   — both pure functions of `(operation, enrichments, variant, options)`
   via the peer's static methods. `options` is typed data the caller
   passes on the insert; a peer that uses it folds it into the name.
@@ -261,8 +262,10 @@ dependency graph and no topological sort.** Coordination is
 
 Because the key is a pure function of inputs, whichever generator
 asks first triggers construction and everyone after gets a cache
-hit — so the output `Map<path, File>` is **identical regardless of
-generator order**. A `generatorKey` integrity check throws
+hit. The order of generators thus does not change **which files,
+definitions and names** a run gives. It can change the order of the
+definitions in a file that more than one generator inserts into (§3,
+"The engine entry point"). A `generatorKey` integrity check throws
 `"Registered definition mismatch"` if two different
 generator-and-input pairs collide on one cache key. Two models or two
 operations with one name are the exception: the second gets a counter
@@ -279,7 +282,7 @@ caching layer is outside the engine* — cache the whole
 Detail:
 [`concepts/cross-generator-coordination.md`](../../concepts/cross-generator-coordination.md).
 
-## 7. The DSL in one screen
+## 5. The DSL in one screen
 
 You do not need to author generators to build infrastructure, but
 you should recognize the vocabulary (defer authoring to
@@ -289,7 +292,8 @@ you should recognize the vocabulary (defer authoring to
   **entry**, the object that represents the generator to core. The
   entry holds what core must know about the generator as a whole: its
   id, the subjects it takes, its enrichment schema, and `transform`. It
-  is built with `toOasOperationEntry` / `toModelEntry`.
+  is built with `toOasOperationEntry`, `toModelEntry` or
+  `toWebhookEntry`. One generator takes one kind of subject.
 - A **projection base** is the foundation of Projections in a
   generator: their names, kinds, files, and enrichment and option
   types. One generator can have several. A base comes from a
@@ -301,16 +305,31 @@ you should recognize the vocabulary (defer authoring to
   inserted, and a generator's Projections have the type of its entry.
   This lookup by id finds
   data about a generator. It does not set an order, and Projections
-  still coordinate through the cache (§6). The steps are in
+  still coordinate through the cache (§4). The steps are in
   [`concepts/enrichments.md`](../../concepts/enrichments.md#from-the-config-to-a-projection).
-- The entry's `transform` hook runs once per matched operation/model
-  and produces output by calling `register` / `insert` — its return
-  value is discarded.
+- **Enrichments have three scopes, at fixed keys of
+  `settings.enrichments`.** A subject value is at
+  `[id][path][method][variant]` for an operation,
+  `[id][modelKey][variant]` for a model and
+  `[id][name][method][variant]` for a webhook. `[id]._generator` is one
+  value for a generator, and `_stack` is one value for all generators
+  of the stack. A value at a key that no generator reads gives no
+  error: the run lists it in `manifest.enrichmentWarnings` (§6).
+- The entry's `transform` hook runs once for each subject and variant
+  that the entry takes. It produces output by calling `register` /
+  `insert`, and its return value is discarded.
 - A **Projection** is a *named, file-scope* artifact (`export const
   X = …`), wrapped in a `Definition`, cached by `(name, exportPath)`,
   reachable by other generators. A **Snippet** is an *anonymous*
   fragment embedded into a Projection's body via template-literal
   interpolation.
+- A **projection with params** is a definition with no subject. Its
+  name and its file come from its params, so two inserts with the same
+  params give one definition. An **Index** is a projection with params
+  that also holds other definitions, such as a class that has a method
+  for each operation. A member whose base has no `toExportPath` is
+  written only in its Index. It has no file of its own, so do not look
+  for one in `manifest.files`.
 - Templates are TypeScript template literals inside classes — not
   `.hbs`/`.mustache` files. Composition is by `${...}` interpolation
   of anything `Stringable`. (Generators are *authored* in
@@ -321,24 +340,31 @@ you should recognize the vocabulary (defer authoring to
 exported surface. See
 [`reference/glossary.md`](../../reference/glossary.md#skmtc-vocabulary--load-bearing-terms).
 
-## 8. The manifest — the run contract and tracing
+## 6. The manifest — the run contract and tracing
 
-Every run writes a `manifest.json` (to
-`.skmtc/<project>/.settings/manifest.json` for the CLI host;
-returned in-band for the HTTP host). It is the **canonical record of
-a run** — written *always, even on failure*. The terminal output is
-a summary; the manifest is the full story.
+Every run returns a manifest. It is the **canonical record of a run**:
+the terminal output is a summary, and the manifest is the full story.
+The engine returns it also for a run that fails. What the host does
+with it differs:
+
+- The HTTP host returns it in the response of each run.
+- The CLI writes it to `.skmtc/<project>/.settings/manifest.json` only
+  for a run that does not fail. For a run with a `RUN_FAILED` issue it
+  writes no files and keeps the manifest of the last good run, because
+  the next run reads that manifest to remove old files. The failure is
+  then in the output of the command and in `.settings/logs.ndjson`.
 
 ```ts
 type ManifestContent = {
-  deploymentId: string      // the run; from DENO_DEPLOYMENT_ID or a timestamp
+  deploymentId: string      // the run: the time of the run, as a string
   traceId: string           // OpenTelemetry-shaped correlation key
   spanId: string            // sub-span within the run
-  region?: string           // set only for hosted (Deno Deploy) runs
+  region?: string           // core does not set it
   files:    Record<path, { lines, characters, destinationPath }>
-  results:  ResultsItem     // nested tree of per-(generator × item) outcomes
-  previews, mappings        // optional UI metadata (per-Definition source descriptors)
+  results:  ResultsItem     // nested tree of per-(generator × item × variant) outcomes
+  previews                  // UI metadata: a module and a source descriptor for each Definition
   parseIssues: ParseIssue[] // every Parse-phase diagnostic, then the DUPLICATE_NAME warnings of the Generate phase
+  enrichmentWarnings?: EnrichmentWarning[] // enrichment values at a key that no generator read
   startAt, endAt: number    // unix ms; endAt - startAt = worker wall time
 }
 ```
@@ -351,9 +377,10 @@ What an infra builder must internalize:
   outcome is addressable as
   `traceId → spanId → generate → generatorId → item → "variant" → variant`,
   where the item is one to three levels (`[path][method]`,
-  `["webhook"][name][method]` or `[refName]`). `deploymentId`
-  and `region` come from Deno Deploy env vars on the hosted path.
-  Wire these straight into an observability backend.
+  `["webhook"][name][method]` or `[refName]`). Core sets
+  `deploymentId` to the time of the run and leaves `region` unset. A
+  host that wants a region or a deployment id of its own adds it to
+  what it stores.
 - **Exit / status derives from `parseIssues`, not from throws.** The
   CLI returns exit 1 for any parse issue with `level: 'error'` and no
   `leftOut: true` (an error in an operation that no generator in the
@@ -364,14 +391,20 @@ What an infra builder must internalize:
   throwing" — **not** "produced output". `notSupported` is normal (a
   generator that doesn't apply to an item). `skipped` is filter
   exclusion. Diagnose "no output" via the `files` map, not `results`.
-- **No history.** The on-disk manifest is overwritten every run. If
-  you want run history, **persist each manifest yourself** — it is
-  already the right per-run telemetry payload.
+- **A generator that throws fails the whole run.** The engine records
+  the error for that subject, runs the others, and returns a
+  `RUN_FAILED` issue and no files. The message and the stack of each
+  failed item are in the `logs` of the result, not in the manifest.
+- **No history.** The on-disk manifest is overwritten by every run
+  that does not fail. If you want run history, **persist each manifest
+  yourself** — it is already the right per-run telemetry payload.
+- **A retry gives the same failure.** A run depends only on its
+  inputs. Correct the input.
 
 Detail: [`concepts/the-manifest.md`](../../concepts/the-manifest.md),
 [`reference/manifest-format.md`](../../reference/manifest-format.md).
 
-## 9. Provenance — the attribution / gen-maps subsystem
+## 7. Provenance — the attribution / gen-maps subsystem
 
 `core/anchors/` is the **provenance layer**. Location capture is always on;
 **emission is opt-in**: pass `attribution: { postPass: {...} }` to
@@ -396,11 +429,14 @@ Mechanism: `SnippetBase` instrumentation caches each producer's
 rendered text; a post-pass walks the producer tree and AST-resolves
 byte spans to landmarks. The AST parser (`oxc-parser`) does not
 bundle into a Worker, so **inside the Worker** landmark names come
-from `Definition` identifiers and a host-side post-pass can fill AST
-detail later.
+from `Definition` identifiers, and a sidecar from the Worker has
+`parser: 'none'`. The CLI then runs `upgradeSidecar` with the `oxc`
+adapter on each sidecar, on the host (`cli/lib/generate-local.ts`). A
+sidecar that the CLI writes thus has the landmarks and the AST paths.
+Another host that wants them calls `upgradeSidecar` itself.
 
 A lighter, always-on channel exists too: the manifest's `previews`
-and `mappings` pair a per-Definition module with a **source
+pair a per-Definition module with a **source
 descriptor** (`{ generatorId, operationPath, operationMethod }` etc.)
 — enough for a UI to say "this form was generated from `POST
 /contacts`".
@@ -414,25 +450,24 @@ Full treatment — the four-stage mechanism, the Sidecar v2 format,
 the worker-side parser omission, the `doctor` checks:
 [`attribution-and-gen-maps.md`](attribution-and-gen-maps.md).
 
-## 10. The package graph and dependencies
+## 8. The package graph and dependencies
 
 ### The `@skmtc/*` packages
 
-```
-@skmtc/swagger2openapi        (Swagger 2 → 3.0, Deno port)
-        ▲
-@skmtc/convert                (3.0/3.1/3.2 pass through; YAML/JSON parse)
-        ▲
-@skmtc/core ◀───────────────── the engine; depended on by everything
-        ▲   ▲   ▲   ▲
-        │   │   │   └── @skmtc/gen-*   (generators; + peer generators)
-        │   │   └────── @skmtc/server  (Hono HTTP host)
-        │   └────────── @skmtc/worker  (Deno Worker host)
-        └────────────── @skmtc/cli ──▶ @skmtc/mcp (MCP host wraps the CLI)
-```
+| Package | Its `@skmtc/*` dependencies |
+|---|---|
+| `@skmtc/core` | None. The engine, and the Worker host at `@skmtc/core/worker` |
+| `@skmtc/lang-*` | `core` |
+| `@skmtc/gen-*` | `core`, one `lang-*` package, and its peer generators |
+| `@skmtc/convert` | `swagger2openapi` and `openapi-down-convert`, and not `core`. It reads YAML and JSON, and changes Swagger 2 to OAS 3.0 |
+| `@skmtc/format` | `core` |
+| `@skmtc/server` | `core`, `convert`, `format` |
+| `@skmtc/cli` | `core`, `convert`, `format`, `server` |
+| `@skmtc/worker` | `core`. It only re-exports `@skmtc/core/worker` |
+| `@skmtc/mcp` | None. It calls a deployed `@skmtc/server` over HTTP |
 
-`cli` also depends on `convert` and `worker`. Exact versions live in
-each package's `deno.json` — treat that as canonical, not this skill.
+Each package's `deno.json` is canonical for its dependencies and
+versions, not this skill.
 
 ### Runs on Deno
 
@@ -443,8 +478,7 @@ each package's `deno.json` — treat that as canonical, not this skill.
   *ordinary JSR packages* — there is no bespoke registry layer (that
   was explicitly rejected). Two registries are in play: `jsr.io`
   (public) and `jsr.skmtc.dev` (the Skmtc private registry).
-- The hosted Sandbox API runs on **Deno Deploy** (hence
-  `DENO_DEPLOYMENT_ID` / `DENO_REGION` flowing into the manifest).
+- The hosted Sandbox API runs on **Deno Deploy**.
 
 The project is **Deno-locked**, and that is an accepted trade. The
 *generated output*, however, does not need Deno: it runs anywhere
@@ -454,7 +488,7 @@ its language runs.
 
 | Dependency | Used for |
 |---|---|
-| `valibot` | Runtime validation of the manifest, settings, parse issues, generator configs, and sidecars. Each schema is paired with a TS type via an unread `_driftCheck` binding — **do not delete those**. |
+| `valibot` | Runtime validation of the manifest, settings, parse issues, generator configs, and sidecars. Each schema has the annotation `v.GenericSchema<…>` with its TS type, so a schema that differs from its type is a compile error. Keep the annotation. |
 | `oxc-parser` | AST parsing for the attribution post-pass (chosen over `tsc` because `tsc` won't bundle into a Worker). |
 | `openapi-types` | Type definitions for OpenAPI documents. |
 | `hono` | The `@skmtc/server` HTTP framework. |
@@ -473,7 +507,7 @@ so that pin is the one version every range settles on. `skmtc doctor`
 checks that it matches the CLI's.
 Lower bounds *can* lag between packages; always read `deno.json`.
 
-## 11. Building infrastructure around Skmtc
+## 9. Building infrastructure around Skmtc
 
 The user's context: a **GitHub-like SaaS** for hosting APIs and
 generators, running them, and supporting tracing and provenance.
@@ -486,9 +520,10 @@ the engine stops and your platform code begins.
 |---|---|---|
 | **Hosting APIs (schemas)** | A schema enters `toArtifacts` as `SkmtcDocumentInput` — `{ type:'oas', value: OpenAPIV3.Document }`. `@skmtc/convert` upgrades Swagger 2 to OAS 3.0 *before* the engine; OAS 3.0, 3.1 and 3.2 pass through. | Schema storage, versioning, ingest validation, the normalize-on-ingest-or-on-run decision. |
 | **Hosting generators** | Generators are ordinary JSR packages (`@skmtc/gen-*`). `jsr.skmtc.dev` is already a JSR-compatible private registry. | A registry UX; discovery, search, featured ranking; the publish pipeline. |
-| **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
-| **Tracing** | `traceId` / `spanId` / `deploymentId` / `region` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. | Shipping them to an observability backend; cross-run dashboards. |
-| **Provenance** | The attribution / gen-maps subsystem (§9): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
+| **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/core/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
+| **Tracing** | `traceId`, `spanId` and `deploymentId` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. Core does not set `region`. | Shipping them to an observability backend; cross-run dashboards. |
+| **Config UI** | Core's `toConfigJsonSchema` makes a JSON Schema of `skmtc.config.json` for a stack and a document: the settings of each generator, and the operations and models that each generator takes. The Worker's describe result has it as `configSchema`. `@skmtc/server` has `/subjects`, `/enrichment-defaults`, `/descriptors` and `/validate`, and no route for the config schema. | A form or an editor for enrichments, with these as its data. |
+| **Provenance** | The attribution / gen-maps subsystem (§7): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
 
 ### `@skmtc/server` is the seed of the SaaS
 
@@ -497,25 +532,27 @@ the engine stops and your platform code begins.
 `source` → convert → `toArtifacts` → `{ artifacts, manifest, logs }`,
 and with `attribution: true` in the body also `sidecars` and
 `generationMap`. A run that fails has no `sidecars` or
-`generationMap`. The other routes include `GET /generators` and
-`POST /to-v3-json`. A production run service is this pattern with
+`generationMap`. The other routes are `GET /generators`,
+`POST /subjects`, `POST /enrichment-defaults`, `POST /descriptors`,
+`POST /validate`, `POST /to-v3-json` and `GET /openapi.json`. A
+production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.
 The MCP host already calls a deployed instance of this server.
 
-From `@skmtc/server` 0.6.0, a request runs without attribution unless
-its body has `attribution: true` (0.5.x: unless it has
-`attribution: false`). A host that reads the generation map sends
+A request runs without attribution unless its body has
+`attribution: true`. A host that reads the generation map sends
 `attribution: true`. Without attribution, the server passes `onArtifact`
-and no `attribution`. It collects the files itself, because core then
+and no `attribution`, so the two rules of §3 for a host that takes each
+file apply to it. It collects the files itself, because core then
 returns `artifacts: {}`. If the manifest has a `RUN_FAILED` issue, it
 drops the files. A host that uses `onArtifact` must do the same.
 
-From 0.7.0, the package also exports `runArtifacts`: the run of
+The package also exports `runArtifacts`: the run of
 `POST /artifacts` without HTTP, for a host in the same process. The host
 gives the document as an object and can pass its own `onArtifact`. See
 [`deploy.md`](../../reference/cli/deploy.md#run-a-stack-in-your-own-process).
 
-From 0.8.0, `POST /artifacts` with `Accept: application/x-ndjson` sends
+`POST /artifacts` with `Accept: application/x-ndjson` sends
 one line for each file while the run makes the next ones, then one
 `result` line. A stream with no `result` line is not a complete run. See
 [`deploy.md`](../../reference/cli/deploy.md#get-each-file-as-a-stream).
@@ -533,33 +570,24 @@ nothing else. It has **no notion of**:
 - **Result caching.** Determinism makes this safe and easy — cache
   `{ artifacts, manifest }` by a hash of `(schema, settings, bundle)`
   — but it is *your* layer, never the engine's.
-- **A warm execution pool, rate limiting, quotas, streaming.** Fact
-  5: one cold Worker per run. Pool at the *container/process* level
-  if you need throughput; never share a context across runs.
+- **A warm execution pool, rate limiting, quotas.** Fact
+  6: one cold Worker per run. Pool at the *container/process* level
+  if you need throughput; never share a context across runs. The
+  CLI's Worker sends the whole result in one message. A host that
+  needs each file as it is made uses `toArtifactsSteps` or the NDJSON
+  form of `POST /artifacts`.
+- **A formatter.** Render is unformatted by design. The host formats
+  after the run with `@skmtc/format`, which also moves the
+  attribution: `formatter` in `createServer`, or `formatRun` in your
+  own host.
+- **Network access for generators.** The Worker has `net: false`.
+  What a generator needs must be in its inputs, and the host fetches
+  before the engine runs.
 - **A plugin / hook API.** There isn't one and it is a rejected
   design. Extension happens by cloning generators or by writing a
   new host — not by hooking the engine.
 
-## 12. Counter-intuitive facts for infrastructure builders
-
-Beyond the five facts in §1. Left column = a reflex from generic
-backend / platform training data; right column = Skmtc reality.
-
-| Infra reflex | Skmtc reality |
-|---|---|
-| Keep a warm worker pool for throughput | One Worker per run, spawned cold, terminated after `RESULT`. Determinism depends on fresh contexts. Pool *containers*, not engine contexts. |
-| Do incremental builds — only regenerate changed operations | There are none. Every run is whole-document and from cold. Cache the *whole result* by input hash instead. |
-| Retry a failed run | Runs are deterministic — a retry reproduces the same failure exactly. Fix the input; don't retry. |
-| Wrap `toArtifacts` in try/catch and 500 on throw | It fails *open* — a bad schema logs a `ParseIssue`, it does not throw. Derive status from `manifest.parseIssues`, not from exceptions. |
-| Stream artifacts for large outputs | The Worker batch-`postMessage`s the whole result. No streaming protocol; structured clone handles typical sizes. |
-| Run a formatter inside the engine, or write one for the platform | Render is unformatted *by design*. The host formats after the run with `@skmtc/format`, which also moves the attribution: `formatter` in `createServer`, or `formatRun` in your own host. |
-| Let generators fetch schemas / templates at run time | The Worker has `net: false`. Everything a generator needs must already be in its inputs. Fetching is host-side, pre-engine. |
-| The on-disk `manifest.json` is the run record | It is overwritten every run. Persist each manifest yourself for history. |
-| Add an engine plugin/hook API for the platform | Rejected design. Extend by cloning generators or adding a host. |
-| A "project" is a tenant / a customer | A project is a *generator configuration*. It is not a unit of tenancy, identity, or billing. |
-| Generated code needs the Skmtc runtime at deploy time | Zero runtime. Output is plain committed source; the engine never ships to the consumer's bundle. |
-
-## 13. Boundaries with other skills
+## 10. Boundaries with other skills
 
 - **skmtc-generator** — authoring and editing generators (Projections,
   Snippets, the DSL, customization seams). Load when *writing
@@ -576,7 +604,7 @@ If the question is *how the system works* or *how to build a service
 around it*, this skill. If it is *how to write a generator*, *how to
 run a command*, or *why a run is broken*, hand off.
 
-## 14. Cross-references
+## 11. Cross-references
 
 **Concepts** —
 [`the-three-phases.md`](../../concepts/the-three-phases.md) ·
@@ -599,6 +627,6 @@ run a command*, or *why a run is broken*, hand off.
 [`llms.md`](../../llms.md) (consolidated operational reference)
 
 **Source landmarks** — `core/run/toArtifacts.ts` (engine entry) ·
-`worker/mod.ts` (Worker host) · `server/src/createServer.ts` (HTTP
+`core/worker/mod.ts` (Worker host) · `server/src/createServer.ts` (HTTP
 host) · `core/context/` (the three context classes) · `core/anchors/`
 (attribution / gen-maps).
