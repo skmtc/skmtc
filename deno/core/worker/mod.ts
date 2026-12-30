@@ -3,6 +3,7 @@ import {
   StackTrail,
   toEnrichmentDefaults,
   toEnrichmentDescriptor,
+  toEnrichmentJsonSchemas,
   toSupportedSubjects
 } from '@/mod.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
@@ -214,11 +215,15 @@ const toWorker = (
           })
 
           const descriptors = Object.values(toGeneratorConfigMap()).map(toEnrichmentDescriptor)
+          const enrichmentSchemas = Object.values(toGeneratorConfigMap()).map(
+            toEnrichmentJsonSchemas
+          )
 
           scope.postMessage({
             type: 'RESULT',
             subjects,
             descriptors,
+            enrichmentSchemas,
             enrichmentDefaults,
             parseIssues: [...subjectIssues, ...defaultIssues]
           })

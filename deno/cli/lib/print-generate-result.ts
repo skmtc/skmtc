@@ -14,6 +14,7 @@
 
 import { printJsonResult } from '@/lib/project-config.ts'
 import type { GenerateLocalResult } from '@/lib/generate-local.ts'
+import { toConfigSchemaLine } from '@/lib/config-schema.ts'
 import { toGenerateMessageString } from '@/lib/to-generate-message-string.ts'
 import type { TypecheckResult } from '@/lib/typecheck.ts'
 import type { SaveReport } from '@/lib/save-source.ts'
@@ -69,6 +70,8 @@ export const printGenerateResult = ({
         // the manifest. Always present (empty when clean) so consumers
         // can pin to it.
         enrichmentWarnings: result.enrichmentWarnings,
+        // The JSON Schema of the project's config: what this run did with it.
+        ...(result.configSchema ? { configSchema: result.configSchema } : {}),
         ...(typecheck ? { typecheck } : {}),
         // `--save`: the stored source, and whether the file changed.
         ...(savedSource
@@ -100,6 +103,8 @@ export const printGenerateResult = ({
       return
     }
     case 'text': {
+      const configSchemaLine = result.configSchema && toConfigSchemaLine(result.configSchema)
+
       console.log(
         toGenerateMessageString({
           stats: result.stats,
@@ -108,6 +113,9 @@ export const printGenerateResult = ({
           basePath
         })
       )
+      if (configSchemaLine) {
+        console.log(`\n${configSchemaLine}`)
+      }
       if (typecheck) {
         printTypecheckText(typecheck)
       }
