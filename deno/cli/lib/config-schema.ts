@@ -77,13 +77,17 @@ const withCliKeys = (schema: JsonSchemaNode): JsonSchemaNode => ({
   }
 })
 
-/** Why the document gave no subjects: the failure that the pass reports, when it reports one. */
-const toUnreadReason = (parseIssues: ParseIssue[]): string => {
+/**
+ * Why the pass gave no subjects: the failure that it reports, when it
+ * reports one. The cause can be the document or a generator's `isSupported`,
+ * so the reason names neither.
+ */
+const toNoSubjectsReason = (parseIssues: ParseIssue[]): string => {
   const failure = parseIssues.find(issue => issue.type === 'RUN_FAILED')
 
-  return failure
-    ? `the API document could not be read: ${failure.message}`
-    : 'the API document could not be read'
+  if (failure === undefined) return 'the supported subjects could not be read'
+
+  return `the supported subjects could not be read: ${failure.message}`
 }
 
 export const toConfigSchemaText = (schema: JsonSchemaNode): string =>
@@ -166,19 +170,20 @@ export const syncConfigSchema = async ({
       bundlePath
     })
 
-    const { enrichmentSchemas, documentSubjects, parseIssues } = described
+    const { enrichmentSchemas, subjects, parseIssues } = described
 
     if (enrichmentSchemas === undefined) {
       return { type: 'unavailable', reason: OLD_CORE_REASON }
     }
 
-    // A document that cannot be parsed has no subjects. A schema made from
+    // The pass fails open: when the document cannot be parsed, or an
+    // `isSupported` throws, it gives no subjects at all. A schema made from
     // that would refuse every subject key of the config, so the file stays.
-    if (documentSubjects === undefined) {
-      return { type: 'unavailable', reason: toUnreadReason(parseIssues) }
+    if (enrichmentSchemas.length > 0 && Object.keys(subjects).length === 0) {
+      return { type: 'unavailable', reason: toNoSubjectsReason(parseIssues) }
     }
 
-    const schema = withCliKeys(toConfigJsonSchema({ enrichmentSchemas, documentSubjects }))
+    const schema = withCliKeys(toConfigJsonSchema({ enrichmentSchemas, subjects }))
     const text = toConfigSchemaText(schema)
     const path = toConfigSchemaPath(projectPath)
     const previous = await readText(path)

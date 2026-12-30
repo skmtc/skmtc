@@ -6,21 +6,21 @@
  *
  *  - the JSON Schemas of each generator's enrichments
  *    (`toEnrichmentJsonSchemas`), which say what a generator takes, and
- *  - the subjects of the document (`DocumentSubjects`), which say where: its
- *    operations, webhooks and models.
+ *  - the supported subjects (`toSupportedSubjects`), which say where: the
+ *    operations, webhooks and models that the generator supports.
  *
  * The rest of the config (`source`, `settings.basePath`, ...) comes from
  * `skmtcClientConfig`, the schema that reads the file.
  *
- * One rule decides each choice here: the schema must never refuse a config
- * that a run accepts. An error in an editor that a run does not give is
- * worse than no schema. So:
+ * The subject keys of a generator are the subjects that its `isSupported`
+ * accepts: the schema shows what each generator takes. Two things that a
+ * generator must not do can thus give an error that a run does not give: an
+ * `isSupported` that reads the enrichments, and an insert of a peer's
+ * projection for a subject that the peer does not support.
  *
- *  - The subject keys are every subject of the document, not the subjects
- *    that a generator's `isSupported` accepts. A run reads the enrichments of
- *    a subject that the generator does not support itself when another
- *    generator inserts it, and an `isSupported` can read the enrichments.
- *  - A rule that JSON Schema cannot say is left out (see `toJsonSchemaNode`).
+ * In the settings of a generator, a rule that JSON Schema cannot say is left
+ * out (see `toJsonSchemaNode`), so that the schema does not refuse a value
+ * that a run accepts.
  *
  * It does not read the config. A subject or a generator that the stack and
  * the document do not have is thus an error in the schema, whatever the
@@ -33,8 +33,7 @@ import { skmtcClientConfig } from '@/types/Settings.ts'
 import { GENERATOR_ENRICHMENT_KEY, STACK_ENRICHMENT_KEY } from '@/types/Enrichments.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
-import type { DocumentSubjects } from '@/types/SupportedSubjects.ts'
-import type { SubjectType } from '@/enrichments/toEnrichmentDescriptor.ts'
+import type { GeneratorSupport, SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import {
   isJsonSchemaNode,
   toJsonSchemaNode,
@@ -57,21 +56,21 @@ const LOCAL_REF_PREFIX = `#/${LOCAL_DEFINITIONS}/`
 export type ConfigJsonSchemaArgs = {
   /** The enrichments of each generator of the stack, from the `DESCRIBE` pass. */
   enrichmentSchemas: EnrichmentJsonSchemas[]
-  /** Every operation, webhook and model of the API document. */
-  documentSubjects: DocumentSubjects
+  /** The subjects that each generator supports in the API document. */
+  subjects: SupportedSubjects
 }
 
 /** What says how one group of subject keys is written. */
 type SubjectKeysArgs = {
-  subjectType: SubjectType
-  documentSubjects: DocumentSubjects
+  /** `undefined` for a generator that the supported subjects do not name. */
+  support: GeneratorSupport | undefined
   /** The schema at the end of each subject key. */
   leaf: JsonSchemaNode
 }
 
 type GeneratorSlotArgs = {
   schemas: EnrichmentJsonSchemas
-  documentSubjects: DocumentSubjects
+  support: GeneratorSupport | undefined
 }
 
 /** One scope of a generator, ready for the config schema: see `toScopeDefinitions`. */
@@ -128,38 +127,39 @@ const toMethodKeys = (
  * key for each webhook name, with its methods under it. `leaf` is the schema
  * at the end.
  */
-const toSubjectKeys = ({
-  subjectType,
-  documentSubjects,
-  leaf
-}: SubjectKeysArgs): Record<string, JsonSchemaNode> => {
-  switch (subjectType) {
+const toSubjectKeys = ({ support, leaf }: SubjectKeysArgs): Record<string, JsonSchemaNode> => {
+  if (support === undefined) return {}
+
+  switch (support.type) {
     case 'model':
-      return Object.fromEntries(documentSubjects.models.map(refName => [refName, leaf]))
-    case 'operation':
+      return Object.fromEntries(support.models.map(refName => [refName, leaf]))
+    case 'oasOperation':
       return toMethodKeys(
-        documentSubjects.operations.map(({ path, method }) => [path, method]),
+        support.operations.map(({ path, method }) => [path, method]),
         leaf
       )
     case 'webhook':
       return toMethodKeys(
-        documentSubjects.webhooks.map(({ name, method }) => [name, method]),
+        support.webhooks.map(({ name, method }) => [name, method]),
         leaf
       )
     default: {
-      const _exhaustive: never = subjectType
-      throw new Error(`Invalid subject type: ${JSON.stringify(_exhaustive)}`)
+      const _exhaustive: never = support
+      throw new Error(`Invalid generator support: ${JSON.stringify(_exhaustive)}`)
     }
   }
 }
 
 /**
  * A model generator also takes a pointer into the document as a key, for a
- * schema that is not a component. The document's models do not list those,
+ * schema that is not a component. The supported subjects do not list those,
  * so a key that starts with `#/` is not checked against them.
  */
-const toPointerKeys = (subjectType: SubjectType, leaf: JsonSchemaNode): JsonSchemaNode => {
-  if (subjectType !== 'model') return {}
+const toPointerKeys = (
+  support: GeneratorSupport | undefined,
+  leaf: JsonSchemaNode
+): JsonSchemaNode => {
+  if (support?.type !== 'model') return {}
 
   return { patternProperties: { [POINTER_KEY_PATTERN]: leaf } }
 }
@@ -171,9 +171,9 @@ const toGeneratorKey = ({ generator, scopes }: EnrichmentJsonSchemas): Record<st
   return { [GENERATOR_ENRICHMENT_KEY]: toRef(toGeneratorName(generator)) }
 }
 
-/** `enrichments[id]`: the subjects of the document, and the generator's `_generator` leaf. */
-const toGeneratorSlot = ({ schemas, documentSubjects }: GeneratorSlotArgs): JsonSchemaNode => {
-  const { generator, subjectType, scopes } = schemas
+/** `enrichments[id]`: the subjects of the generator, and its `_generator` leaf. */
+const toGeneratorSlot = ({ schemas, support }: GeneratorSlotArgs): JsonSchemaNode => {
+  const { generator, scopes } = schemas
   const generatorKey = toGeneratorKey(schemas)
 
   // A generator with no subject scope takes nothing under a subject.
@@ -186,9 +186,9 @@ const toGeneratorSlot = ({ schemas, documentSubjects }: GeneratorSlotArgs): Json
   return {
     ...toClosedObject({
       ...generatorKey,
-      ...toSubjectKeys({ subjectType, documentSubjects, leaf })
+      ...toSubjectKeys({ support, leaf })
     }),
-    ...toPointerKeys(subjectType, leaf)
+    ...toPointerKeys(support, leaf)
   }
 }
 
@@ -209,16 +209,13 @@ const toStackKey = (enrichmentSchemas: EnrichmentJsonSchemas[]): Record<string, 
 }
 
 /** `settings.enrichments`: one key for each generator of the stack, and `_stack`. */
-const toEnrichmentsSchema = ({
-  enrichmentSchemas,
-  documentSubjects
-}: ConfigJsonSchemaArgs): JsonSchemaNode =>
+const toEnrichmentsSchema = ({ enrichmentSchemas, subjects }: ConfigJsonSchemaArgs): JsonSchemaNode =>
   toClosedObject({
     ...toStackKey(enrichmentSchemas),
     ...Object.fromEntries(
       enrichmentSchemas.map(schemas => [
         schemas.generator,
-        toGeneratorSlot({ schemas, documentSubjects })
+        toGeneratorSlot({ schemas, support: subjects[schemas.generator] })
       ])
     )
   })
@@ -233,14 +230,17 @@ const toGeneratorIdSchema = (generators: string[]): JsonSchemaNode => {
   return { type: 'string', enum: generators }
 }
 
+/** The subjects of one generator in `settings.include` or `settings.skip`. */
+const toSelectionSubjects = ({ support, leaf }: SubjectKeysArgs): JsonSchemaNode => ({
+  ...toClosedObject(toSubjectKeys({ support, leaf })),
+  ...toPointerKeys(support, leaf)
+})
+
 /**
  * One item of `settings.include` or `settings.skip`: the id of a generator,
  * or its subjects, each with a list of variants.
  */
-const toSelectionItem = ({
-  enrichmentSchemas,
-  documentSubjects
-}: ConfigJsonSchemaArgs): JsonSchemaNode => {
+const toSelectionItem = ({ enrichmentSchemas, subjects }: ConfigJsonSchemaArgs): JsonSchemaNode => {
   const leaf = toRef(VARIANT_LIST)
 
   return {
@@ -248,12 +248,9 @@ const toSelectionItem = ({
       toGeneratorIdSchema(enrichmentSchemas.map(({ generator }) => generator)),
       toClosedObject(
         Object.fromEntries(
-          enrichmentSchemas.map(({ generator, subjectType }) => [
+          enrichmentSchemas.map(({ generator }) => [
             generator,
-            {
-              ...toClosedObject(toSubjectKeys({ subjectType, documentSubjects, leaf })),
-              ...toPointerKeys(subjectType, leaf)
-            }
+            toSelectionSubjects({ support: subjects[generator], leaf })
           ])
         )
       )
@@ -343,7 +340,7 @@ const toGeneratorDefinitions = (schemas: EnrichmentJsonSchemas): Record<string, 
  * this API document.
  *
  * `settings.enrichments`, `settings.include` and `settings.skip` name the
- * generators of the stack and the subjects of the document. The leaf of a
+ * generators of the stack and the subjects that each supports. The leaf of a
  * subject is the generator's own schema. A key for a generator, a path, a
  * method or a model that is not there is an error. Variant names are the
  * user's, so they are open.

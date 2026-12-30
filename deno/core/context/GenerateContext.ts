@@ -23,7 +23,7 @@ import {
 } from '@/helpers/refFns.ts'
 import type { ComponentsEntry } from '@/oas/components/Components.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
-import type { DocumentSubjects, SupportedSubjects } from '@/types/SupportedSubjects.ts'
+import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 import type {
   EnrichmentDefaults,
   EnrichmentDefaultsLeaf,
@@ -1396,15 +1396,6 @@ export class GenerateContext implements GenerateContextType {
    * `isSupported` accepts; model generators report the models theirs accepts
    * (a generator that declares no `isSupported` defaults to every subject).
    */
-  /** Every operation, webhook and model of the document: see {@link DocumentSubjects}. */
-  toDocumentSubjects(): DocumentSubjects {
-    return {
-      operations: this.document.value.operations.map(({ path, method }) => ({ path, method })),
-      webhooks: this.document.value.webhooks.map(({ name, method }) => ({ name, method })),
-      models: this.#schemaRefNames()
-    }
-  }
-
   toSupportedSubjects(): SupportedSubjects {
     const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
     const out: SupportedSubjects = {}

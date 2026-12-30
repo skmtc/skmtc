@@ -73,17 +73,16 @@ else. It does not read the enrichments, `include` or `skip` of the config.
 - **`settings.enrichments`** has one key for each generator of the stack, and
   `_stack` when a generator reads it. A key for any other generator is an
   error.
-- **Under a generator** there is one key for each subject of the document:
+- **Under a generator** there is one key for each subject that the generator
+  supports. Those are the subjects that its `isSupported` accepts:
   - an operation generator: a path, with its methods under it
   - a webhook generator: a name, with its methods under it
   - a model generator: a model name
 
-  These are all the subjects of the document, not only those that the
-  generator's `isSupported` accepts. A run also reads the enrichments of a
-  subject that another generator inserts. A key for a path, a method or a
-  model that the document does not have is an error. A model generator also
-  takes a key that starts with `#/`. Such a key points to a schema that is
-  not a component, and the schema accepts each one.
+  A key for a path, a method or a model that the generator does not support
+  is an error. A model generator also takes a key that starts with `#/`. Such
+  a key points to a schema that is not a component, and the schema accepts
+  each one.
 - **Under a subject** the schema accepts each variant name, because the user
   names the variants. It needs `main`, as a run does. Each variant takes the
   generator's own schema for one subject.
@@ -98,8 +97,9 @@ The schema of a generator's settings comes from the Valibot schema that the
 generator declares. The description of a setting comes from
 `v.description(...)` in the generator.
 
-The schema does not refuse a config that a run accepts. So a rule that JSON
-Schema cannot say is absent from the file, and a run still applies it:
+In the settings of a generator, the schema does not refuse a value that a
+run accepts. So a rule that JSON Schema cannot say is absent from the file,
+and a run still applies it:
 
 - a `v.check` function
 - a `v.regex` with a flag other than `u`, such as `/…/i`
@@ -151,9 +151,10 @@ In text, one line. With `--json`, one object with `projectName` and:
 
 - The project pins an `@skmtc/core` before 0.85.1. That core cannot give the
   enrichments as JSON Schema. Move the project to a newer core.
-- The CLI could not read the API document. The reason then has the message
-  of the failure. The CLI does not change the file: a schema with no
-  subjects would refuse every subject key of the config.
+- The CLI got no supported subjects, because it could not read the API
+  document or because an `isSupported` threw. The reason has the message of
+  the failure. The CLI does not change the file: a schema with no subjects
+  would refuse every subject key of the config.
 
 ## See also
 

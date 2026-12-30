@@ -52,14 +52,17 @@ const plainEntry: EnrichmentSource = {
 
 const schema = toConfigJsonSchema({
   enrichmentSchemas: [formEntry, modelEntry, plainEntry].map(toEnrichmentJsonSchemas),
-  documentSubjects: {
-    operations: [
-      { path: '/pets', method: 'get' },
-      { path: '/pets', method: 'post' },
-      { path: '/pets/{id}', method: 'get' }
-    ],
-    webhooks: [],
-    models: ['Pet', 'Owner']
+  subjects: {
+    '@acme/gen-form': {
+      type: 'oasOperation',
+      operations: [
+        { path: '/pets', method: 'get' },
+        { path: '/pets', method: 'post' },
+        { path: '/pets/{id}', method: 'get' }
+      ]
+    },
+    '@acme/gen-model': { type: 'model', models: ['Pet', 'Owner'] },
+    '@acme/gen-plain': { type: 'model', models: ['Pet'] }
   }
 })
 
@@ -97,7 +100,7 @@ Deno.test('enrichments take the generators of the stack and `_stack`, and no oth
   assertEquals(at(schema, ...enrichments, 'additionalProperties'), false)
 })
 
-Deno.test('an operation generator takes each path of the document, each with its own methods', () => {
+Deno.test('an operation generator takes the paths it supports, each with its own methods', () => {
   const slot = [...enrichments, 'properties', '@acme/gen-form']
 
   assertEquals(keysAt(schema, ...slot, 'properties'), ['_generator', '/pets', '/pets/{id}'])
@@ -181,10 +184,7 @@ Deno.test('include and skip take a generator id, or the same subjects with a lis
       { $ref: '#/definitions/variantList' }
     )
     // A generator with no enrichments still has subjects to include or skip.
-    assertEquals(keysAt(schema, ...item, '1', 'properties', '@acme/gen-plain', 'properties'), [
-      'Pet',
-      'Owner'
-    ])
+    assertEquals(keysAt(schema, ...item, '1', 'properties', '@acme/gen-plain', 'properties'), ['Pet'])
     assertEquals(at(schema, ...item, '1', 'additionalProperties'), false)
   }
 })
@@ -195,10 +195,10 @@ Deno.test('the rest of the config comes from the schema that reads the file', ()
   assertEquals(at(schema, 'properties', 'settings', 'properties', 'basePath'), { type: 'string' })
 })
 
-Deno.test('a document with no operations gives an operation generator no subject keys', () => {
+Deno.test('a generator that the subjects do not name has no subject keys', () => {
   const lone = toConfigJsonSchema({
     enrichmentSchemas: [toEnrichmentJsonSchemas(formEntry)],
-    documentSubjects: { operations: [], webhooks: [], models: ['Pet'] }
+    subjects: {}
   })
 
   assertEquals(keysAt(lone, ...enrichments, 'properties', '@acme/gen-form', 'properties'), [

@@ -194,11 +194,7 @@ const toWorker = (
           // Each pass gets its own StackTrail (the parse phase mutates
           // it). Descriptors are documentless — a pure map over the
           // bundled generators.
-          const {
-            subjects,
-            documentSubjects,
-            parseIssues: subjectIssues
-          } = toSupportedSubjects({
+          const { subjects, parseIssues: subjectIssues } = toSupportedSubjects({
             traceId,
             spanId,
             document: payload.document,
@@ -226,7 +222,6 @@ const toWorker = (
           scope.postMessage({
             type: 'RESULT',
             subjects,
-            documentSubjects,
             descriptors,
             enrichmentSchemas,
             enrichmentDefaults,

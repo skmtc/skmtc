@@ -5,13 +5,13 @@ import type { EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
 import { toEnrichmentJsonSchemas } from '@/enrichments/toEnrichmentJsonSchemas.ts'
 import { toConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
 import { setting } from '@/enrichments/setting.ts'
-import type { DocumentSubjects } from '@/types/SupportedSubjects.ts'
+import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
 
 /**
- * The config schema, as a real JSON Schema validator reads it. One rule
- * decides the schema: it must never refuse a config that a run accepts. Each
- * "accepts" case here is a config that a run takes, and that an earlier
- * version of the schema refused.
+ * The config schema, as a real JSON Schema validator reads it. In the settings
+ * of a generator, the schema must not refuse a value that a run accepts. Each
+ * "accepts" case here is such a value, which an earlier version of the schema
+ * refused.
  */
 
 /** A tree of sections: a schema that names itself, through `v.lazy`. */
@@ -64,18 +64,20 @@ const modelEntry: EnrichmentSource = {
     })
 }
 
-const documentSubjects: DocumentSubjects = {
-  operations: [
-    { path: '/pets', method: 'get' },
-    { path: '/pets', method: 'post' }
-  ],
-  webhooks: [],
-  models: ['Pet']
+const subjects: SupportedSubjects = {
+  '@acme/gen-form': {
+    type: 'oasOperation',
+    operations: [
+      { path: '/pets', method: 'get' },
+      { path: '/pets', method: 'post' }
+    ]
+  },
+  '@acme/gen-model': { type: 'model', models: ['Pet'] }
 }
 
 const schema = toConfigJsonSchema({
   enrichmentSchemas: [formEntry, modelEntry].map(toEnrichmentJsonSchemas),
-  documentSubjects
+  subjects
 })
 
 // `strict` refuses a schema with a keyword or a shape that Ajv does not know,
@@ -157,7 +159,7 @@ Deno.test('validator - a model generator accepts a pointer to a schema that is n
 Deno.test('validator - the schema of a stack with no generators is one that a validator can read', () => {
   // The trap: an `enum` with no values is not a valid schema.
   const empty = new Ajv({ strict: true }).compile(
-    toConfigJsonSchema({ enrichmentSchemas: [], documentSubjects })
+    toConfigJsonSchema({ enrichmentSchemas: [], subjects: {} })
   )
 
   assertEquals(empty({ settings: { include: ['anything'] } }), true)

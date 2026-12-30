@@ -33,13 +33,13 @@ Different from the text below:
   in `skmtcClientConfig` is a change to the public API of core.
 - **The line of a run names the cause without counts:** `Config schema
   updated: API changed`, or `generator settings changed`.
-- **The subject keys are every subject of the document, not the subjects
-  that each generator supports.** The review of the pull request found two
+- **The subject keys stay the supported subjects of each generator** (decided
+  on 2026-12-30, after the review of the pull request). The review found two
   cases where a run reads enrichments at a subject that `isSupported` does
   not accept: another generator inserts the subject, or `isSupported` itself
-  reads the enrichments. One rule now decides each choice: the schema never
-  refuses a config that a run accepts. The schema thus does not show which
-  operations a generator supports. `skmtc describe` still does.
+  reads the enrichments. Both are things that a generator must not do, so the
+  schema can give an error there that a run does not give. Open: core could
+  refuse an insert of a subject that the peer does not support.
 - **A run on another document leaves the schema as it is:** a `[schema]`
   argument that is not the config's `source`, an `--overlay` flag, and the
   interactive view.

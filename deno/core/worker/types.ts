@@ -10,7 +10,6 @@ import type { RegistryEntry, Sidecar, GenerationMapEntry } from '@/anchors/mod.t
 import type { ManifestContent } from '@/types/Manifest.ts'
 import type { LogLine } from '@/types/LogLine.ts'
 import type { EnrichmentJsonSchemas } from '@/enrichments/toEnrichmentJsonSchemas.ts'
-import type { DocumentSubjects } from '@/types/SupportedSubjects.ts'
 
 /**
  * Wire-protocol types for `@skmtc/worker`.
@@ -147,8 +146,6 @@ export type WorkerInspectorMessage = {
 export type WorkerDescribeResult = {
   type: 'RESULT'
   subjects: SupportedSubjects
-  /** Every subject of the document. Absent when the document could not be parsed, or from a core before 0.85.1. */
-  documentSubjects?: DocumentSubjects
   descriptors: EnrichmentDescriptor[]
   enrichmentSchemas?: EnrichmentJsonSchemas[]
   enrichmentDefaults: EnrichmentDefaults
