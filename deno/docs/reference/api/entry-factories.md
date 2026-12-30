@@ -199,6 +199,27 @@ When the function throws, that item has no default, and the other
 defaults stay. The result then has one `RUN_FAILED` issue for the
 generator.
 
+### `toVariants?: ({ context, <operation|ref|webhook> }) => string[]` (optional)
+
+The variants that the seed has for a subject. Use it when the document
+says that a subject has more than one definition, such as an operation
+with two commands.
+
+- Core calls `toEnrichmentDefaults` one time for each name. The name is
+  the `variant` argument.
+- Core writes each result under that name: `[id][path][method][variant]`.
+- Without it, the seed has `main` only.
+- Core leaves out a variant that `isSupported` refuses, and a variant
+  that has no default.
+- A config needs `main` beside any other variant. When `main` has no
+  default and another variant has one, core writes an empty `main`.
+- When the function throws, the seed of the subject has `main` only. The
+  result then has one `RUN_FAILED` issue for the generator.
+
+A run does not call `toVariants`. The variants of a run are the keys of
+the subject in `skmtc.config.json`, so the host writes the seed into the
+config first.
+
 ### `toPreviewModule?: ({ context, <operation|ref> }) => PreviewModule` (optional)
 
 Generates an entry for the manifest's `previews` section, which the
@@ -365,6 +386,7 @@ type OasOperationEntry<E = undefined> = {
   toPreviewModule?: (args: ToOasOperationPreviewModuleArgs) => PreviewModule
   toEnrichmentRequest?: <R extends E>(op: OasOperation) => EnrichmentRequest<R> | undefined
   toEnrichmentDefaults?: (args: ToOasOperationEnrichmentsArgs) => E | undefined
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
   projections?: readonly DeclaredProjection[]
 }
 
@@ -380,6 +402,7 @@ type ModelEntry<E = undefined> = {
   toPreviewModule?: (args: ToModelPreviewModuleArgs) => PreviewModule
   toEnrichmentRequest?: <R extends E>(ref: RefParts) => EnrichmentRequest<R> | undefined
   toEnrichmentDefaults?: (args: ToModelEnrichmentsArgs) => E | undefined
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
   projections?: readonly DeclaredProjection[]
 }
 ```

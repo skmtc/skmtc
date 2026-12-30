@@ -50,6 +50,13 @@ type ToModelEntryArgs<EnrichmentType = undefined> = {
     context,
     variant
   }: ToModelEnrichmentsArgs) => EnrichmentType | undefined
+  /**
+   * Optional: the variants that the seed has for a subject. The engine calls
+   * `toEnrichmentDefaults` one time for each, and writes each result under
+   * its name. Without it the seed has `main` only. A run does not call it:
+   * the variants of a run are the keys of the subject in the config.
+   */
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -87,6 +94,7 @@ export type ModelEntry<EnrichmentType = undefined> = {
     context,
     variant
   }: ToModelEnrichmentsArgs) => EnrichmentType | undefined
+  toVariants?: (args: Omit<ToModelEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -126,7 +134,8 @@ export const toModelEntry = <EnrichmentType = undefined>({
   toPreviewModule,
   toEnrichmentSchema,
   toEnrichmentRequest,
-  toEnrichmentDefaults
+  toEnrichmentDefaults,
+  toVariants
 }: ToModelEntryArgs<EnrichmentType>): ModelEntry<EnrichmentType> => {
   return {
     id,
@@ -144,6 +153,7 @@ export const toModelEntry = <EnrichmentType = undefined>({
         schema: toEnrichmentSchema()
       }),
     toEnrichmentRequest,
-    toEnrichmentDefaults
+    toEnrichmentDefaults,
+    toVariants
   }
 }

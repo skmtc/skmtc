@@ -51,6 +51,13 @@ export type ToOasOperationConfigArgs<EnrichmentType = undefined> = {
     context,
     variant
   }: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
+  /**
+   * Optional: the variants that the seed has for a subject. The engine calls
+   * `toEnrichmentDefaults` one time for each, and writes each result under
+   * its name. Without it the seed has `main` only. A run does not call it:
+   * the variants of a run are the keys of the subject in the config.
+   */
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -88,6 +95,7 @@ export type OasOperationEntry<EnrichmentType = undefined> = {
     context,
     variant
   }: ToOasOperationEnrichmentsArgs) => EnrichmentType | undefined
+  toVariants?: (args: Omit<ToOasOperationEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -125,7 +133,8 @@ export const toOasOperationEntry = <EnrichmentType = undefined>({
   supportsVariant,
   toPreviewModule,
   toEnrichmentRequest,
-  toEnrichmentDefaults
+  toEnrichmentDefaults,
+  toVariants
 }: ToOasOperationConfigArgs<EnrichmentType>): OasOperationEntry<EnrichmentType> => {
   return {
     id,
@@ -143,6 +152,7 @@ export const toOasOperationEntry = <EnrichmentType = undefined>({
     supportsVariant: supportsVariant ?? (() => false),
     toPreviewModule,
     toEnrichmentRequest,
-    toEnrichmentDefaults
+    toEnrichmentDefaults,
+    toVariants
   }
 }

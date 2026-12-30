@@ -44,6 +44,13 @@ export type ToWebhookConfigArgs<EnrichmentType = undefined> = {
     context,
     variant
   }: ToWebhookEnrichmentsArgs) => EnrichmentType | undefined
+  /**
+   * Optional: the variants that the seed has for a subject. The engine calls
+   * `toEnrichmentDefaults` one time for each, and writes each result under
+   * its name. Without it the seed has `main` only. A run does not call it:
+   * the variants of a run are the keys of the subject in the config.
+   */
+  toVariants?: (args: Omit<ToWebhookEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -81,6 +88,7 @@ export type WebhookEntry<EnrichmentType = undefined> = {
     context,
     variant
   }: ToWebhookEnrichmentsArgs) => EnrichmentType | undefined
+  toVariants?: (args: Omit<ToWebhookEnrichmentsArgs, 'variant'>) => string[]
 }
 
 /**
@@ -114,7 +122,8 @@ export const toWebhookEntry = <EnrichmentType = undefined>({
   supportsVariant,
   toPreviewModule,
   toEnrichmentRequest,
-  toEnrichmentDefaults
+  toEnrichmentDefaults,
+  toVariants
 }: ToWebhookConfigArgs<EnrichmentType>): WebhookEntry<EnrichmentType> => {
   return {
     id,
@@ -132,6 +141,7 @@ export const toWebhookEntry = <EnrichmentType = undefined>({
     supportsVariant: supportsVariant ?? (() => false),
     toPreviewModule,
     toEnrichmentRequest,
-    toEnrichmentDefaults
+    toEnrichmentDefaults,
+    toVariants
   }
 }

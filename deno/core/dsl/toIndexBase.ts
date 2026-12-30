@@ -36,7 +36,15 @@ export type ToIndexExportPathArgs<Params = undefined> = ParamsExportPathConfigAr
 export type IndexBaseConfig<
   Params = undefined,
   IdType extends IdentifierType = IdentifierType
-> = ParamsProjectionBaseConfig<Params, IdType>
+> = ParamsProjectionBaseConfig<Params, IdType> & {
+  /**
+   * Whether the file of the Index imports each member that has a file of
+   * its own. Default: `true`. Set `false` when the code of the Index reaches
+   * its members another way, such as an `import()` at run time: the Index
+   * still holds each member, and writes what it needs of it in `toString()`.
+   */
+  importsMembers?: boolean
+}
 
 /** The arguments that the constructor of an Index gets. */
 export type IndexConstructorArgs<Params = undefined> = ParamsProjectionConstructorArgs<Params>
@@ -121,6 +129,7 @@ export const toIndexBase = <
 ): IndexBaseClass<Member, Params, IdType> => {
   return class extends toParamsProjectionBase(base, config) {
     definitions: DefinitionBase<Member>[] = []
+    importsMembers: boolean = config.importsMembers ?? true
 
     addDefinition(definition: DefinitionBase<Member>): void {
       const { identifier, generatorKey } = definition

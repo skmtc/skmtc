@@ -1,6 +1,7 @@
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { FindDefinitionsQuery } from '@/dsl/CodeFileBase.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
+import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 
 /**
  * A place that holds definitions, and the one way to write and read them.
@@ -26,6 +27,23 @@ export type Index = {
    * every definition.
    */
   findDefinitions(query?: FindDefinitionsQuery): DefinitionBase[] | undefined
+  /**
+   * Whether the file of the Index imports each member that has a file of its
+   * own. `false` for an Index that reaches its members another way, such as
+   * an import at run time. Left out, the file imports them.
+   */
+  importsMembers?: boolean
+}
+
+/** An Index with a file: what {@link toMemberImportPath} reads. */
+type PlacedIndex = Index & { settings: { exportPath: WorkspacePath } }
+
+/**
+ * The file that imports a member with a file of its own: the file of the
+ * Index. `undefined` for an Index that does not import its members.
+ */
+export const toMemberImportPath = (index: PlacedIndex): WorkspacePath | undefined => {
+  return index.importsMembers === false ? undefined : index.settings.exportPath
 }
 
 /**

@@ -241,6 +241,10 @@ form of the declaration. When it is not what you want:
     member has no file, and the engine writes it only in the Index. With
     `toExportPath`, the member has a file of its own. The Index holds the
     member, and the file of the Index imports it.
+  - Set `importsMembers: false` in the config of the base when the code
+    of the Index reaches its members another way, such as an `import()`
+    at run time. The Index still holds each member, and its file gets no
+    import of them.
   - Go lets a file have any name, so this path comes from `params`. Where
     the file must have the name of its declaration, as in Java, build the
     path from `name`: `({ name, toWorkspacePath }) => …`.
@@ -283,6 +287,12 @@ declares in enrichments. `'main'` is always present.
 - Put it in names with `withVariant`.
 - A variant that is not passed on makes every variant `'main'`, and the
   second fails with `Registered definition mismatch`.
+- When the document gives a subject more than one definition, such as an
+  operation with two commands, make each one a variant. Name them in the
+  entry's `toVariants`, and give the settings of each in
+  `toEnrichmentDefaults`. The host writes that seed into the config, and
+  the engine runs the subject one time for each. Do not loop over them in
+  `transform`.
 
 ## Enrichments and options
 

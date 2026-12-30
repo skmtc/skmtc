@@ -252,3 +252,74 @@ Deno.test('toEnrichmentDefaults - webhook arm', async t => {
     assertEquals('no-defaults-webhook' in result.enrichmentDefaults, false)
   })
 })
+
+const variantGenerators = <E = undefined>(): GeneratorsMapContainer<E> => ({
+  // A generator that seeds a second variant for the POST: two commands for one operation.
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  commands: toOasOperationEntry<OpEnrichment>({
+    id: 'commands',
+    toEnrichmentSchema: () => opSchema,
+    isSupported: ({ operation, variant }) => operation.path === '/pets' && variant !== 'refused',
+    transform: () => {},
+    toVariants: ({ operation }) =>
+      operation.method === 'post' ? ['main', 'adopt', 'refused', 'silent'] : ['main'],
+    toEnrichmentDefaults: ({ operation, variant }) =>
+      variant === 'silent'
+        ? undefined
+        : { subject: { title: `${variant} ${operation.method}` }, generator: undefined, stack: undefined }
+  }),
+  // A generator with a leaf for a named variant and none for `main`.
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  'no-main': toModelEntry<ModelEnrichment>({
+    id: 'no-main',
+    toEnrichmentSchema: () => modelSchema,
+    isSupported: ({ ref }) => ref.refName === 'Pet',
+    transform: () => {},
+    toVariants: () => ['main', 'short'],
+    toEnrichmentDefaults: ({ variant }) =>
+      variant === 'main' ? undefined : { subject: { note: variant }, generator: undefined, stack: undefined }
+  }),
+  // A hook that throws: the subject is seeded as `main` only.
+  // @ts-expect-error a concrete-E config can't satisfy toGeneratorConfigMap's generic <E>() field (NEXT #5)
+  throwing: toModelEntry<ModelEnrichment>({
+    id: 'throwing',
+    toEnrichmentSchema: () => modelSchema,
+    isSupported: ({ ref }) => ref.refName === 'Pet',
+    transform: () => {},
+    toVariants: () => {
+      throw new Error('no variants')
+    },
+    toEnrichmentDefaults: ({ variant }) => ({ subject: { note: variant }, generator: undefined, stack: undefined })
+  })
+})
+
+Deno.test('toEnrichmentDefaults - toVariants', async t => {
+  const { enrichmentDefaults } = toEnrichmentDefaults({
+    traceId: 'trace',
+    spanId: 'span',
+    document: { type: 'oas', value: doc },
+    settings: undefined,
+    toGeneratorConfigMap: variantGenerators,
+    stackTrail: new StackTrail(['TEST']),
+    silent: true
+  })
+
+  await t.step('each variant the entry names has its own leaf, in the order the entry gives', () => {
+    assertEquals(enrichmentDefaults['commands'], {
+      '/pets': {
+        get: { main: { title: 'main get' } },
+        // `refused` is not supported and `silent` has no leaf: both are left out.
+        post: { main: { title: 'main post' }, adopt: { title: 'adopt post' } }
+      }
+    })
+    assertEquals(Object.keys(Object(enrichmentDefaults['commands'])['/pets'].post), ['main', 'adopt'])
+  })
+
+  await t.step('main gets an empty leaf when only another variant has one: a config needs main', () => {
+    assertEquals(enrichmentDefaults['no-main'], { Pet: { main: {}, short: { note: 'short' } } })
+  })
+
+  await t.step('a toVariants that throws seeds main only', () => {
+    assertEquals(enrichmentDefaults['throwing'], { Pet: { main: { note: 'main' } } })
+  })
+})

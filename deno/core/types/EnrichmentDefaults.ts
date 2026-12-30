@@ -15,8 +15,8 @@
  *  - operation generator: `[id][path][method][variant] = values`
  *  - model generator:     `[id][refName][variant] = values`
  *
- * `variant` is always `'main'` — seeding targets the default variant; existing
- * named variants keep their own authored values.
+ * `variant` is `'main'`, and each other name that the entry's `toVariants`
+ * gives for the subject. A subject with any variant has `main`.
  */
 
 /** A subject's default enrichment leaf — opaque to the engine (the generator's
