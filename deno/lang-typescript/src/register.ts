@@ -5,6 +5,7 @@ import { TsImport, type ImportNameArg } from './TsImport.ts'
 import { TsReExport } from './TsReExport.ts'
 import { TsDefinition } from './TsDefinition.ts'
 import type { TsIdentifier } from './TsIdentifier.ts'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
 /**
@@ -99,9 +100,9 @@ export type TsDefineAndRegisterArgs<Value extends GeneratedValue> = {
   value: Value
   destinationPath: WorkspacePath
   /** JSDoc description rendered above the declaration. */
-  description?: string
+  description: Maybe<string>
   /** A `//` line comment rendered verbatim above the declaration (see {@link TsDefinition}). */
-  leadingComment?: string
+  leadingComment: Maybe<string>
   noExport?: boolean
 }
 
@@ -111,8 +112,9 @@ export type TsDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * `this.defineAndRegister` — a transform (a closure with no class) imports
  * this directly; the language comes from the import, like everything else.
  *
- * No cache check — callers wrap with `context.findDefinition` first where
- * dedup is wanted (see the gen-msw accumulator pattern).
+ * No cache check: each call builds a definition. For one that is made once
+ * and found again, use `context.insert` with a projection
+ * ({@link import('./toTsParamsProjectionBase.ts').toTsParamsProjectionBase}).
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

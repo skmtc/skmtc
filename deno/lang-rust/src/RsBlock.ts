@@ -24,21 +24,17 @@ export type RsBlockOptions = {
  * `{}`.
  */
 export class RsBlock {
-  items: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  items: List
 
   constructor(items: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: RsBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+    this.items = new List(items, separator)
   }
 
   toString(): string {
-    const items = new List(this.items, this.separator)
-
-    return items.isNothing()
+    return this.items.isNothing()
       ? '{}'
       : `{
-${new RsIndented(items)}
+${new RsIndented(this.items)}
 }`
   }
 }

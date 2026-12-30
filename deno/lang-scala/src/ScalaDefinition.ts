@@ -1,6 +1,7 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaDoc } from '@/src/ScalaDoc.ts'
 import type { ScalaIdentifier } from '@/src/ScalaIdentifier.ts'
@@ -11,7 +12,7 @@ export type ScalaDefinitionArgs<Value extends GeneratedValue> = {
   identifier: ScalaIdentifier
   value: Value
   /** The comment above the declaration. With none, it is the `doc` of the value. */
-  description?: Stringable
+  description: Maybe<Stringable>
 }
 
 /**
@@ -53,9 +54,9 @@ export class ScalaDefinition<
   constructor({ context, identifier, value, description }: ScalaDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    this.doc = description === undefined && isScalaDocumented(value)
-      ? value.doc
-      : new ScalaDoc({ description })
+    this.doc = description
+      .map((): Stringable => new ScalaDoc({ description }))
+      .valueOrElse(() => isScalaDocumented(value) ? value.doc : new ScalaDoc({ description: nothing }))
   }
 
   override toString(): string {

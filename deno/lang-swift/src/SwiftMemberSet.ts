@@ -17,13 +17,14 @@ import type { Stringable } from '@skmtc/core/Stringable'
  * Index itself: the members arrive after the constructor.
  */
 export class SwiftMemberSet {
-  members: Stringable[]
+  /** The list holds the array itself, so it has each member that arrives later. */
+  members: List
 
   constructor(members: Stringable[]) {
-    this.members = members
+    this.members = new List(members, '\n\n')
   }
 
   toString(): string {
-    return `${new List(this.members, '\n\n')}`
+    return `${this.members}`
   }
 }

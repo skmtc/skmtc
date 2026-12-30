@@ -18,6 +18,7 @@ import main32 from '@skmtc/cake-shop/main/3.2' with { type: 'json' }
 import { features, toNodes } from '@skmtc/cake-shop/main/coverage'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
+import { Nothing, nothing } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import type { OasDocument } from '@/oas/document/Document.ts'
 import { OasObject } from '@/oas/object/Object.ts'
@@ -58,7 +59,7 @@ const toWritten = (parsed: OasDocument) => {
   const webhooks = Object.entries(toRecord(parsed.webhooks, ({ name }) => name)).map(
     ([name, hooks = []]) => [
       name,
-      Object.fromEntries(hooks.map(hook => [hook.method, { operationId: hook.operationId }]))
+      Object.fromEntries(hooks.map(hook => [hook.method, { operationId: omitNothing(hook.operationId) }]))
     ]
   )
 
@@ -68,10 +69,10 @@ const toWritten = (parsed: OasDocument) => {
     tags: parsed.tags.map(({ name, description, parent }) => ({
       name,
       description: omitNothing(description),
-      parent
+      parent: omitNothing(parent)
     })),
     security: parsed.security.map(requirement => toJsonSchema(requirement)),
-    externalDocs: parsed.externalDocs && { url: parsed.externalDocs.url },
+    externalDocs: omitNothing(parsed.externalDocs.map(({ url }) => ({ url }))),
     paths: Object.fromEntries(paths),
     webhooks: Object.fromEntries(webhooks),
     components: {
@@ -128,7 +129,7 @@ const toResponses = ({ operations }: OasDocument): OasResponse[] =>
   operations.flatMap(({ responses }) => Object.values(responses).map(item => item.resolve()))
 
 const toJsonBodySchema = ({ requestBody }: OasOperation) =>
-  requestBody?.resolve().content['application/json']?.schema
+  requestBody.map(body => body.resolve().content['application/json']?.schema ?? nothing)
 
 /**
  * The features that the parse result has in another form than the document.
@@ -167,7 +168,8 @@ const OTHER_FORM: Record<string, (subject: Subject) => boolean> = {
   'one-of-discriminator': ({ parsed }) =>
     toSchemas(parsed).some(
       schema =>
-        schema instanceof OasUnion && Object.keys(schema.discriminator?.mapping ?? {}).length > 0
+        schema instanceof OasUnion &&
+        schema.discriminator.map(({ mapping }) => Object.keys(mapping).length > 0).valueOr(false)
     ),
 
   // `anyOf` and `oneOf` are both a union. Core makes a component of the
@@ -182,30 +184,25 @@ const OTHER_FORM: Record<string, (subject: Subject) => boolean> = {
   // to it. The source does not have that component.
   'inline-schema': ({ parsed, declared }) =>
     parsed.operations.some(operation => {
-      const schema = toJsonBodySchema(operation)
-
-      return (
-        schema !== undefined &&
-        schema.isRef() &&
-        schema.resolve() instanceof OasObject &&
-        !declared.includes(schema.refName)
-      )
+      return toJsonBodySchema(operation)
+        .map(schema => schema.resolve() instanceof OasObject && !declared.includes(schema.refName))
+        .valueOr(false)
     }),
 
   // An operation holds its path item, and the path item holds the parameters.
   'path-item-parameter': ({ parsed }) =>
-    parsed.operations.some(({ pathItem }) => (pathItem?.parameters.length ?? 0) > 0),
+    parsed.operations.some(({ pathItem }) => pathItem.map(({ parameters }) => parameters.length > 0).valueOr(false)),
 
   // The writer does not write the links of a response.
   link: ({ parsed }) =>
     toResponses(parsed).some(({ links }) =>
-      Object.values(links).some(link => typeof link.resolve().operationId === 'string')
+      Object.values(links).some(link => !Nothing.is(link.resolve().operationId))
     ),
 
   // The writer does not write the `itemSchema` of a media type.
   'item-schema': ({ parsed }) =>
     toResponses(parsed).some(({ content }) =>
-      Object.values(content).some(({ itemSchema }) => itemSchema !== undefined)
+      Object.values(content).some(({ itemSchema }) => !Nothing.is(itemSchema))
     )
 }
 

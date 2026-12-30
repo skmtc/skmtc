@@ -1,7 +1,7 @@
 import { basename } from '@std/path/posix/basename'
 import { dirname } from '@std/path/posix/dirname'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { RubyName } from '@/src/RubyName.ts'
 
 /** The root module of a project whose folder has no name that Ruby can use. */
@@ -15,8 +15,8 @@ export const DEFAULT_NAMESPACE = 'Api'
 export class RubyRootNamespace {
   name: string
 
-  constructor(settings: ClientSettings | undefined) {
-    const folder = new RubyName(basename(toWorkspacePath(settings?.basePath ?? '')))
+  constructor(settings: RunSettings) {
+    const folder = new RubyName(basename(toWorkspacePath(settings.basePath)))
 
     this.name = folder.words.length === 0 ? DEFAULT_NAMESPACE : folder.toConstant()
   }

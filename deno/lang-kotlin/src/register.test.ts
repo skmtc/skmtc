@@ -1,6 +1,7 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { GenerateContext, OasDocument } from '@skmtc/core'
 import type { GenerateContextType } from '@skmtc/core'
+import { Present } from '@skmtc/core/Nothing'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
 import { assertInstanceOf } from '@std/assert/instance-of'
@@ -50,5 +51,5 @@ Deno.test('custom follows the neutral slot semantics — last non-undefined writ
 
   const file = context.getFile(destinationPath)
   assertInstanceOf(file, KtFile)
-  assertEquals(file.custom, '// A later banner.')
+  assertEquals(file.custom, new Present('// A later banner.'))
 })

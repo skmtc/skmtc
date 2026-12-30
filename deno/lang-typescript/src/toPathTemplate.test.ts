@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { nothing } from '@skmtc/core'
+import { nothing, Present } from '@skmtc/core'
 import type { GenerateContextType, TypeSystemObject, TypeSystemString } from '@skmtc/core'
 import { createType } from '@/src/createIdentifier.ts'
 import { FunctionParameter } from '@/src/FunctionParameter.ts'
@@ -22,10 +22,12 @@ const toParameter = (keys: string[]): FunctionParameter => {
   const typeDefinition = new TsDefinition<TypeSystemObject>({
     context: mockContext,
     identifier: createType('Args'),
+    description: nothing,
+    leadingComment: nothing,
     value: {
       type: 'object',
-      recordProperties: null,
-      objectProperties: { properties: Object.fromEntries(keys.map(key => [key, property])) },
+      recordProperties: nothing,
+      objectProperties: new Present({ properties: Object.fromEntries(keys.map(key => [key, property])) }),
       modifiers: { required: true, nullable: false }
     }
   })

@@ -1,3 +1,5 @@
+import { Maybe } from '@/dsl/Nothing.ts'
+
 /**
  * Constructor arguments for {@link IdentifierBase}.
  */
@@ -36,8 +38,8 @@ export class IdentifierBase {
   /** The identifier name — the only field the engine reads. */
   name: string
 
-  /** Optional type annotation, opaque to the engine (lang-interpreted). */
-  typeName?: string
+  /** The type annotation, or `nothing`. Opaque to the engine (lang-interpreted). */
+  typeName: Maybe<string>
 
   /**
    * Whether this identifier is exported.
@@ -52,7 +54,7 @@ export class IdentifierBase {
 
   constructor({ name, typeName, exported }: IdentifierBaseArgs) {
     this.name = name
-    this.typeName = typeName
+    this.typeName = Maybe.fromUndefined(typeName)
     this.exported = exported ?? true
   }
 

@@ -1,6 +1,7 @@
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { ContentSettings } from '@/dsl/ContentSettings.ts'
 import { type GeneratorKey, toIndexGeneratorKey } from '@/dsl/GeneratorKeys.ts'
+import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import type { Lang, LangSnippetConstructor } from '@/dsl/Lang.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
@@ -83,7 +84,7 @@ export interface ParamsProjectionBaseClass<
 }
 
 /** A class of a projection with params, as `context.insert` takes it. */
-export type ParamsProjection<V extends ParamsProjectionInstance<Params>, Params = undefined> =
+export type ParamsProjection<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined> =
   & { prototype: V }
   & (new (args: ParamsProjectionConstructorArgs<Params>) => V)
   & ParamsProjectionStatics<Params>

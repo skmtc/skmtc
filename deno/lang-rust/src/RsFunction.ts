@@ -7,8 +7,8 @@ import { RsBlock } from '@/src/RsBlock.ts'
 export type RsFunctionValueArgs = {
   /** The parameters: `&self`, or a {@link RsParameter}. */
   parameters: (Stringable | Maybe<Stringable>)[]
-  /** The type that the function returns. With none, the function returns `()`. */
-  result?: Stringable
+  /** The type that the function returns. With `nothing`, the function returns `()`. */
+  result: Maybe<Stringable>
   statements: (Stringable | Maybe<Stringable>)[]
 }
 
@@ -27,12 +27,12 @@ export type RsFunctionValueArgs = {
  */
 export class RsFunctionValue {
   parameters: List
-  result: RsResult
+  result: Maybe<RsResult>
   body: RsBlock
 
   constructor({ parameters, result, statements }: RsFunctionValueArgs) {
     this.parameters = new List(parameters)
-    this.result = new RsResult(result)
+    this.result = result.map((type) => new RsResult(type))
     this.body = new RsBlock(statements)
   }
 
@@ -42,18 +42,18 @@ export class RsFunctionValue {
 }
 
 /**
- * The result of a function, with the arrow before it: ` -> Pet`, or
- * nothing for a function that returns no value.
+ * The result of a function, with the arrow before it: ` -> Pet`. A
+ * function that returns no value has none.
  */
 export class RsResult {
-  type: Stringable | undefined
+  type: Stringable
 
-  constructor(type: Stringable | undefined) {
+  constructor(type: Stringable) {
     this.type = type
   }
 
   toString(): string {
-    return this.type === undefined ? '' : ` -> ${this.type}`
+    return ` -> ${this.type}`
   }
 }
 

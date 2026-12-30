@@ -2,11 +2,13 @@
  * The Java layer for operations in the real pipeline: a class that is an
  * Index gets one method for each operation.
  */
+import { List } from '@skmtc/core/List'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { JavaClass } from '@/src/JavaClass.ts'
 import { JavaDoc } from '@/src/JavaDoc.ts'
@@ -39,9 +41,9 @@ class PetsService extends ServiceBase {
 
     this.declaration = new JavaClass({
       name: this.settings.identifier.name,
-      javadoc: new JavaDoc({ text: 'The pets of the store.' }),
+      javadoc: new Present(new JavaDoc({ text: new Present('The pets of the store.'), returns: nothing })),
       // The class reads `definitions` when it renders: the methods arrive later.
-      members: [new JavaField({ name: 'client', type: 'ApiClient' }), this.definitions]
+      members: [new JavaField({ name: 'client', type: 'ApiClient' }), new List(this.definitions, '\n\n')]
     })
   }
 
@@ -67,13 +69,15 @@ class ServiceMethod extends MethodBase {
 
     this.method = new JavaMethod({
       name: this.settings.identifier.name,
-      javadoc: new JavaDoc({ text: operation.summary }),
+      javadoc: new Present(new JavaDoc({ text: operation.summary, returns: nothing })),
       // The type is registered into the file of the Index.
-      returnType: new JavaTypeName({
-        context,
-        destinationPath: this.settings.exportPath,
-        qualifiedName: 'java.util.List'
-      }),
+      returnType: new Present(
+        new JavaTypeName({
+          context,
+          destinationPath: this.settings.exportPath,
+          qualifiedName: 'java.util.List'
+        })
+      ),
       parameters: template.placeholders.map(name => new JavaParameter({ name, type: 'Long' })),
       statements: [new JavaReturn(template)]
     })

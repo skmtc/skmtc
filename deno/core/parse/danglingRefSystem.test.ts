@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { omitNothing } from '@/helpers/omitNothing.ts'
 import { assert, assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
@@ -164,7 +165,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(typedShape.toSkippedSiblings(), ['type'])
 
     // A dangling property has no example, so it is left out.
-    assertEquals(collateExamples({ objectSchema: toSchema('Owner'), depth: 0 }), { pet: { id: 'p1' } })
+    assertEquals(collateExamples({ objectSchema: toSchema('Owner'), depth: 0 }), new Present({ pet: { id: 'p1' } }))
   })
 
   Deno.test(`${openapi} a ref to a schema that fails to parse is not reported as dangling`, () => {
@@ -477,7 +478,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       }
     })
 
-    const schema = toOperation('/r')?.toSuccessResponse()?.resolve().toSchema()
+    const schema = toOperation('/r')?.toSuccessSchema().valueOr(undefined)
     assert(schema?.isRef())
     assertEquals(schema.resolve().type, 'object')
     assertEquals(issuesOf('DANGLING_REF'), [])

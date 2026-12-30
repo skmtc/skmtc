@@ -61,7 +61,7 @@ export type ResponseFields = {
  *   summary: nothing,
  *   description: new Present('User retrieved successfully'),
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userRef })
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(userRef) })
  *   }
  * });
  * ```
@@ -77,7 +77,7 @@ export type ResponseFields = {
  * const toCountHeader = (description: string, minimum: number) =>
  *   new OasHeader({
  *     description: new Present(description),
- *     schema: new OasInteger({
+ *     schema: new Present(new OasInteger({
  *       title: nothing,
  *       description: nothing,
  *       format: nothing,
@@ -87,7 +87,7 @@ export type ResponseFields = {
  *       multipleOf: nothing,
  *       maximum: nothing,
  *       minimum: new Present(minimum)
- *     })
+ *     }))
  *   })
  *
  * const paginatedResponse = new OasResponse({
@@ -99,8 +99,10 @@ export type ResponseFields = {
  *   },
  *   content: {
  *     'application/json': new OasMediaType({
+ *       itemSchema: nothing,
+ *       itemEncoding: nothing,
  *       mediaType: 'application/json',
- *       schema: new OasArray({
+ *       schema: new Present(new OasArray({
  *         items: itemRef,
  *         title: nothing,
  *         description: nothing,
@@ -109,7 +111,7 @@ export type ResponseFields = {
  *         minItems: nothing,
  *         enums: nothing,
  *         defaultValue: nothing
- *       })
+ *       }))
  *     })
  *   }
  * });
@@ -127,11 +129,13 @@ export type ResponseFields = {
  *   summary: nothing,
  *   description: new Present('User data in multiple formats'),
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: userRef }),
- *     'application/xml': new OasMediaType({ mediaType: 'application/xml', schema: userRef }),
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(userRef) }),
+ *     'application/xml': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/xml', schema: new Present(userRef) }),
  *     'text/csv': new OasMediaType({
+ *       itemSchema: nothing,
+ *       itemEncoding: nothing,
  *       mediaType: 'text/csv',
- *       schema: new OasString({
+ *       schema: new Present(new OasString({
  *         title: nothing,
  *         description: new Present('User data in CSV format'),
  *         format: nothing,
@@ -141,7 +145,7 @@ export type ResponseFields = {
  *         maxLength: nothing,
  *         minLength: nothing,
  *         example: nothing
- *       })
+ *       }))
  *     })
  *   }
  * });
@@ -170,11 +174,14 @@ export type ResponseFields = {
  * declare const internalServerErrorRef: OasRef<'response'>
  *
  * const getUserOperation = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/users/{id}',
  *   method: 'get',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   security: nothing,
  *   servers: nothing,
  *   responses: {
@@ -183,7 +190,7 @@ export type ResponseFields = {
  *       summary: nothing,
  *       description: new Present('User not found'),
  *       content: {
- *         'application/json': new OasMediaType({ mediaType: 'application/json', schema: errorRef })
+ *         'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(errorRef) })
  *       }
  *     }),
  *     '500': internalServerErrorRef
@@ -237,14 +244,17 @@ export class OasResponse extends OasBase {
    * picks: `application/json`, else the first JSON-like type such as
    * `application/json;v=1.0` or `application/vnd.api+json`, else `*\/*`
    * when its schema is an object, array, union, intersection or `$ref`.
-   * `undefined` when there is no such media type or it has no schema.
+   * `nothing` when there is no such media type or it has no schema.
    */
-  toSchema(mediaType?: string): OasRef<'schema'> | undefined {
+  toSchema(mediaType?: string): Maybe<OasRef<'schema'>> {
     return toContentSchema(this.content, mediaType)
   }
 
-  /** The media type this response is read from (JSON-like, or `*\/*`), and its schema. See {@link toJsonContent}. */
-  toJsonContent(): JsonContent | undefined {
+  /**
+   * The media type this response is read from (JSON-like, or `*\/*`), and its
+   * schema. `nothing` when it has no such media type. See {@link toJsonContent}.
+   */
+  toJsonContent(): Maybe<JsonContent> {
     return toJsonContent(this.content)
   }
 }

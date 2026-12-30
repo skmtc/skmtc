@@ -8,7 +8,7 @@ export type JavaClassArgs = {
   /** The name of the class: the name of its identifier. */
   name: string
   /** The doc comment above the class: a `JavaDoc`. */
-  javadoc?: Stringable
+  javadoc: Maybe<Stringable>
   annotations?: (Stringable | Maybe<Stringable>)[]
   /**
    * What the class declares, in order: fields, a constructor, methods.
@@ -40,11 +40,11 @@ export type JavaClassArgs = {
  */
 export class JavaClass {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   body: JavaBlock
 
-  constructor({ name, javadoc = '', annotations = [], members }: JavaClassArgs) {
+  constructor({ name, javadoc, annotations = [], members }: JavaClassArgs) {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)

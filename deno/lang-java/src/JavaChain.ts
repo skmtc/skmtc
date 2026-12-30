@@ -26,19 +26,20 @@ export type JavaChainArgs = {
  */
 export class JavaChain {
   receiver: Stringable
-  calls: (Stringable | Maybe<Stringable>)[]
+  calls: List
+  /** The lines of the calls, two levels deeper than the receiver. */
+  lines: JavaIndented
 
   constructor({ receiver, calls }: JavaChainArgs) {
     this.receiver = receiver
-    this.calls = calls
+    this.calls = new List(calls, '\n')
+    this.lines = new JavaIndented(new JavaIndented(this.calls))
   }
 
   toString(): string {
-    const calls = new List(this.calls, '\n')
-
-    return calls.isNothing()
+    return this.calls.isNothing()
       ? `${this.receiver}`
       : `${this.receiver}
-${new JavaIndented(new JavaIndented(calls))}`
+${this.lines}`
   }
 }

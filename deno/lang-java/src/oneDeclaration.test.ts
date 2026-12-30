@@ -9,6 +9,7 @@ import { toModelEntry } from '@skmtc/core/toModelEntry'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import { nothing } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { JavaName } from '@/src/JavaName.ts'
 import { JavaRecord } from '@/src/JavaRecord.ts'
@@ -31,7 +32,7 @@ class Model extends ModelBase {
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.declaration = new JavaRecord({ name: args.settings.identifier.name, components: ['String id'] })
+    this.declaration = new JavaRecord({ name: args.settings.identifier.name, javadoc: nothing, components: ['String id'] })
   }
 
   override toString(): string {

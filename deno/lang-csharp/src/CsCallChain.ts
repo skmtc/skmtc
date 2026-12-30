@@ -1,5 +1,5 @@
 import { List } from '@skmtc/core/List'
-import type { Maybe } from '@skmtc/core/Nothing'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsIndented } from '@/src/CsIndented.ts'
 
@@ -25,20 +25,30 @@ export type CsCallChainArgs = {
  */
 export class CsCallChain {
   target: Stringable
-  /** The calls, one level deeper. `undefined` when the chain has none. */
-  body: CsIndented | undefined
+  body: Maybe<CsCalls>
 
   constructor({ target, calls }: CsCallChainArgs) {
     const lines = new List(calls, '\n')
 
     this.target = target
-    this.body = lines.isNothing() ? undefined : new CsIndented(lines)
+    this.body = lines.isNothing() ? nothing : new Present(new CsCalls(lines))
   }
 
   toString(): string {
-    return this.body === undefined
-      ? `${this.target}`
-      : `${this.target}
-${this.body}`
+    return `${this.target}${this.body}`
+  }
+}
+
+/** The calls of a chain, below its target and one level deeper. */
+class CsCalls {
+  lines: CsIndented
+
+  constructor(lines: Stringable) {
+    this.lines = new CsIndented(lines)
+  }
+
+  toString(): string {
+    return `
+${this.lines}`
   }
 }

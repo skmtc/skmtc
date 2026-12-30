@@ -33,8 +33,8 @@ export class ErlangParameter {
 export type ErlangFunctionArgs = {
   /** The name of the function. */
   name: string
-  /** The documentation of the function: text, or a producer of it. */
-  description?: Stringable
+  /** The documentation of the function: text, or a producer of it, or `nothing`. */
+  description: Maybe<Stringable>
   /** The parameters, in order: one or more. */
   parameters: ErlangParameter[]
   /** The type that the function gives, as the spec writes it. */

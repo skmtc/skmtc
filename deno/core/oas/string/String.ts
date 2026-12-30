@@ -1,13 +1,14 @@
-import { nothing, Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import type { JsonValue } from '@/types/JsonValue.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingEnums, toSiblingValue, isStringValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasFlatSchema, OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields, toWrittenFlag } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 /**
@@ -34,8 +35,8 @@ export type StringFields<Nullable extends boolean | undefined> = {
   minLength: Maybe<number>
   /** What the text of the string is, such as `application/json` (OpenAPI 3.1 and 3.2). Left out, it is `nothing`. */
   contentMediaType?: Maybe<string>
-  /** The schema of the value that the text holds. Left out, the string has none. */
-  contentSchema?: OasFlatSchema | OasRef<'schema'>
+  /** The schema of the value that the text holds. Left out, it is `nothing`. */
+  contentSchema?: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Whether the string value can be null */
   nullable?: Nullable
   /** Custom extension fields (x-* properties) */
@@ -105,15 +106,15 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    */
   contentMediaType: Maybe<string>
   /**
-   * The schema of the value that the text of the string holds, or
-   * `undefined`. It says nothing without `contentMediaType`, so the parser
-   * reads it only next to that.
+   * The schema of the value that the text of the string holds. `nothing`
+   * when the string has none. The keyword has no meaning without
+   * `contentMediaType`, so the parser reads it only next to that.
    */
-  contentSchema: OasFlatSchema | OasRef<'schema'> | undefined
+  contentSchema: Maybe<OasFlatSchema | OasRef<'schema'>>
   /**
    * Indicates whether value can be null.
    */
-  nullable: Nullable | undefined
+  nullable: NonNullable<Nullable> | false
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>
   /** An example of the string. */
@@ -135,21 +136,24 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
   /**
    * Whether the string is read-only.
    */
-  readOnly: boolean | undefined
+  readOnly: boolean
   /**
    * Whether the string is write-only.
    */
-  writeOnly: boolean | undefined
+  writeOnly: boolean
   /**
    * Whether the string is deprecated.
    */
-  deprecated: boolean | undefined
+  deprecated: boolean
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
    * `parse.not: unknown`: the document says "not something", and core does
-   * not read what. `undefined` otherwise.
+   * not read what. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: StringFields<Nullable>, context?: ParseContextType) {
     super(context)
@@ -158,8 +162,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.format = fields.format
     this.enums = fields.enums
     this.contentMediaType = fields.contentMediaType ?? nothing
-    this.contentSchema = fields.contentSchema
-    this.nullable = fields.nullable
+    this.contentSchema = fields.contentSchema ?? nothing
+    this.nullable = fields.nullable ?? false
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
@@ -167,9 +171,10 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     this.minLength = fields.minLength
     this.pattern = fields.pattern
     this.default = fields.default
-    this.readOnly = fields.readOnly
-    this.writeOnly = fields.writeOnly
-    this.deprecated = fields.deprecated
+    this.readOnly = fields.readOnly ?? false
+    this.writeOnly = fields.writeOnly ?? false
+    this.deprecated = fields.deprecated ?? false
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable', 'readOnly', 'writeOnly', 'deprecated'])
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -178,12 +183,12 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
 
   /** Whether the value is `readOnly`: sent by the API only, never in a request. */
   isReadOnly(): boolean {
-    return this.readOnly === true
+    return this.readOnly
   }
 
   /** Whether the value is `writeOnly`: sent in a request only, never by the API. */
   isWriteOnly(): boolean {
-    return this.writeOnly === true
+    return this.writeOnly
   }
 
   /**
@@ -194,32 +199,34 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
    * This schema does not change, and the copy shares its child schemas.
    */
   clone(ref?: OasRef<'schema'>): OasString {
-    const nullable = this.nullable || ref?.nullable || undefined
+    const siblings = toSiblings(ref?.siblings)
+    const nullable = this.nullable || siblings.nullable || undefined
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isStringValue, nullable })
+    const site = toSiteExamples({ siblings, check: isStringValue, nullable })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasString<boolean | undefined>({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
-      format: Maybe.fromUndefined(ref?.format).or(this.format),
-      enums: Maybe.fromUndefined(toSiblingEnums(ref?.enums, isStringValue, nullable)).or(this.enums),
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
+      format: siblings.format.or(this.format),
+      enums: toSiblingEnums(siblings.enums, isStringValue, nullable).or(this.enums),
       contentMediaType: this.contentMediaType,
       contentSchema: this.contentSchema,
       nullable,
-      maxLength: Maybe.fromUndefined(ref?.maxLength).or(this.maxLength),
-      minLength: Maybe.fromUndefined(ref?.minLength).or(this.minLength),
-      pattern: Maybe.fromUndefined(ref?.pattern).or(this.pattern),
-      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isStringValue, nullable)).or(this.default),
-      readOnly: this.readOnly || ref?.readOnly || undefined,
-      writeOnly: this.writeOnly || ref?.writeOnly || undefined,
-      deprecated: ref?.deprecated ?? this.deprecated,
+      maxLength: siblings.maxLength.or(this.maxLength),
+      minLength: siblings.minLength.or(this.minLength),
+      pattern: siblings.pattern.or(this.pattern),
+      default: toSiblingValue(siblings.default, isStringValue, nullable).or(this.default),
+      readOnly: this.readOnly || siblings.readOnly || undefined,
+      writeOnly: this.writeOnly || siblings.writeOnly || undefined,
+      deprecated: siblings.deprecated ?? toWrittenFlag(this, 'deprecated'),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -237,4 +244,8 @@ export class OasString<Nullable extends boolean | undefined = boolean | undefine
     return this
   }
 
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
+  }
 }

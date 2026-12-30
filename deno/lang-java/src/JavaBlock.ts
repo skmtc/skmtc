@@ -4,10 +4,11 @@ import type { Stringable } from '@skmtc/core/Stringable'
 import { JavaIndented } from '@/src/JavaIndented.ts'
 
 /**
- * An item of a {@link JavaBlock}: one member, or a list of members. A
- * list can grow after the block is made, such as the methods of an Index.
+ * An item of a {@link JavaBlock}: one member, or a `List` of members.
+ * Members that arrive after the block is made, such as the methods of an
+ * Index, are a `List` on their array.
  */
-export type JavaBlockItem = Stringable | Maybe<Stringable> | (Stringable | Maybe<Stringable>)[]
+export type JavaBlockItem = Stringable | Maybe<Stringable>
 
 /** Options for {@link JavaBlock}. */
 export type JavaBlockOptions = {
@@ -29,12 +30,13 @@ export type JavaBlockOptions = {
  * `{}`.
  */
 export class JavaBlock {
-  items: JavaBlockItem[]
-  separator: string
+  items: List
+  /** The items, one level deeper. */
+  body: JavaIndented
 
   constructor(items: JavaBlockItem[], { separator = '\n\n' }: JavaBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+    this.items = new List(items, separator)
+    this.body = new JavaIndented(this.items)
   }
 
   /** A line for each item, with no blank line between: the statements that belong together. */
@@ -43,12 +45,10 @@ export class JavaBlock {
   }
 
   toString(): string {
-    const items = new List(this.items.flat(), this.separator)
-
-    return items.isNothing()
+    return this.items.isNothing()
       ? '{}'
       : `{
-${new JavaIndented(items)}
+${this.body}
 }`
   }
 }

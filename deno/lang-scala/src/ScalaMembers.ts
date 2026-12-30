@@ -17,13 +17,13 @@ import { ScalaIndented } from '@/src/ScalaIndented.ts'
  * constructor (the `definitions` of an Index) is complete in the output.
  */
 export class ScalaMembers {
-  members: (Stringable | Maybe<Stringable>)[]
+  lines: ScalaIndented
 
   constructor(members: (Stringable | Maybe<Stringable>)[]) {
-    this.members = members
+    this.lines = new ScalaIndented(new List(members, '\n\n'))
   }
 
   toString(): string {
-    return `${new ScalaIndented(new List(this.members, '\n\n'))}`
+    return `${this.lines}`
   }
 }

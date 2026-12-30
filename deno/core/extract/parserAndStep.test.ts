@@ -9,6 +9,7 @@
  * document has it, so the components are the same.
  */
 
+import { Present } from '@/dsl/Nothing.ts'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
@@ -96,7 +97,7 @@ const toUnion = (schema: OasSchema | OasRef<'schema'> | undefined) => {
 
   return {
     members: schema.members.map((member): string => (member.isRef() ? member.refName : member.type)),
-    mapping: schema.discriminator?.mapping
+    mapping: schema.discriminator.map(({ mapping }) => mapping).valueOr(undefined)
   }
 }
 
@@ -581,8 +582,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         assertEquals(holder.refName, 'A')
         assertEquals(holder.siblings, {
           readOnly: true,
-          description: 'the holder',
-          extensionFields: { 'x-kind': 'one' }
+          description: new Present('the holder'),
+          extensionFields: new Present({ 'x-kind': 'one' })
         })
         assertEquals(keys, ['A', 'Holder'])
         assertEquals(issues, [])

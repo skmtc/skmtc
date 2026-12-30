@@ -1,12 +1,13 @@
-import { nothing, type Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 
 export type UnknownFields = {
@@ -56,13 +57,16 @@ export class OasUnknown extends OasBase {
    */
   examples: Maybe<JsonValue[]>
   /** Whether the unknown type is nullable */
-  nullable: boolean | undefined
+  nullable: boolean
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
    * `parse.not: unknown`: the document says "not something", and core does
-   * not read what. `undefined` otherwise.
+   * not read what. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: UnknownFields, context?: ParseContextType) {
     super(context)
@@ -71,7 +75,8 @@ export class OasUnknown extends OasBase {
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
-    this.nullable = fields.nullable
+    this.nullable = fields.nullable ?? false
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable'])
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -96,21 +101,23 @@ export class OasUnknown extends OasBase {
    * This schema does not change, and the copy shares its child schemas.
    */
   clone(ref?: OasRef<'schema'>): OasUnknown {
-    const nullable = this.nullable || ref?.nullable || undefined
+    const siblings = toSiblings(ref?.siblings)
+    const nullable = this.nullable || siblings.nullable || undefined
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isJsonValue, nullable: undefined })
+    const site = toSiteExamples({ siblings, check: isJsonValue, nullable: undefined })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasUnknown({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
       nullable,
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -126,5 +133,10 @@ export class OasUnknown extends OasBase {
 
   resolveOnce(): OasUnknown {
     return this
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
   }
 }

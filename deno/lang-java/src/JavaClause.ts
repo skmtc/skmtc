@@ -19,16 +19,14 @@ export type JavaClauseArgs = {
  */
 export class JavaClause {
   keyword: string
-  types: (Stringable | Maybe<Stringable>)[]
+  types: List
 
   constructor({ keyword, types }: JavaClauseArgs) {
     this.keyword = keyword
-    this.types = types
+    this.types = new List(types)
   }
 
   toString(): string {
-    const types = new List(this.types)
-
-    return types.isNothing() ? '' : ` ${this.keyword} ${types}`
+    return this.types.isNothing() ? '' : ` ${this.keyword} ${this.types}`
   }
 }

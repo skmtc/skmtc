@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals, assertThrows } from '@std/assert'
 import { extractInlineSchemas } from '@/extract/extractInlineSchemas.ts'
 import { MAX_INLINE_SCHEMA_KEY_BYTES, toInlineSchemaKey, toInlineSchemaKeyCache } from '@/extract/toInlineSchemaKey.ts'
@@ -77,7 +78,7 @@ Deno.test('the key of a body starts with the endpoint name that generators use',
     ...fillers.OasOperation,
     method: 'post',
     path: '/users/{id}/profile',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 

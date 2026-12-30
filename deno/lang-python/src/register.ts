@@ -96,9 +96,9 @@ export type PyDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * Makes a {@link PyDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

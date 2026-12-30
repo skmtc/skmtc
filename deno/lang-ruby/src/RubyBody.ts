@@ -25,22 +25,19 @@ export type RubyBodyOptions = {
  * renders the `end` alone.
  */
 export class RubyBody {
-  statements: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  statements: List
 
   constructor(statements: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: RubyBodyOptions = {}) {
-    this.statements = statements
-    this.separator = separator
+    // The list holds the array itself, so it has each statement that arrives later.
+    this.statements = new List(statements, separator)
   }
 
   toString(): string {
-    const statements = new List(this.statements, this.separator)
-
-    return statements.isNothing()
+    return this.statements.isNothing()
       ? `
 end`
       : `
-${new RubyIndented(statements)}
+${new RubyIndented(this.statements)}
 end`
   }
 }

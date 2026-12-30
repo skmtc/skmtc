@@ -15,8 +15,8 @@
     "./register": "./src/register.ts",
     "./toPhpModelProjectionBase": "./src/toPhpModelProjectionBase.ts",
     "./toPhpOasOperationProjectionBase": "./src/toPhpOasOperationProjectionBase.ts",
-    "./toPhpOasOperationIndexBase": "./src/toPhpOasOperationIndexBase.ts",
-    "./PhpList": "./src/PhpList.ts",
+    "./toPhpIndexBase": "./src/toPhpIndexBase.ts",
+    "./PhpCommaLines": "./src/PhpCommaLines.ts",
     "./PhpIndented": "./src/PhpIndented.ts",
     "./PhpBlock": "./src/PhpBlock.ts",
     "./PhpDocBlock": "./src/PhpDocBlock.ts",
@@ -39,8 +39,7 @@
     "./PhpString": "./src/PhpString.ts",
     "./PhpAccess": "./src/PhpAccess.ts",
     "./PhpExpression": "./src/PhpExpression.ts",
-    "./PhpDocType": "./src/PhpDocType.ts",
-    "./toGeneratedPath": "./src/toGeneratedPath.ts"
+    "./PhpDocType": "./src/PhpDocType.ts"
   },
   "tasks": {
     "publish": "deno publish --allow-slow-types --allow-dirty",

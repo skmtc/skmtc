@@ -15,8 +15,7 @@
     "./register": "./src/register.ts",
     "./toScalaModelProjectionBase": "./src/toScalaModelProjectionBase.ts",
     "./toScalaOasOperationProjectionBase": "./src/toScalaOasOperationProjectionBase.ts",
-    "./toScalaOasOperationIndexBase": "./src/toScalaOasOperationIndexBase.ts",
-    "./ScalaList": "./src/ScalaList.ts",
+    "./toScalaIndexBase": "./src/toScalaIndexBase.ts",
     "./ScalaIndented": "./src/ScalaIndented.ts",
     "./ScalaDoc": "./src/ScalaDoc.ts",
     "./ScalaOption": "./src/ScalaOption.ts",
@@ -35,7 +34,6 @@
     "./ScalaParameter": "./src/ScalaParameter.ts",
     "./ScalaQualified": "./src/ScalaQualified.ts",
     "./scalaTypes": "./src/scalaTypes.ts",
-    "./toGeneratedPath": "./src/toGeneratedPath.ts",
     "./toStringLiteral": "./src/toStringLiteral.ts",
     "./toPackageName": "./src/toPackageName.ts"
   },

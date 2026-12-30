@@ -5,23 +5,36 @@ import { SwiftIndented } from '@/src/SwiftIndented.ts'
 
 /** Constructor arguments for {@link SwiftArgument}. */
 export type SwiftArgumentArgs = {
-  /** The label of the argument. With none, the argument is its value only. */
-  label?: string
+  /** The label of the argument. With `nothing`, the argument is its value only. */
+  label: Maybe<Stringable>
   value: Stringable
 }
 
 /** One argument of a call: `method: "GET"`, or `petId` for a parameter with no label. */
 export class SwiftArgument {
-  label: string | undefined
+  label: Maybe<SwiftArgumentLabel>
   value: Stringable
 
   constructor({ label, value }: SwiftArgumentArgs) {
-    this.label = label
+    this.label = label.map(name => new SwiftArgumentLabel(name))
     this.value = value
   }
 
   toString(): string {
-    return this.label === undefined ? `${this.value}` : `${this.label}: ${this.value}`
+    return `${this.label}${this.value}`
+  }
+}
+
+/** The label of an argument, with the space after it: `method: `. */
+export class SwiftArgumentLabel {
+  name: Stringable
+
+  constructor(name: Stringable) {
+    this.name = name
+  }
+
+  toString(): string {
+    return `${this.name}: `
   }
 }
 

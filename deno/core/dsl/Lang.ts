@@ -3,10 +3,18 @@ import type { FileBase } from '@/dsl/FileBase.ts'
 import type { ImportBase } from '@/dsl/ImportBase.ts'
 import type { IdentifierBase } from '@/dsl/IdentifierBase.ts'
 import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
-import type { ClientSettings } from '@/types/Settings.ts'
+import type { RunSettings } from '@/types/Settings.ts'
 import type { GenerateContextType } from '@/context/generateTypes.ts'
 import type { SnippetBase, SnippetBaseArgs } from '@/dsl/SnippetBase.ts'
 import type { WorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
+import type { Maybe } from '@/dsl/Nothing.ts'
+
+/** Arguments for {@link Lang.createFile}. */
+export type LangCreateFileArgs = {
+  path: WorkspacePath
+  /** The settings of the run: each one that generation reads has a value. */
+  settings: RunSettings
+}
 
 /**
  * Arguments for {@link Lang.toDefinition} — everything the language needs
@@ -21,7 +29,12 @@ export type LangToDefinitionArgs<V extends GeneratedValue = GeneratedValue> = {
   identifier: IdentifierBase
   value: V
   noExport?: boolean
-  description?: string
+  /**
+   * The text of the comment above the declaration. With `nothing`, it is the
+   * `description` that the value carries (`toValueDescription`). A Driver
+   * passes `nothing`.
+   */
+  description: Maybe<string>
 }
 
 /**
@@ -75,7 +88,7 @@ export type LangToIdentifierArgs = {
  */
 export type Lang = {
   /** Construct the language's file for `path`. */
-  createFile: (args: { path: WorkspacePath; settings: ClientSettings | undefined }) => FileBase
+  createFile: (args: LangCreateFileArgs) => FileBase
   /** Wrap a generated `value` in this language's `Definition` subclass. */
   toDefinition: <V extends GeneratedValue>(args: LangToDefinitionArgs<V>) => DefinitionBase<V>
   /** Build the import of one peer `IdentifierBase` from a module. */

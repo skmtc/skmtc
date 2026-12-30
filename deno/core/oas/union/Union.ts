@@ -1,16 +1,17 @@
 import { emptyRecord } from '@/helpers/empty.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
-import { Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasUnknown } from '@/oas/unknown/Unknown.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
-import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingValue } from '@/oas/schema/siblings.ts'
+import { removeLimitedExamples, toSiteExamples, toSiblingAnnotations, toSiblingValue, toSiblings } from '@/oas/schema/siblings.ts'
 import type { SchemaPath } from '@/types/SchemaPath.ts'
 import type { OasDiscriminator } from '../discriminator/Discriminator.ts'
 import type { OasExternalDocs } from '../externalDocs/ExternalDocs.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
@@ -24,11 +25,11 @@ export type UnionFields = {
   /** A description of the union type */
   description: Maybe<string>
   /** External documentation for the union type */
-  externalDocs?: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /** Whether the union value can be null */
   nullable?: boolean
   /** Discriminator object for creating tagged unions */
-  discriminator?: OasDiscriminator
+  discriminator: Maybe<OasDiscriminator>
   /** Example value for the union */
   example: Maybe<JsonValue>
   /** Every entry of the schema's `examples` array, in document order. Left out, it is `nothing`. */
@@ -65,10 +66,12 @@ export type UnionFields = {
  * import { OasUnion, OasString, OasInteger, Present, nothing } from '@skmtc/core';
  *
  * const stringOrNumber = new OasUnion({
+ *   externalDocs: nothing,
  *   title: new Present('StringOrNumber'),
  *   description: new Present('A value that can be either a string or number'),
  *   example: nothing,
  *   default: nothing,
+ *   discriminator: nothing,
  *   members: [
  *     new OasString({
  *       title: new Present('String Value'),
@@ -108,17 +111,21 @@ export type UnionFields = {
  * declare const squareRef: OasRef<'schema'>
  *
  * const shape = new OasUnion({
+ *   externalDocs: nothing,
  *   title: new Present('Shape'),
  *   description: new Present('Different types of geometric shapes'),
  *   example: nothing,
  *   default: nothing,
- *   discriminator: new OasDiscriminator({
- *     propertyName: 'type',
- *     mapping: {
- *       'circle': '#/components/schemas/Circle',
- *       'square': '#/components/schemas/Square'
- *     }
- *   }),
+ *   discriminator: new Present(
+ *     new OasDiscriminator({
+ *       defaultMapping: nothing,
+ *       propertyName: 'type',
+ *       mapping: {
+ *         'circle': '#/components/schemas/Circle',
+ *         'square': '#/components/schemas/Square'
+ *       }
+ *     })
+ *   ),
  *   members: [circleRef, squareRef]
  * });
  *
@@ -143,10 +150,12 @@ export type UnionFields = {
  *   })
  *
  * const nullableStatus = new OasUnion({
+ *   externalDocs: nothing,
  *   title: new Present('NullableStatus'),
  *   description: nothing,
  *   example: nothing,
  *   nullable: true,
+ *   discriminator: nothing,
  *   members: [toStatus(['active', 'inactive']), toStatus(['pending', 'suspended'])],
  *   default: new Present(null)
  * });
@@ -165,10 +174,12 @@ export type UnionFields = {
  * declare const adminRef: OasRef<'schema'>
  *
  * const userOrAdmin = new OasUnion({
+ *   externalDocs: nothing,
  *   title: new Present('UserOrAdmin'),
  *   description: new Present('Either a regular user or an admin user'),
  *   example: nothing,
  *   default: nothing,
+ *   discriminator: nothing,
  *   members: [userRef, adminRef]
  * });
  *
@@ -196,15 +207,16 @@ export class OasUnion extends OasBase {
   /**
    * External documentation for the union.
    */
-  externalDocs: OasExternalDocs | undefined
+  externalDocs: Maybe<OasExternalDocs>
   /**
    * Indicates whether value can be null.
    */
-  nullable: boolean | undefined
+  nullable: boolean
   /**
    * Discriminator object used to tag member types and make the union a tagged union.
+   * `nothing` when the union has none.
    */
-  discriminator: OasDiscriminator | undefined
+  discriminator: Maybe<OasDiscriminator>
   /**
    * Array of schemas or references to schemas that are part of the union.
    */
@@ -230,22 +242,26 @@ export class OasUnion extends OasBase {
   /**
    * The schema's `not`, kept as an `OasUnknown` under `skmtc.config.json`
    * `parse.not: unknown`: the document says "not something", and core does
-   * not read what. `undefined` otherwise.
+   * not read what. `nothing` otherwise.
    */
-  not: OasUnknown | undefined = undefined
+  not: Maybe<OasUnknown> = nothing
+
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
 
   constructor(fields: UnionFields, context?: ParseContextType) {
     super(context)
     this.title = fields.title
     this.description = fields.description
     this.externalDocs = fields.externalDocs
-    this.nullable = fields.nullable
+    this.nullable = fields.nullable ?? false
     this.discriminator = fields.discriminator
     this.members = fields.members
     this.extensionFields = fields.extensionFields ?? emptyRecord
     this.example = fields.example
     this.examples = fields.examples ?? nothing
     this.default = fields.default
+    this[leftOutFlags] = toLeftOutFlags(fields, ['nullable'])
   }
 
   isRef(): this is OasRef<'schema'> {
@@ -270,25 +286,27 @@ export class OasUnion extends OasBase {
    * This schema does not change, and the copy shares its child schemas.
    */
   clone(ref?: OasRef<'schema'>): OasUnion {
-    const nullable = this.nullable || ref?.nullable || undefined
+    const siblings = toSiblings(ref?.siblings)
+    const nullable = this.nullable || siblings.nullable || undefined
     // The `example` and `examples` of `ref` that this schema takes. With these, the copy has none from this schema.
-    const site = toSiteExamples({ siblings: ref, check: isJsonValue, nullable: undefined })
+    const site = toSiteExamples({ siblings, check: isJsonValue, nullable: undefined })
+    const { example, examples } = site.valueOr(this)
     const copy = new OasUnion({
-      ...toSiblingAnnotations(this, ref),
-      example: site?.example ?? this.example,
-      examples: site?.examples ?? this.examples,
+      ...toSiblingAnnotations(this, siblings),
+      example,
+      examples,
       externalDocs: this.externalDocs,
       nullable,
       discriminator: this.discriminator,
       members: this.members,
-      default: Maybe.fromUndefined(toSiblingValue(ref?.default, isJsonValue)).or(this.default),
+      default: toSiblingValue(siblings.default, isJsonValue).or(this.default),
     })
     copy.stackTrail = this.stackTrail
     copy.not = this.not
 
-    if (site === undefined) {
+    if (site.isNothing()) {
       // Keywords of `ref` that limit the values make a new schema, which the examples of this one do not describe.
-      removeLimitedExamples({ copy, target: this, siblings: ref })
+      removeLimitedExamples({ copy, target: this, siblings })
     }
 
     return copy
@@ -319,12 +337,11 @@ export class OasUnion extends OasBase {
    * out `readOnly` properties cannot discriminate on one.
    */
   isDiscriminable(): boolean {
-    const key = this.discriminator?.propertyName
-
-    if (key === undefined) {
+    if (Nothing.is(this.discriminator)) {
       return false
     }
 
+    const key = this.discriminator.inner.propertyName
     const seen = new Set<string>()
 
     try {
@@ -352,6 +369,11 @@ export class OasUnion extends OasBase {
 
       throw error
     }
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
   }
 }
 

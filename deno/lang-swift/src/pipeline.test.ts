@@ -1,4 +1,4 @@
-import { nothing } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import type { SwiftIdentifierType } from '@/src/SwiftIdentifier.ts'
 /**
  * The language seam through the real engine (`toArtifacts`): a model
@@ -42,7 +42,7 @@ class PetKind extends SwiftSnippet {
 
     this.value = new SwiftTypeBody({
       inherits: ['String', 'Codable'],
-      members: [new SwiftEnumCase({ name: 'cat', rawValue: '"cat"' })]
+      members: [new SwiftEnumCase({ name: 'cat', rawValue: new Present('"cat"'), payload: nothing })]
     })
 
     new SwiftFileTypes({
@@ -70,13 +70,13 @@ class StructModel extends ModelBase {
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.comment = new SwiftComment('description' in schema ? schema.description : undefined)
+    this.comment = new SwiftComment('description' in schema ? schema.description : nothing)
 
     this.value = new SwiftTypeBody({
       inherits: ['Codable'],
       members: [
-        new SwiftProperty({ name: 'bornAt', type: 'Timestamp' }),
-        new SwiftProperty({ name: 'kind', type: 'PetKind' })
+        new SwiftProperty({ name: 'bornAt', type: 'Timestamp', description: nothing }),
+        new SwiftProperty({ name: 'kind', type: 'PetKind', description: nothing })
       ]
     })
 
@@ -102,7 +102,7 @@ class AliasModel extends ModelBase {
 
     const schema = args.context.resolveSchemaRefOnce(args.ref)
 
-    this.comment = new SwiftComment('description' in schema ? schema.description : undefined)
+    this.comment = new SwiftComment('description' in schema ? schema.description : nothing)
 
     this.register({ imports: ['Foundation'] })
   }
@@ -224,11 +224,11 @@ Deno.test('a description argument comes before the comment of the value', () => 
   const context = { capturesRender: false } as never
 
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: 'String', description: 'A pet.' })}`,
+    `${swift.toDefinition({ context, identifier, value: 'String', description: new Present('A pet.') })}`,
     '/// A pet.\npublic typealias Pet = String'
   )
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment('From the value.'), toString: () => 'Int' } })}`,
+    `${swift.toDefinition({ context, identifier, value: { comment: new SwiftComment(new Present('From the value.')), toString: () => 'Int' }, description: nothing })}`,
     '/// From the value.\npublic typealias Pet = Int'
   )
 })
@@ -239,18 +239,18 @@ Deno.test('a definition writes the attributes of its value between the comment a
   const context = { capturesRender: false } as never
 
   const value = {
-    comment: new SwiftComment('List the pets.'),
-    attributes: new SwiftAttributes([new SwiftDeprecated(), nothing]),
+    comment: new SwiftComment(new Present('List the pets.')),
+    attributes: new SwiftAttributes([new SwiftDeprecated(nothing), nothing]),
     toString: () => '() {}'
   }
 
   assertEquals(
-    `${swift.toDefinition({ context, identifier, value })}`,
+    `${swift.toDefinition({ context, identifier, value, description: nothing })}`,
     '/// List the pets.\n@available(*, deprecated)\npublic func listPets() {}'
   )
   assertEquals(`${new SwiftAttributes([nothing])}`, '')
   assertEquals(
-    `${new SwiftDeprecated('Do not use "old".')}`,
+    `${new SwiftDeprecated(new Present('Do not use "old".'))}`,
     '@available(*, deprecated, message: "Do not use \\"old\\".")'
   )
 })
@@ -260,8 +260,9 @@ Deno.test('the lang refuses an identifier of another language', () => {
     () =>
       swift.toDefinition({
         context: undefined as never,
-        identifier: { name: 'Pet', exported: true, declarationKey: () => 'Pet' },
-        value: 'String'
+        identifier: { name: 'Pet', typeName: nothing, exported: true, declarationKey: () => 'Pet' },
+        value: 'String',
+        description: nothing
       }),
     Error,
     'got a foreign identifier'

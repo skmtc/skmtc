@@ -17,6 +17,7 @@
  * formatter subprocess can run.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertInstanceOf } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -117,7 +118,7 @@ const runFixture = (variants: Record<string, unknown>) => {
         ...fillers.OasOperation,
         path: '/quotes/{id}',
         method: 'patch',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]

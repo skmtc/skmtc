@@ -1,3 +1,4 @@
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { OasExternalDocs } from '@/oas/externalDocs/ExternalDocs.ts'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -17,19 +18,21 @@ export const toExternalDocs = ({
   externalDocs,
   stackTrail,
   context
-}: ToExternalDocsArgs): OasExternalDocs | undefined => {
+}: ToExternalDocsArgs): Maybe<OasExternalDocs> => {
   if (externalDocs === undefined) {
-    return undefined
+    return nothing
   }
 
   const valid = toValidExternalDocs({ externalDocs, stackTrail, context })
 
   if (!valid) {
-    return undefined
+    return nothing
   }
 
-  return new OasExternalDocs({
-    url: valid.url,
-    description: toProse(valid.description)
-  })
+  return new Present(
+    new OasExternalDocs({
+      url: valid.url,
+      description: toProse(valid.description)
+    })
+  )
 }

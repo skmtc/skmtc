@@ -3,9 +3,8 @@ import type { OpenAPIV3 } from 'openapi-types'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 const parseWithIssues = (openapi: string, schemas: Record<string, unknown>) => {
   const document: OpenAPIV3.Document = JSON.parse(
@@ -88,7 +87,7 @@ for (const [openapi, nullable, notNullable] of nullableString) {
     const { toSchema, issues } = parseWithIssues(openapi, { Letter: { ...notNullable, enum: ['a', null] } })
 
     // Only the null member goes. Dropping the whole enum would let any string through.
-    assertEquals([toSchema('Letter').nullable, toSchema('Letter').enums], [undefined, new Present(['a'])])
+    assertEquals([toSchema('Letter').nullable, toSchema('Letter').enums], [false, new Present(['a'])])
     assertEquals(
       issues.filter(({ type }) => type === 'INVALID_ENUM').map(({ level, message }) => ({ level, message })),
       [{ level: 'warning', message: 'Removed null from enum: the schema is not nullable' }]

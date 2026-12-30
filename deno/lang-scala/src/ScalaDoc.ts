@@ -1,4 +1,4 @@
-import { Maybe } from '@skmtc/core/Nothing'
+import type { Maybe } from '@skmtc/core/Nothing'
 import { List } from '@skmtc/core/List'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { ScalaIndented } from '@/src/ScalaIndented.ts'
@@ -6,7 +6,7 @@ import { ScalaIndented } from '@/src/ScalaIndented.ts'
 /** Constructor arguments for {@link ScalaDoc}. */
 export type ScalaDocArgs = {
   /** What the declaration is. It can be a producer, which renders with the comment. */
-  description?: Stringable
+  description: Maybe<Stringable>
   /** One for each field or parameter. One with no description is left out. */
   params?: ScalaDocParamArgs[]
 }
@@ -33,16 +33,15 @@ export type ScalaDocArgs = {
  * shows as a slash.
  */
 export class ScalaDoc {
-  description: Stringable | undefined
-  params: List<ScalaDocParam> | undefined
+  /** The description, and the `@param` lines below it. */
+  content: List
 
-  constructor({ description, params = [] }: ScalaDocArgs = {}) {
-    const described = params.filter((param) => param.description !== undefined)
+  constructor({ description, params = [] }: ScalaDocArgs) {
+    const lines = params.map(({ name, description }) =>
+      description.map(() => new ScalaDocParam({ name, description }))
+    )
 
-    this.description = description
-    this.params = described.length === 0
-      ? undefined
-      : new List(described.map((param) => new ScalaDocParam(param)), '\n')
+    this.content = new List<Stringable>([description, new List(lines, '\n')], '\n\n')
   }
 
   // The description and the `@param` lines can be producers, and the
@@ -50,13 +49,11 @@ export class ScalaDoc {
   // text. That text is known only when the comment renders, so the work
   // is here and not in the constructor.
   toString(): string {
-    const [first = '', ...rest] = `${new List([Maybe.fromUndefined(this.description), Maybe.fromUndefined(this.params)], '\n\n')}`
+    const [first = '', ...rest] = `${this.content}`
       .replaceAll('*/', '*&#47;')
       .replaceAll('/*', '&#47;*')
       .trim()
       .split(/[ \t]*\r?\n/)
-
-    const more = new List(rest.map((line) => new ScalaDocLine(line)), '\n')
 
     if (first === '') {
       return ''
@@ -66,7 +63,7 @@ export class ScalaDoc {
       ? `/** ${first} */
 `
       : `/** ${first}
-${more}
+${rest.map((line) => new ScalaDocLine(line)).join('\n')}
   */
 `
   }
@@ -76,7 +73,7 @@ ${more}
 export type ScalaDocParamArgs = {
   /** The Scala name of the field or the parameter. */
   name: string
-  description: Stringable | undefined
+  description: Maybe<Stringable>
 }
 
 /**
@@ -94,7 +91,7 @@ export class ScalaDocParam {
 
   constructor({ name, description }: ScalaDocParamArgs) {
     this.name = name
-    this.description = new ScalaIndented(description ?? '')
+    this.description = new ScalaIndented(description)
   }
 
   toString(): string {

@@ -40,16 +40,27 @@ export class SwiftAttributes {
  * ```
  */
 export class SwiftDeprecated {
-  message: SwiftStringLiteral | undefined
+  message: Maybe<SwiftDeprecatedMessage>
 
-  constructor(message?: string) {
-    this.message = message === undefined ? undefined : new SwiftStringLiteral(message)
+  constructor(message: Maybe<string>) {
+    this.message = message.map(text => new SwiftDeprecatedMessage(text))
   }
 
   toString(): string {
-    return this.message === undefined
-      ? '@available(*, deprecated)'
-      : `@available(*, deprecated, message: ${this.message})`
+    return `@available(*, deprecated${this.message})`
+  }
+}
+
+/** What the warning of a deprecated declaration says: `, message: "Use getApiPets."`. */
+export class SwiftDeprecatedMessage {
+  text: SwiftStringLiteral
+
+  constructor(text: string) {
+    this.text = new SwiftStringLiteral(text)
+  }
+
+  toString(): string {
+    return `, message: ${this.text}`
   }
 }
 

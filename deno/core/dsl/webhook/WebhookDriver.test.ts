@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
@@ -13,7 +14,7 @@ import { MockFile } from '@/test/MockFile.ts'
  * the same "Registered definition mismatch" the operation Driver does.
  */
 
-import { createVariable, typescript, TsDefinition } from '@skmtc/lang-typescript'
+import { createVariable, typescript } from '@skmtc/lang-typescript'
 import { assertEquals, assertExists, assert, assertThrows } from '@std/assert'
 import { spy, assertSpyCalls, assertSpyCall } from '@std/testing/mock'
 import { WebhookDriver } from './WebhookDriver.ts'
@@ -32,6 +33,7 @@ import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 import { fillers } from '@/testing/mod.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // ============================================================================
 // Test Helpers
@@ -98,7 +100,7 @@ const createMockWebhook = (options?: { name?: string; method?: Method }): OasWeb
     ...fillers.OasWebhook,
     name: options?.name ?? 'newPet',
     method: (options?.method ?? 'post') as Method,
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -402,7 +404,7 @@ Deno.test('WebhookDriver', async t => {
         webhook
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: mockContext,
         identifier: createVariable('newPet'),
         value: cachedValue
@@ -463,7 +465,7 @@ Deno.test('WebhookDriver', async t => {
 
       instantiated = false
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -504,7 +506,7 @@ Deno.test('WebhookDriver', async t => {
         webhook
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -527,7 +529,7 @@ Deno.test('WebhookDriver', async t => {
         webhook,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         // deno-lint-ignore no-explicit-any
         context: {} as any,
         identifier: createVariable('newPet'),
@@ -642,7 +644,7 @@ Deno.test('WebhookDriver', async t => {
           webhook,
           variant: 'main'
         })
-        const cachedDef = new TsDefinition({
+        const cachedDef = toTsDefinition({
           // deno-lint-ignore no-explicit-any
           context: {} as any,
           identifier: createVariable('newPet'),

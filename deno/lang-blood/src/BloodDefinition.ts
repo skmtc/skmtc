@@ -1,8 +1,8 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
+import { toValueDescription } from '@skmtc/core/Documented'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
-import { Maybe, Nothing, nothing, Present } from '@skmtc/core/Nothing'
-import type { Stringable } from '@skmtc/core/Stringable'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { BloodAttribute } from '@/src/BloodAttribute.ts'
 import { BloodDocComment } from '@/src/BloodDocComment.ts'
 import type { BloodIdentifier } from '@/src/BloodIdentifier.ts'
@@ -13,19 +13,9 @@ export type BloodDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: BloodIdentifier
   value: Value
-  /** The doc comment above the declaration. With none, it is the `description` of the value. */
-  description?: string
+  /** The doc comment above the declaration. With `nothing`, it is the `description` of the value. */
+  description: Maybe<string>
 }
-
-/** A value that has a doc comment above its declaration. */
-export type BloodDocumented = {
-  description: Maybe<Stringable>
-}
-
-/** Whether a definition's value carries a description for its declaration. */
-export const isBloodDocumented = (value: unknown): value is BloodDocumented =>
-  typeof value === 'object' && value !== null && 'description' in value &&
-  (Present.is(value.description) || Nothing.is(value.description))
 
 /** A value that has attributes above its declaration: `@derive(std.Json, Eq, Show)`. */
 export type BloodAttributed = {
@@ -73,9 +63,7 @@ export class BloodDefinition<
   constructor({ context, identifier, value, description }: BloodDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    const valueDescription = isBloodDocumented(value) ? value.description : nothing
-
-    this.comment = new BloodDocComment(Maybe.fromUndefined(description).or(valueDescription))
+    this.comment = new BloodDocComment(description.or(toValueDescription(value)))
     this.attributes = isBloodAttributed(value) ? value.attributes : []
     this.implementations = isBloodImplemented(value) ? value.implementations : []
   }

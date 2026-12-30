@@ -1,6 +1,7 @@
 import type { IdentifierBaseArgs } from '@skmtc/core/IdentifierBase'
 import { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import { nothing } from '@skmtc/core/Nothing'
 import type { CsEntityType } from '@/src/createIdentifier.ts'
 import { CsMethodHead, CsVisibility } from '@/src/CsMethodHead.ts'
 
@@ -63,7 +64,7 @@ export class CsIdentifier extends IdentifierBase {
       case 'interface':
         return `${visibility} partial interface ${this.name}`
       case 'method':
-        return `${new CsMethodHead({ identifier: this })}`
+        return `${new CsMethodHead({ identifier: this, returnType: nothing })}`
     }
   }
 }

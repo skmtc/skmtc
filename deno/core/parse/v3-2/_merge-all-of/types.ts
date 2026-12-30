@@ -1,6 +1,7 @@
 import type { OpenAPIV3 } from 'openapi-types'
 import * as v from 'valibot'
 import type { KeptRefs } from '@/parse/keptRefs.ts'
+import type { MergeStep } from '@/parse/recursiveMerge.ts'
 export type GetRefFn = (ref: OpenAPIV3.ReferenceObject) => OpenAPIV3.SchemaObject
 
 /**
@@ -33,6 +34,8 @@ export type MergeSystem = {
   unknown?: Set<string>
   /** The refs that stay refs (`parse.intersections`). Left out: every ref is followed. */
   keptRefs?: KeptRefs
+  /** The steps the merge is inside, where it follows a `$ref` in a cycle too (`mergeOnce`). Left out: it follows none. */
+  steps?: MergeStep[]
 }
 
 export type OneOfObject = {

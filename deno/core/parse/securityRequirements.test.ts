@@ -106,7 +106,7 @@ for (const { dialect, toDocumentFieldsV3 } of trees) {
       const items = (on === 'paths' ? fields.operations : fields.webhooks) ?? []
 
       return {
-        kept: items.map(({ operationId }) => operationId),
+        kept: items.map(({ operationId }) => operationId.valueOr(undefined)),
         logged: context.issues.map(({ type, level, message, location }) => ({
           type,
           level,

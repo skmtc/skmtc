@@ -182,12 +182,10 @@ class Call extends CallBase {
     super(args)
 
     // An operation takes the check and the shape of its response from the model generators.
-    const response = args.operation.toSuccessResponse()?.resolve().toSchema()
-
-    this.response =
-      response?.isRef() === true
-        ? [Check, Shape].map(projection => args.context.insert({ projection: projection, ref: response }).toName()).join(' & ')
-        : 'nothing'
+    this.response = args.operation
+      .toSuccessSchema()
+      .map(ref => [Check, Shape].map(projection => args.context.insert({ projection, ref }).toName()).join(' & '))
+      .valueOr('nothing')
   }
 
   override toString(): string {
@@ -564,11 +562,7 @@ Deno.test('toArtifacts - a file that one model generator writes for every model 
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       projections: [Every],
       transform: ({ context, operation }) => {
-        const response = operation.toSuccessResponse()?.resolve().toSchema()
-
-        if (response?.isRef() === true) {
-          context.insert({ projection: Every, ref: response })
-        }
+        operation.toSuccessSchema().map(ref => context.insert({ projection: Every, ref }))
       }
     }),
     // @ts-expect-error see `run`

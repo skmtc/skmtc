@@ -1,9 +1,26 @@
+import { Present } from '@skmtc/core/Nothing'
+import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { fillers } from '@skmtc/core/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { snakeCase } from '@/src/snakeCase.ts'
 import { sanitizeIdentifier } from '@/src/sanitizeIdentifier.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
 import { toModuleName } from '@/src/toModuleName.ts'
+import { PyFile } from '@/src/PyFile.ts'
+import { PyImport } from '@/src/PyImport.ts'
 import { PyNameScope } from '@/src/PyNameScope.ts'
+
+Deno.test('a file renders custom content at the top, and no notice of its own', () => {
+  const file = new PyFile({ path: normalizeWorkspacePath('@/pet.py'), settings: fillers.RunSettings })
+
+  file.addImports([PyImport.fromConcise('typing', ['Any'])])
+
+  assertEquals(`${file}`, 'from typing import Any\n')
+
+  file.custom = new Present('# Written by hand.')
+
+  assertEquals(`${file}`, '# Written by hand.\n\nfrom typing import Any\n')
+})
 
 Deno.test('snakeCase keeps an acronym as one word', () => {
   assertEquals(snakeCase('petId'), 'pet_id')

@@ -1,4 +1,4 @@
-import { Nothing, Present } from '@/dsl/Nothing.ts'
+import { Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assert } from '@std/assert'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toOperationsV3, toOperationV3 } from './toOperationsV3.ts'
@@ -44,7 +44,7 @@ Deno.test('toOperationsV3 - single path with single GET operation', () => {
   assertEquals(operations.length, 1)
   assertEquals(operations[0].method, 'get')
   assertEquals(operations[0].path, '/users')
-  assertEquals(operations[0].operationId, 'getUsers')
+  assertEquals(operations[0].operationId, new Present('getUsers'))
 })
 
 Deno.test('toOperationsV3 - single path with multiple operations', () => {
@@ -77,7 +77,7 @@ Deno.test('toOperationsV3 - single path with multiple operations', () => {
   const methods = operations.map(op => op.method).sort()
   assertEquals(methods, ['delete', 'get', 'post'])
 
-  const opIds = operations.map(op => op.operationId).sort()
+  const opIds = operations.map(op => op.operationId.valueOr(undefined)).sort()
   assertEquals(opIds, ['createUser', 'deleteUsers', 'getUsers'])
 })
 
@@ -179,7 +179,7 @@ Deno.test('toOperationV3 - minimal operation with only required fields', () => {
     operationInfo: {
       method: 'get',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -188,7 +188,7 @@ Deno.test('toOperationV3 - minimal operation with only required fields', () => {
   assert(result instanceof OasOperation)
   assertEquals(result.method, 'get')
   assertEquals(result.path, '/test')
-  assertEquals(result.operationId, undefined)
+  assertEquals(result.operationId, nothing)
 })
 
 Deno.test('toOperationV3 - operation with operationId and summary', () => {
@@ -205,13 +205,13 @@ Deno.test('toOperationV3 - operation with operationId and summary', () => {
     operationInfo: {
       method: 'post',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
   })
 
-  assertEquals(result.operationId, 'testOperation')
+  assertEquals(result.operationId, new Present('testOperation'))
   assertEquals(result.summary, new Present('Test Summary'))
   assertEquals(result.description, new Present('Test Description'))
 })
@@ -228,7 +228,7 @@ Deno.test('toOperationV3 - operation with tags', () => {
     operationInfo: {
       method: 'get',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -249,7 +249,7 @@ Deno.test('toOperationV3 - operation with deprecated flag', () => {
     operationInfo: {
       method: 'get',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -277,7 +277,7 @@ Deno.test('toOperationV3 - operation with parameters', () => {
     operationInfo: {
       method: 'get',
       path: '/test/{id}',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -306,13 +306,13 @@ Deno.test('toOperationV3 - operation with requestBody', () => {
     operationInfo: {
       method: 'post',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
   })
 
-  assert(result.requestBody !== undefined)
+  assert(Present.is(result.requestBody))
 })
 
 Deno.test('toOperationV3 - operation with security requirements', () => {
@@ -331,7 +331,7 @@ Deno.test('toOperationV3 - operation with security requirements', () => {
     operationInfo: {
       method: 'get',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -353,7 +353,7 @@ Deno.test('toOperationV3 - operation with extension fields', () => {
     operationInfo: {
       method: 'get',
       path: '/test',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
@@ -414,7 +414,7 @@ Deno.test('toOperationsV3 - separates method operations from path-level properti
   assertEquals(operations[0].method, 'get')
 
   // PathItem should be created with path-level properties
-  assert(operations[0].pathItem !== undefined)
+  assert(!operations[0].pathItem.isNothing())
 })
 
 Deno.test('toOperationsV3 - handles operation without responses', () => {
@@ -464,8 +464,8 @@ Deno.test('toOperationsV3 - multiple operations on same path have same pathItem 
 
   // Both operations on the same path should reference the same pathItem
   // (they're created from the same path-level properties)
-  assert(operations[0].pathItem !== undefined)
-  assert(operations[1].pathItem !== undefined)
+  assert(!operations[0].pathItem.isNothing())
+  assert(!operations[1].pathItem.isNothing())
 })
 
 Deno.test('toOperationsV3 - operation with all optional fields', () => {
@@ -511,18 +511,18 @@ Deno.test('toOperationsV3 - operation with all optional fields', () => {
     operationInfo: {
       method: 'post',
       path: '/test/{id}',
-      pathItem: undefined
+      pathItem: nothing
     },
     stackTrail,
     context: mockParseContext as unknown as ParseContextType
   })
 
-  assertEquals(result.operationId, 'complexOp')
+  assertEquals(result.operationId, new Present('complexOp'))
   assertEquals(result.summary, new Present('Complex operation'))
   assertEquals(result.tags, ['tag1', 'tag2'])
   assertEquals(result.deprecated, true)
   assert(result.parameters !== undefined && result.parameters.length > 0)
-  assert(result.requestBody !== undefined)
+  assert(Present.is(result.requestBody))
   assert(!Nothing.is(result.security) && result.security.inner.length > 0)
 })
 
@@ -593,7 +593,7 @@ Deno.test('toOperationsV3 - real-world example with nested paths', () => {
   assertEquals(operations.length, 4)
 
   // Verify all operation IDs are present
-  const opIds = operations.map(op => op.operationId).sort()
+  const opIds = operations.map(op => op.operationId.valueOr(undefined)).sort()
   assertEquals(opIds, ['createUser', 'deleteUser', 'getUserById', 'listUsers'])
 
   // Verify paths

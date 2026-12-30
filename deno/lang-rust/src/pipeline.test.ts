@@ -5,6 +5,7 @@ import type { RsIdentifierType } from '@/src/RsIdentifier.ts'
  * alias, the `use` of a model in another file, and the `mod.rs` that
  * declares both files.
  */
+import { nothing, Present } from '@skmtc/core/Nothing'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import type { RefName } from '@skmtc/core/RefName'
@@ -45,7 +46,7 @@ class PetModel extends ModelBase {
   // The base states the usual kind. This class overrides it.
   static override toIdentifierType = (): RsIdentifierType => ({ type: 'struct' })
 
-  description = 'A pet.'
+  description = new Present('A pet.')
   attributes: RsAttribute[]
   value: RsStruct
 
@@ -57,7 +58,7 @@ class PetModel extends ModelBase {
     // A model in another file of the folder: the engine registers its `use`.
     const tags = this.insert({ projection: TagsModel, ref: toSchemaComponentRef('PetTags' as RefName) })
 
-    this.value = new RsStruct([new RsField({ name: 'tags', type: tags.toName() })])
+    this.value = new RsStruct([new RsField({ name: 'tags', type: tags.toName(), description: nothing })])
 
     this.register({ imports: { serde: ['Serialize'], 'std::collections': ['HashMap'] } })
   }
@@ -152,7 +153,7 @@ Deno.test('a description argument comes before the description of the value', ()
   const context = {} as Parameters<typeof rust.toDefinition>[0]['context']
 
   assertEquals(
-    `${rust.toDefinition({ context, identifier, value: 'Vec<String>', description: 'The tags.' })}`,
+    `${rust.toDefinition({ context, identifier, value: 'Vec<String>', description: new Present('The tags.') })}`,
     '/// The tags.\npub type Tags = Vec<String>;'
   )
 })

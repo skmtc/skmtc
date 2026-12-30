@@ -10,6 +10,7 @@
  * IdentifierBase) — core tests stay language-agnostic.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertInstanceOf, assertStringIncludes, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import * as v from 'valibot'
@@ -147,7 +148,7 @@ const buildContext = (toGeneratorConfigMap: ToConfigMap, settings: ClientSetting
         openapi: '3.0.0',
         info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
         operations: [
-          new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+          new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: nothing, responses: {} })
         ],
         components: new OasComponents({
           schemas: Object.fromEntries(['Pet', 'Tag'].map(name => [name, new OasString(fillers.OasString)]))

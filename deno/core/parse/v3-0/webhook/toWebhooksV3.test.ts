@@ -115,7 +115,7 @@ Deno.test('toWebhooksV3 - parameters, security and servers are carried onto the 
   assertExists(webhook.servers)
   assertEquals(omitNothing(webhook.servers)?.length, 1)
 
-  assertExists(webhook.requestBody)
+  assertExists(omitNothing(webhook.requestBody))
 })
 
 Deno.test('toWebhooksV3 - a PathItem $ref is currently dropped (documented limitation)', () => {

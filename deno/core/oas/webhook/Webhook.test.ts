@@ -12,7 +12,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
-import { assert, assertEquals, assertExists } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { toWebhooksV3 } from '@/parse/v3-1/webhook/toWebhooksV3.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -53,19 +53,20 @@ Deno.test('OasWebhook - toPayload / toPayloadSchema return the received body', (
 
   const [hook] = context.parse(new StackTrail(['parse'])).value.webhooks
 
-  assertExists(hook.toPayload())
+  assert(Present.is(hook.toPayload()))
   const schema = hook.toPayloadSchema()
-  assert(schema?.isRef(), 'the schema of the body is a ref')
-  assert(schema.resolve() instanceof OasString, 'the ref holds the schema of the body')
-  // A media type the body does not carry → undefined.
-  assertEquals(hook.toPayloadSchema('application/xml'), undefined)
+  assert(Present.is(schema), 'the body has a schema')
+  assert(schema.inner.isRef(), 'the schema of the body is a ref')
+  assert(schema.inner.resolve() instanceof OasString, 'the ref holds the schema of the body')
+  // A media type the body does not carry → `nothing`.
+  assertEquals(hook.toPayloadSchema('application/xml'), nothing)
 })
 
-Deno.test('OasWebhook - toPayload* is undefined when there is no body', () => {
+Deno.test('OasWebhook - toPayload* is nothing when there is no body', () => {
   const hook = webhook({ post: { responses: { '204': { description: 'no content' } } } })
 
-  assertEquals(hook.toPayload(), undefined)
-  assertEquals(hook.toPayloadSchema(), undefined)
+  assertEquals(hook.toPayload(), nothing)
+  assertEquals(hook.toPayloadSchema(), nothing)
 })
 
 Deno.test('OasWebhook - toParams resolves inbound params and filters by location', () => {
@@ -120,23 +121,23 @@ Deno.test('OasWebhook - toAckResponseCode picks the lowest 2xx the handler retur
     }
   })
 
-  assertEquals(hook.toAckResponseCode(), '200')
-  assertExists(hook.toAckResponse())
+  assertEquals(hook.toAckResponseCode(), new Present('200'))
+  assert(Present.is(hook.toAckResponse()))
 })
 
 Deno.test('OasWebhook - toAckResponseCode resolves a 2XX range key (the remote.com case)', () => {
   // remote.com's 108 webhooks all declare only `2XX`; a range key must resolve.
   const hook = webhook({ post: { responses: { '2XX': { description: 'accepted' } } } })
 
-  assertEquals(hook.toAckResponseCode(), '2XX')
-  assertExists(hook.toAckResponse())
+  assertEquals(hook.toAckResponseCode(), new Present('2XX'))
+  assert(Present.is(hook.toAckResponse()))
 })
 
-Deno.test('OasWebhook - toAckResponseCode falls back to default, else undefined', () => {
+Deno.test('OasWebhook - toAckResponseCode falls back to default, else nothing', () => {
   const withDefault = webhook({ post: { responses: { default: { description: 'ack' } } } })
-  assertEquals(withDefault.toAckResponseCode(), 'default')
+  assertEquals(withDefault.toAckResponseCode(), new Present('default'))
 
   const noAck = webhook({ post: { responses: { '404': { description: 'not found' } } } })
-  assertEquals(noAck.toAckResponseCode(), undefined)
-  assertEquals(noAck.toAckResponse(), undefined)
+  assertEquals(noAck.toAckResponseCode(), nothing)
+  assertEquals(noAck.toAckResponse(), nothing)
 })

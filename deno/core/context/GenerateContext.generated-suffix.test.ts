@@ -15,6 +15,7 @@
  * injected suffix, and the config overrides.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -70,7 +71,7 @@ const buildContext = (settings: ClientSettings | undefined) => {
         ...fillers.OasOperation,
         path: '/pets',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]

@@ -53,6 +53,11 @@ export class RsImport extends ImportBase {
     this.path = this.group === 'project' ? new RsModulePath({ from, to: module }) : module
   }
 
+  /** The `use` declarations of a group are sorted by path. */
+  get sortKey(): string {
+    return `${this.path}`
+  }
+
   /** The names of one module are one `use`. */
   override mergeKey(): string {
     return this.module

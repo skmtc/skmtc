@@ -85,6 +85,7 @@ export { SwiftComment, SwiftCommentLine } from '@/src/SwiftComment.ts'
 export {
   SwiftAttributes,
   SwiftDeprecated,
+  SwiftDeprecatedMessage,
   isSwiftAttributed,
   type SwiftAttributed
 } from '@/src/SwiftAttributes.ts'
@@ -105,7 +106,12 @@ export { SwiftDictionaryType } from '@/src/SwiftDictionaryType.ts'
 export { SwiftGenericType, type SwiftGenericTypeArgs } from '@/src/SwiftGenericType.ts'
 export { SwiftExtension, type SwiftExtensionArgs } from '@/src/SwiftExtension.ts'
 export { SwiftStringLiteral } from '@/src/SwiftStringLiteral.ts'
-export { SwiftEnumCase, type SwiftEnumCaseArgs } from '@/src/SwiftEnumCase.ts'
+export {
+  SwiftEnumCase,
+  SwiftPayload,
+  SwiftRawValue,
+  type SwiftEnumCaseArgs
+} from '@/src/SwiftEnumCase.ts'
 export { SwiftStringCase, type SwiftStringCaseArgs } from '@/src/SwiftStringCase.ts'
 export {
   SwiftFunctionValue,
@@ -117,6 +123,7 @@ export {
 export {
   SwiftCall,
   SwiftArgument,
+  SwiftArgumentLabel,
   SwiftChain,
   SwiftChainedCall,
   type SwiftCallArgs,

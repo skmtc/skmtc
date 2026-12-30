@@ -68,9 +68,9 @@ import { RsField, RsStruct } from '@skmtc/lang-rust/RsStruct'
 - **A comment and the attributes are above the declaration.** A
   definition reads the `description` field and the `attributes` field of
   its value. It writes them above the head: `/// A pet.`, then
-  `#[derive(…)]`. The description is a string, or a producer that the
-  comment reads when it renders. It reads the `implementations` field
-  too, and writes each one after the declaration:
+  `#[derive(…)]`. The description is a `Maybe` of a string, or of a
+  producer that the comment reads when it renders. It reads the
+  `implementations` field too, and writes each one after the declaration:
   `impl<'de> Deserialize<'de> for Pet { … }`.
 - **`cargo test` compiles a code block of a comment.** `rustdoc` reads a
   block with no language as Rust. It also reads a block that has `rust`

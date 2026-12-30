@@ -18,6 +18,7 @@
  *  12. Order: isSupported still wins over include (notSupported, not skipped)
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists } from '@std/assert'
 import { spy, type Spy } from '@std/testing/mock'
 import type * as log from '@std/log'
@@ -49,7 +50,7 @@ const makeOasDoc = (
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: ops.map(
-      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: nothing, responses: {} })
     ),
     components:
       schemaNames.length > 0

@@ -1,6 +1,7 @@
 import type { Maybe } from '@/dsl/Nothing.ts'
 import type { OasRef } from '../ref/Ref.ts'
 import type { OpenAPIV3 } from 'openapi-types'
+import type { OasOAuth2FlowsData } from './security-scheme-types.ts'
 
 export type SecuritySchemeFields =
   | HttpSecuritySchemeFields
@@ -12,7 +13,7 @@ export type HttpSecuritySchemeFields = {
   description: Maybe<string>
   deprecated?: boolean
   scheme: string
-  bearerFormat?: string
+  bearerFormat: Maybe<string>
 }
 
 export type ApiKeySecuritySchemeFields = {
@@ -22,39 +23,58 @@ export type ApiKeySecuritySchemeFields = {
   in: 'header' | 'query' | 'cookie'
 }
 
+/** The authorization code flow of an OAuth2 scheme. */
+export type OasAuthorizationCodeOAuth2Flow = {
+  authorizationUrl: string
+  tokenUrl: string
+  refreshUrl: Maybe<string>
+  scopes: Readonly<Record<string, string>>
+}
+
+/** The client credentials flow of an OAuth2 scheme. */
+export type OasClientCredentialsOAuth2Flow = {
+  tokenUrl: string
+  refreshUrl: Maybe<string>
+  scopes: Readonly<Record<string, string>>
+}
+
+/** The implicit flow of an OAuth2 scheme. */
+export type OasImplicitOAuth2Flow = {
+  authorizationUrl: string
+  refreshUrl: Maybe<string>
+  scopes: Readonly<Record<string, string>>
+}
+
+/** The password flow of an OAuth2 scheme. */
+export type OasPasswordOAuth2Flow = {
+  tokenUrl: string
+  refreshUrl: Maybe<string>
+  scopes: Readonly<Record<string, string>>
+}
+
+/** The device authorization flow of an OAuth2 scheme (OpenAPI 3.2). */
+export type OasDeviceAuthorizationOAuth2Flow = {
+  deviceAuthorizationUrl: string
+  tokenUrl: string
+  refreshUrl: Maybe<string>
+  /** `nothing` when the document leaves it out, which the parser accepts for this flow only. */
+  scopes: Maybe<Readonly<Record<string, string>>>
+}
+
+/** The flows of an OAuth2 scheme. One that the document leaves out is `nothing`. */
+export type OasOAuth2Flows = {
+  authorizationCode: Maybe<OasAuthorizationCodeOAuth2Flow>
+  clientCredentials: Maybe<OasClientCredentialsOAuth2Flow>
+  implicit: Maybe<OasImplicitOAuth2Flow>
+  password: Maybe<OasPasswordOAuth2Flow>
+  deviceAuthorization: Maybe<OasDeviceAuthorizationOAuth2Flow>
+}
+
 export type OAuth2SecuritySchemeFields = {
   description: Maybe<string>
   deprecated?: boolean
-  oauth2MetadataUrl?: string
-  flows: {
-    authorizationCode?: {
-      authorizationUrl: string
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    clientCredentials?: {
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    implicit?: {
-      authorizationUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    password?: {
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    deviceAuthorization?: {
-      deviceAuthorizationUrl: string
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes?: Record<string, string> | undefined
-    }
-  }
+  oauth2MetadataUrl: Maybe<string>
+  flows: OasOAuth2Flows
 }
 
 export type OpenIdSecuritySchemeFields = {
@@ -78,7 +98,8 @@ export class OasHttpSecurityScheme {
   description: Maybe<string>
   deprecated: boolean | undefined
   scheme: string
-  bearerFormat: string | undefined
+  /** A hint of how the bearer token is formatted (`JWT`), or `nothing` */
+  bearerFormat: Maybe<string>
 
   constructor(fields: HttpSecuritySchemeFields) {
     this.description = fields.description
@@ -155,7 +176,7 @@ export class OasApiKeySecurityScheme {
 export type OAuth2SecuritySchemeJson = OpenAPIV3.OAuth2SecurityScheme & {
   deprecated?: boolean
   oauth2MetadataUrl?: string
-  flows: OAuth2SecuritySchemeFields['flows']
+  flows: OasOAuth2FlowsData
 }
 
 export class OasOAuth2SecurityScheme {
@@ -163,36 +184,9 @@ export class OasOAuth2SecurityScheme {
   type: 'oauth2' = 'oauth2'
   description: Maybe<string>
   deprecated: boolean | undefined
-  oauth2MetadataUrl: string | undefined
-  flows: {
-    authorizationCode?: {
-      authorizationUrl: string
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    clientCredentials?: {
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    implicit?: {
-      authorizationUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    password?: {
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes: Record<string, string>
-    }
-    deviceAuthorization?: {
-      deviceAuthorizationUrl: string
-      tokenUrl: string
-      refreshUrl?: string | undefined
-      scopes?: Record<string, string> | undefined
-    }
-  }
+  /** URL of the authorization server's metadata (OpenAPI 3.2), or `nothing` */
+  oauth2MetadataUrl: Maybe<string>
+  flows: OasOAuth2Flows
 
   constructor(fields: OAuth2SecuritySchemeFields) {
     this.description = fields.description

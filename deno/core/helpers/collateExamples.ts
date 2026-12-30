@@ -2,7 +2,7 @@ import type { OasRef } from '../oas/ref/Ref.ts'
 import type { OasSchema } from '../oas/schema/Schema.ts'
 import { isEmpty } from './isEmpty.ts'
 import { isObjectValue } from '@/oas/schema/siblings.ts'
-import { omitNothing } from '@/helpers/omitNothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import { setOwn } from '@/helpers/ownKeys.ts'
 
@@ -42,7 +42,7 @@ type CollatedExampleArgs = {
  * @param args - Configuration for example collation
  * @param args.objectSchema - The schema to extract examples from
  * @param args.depth - Current recursion depth, 0 for the first call
- * @returns Collated example value matching the schema structure, or undefined if no examples
+ * @returns Collated example value matching the schema structure, or `nothing` when the schema gives none
  *
  * @example Basic schema examples
  * ```typescript
@@ -63,7 +63,7 @@ type CollatedExampleArgs = {
  *   example: new Present('john.doe@example.com')
  * });
  * const example = collateExamples({ objectSchema: stringSchema, depth: 0 });
- * console.log(example); // 'john.doe@example.com'
+ * console.log(`${example}`); // john.doe@example.com
  *
  * // Number schema with example
  * const numberSchema = new OasNumber({
@@ -78,7 +78,7 @@ type CollatedExampleArgs = {
  *   minimum: nothing
  * });
  * const numExample = collateExamples({ objectSchema: numberSchema, depth: 0 });
- * console.log(numExample); // 42
+ * console.log(`${numExample}`); // 42
  * ```
  *
  * @example Object schema examples
@@ -115,6 +115,7 @@ type CollatedExampleArgs = {
  *   })
  *
  * const userSchema = new OasObject({
+ *   externalDocs: nothing,
  *   title: nothing,
  *   description: nothing,
  *   default: nothing,
@@ -131,7 +132,7 @@ type CollatedExampleArgs = {
  * });
  *
  * const userExample = collateExamples({ objectSchema: userSchema, depth: 0 });
- * console.log(userExample);
+ * console.log(userExample.valueOr({}));
  * // {
  * //   id: 123,
  * //   name: 'John Doe',
@@ -169,7 +170,7 @@ type CollatedExampleArgs = {
  * });
  *
  * const arrayExample = collateExamples({ objectSchema: tagsSchema, depth: 0 });
- * console.log(arrayExample); // ['featured']
+ * console.log(arrayExample.valueOr([])); // ['featured']
  * ```
  *
  * @example Union schema examples
@@ -181,10 +182,12 @@ type CollatedExampleArgs = {
  *
  * // Union of string and number
  * const unionSchema = new OasUnion({
+ *   externalDocs: nothing,
  *   title: nothing,
  *   description: nothing,
  *   example: nothing,
  *   default: nothing,
+ *   discriminator: nothing,
  *   members: [
  *     new OasString({
  *       title: nothing,
@@ -212,7 +215,7 @@ type CollatedExampleArgs = {
  * });
  *
  * const unionExample = collateExamples({ objectSchema: unionSchema, depth: 0 });
- * console.log(unionExample); // 'text-value' (first member with example, as the union has none of its own)
+ * console.log(`${unionExample}`); // text-value (first member with example, as the union has none of its own)
  * ```
  *
  * @example Reference resolution
@@ -224,7 +227,7 @@ type CollatedExampleArgs = {
  * declare const addressRef: OasRef<'schema'>
  *
  * const refExample = collateExamples({ objectSchema: addressRef, depth: 0 });
- * console.log(refExample);
+ * console.log(refExample.valueOr({}));
  * // {
  * //   street: '123 Main St',
  * //   city: 'Springfield'
@@ -250,11 +253,11 @@ type CollatedExampleArgs = {
  *
  * // A schema at depth 16 is past the limit
  * const deepExample = collateExamples({ objectSchema: nameSchema, depth: 16 });
- * console.log(deepExample); // undefined
+ * console.log(deepExample.isNothing()); // true
  *
  * // A missing schema has no example
  * const emptyExample = collateExamples({ objectSchema: undefined, depth: 0 });
- * console.log(emptyExample); // undefined
+ * console.log(emptyExample.isNothing()); // true
  * ```
  *
  * @example Using in API documentation generation
@@ -263,46 +266,38 @@ type CollatedExampleArgs = {
  *
  * class ApiDocGenerator {
  *   generateExampleResponse(responseSchema: OasSchema) {
- *     const example = collateExamples({ objectSchema: responseSchema, depth: 0 });
- *
- *     if (example !== undefined) {
- *       return {
- *         description: 'Example response',
- *         value: example
- *       };
- *     }
- *
- *     return { description: 'No example available' };
+ *     return collateExamples({ objectSchema: responseSchema, depth: 0 })
+ *       .map(value => ({ description: 'Example response', value }))
+ *       .valueOr({ description: 'No example available' });
  *   }
  * }
  * ```
  */
-export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleArgs): unknown => {
+export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleArgs): Maybe<unknown> => {
   if (!objectSchema) {
-    return undefined
+    return nothing
   }
 
   if (depth > 15) {
-    return undefined
+    return nothing
+  }
+
+  // A schema that reaches itself has no finite example, so the recursive
+  // key is omitted and collation continues around it.
+  //
+  // Without this the example would repeat the cycle until the depth limit,
+  // and a cycle of intersection members, which add no depth, would not end.
+  if (objectSchema.isRef()) {
+    return collateRef({ ref: objectSchema, depth: depth + 1, seen })
+  }
+
+  // The schema's own example, before one made from what the schema holds.
+  if (!objectSchema.example.isNothing()) {
+    return objectSchema.example
   }
 
   switch (objectSchema.type) {
-    case 'ref': {
-      // A schema that reaches itself has no finite example, so the recursive
-      // key is omitted and collation continues around it.
-      //
-      // Without this the example would repeat the cycle until the depth limit,
-      // and a cycle of intersection members, which add no depth, would not end.
-      return collateRef({ ref: objectSchema, depth: depth + 1, seen })
-    }
-
     case 'object': {
-      const example = omitNothing(objectSchema.example)
-
-      if (example !== undefined) {
-        return example
-      }
-
       const output: Record<string, unknown> = {}
 
       Object.entries(objectSchema.properties).forEach(([key, value]) => {
@@ -310,95 +305,51 @@ export const collateExamples = ({ objectSchema, depth, seen }: CollatedExampleAr
           return
         }
 
-        const propertyExample = collateExamples({
-          objectSchema: value,
-          depth: depth + 1,
-          seen
-        })
-
-        if (propertyExample !== undefined) {
-          setOwn(output, key, propertyExample)
-        }
+        collateExamples({ objectSchema: value, depth: depth + 1, seen }).map(example => setOwn(output, key, example))
       })
 
-      return isEmpty(output) ? undefined : output
+      return isEmpty(output) ? nothing : new Present(output)
     }
 
-    case 'array': {
-      const example = omitNothing(objectSchema.example)
-
-      if (example !== undefined) {
-        return example
-      }
-
-      const itemsExample = collateExamples({
-        objectSchema: objectSchema.items,
-        depth: depth + 1,
-        seen
-      })
-
-      return itemsExample !== undefined ? [itemsExample] : undefined
-    }
+    case 'array':
+      return collateExamples({ objectSchema: objectSchema.items, depth: depth + 1, seen }).map(example => [example])
 
     case 'string':
-      return omitNothing(objectSchema.example)
-
     case 'number':
-      return omitNothing(objectSchema.example)
-
     case 'integer':
-      return omitNothing(objectSchema.example)
-
     case 'boolean':
-      return omitNothing(objectSchema.example)
-
     case 'unknown':
-      return omitNothing(objectSchema.example)
+      return nothing
 
-    case 'union': {
-      const example = omitNothing(objectSchema.example)
-
-      if (example !== undefined) {
-        return example
-      }
-
-      for (const member of objectSchema.members) {
-        const unionExample = collateExamples({
-          objectSchema: member,
-          depth: depth + 1,
-          seen
-        })
-
-        if (unionExample !== undefined) {
-          return unionExample
-        }
-      }
-      return undefined
-    }
+    case 'union':
+      // The members after the first one with an example are not read.
+      return objectSchema.members.reduce<Maybe<unknown>>(
+        (found, member) =>
+          found.isNothing() ? collateExamples({ objectSchema: member, depth: depth + 1, seen }) : found,
+        nothing
+      )
 
     case 'intersection': {
-      const example = omitNothing(objectSchema.example)
-
-      if (example !== undefined) {
-        return example
-      }
-
       // A value matches every member, so the examples of objects are one object.
       // Its members are as deep as the intersection: they are one value.
-      const memberExamples = objectSchema.members
-        .map(member =>
-          member.isRef()
-            ? collateRef({ ref: member, depth, seen })
-            : collateExamples({ objectSchema: member, depth, seen })
-        )
-        .filter(example => example !== undefined)
+      const memberExamples = objectSchema.members.flatMap(member =>
+        (member.isRef()
+          ? collateRef({ ref: member, depth, seen })
+          : collateExamples({ objectSchema: member, depth, seen }))
+          .map(example => [example])
+          .valueOr([])
+      )
 
       // The `null` of a nullable member is no example of the whole when
       // another member has a value: `null` stays only when it is all there is.
       const values = memberExamples.filter(example => example !== null)
       const examples = values.length > 0 ? values : memberExamples
 
-      return examples.every(isObjectValue) ? toMergedExample(examples) : examples[0]
+      if (examples.length === 0) {
+        return nothing
+      }
+
+      return new Present(examples.every(isObjectValue) ? toMergedExample(examples) : examples[0])
     }
 
     default: {
@@ -416,9 +367,9 @@ type CollateRefArgs = {
 }
 
 /** The example of what a reference resolves to. A reference on the path to itself, or one that names nothing, has none. */
-const collateRef = ({ ref, depth, seen }: CollateRefArgs): unknown => {
+const collateRef = ({ ref, depth, seen }: CollateRefArgs): Maybe<unknown> => {
   if (seen?.has(ref.$ref)) {
-    return undefined
+    return nothing
   }
 
   try {
@@ -429,7 +380,7 @@ const collateRef = ({ ref, depth, seen }: CollateRefArgs): unknown => {
     })
   } catch (error) {
     if (DanglingRefError.is(error)) {
-      return undefined
+      return nothing
     }
 
     throw error
@@ -441,13 +392,7 @@ const collateRef = ({ ref, depth, seen }: CollateRefArgs): unknown => {
  * order they first appear, and the last value of a key wins. Each key is
  * written with `setOwn`, so a key `__proto__` stays a key.
  */
-const toMergedExample = (
-  examples: Record<string, unknown>[]
-): Record<string, unknown> | undefined => {
-  if (examples.length === 0) {
-    return undefined
-  }
-
+const toMergedExample = (examples: Record<string, unknown>[]): Record<string, unknown> => {
   const merged: Record<string, unknown> = {}
 
   examples.forEach(example => {

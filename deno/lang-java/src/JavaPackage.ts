@@ -1,7 +1,7 @@
 import { List } from '@skmtc/core/List'
 import { dirname } from '@std/path/posix/dirname'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { javaKeywords } from '@/src/keywords.ts'
 
 /** The package of a file whose folders give no name that Java can use. */
@@ -17,7 +17,7 @@ export const SOURCE_ROOT = 'java'
 export type JavaPackageArgs = {
   /** The export path of a file. */
   path: string
-  settings: ClientSettings | undefined
+  settings: RunSettings
 }
 
 /**
@@ -37,7 +37,7 @@ export class JavaPackage {
 
   constructor({ path, settings }: JavaPackageArgs) {
     const folders = [
-      ...toWorkspacePath(settings?.basePath ?? '').split('/'),
+      ...toWorkspacePath(settings.basePath).split('/'),
       ...dirname(toWorkspacePath(path)).split('/')
     ].filter(folder => folder !== '' && folder !== '.')
 

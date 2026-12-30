@@ -8,7 +8,7 @@
  *
  * - The language seam: {@link go} (the `Lang`), {@link GoSnippet},
  *   {@link GoFile}, {@link GoImport}, {@link GoIdentifier},
- *   {@link GoDefinition}, the `register` functions and the three
+ *   {@link GoDefinition}, the `register` functions and the four
  *   projection bases.
  * - Producers for Go syntax: {@link GoStruct}, {@link GoField},
  *   {@link GoTag}, {@link GoOmitTag}, {@link GoFunctionValue}, {@link GoParameter},
@@ -31,9 +31,16 @@ export const fileExtensions = ['.go'] as const
 
 export { go } from '@/src/GoLang.ts'
 export { GoSnippet } from '@/src/GoSnippet.ts'
-export { GoFile, GENERATED_NOTICE, type GoFileArgs } from '@/src/GoFile.ts'
+export {
+  GENERATED_NOTICE,
+  GoFile,
+  GoFileDefinitions,
+  GoPackageLine,
+  type GoFileArgs
+} from '@/src/GoFile.ts'
 export {
   GoImport,
+  type GoAliasedImport,
   type GoImportArg,
   type GoImportArgs,
   type GoImportGroup
@@ -47,9 +54,7 @@ export {
 } from '@/src/GoIdentifier.ts'
 export {
   GoDefinition,
-  isGoDocumented,
-  type GoDefinitionArgs,
-  type GoDocumented
+  type GoDefinitionArgs
 } from '@/src/GoDefinition.ts'
 export {
   createAlias,
@@ -74,6 +79,8 @@ export { toGoOasOperationProjectionBase } from '@/src/toGoOasOperationProjection
 export type { GoOasOperationProjectionInstance, GoOasOperationProjectionBaseClass } from '@/src/toGoOasOperationProjectionBase.ts'
 export { toGoIndexBase } from '@/src/toGoIndexBase.ts'
 export type { GoIndexBaseClass, GoIndexInstance } from '@/src/toGoIndexBase.ts'
+export { toGoParamsProjectionBase } from '@/src/toGoParamsProjectionBase.ts'
+export type { GoParamsProjectionBaseClass, GoParamsProjectionInstance } from '@/src/toGoParamsProjectionBase.ts'
 
 export { GoIndented } from '@/src/GoIndented.ts'
 export { GoBlock, type GoBlockOptions } from '@/src/GoBlock.ts'

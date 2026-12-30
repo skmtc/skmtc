@@ -1,9 +1,10 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 export type DiscriminatorFields = {
   propertyName: string
   mapping?: Readonly<Record<string, string>>
   /** Schema to use when the discriminating value has no mapping entry (OpenAPI 3.2) */
-  defaultMapping?: string
+  defaultMapping: Maybe<string>
 }
 
 /**
@@ -17,7 +18,8 @@ export class OasDiscriminator {
   oasType: 'discriminator' = 'discriminator'
   propertyName: string
   mapping: Readonly<Record<string, string>>
-  defaultMapping?: string
+  /** Schema to use when the discriminating value has no mapping entry (OpenAPI 3.2), or `nothing` */
+  defaultMapping: Maybe<string>
 
   constructor(fields: DiscriminatorFields) {
     this.propertyName = fields.propertyName

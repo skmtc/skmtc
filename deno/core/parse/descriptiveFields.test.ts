@@ -113,18 +113,18 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       invalidExternalDocs('TEST:externalDocs')
     ])
 
-    assertEquals(document.externalDocs, undefined)
+    assertEquals(document.externalDocs, nothing)
     assertEquals(
       document.tags?.map(({ name, externalDocs }) => ({ name, externalDocs })),
-      [{ name: 'pets', externalDocs: undefined }]
+      [{ name: 'pets', externalDocs: nothing }]
     )
     assertEquals(
       document.operations.map(({ path, method, externalDocs }) => ({ path, method, externalDocs })),
-      [{ path: '/pets', method: 'get', externalDocs: undefined }]
+      [{ path: '/pets', method: 'get', externalDocs: nothing }]
     )
     assertEquals(
       document.webhooks.map(({ name, method, externalDocs }) => ({ name, method, externalDocs })),
-      [{ name: 'newPet', method: 'post', externalDocs: undefined }]
+      [{ name: 'newPet', method: 'post', externalDocs: nothing }]
     )
 
     const schemas = new Map(Object.entries(document.components?.schemas ?? {}))
@@ -134,8 +134,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assert(pet !== undefined && !pet.isRef() && pet.type === 'object')
     assert(expandable !== undefined && !expandable.isRef() && expandable.type === 'union')
     assert(petOrCat !== undefined && !petOrCat.isRef() && petOrCat.type === 'union')
-    assertEquals(pet.externalDocs, undefined)
-    assertEquals(expandable.externalDocs, undefined)
+    assertEquals(pet.externalDocs, nothing)
+    assertEquals(expandable.externalDocs, nothing)
     assertEquals(expandable.members.length, 2)
     assertEquals(petOrCat.members.length, 2)
   })
@@ -149,9 +149,9 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     )
 
     assertEquals(logged, [])
-    assertEquals(document.externalDocs?.url, 'https://example.com')
-    assertEquals(document.externalDocs?.description, new Present('d'))
-    assertEquals(document.tags?.[0].externalDocs?.url, 'https://example.com/pets')
+    assertEquals(document.externalDocs.map(({ url }) => url), new Present('https://example.com'))
+    assertEquals(document.externalDocs.map(({ description }) => description), new Present('d'))
+    assertEquals(document.tags?.[0].externalDocs.map(({ url }) => url), new Present('https://example.com/pets'))
   })
 
   Deno.test(`${openapi} a malformed tag entry is left out with a warning`, () => {
@@ -303,7 +303,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       const { document, logged } = parse(toDocument(openapi, { externalDocs }))
 
       assertEquals(logged, [invalidExternalDocs('TEST:externalDocs', reason)])
-      assertEquals(document.externalDocs, undefined)
+      assertEquals(document.externalDocs, nothing)
     })
   }
 
@@ -337,8 +337,8 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
     assertEquals(logged, [invalidDescription('TEST:paths:/a:summary', 'summary')])
     assertEquals(document.operations.length, 1)
-    assertEquals(document.operations[0].pathItem?.summary, nothing)
-    assertEquals(document.operations[0].pathItem?.description, new Present('kept'))
+    assertEquals(document.operations[0].pathItem.map(({ summary }) => summary), nothing)
+    assertEquals(document.operations[0].pathItem.map(({ description }) => description), new Present('kept'))
   })
 
   Deno.test(`${openapi} a parameter description that is an array is left out`, () => {
@@ -386,7 +386,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(logged, [])
     assertEquals(document.operations[0].summary, new Present('Get'))
     assertEquals(document.operations[0].description, new Present('Gets a'))
-    assertEquals(document.operations[0].pathItem?.summary, new Present('Path'))
+    assertEquals(document.operations[0].pathItem.map(({ summary }) => summary), new Present('Path'))
   })
 
   Deno.test(`${openapi} every object that is not a schema checks its descriptive fields`, () => {
@@ -498,9 +498,9 @@ Deno.test('3.2.0 a malformed tag entry is left out before parents are checked', 
   assertEquals(
     document.tags?.map(({ name, parent }) => ({ name, parent })),
     [
-      { name: 'pets', parent: undefined },
-      { name: 'cats', parent: 'pets' },
-      { name: 'dogs', parent: undefined }
+      { name: 'pets', parent: nothing },
+      { name: 'cats', parent: new Present('pets') },
+      { name: 'dogs', parent: nothing }
     ]
   )
 })

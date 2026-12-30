@@ -15,6 +15,7 @@
  * spy-based dispatch invariants live in GenerateContext.webhooks.test.ts).
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf, assertStringIncludes } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -58,7 +59,7 @@ const makeDoc = () =>
     openapi: '3.1.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [],
-    webhooks: [new OasWebhook({ ...fillers.OasWebhook, name: NAME, method: METHOD, pathItem: undefined, responses: {} })]
+    webhooks: [new OasWebhook({ ...fillers.OasWebhook, name: NAME, method: METHOD, pathItem: nothing, responses: {} })]
   })
 
 // ============================================================================

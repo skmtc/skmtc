@@ -16,7 +16,7 @@ Renders: `'.swift'`. Generated code targets Swift 5.9 or later.
 | The language seam | `swift`, `SwiftSnippet`, `SwiftFile`, `SwiftImport`, `SwiftIdentifier`, `SwiftDefinition`, `register`, `defineAndRegister` |
 | Projection bases | `toSwiftModelProjectionBase`, `toSwiftOasOperationProjectionBase`, `toSwiftIndexBase` |
 | Identifier kinds | `createStruct`, `createEnum`, `createClass`, `createProtocol`, `createTypealias`, `createFunction` |
-| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftCall`, `SwiftArgument`, `SwiftChain`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftStringLiteral`, `SwiftComment`, `SwiftAttributes`, `SwiftDeprecated` |
+| Producers | `SwiftTypeBody`, `SwiftInheritance`, `SwiftProperty`, `SwiftComputedProperty`, `SwiftInitializer`, `SwiftParameter`, `SwiftAssignment`, `SwiftEnumCase`, `SwiftRawValue`, `SwiftPayload`, `SwiftStringCase`, `SwiftFunctionValue`, `SwiftEffects`, `SwiftResult`, `SwiftCall`, `SwiftArgument`, `SwiftArgumentLabel`, `SwiftChain`, `SwiftChainedCall`, `SwiftExtension`, `SwiftMemberSet`, `SwiftOptional`, `SwiftArrayType`, `SwiftDictionaryType`, `SwiftGenericType`, `SwiftAccess`, `SwiftBlock`, `SwiftIndented`, `SwiftStringLiteral`, `SwiftComment`, `SwiftCommentLine`, `SwiftAttributes`, `SwiftDeprecated`, `SwiftDeprecatedMessage` |
 | Type scopes | `SwiftOwnType`, `SwiftNestedTypes`, `SwiftFileTypes` |
 | Names | `SwiftName`, `SwiftNameScope`, `swiftKeywords`, `swiftReservedMembers`, `swiftReservedTypes`, `swiftStandardTypes` |
 

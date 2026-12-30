@@ -5,7 +5,7 @@ import { ScalaMembers } from '@/src/ScalaMembers.ts'
 /** Constructor arguments for {@link ScalaTrait}. */
 export type ScalaTraitArgs = {
   /** The type that a class must have to extend the trait: `Client`. */
-  selfType?: string
+  selfType: Maybe<string>
   members: (Stringable | Maybe<Stringable>)[]
 }
 
@@ -25,11 +25,11 @@ export type ScalaTraitArgs = {
  */
 export class ScalaTrait {
   /** The first lines of the body: the self type and a blank line, or nothing. */
-  selfType: ScalaSelfType | ScalaNoSelfType
+  selfType: Maybe<ScalaSelfType>
   members: ScalaMembers
 
   constructor({ selfType, members }: ScalaTraitArgs) {
-    this.selfType = selfType === undefined ? new ScalaNoSelfType() : new ScalaSelfType(selfType)
+    this.selfType = selfType.map((type) => new ScalaSelfType(type))
     this.members = new ScalaMembers(members)
   }
 
@@ -54,12 +54,5 @@ class ScalaSelfType {
     return `  this: ${this.type} =>
 
 `
-  }
-}
-
-/** A trait with no self type: its body starts with the members. */
-class ScalaNoSelfType {
-  toString(): string {
-    return ''
   }
 }

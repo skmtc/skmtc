@@ -37,7 +37,7 @@ Deno.test('toArtifacts - an empty {} in path-level parameters is skipped with a 
       id: 'path-parameters',
       toEnrichmentSchema: () => emptyEnrichmentSchema,
       transform: ({ operation }) => {
-        const names = (operation.pathItem?.parameters ?? []).map(
+        const names = operation.pathItem.map(({ parameters }) => parameters).valueOr([]).map(
           parameter => `${parameter.resolve().location} ${parameter.resolve().name}`
         )
         seen.push(`${operation.method} ${operation.path}: ${names.join(', ')}`)

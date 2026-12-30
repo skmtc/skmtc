@@ -31,7 +31,12 @@ export const swift: Lang = {
       )
     }
 
-    return new SwiftDefinition({ context, identifier, value, description })
+    return new SwiftDefinition({
+      context,
+      identifier,
+      value,
+      description
+    })
   },
 
   // Swift imports a module and never a name, so the identifier is not read.

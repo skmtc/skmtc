@@ -9,7 +9,7 @@ export type JavaEnumArgs = {
   /** The name of the enum: the name of its identifier. */
   name: string
   /** The doc comment above the enum: a `JavaDoc`. */
-  javadoc?: Stringable
+  javadoc: Maybe<Stringable>
   annotations?: (Stringable | Maybe<Stringable>)[]
   constants: (Stringable | Maybe<Stringable>)[]
 }
@@ -29,11 +29,11 @@ export type JavaEnumArgs = {
  */
 export class JavaEnum {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   body: JavaBlock
 
-  constructor({ name, javadoc = '', annotations = [], constants }: JavaEnumArgs) {
+  constructor({ name, javadoc, annotations = [], constants }: JavaEnumArgs) {
     this.name = name
     this.javadoc = javadoc
     this.annotations = JavaAnnotations.toLines(annotations)

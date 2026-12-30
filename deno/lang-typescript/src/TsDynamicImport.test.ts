@@ -1,16 +1,18 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals } from '@std/assert'
-import type { ClientSettings, GenerateContextType } from '@skmtc/core'
+import type { GenerateContextType } from '@skmtc/core'
+import type { RunSettings } from '@skmtc/core/Settings'
+import { fillers } from '@skmtc/core/testing'
 import { TsDynamicImport } from './TsDynamicImport.ts'
 import { TsFile } from './TsFile.ts'
 import { TsImport } from './TsImport.ts'
 
-const contextWith = (settings: ClientSettings | undefined): GenerateContextType =>
+const contextWith = (settings: RunSettings): GenerateContextType =>
   ({ settings }) as GenerateContextType
 
 Deno.test('a dynamic import writes the module text a header import in the same file gets', () => {
   // Packages turn a workspace path into a package name, per destination file.
-  const settings = { packages: [{ rootPath: 'packages/sdk/src', moduleName: '@company/sdk' }] }
+  const settings = { ...fillers.RunSettings, packages: [{ rootPath: 'packages/sdk/src', moduleName: '@company/sdk' }] }
   const destinationPath = normalizeWorkspacePath('apps/cli/src/index.generated.ts')
   const module = '@/packages/sdk/src/config.generated.ts'
 
@@ -25,7 +27,7 @@ Deno.test('a dynamic import writes the module text a header import in the same f
 
 Deno.test('with no packages, a dynamic import writes the module as registered', () => {
   const dynamic = new TsDynamicImport({
-    context: contextWith(undefined),
+    context: contextWith(fillers.RunSettings),
     module: '@/cli/d1/index.generated.ts',
     destinationPath: normalizeWorkspacePath('@/cli/index.generated.ts')
   })

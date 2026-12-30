@@ -72,7 +72,7 @@ Deno.test('OasObject', async t => {
       assertEquals(obj.properties, {})
       assertEquals(obj.required, [])
       assertEquals(obj.additionalProperties, undefined)
-      assertEquals(obj.nullable, undefined)
+      assertEquals(obj.nullable, false)
       assertEquals(obj.extensionFields, {})
     })
 

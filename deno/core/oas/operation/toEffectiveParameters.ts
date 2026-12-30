@@ -6,9 +6,9 @@ type Parameter = OasParameter | OasRef<'parameter'>
 
 type ToEffectiveParametersArgs = {
   /** The operation's own parameters. */
-  own: readonly Parameter[] | undefined
+  own: readonly Parameter[]
   /** The parameters of the operation's path item. */
-  shared: readonly Parameter[] | undefined
+  shared: readonly Parameter[]
 }
 
 /**
@@ -21,8 +21,8 @@ type ToEffectiveParametersArgs = {
  * same `$ref` replaces it.
  */
 export const toEffectiveParameters = ({
-  own = [],
-  shared = []
+  own,
+  shared
 }: ToEffectiveParametersArgs): Parameter[] => {
   const ownKeys = new Set(own.map(toParameterKey))
 

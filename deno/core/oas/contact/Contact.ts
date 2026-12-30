@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import { emptyRecord } from '@/helpers/empty.ts'
 /**
  * Constructor fields for {@link OasContact}.
@@ -6,9 +7,9 @@ import { emptyRecord } from '@/helpers/empty.ts'
  * including name, URL, email, and extension fields.
  */
 export type ContactFields = {
-  name?: string
-  url?: string
-  email?: string
+  name: Maybe<string>
+  url: Maybe<string>
+  email: Maybe<string>
   extensionFields?: Readonly<Record<string, unknown>>
 }
 
@@ -21,20 +22,21 @@ export type ContactFields = {
  *
  * @example Basic contact information
  * ```typescript
- * import { OasContact } from '@skmtc/core';
+ * import { OasContact, Present, nothing } from '@skmtc/core';
  *
  * const contact = new OasContact({
- *   name: 'API Support Team',
- *   email: 'support@example.com'
+ *   url: nothing,
+ *   name: new Present('API Support Team'),
+ *   email: new Present('support@example.com')
  * });
  * ```
  *
  * @example Complete contact details
  * ```typescript
  * const fullContact = new OasContact({
- *   name: 'John Doe',
- *   url: 'https://example.com/contact',
- *   email: 'john@example.com'
+ *   name: new Present('John Doe'),
+ *   url: new Present('https://example.com/contact'),
+ *   email: new Present('john@example.com')
  * });
  * ```
  */
@@ -43,11 +45,11 @@ export class OasContact {
   oasType = 'contact' as const
 
   /** The identifying name of the contact person/organization */
-  name: string | undefined
+  name: Maybe<string>
   /** URL pointing to the contact information */
-  url: string | undefined
+  url: Maybe<string>
   /** Email address of the contact person/organization */
-  email: string | undefined
+  email: Maybe<string>
   /** Custom extension fields (x-* properties) for additional contact metadata */
   extensionFields: Readonly<Record<string, unknown>>
 
@@ -56,7 +58,7 @@ export class OasContact {
    *
    * @param fields - Contact information fields including name, URL, and email
    */
-  constructor(fields: ContactFields = {}) {
+  constructor(fields: ContactFields) {
     this.name = fields.name
     this.url = fields.url
     this.email = fields.email

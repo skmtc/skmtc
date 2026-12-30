@@ -50,6 +50,7 @@ export {
   type TsParamsProjectionBaseClass,
   type TsParamsProjectionInstance
 } from './src/toTsParamsProjectionBase.ts'
+export { TsTypeAnnotation, type TsTypeAnnotationArgs } from './src/TsTypeAnnotation.ts'
 export { TsMethodValue, type TsMethodValueArgs } from './src/TsMethodValue.ts'
 export {
   toTsWebhookProjectionBase,

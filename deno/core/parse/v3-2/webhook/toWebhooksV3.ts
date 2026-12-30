@@ -32,7 +32,7 @@ export type WebhooksObject = Record<string, OpenAPIV3.PathItemObject>
 type WebhookInfo = {
   method: Method
   name: string
-  pathItem: OasPathItem | undefined
+  pathItem: Maybe<OasPathItem>
 }
 
 export type ToWebhookV3Args = {
@@ -118,7 +118,7 @@ export const toWebhookV3 = ({
           pathItem,
           name,
           method,
-          operationId,
+          operationId: Maybe.fromUndefined(operationId),
           summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
           tags: parsedTags,
           description: toProse(toDescriptiveText({
@@ -128,7 +128,7 @@ export const toWebhookV3 = ({
             context
           })),
           parameters: parsedParameters,
-          requestBody: parsedRequestBody,
+          requestBody: Maybe.fromUndefined(parsedRequestBody),
           responses: parsedResponses,
           deprecated,
           security: Maybe.fromUndefined(parsedSecurity),
@@ -194,7 +194,7 @@ export const toWebhooksV3 = ({ webhooks, stackTrail, context }: ToWebhooksV3Args
       const pathItemResult = !isEmpty(cleaned.rest)
         ? toPathItemV3({ pathItem: cleaned.rest, stackTrail: nameStack, context })
         : undefined
-      const pathItemObject = pathItemResult?.pathItem
+      const pathItemObject = Maybe.fromUndefined(pathItemResult?.pathItem)
       const brokenParameters = pathItemResult?.brokenParameters ?? []
 
       return Object.entries(cleaned.methodObject)

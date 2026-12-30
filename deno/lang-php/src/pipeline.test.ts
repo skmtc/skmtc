@@ -8,6 +8,7 @@ import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { toRefParts } from '@skmtc/core/refFns'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { ClientSettings } from '@skmtc/core/Settings'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
@@ -74,7 +75,11 @@ class StatusModel extends EnumBase {
       backing: 'string',
       cases: ['available', 'sold'].map(
         (value) =>
-          new PhpEnumCase({ name: new PhpName(value).toCaseName(), value: new PhpString(value) }),
+          new PhpEnumCase({
+            name: new PhpName(value).toCaseName(),
+            value: new PhpString(value),
+            description: nothing,
+          }),
       ),
     })
   }
@@ -85,7 +90,7 @@ class StatusModel extends EnumBase {
 }
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  description = new Present('A pet.')
   value: PhpClassValue
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
@@ -99,8 +104,20 @@ class PetModel extends ModelBase {
       members: [
         new PhpConstructor({
           parameters: [
-            new PhpParameter({ name: 'id', type: 'string', modifiers: ['public'] }),
-            new PhpParameter({ name: 'status', type: status.toName(), modifiers: ['public'] }),
+            new PhpParameter({
+              name: 'id',
+              type: 'string',
+              modifiers: ['public'],
+              defaultValue: nothing,
+              description: nothing,
+            }),
+            new PhpParameter({
+              name: 'status',
+              type: status.toName(),
+              modifiers: ['public'],
+              defaultValue: nothing,
+              description: nothing,
+            }),
           ],
         }),
       ],
@@ -228,7 +245,7 @@ const ServiceBase = toPhpIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  description = new Present('The pets of the store.')
   value: PhpClassValue
 
   constructor(args: IndexConstructorArgs) {
@@ -240,7 +257,13 @@ class PetsService extends ServiceBase {
           members: [
             new PhpConstructor({
               parameters: [
-                new PhpParameter({ name: 'transport', type: 'Transport', modifiers: ['private'] }),
+                new PhpParameter({
+                  name: 'transport',
+                  type: 'Transport',
+                  modifiers: ['private'],
+                  defaultValue: nothing,
+                  description: nothing,
+                }),
               ],
             }),
           ],
@@ -277,14 +300,14 @@ class RequestStatement {
 }
 
 class ServiceMethod extends MethodBase {
-  description: string
+  description: Maybe<string>
   tags: PhpDocTag[]
   value: PhpFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
     this.tags = [new PhpDocTag({ name: 'throws', value: 'ApiException' })]
 
     this.value = new PhpFunctionValue({

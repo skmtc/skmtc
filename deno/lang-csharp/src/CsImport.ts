@@ -1,6 +1,6 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { toNamespaceName } from '@/src/toNamespaceName.ts'
 
 /** Constructor arguments for {@link CsImport}. */
@@ -31,7 +31,7 @@ export class CsImport extends ImportBase {
   }
 
   /** The namespace that the import names, for a project with these settings. */
-  toNamespace(settings: ClientSettings | undefined): string {
+  toNamespace(settings: RunSettings): string {
     return hasWorkspaceAnchor(this.path) ? toNamespaceName(this.path, settings) : this.path
   }
 

@@ -34,7 +34,8 @@ export type RsUnitVariantArgs = {
   name: string
   /** The attributes of the variant, each a producer that ends with its own line break. */
   attributes?: (Stringable | Maybe<Stringable>)[]
-  description?: string
+  /** The comment above the variant, or `nothing`. */
+  description: Maybe<Stringable>
 }
 
 /**

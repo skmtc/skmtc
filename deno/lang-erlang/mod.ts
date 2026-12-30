@@ -9,7 +9,7 @@
  * - The language seam: {@link erlang} (the `Lang`), {@link ErlangSnippet},
  *   {@link ErlangFile}, {@link ErlangImport}, {@link ErlangIdentifier},
  *   {@link ErlangDefinition}, the `register` functions and the projection
- *   bases for a model and an operation.
+ *   bases for a model, an operation and a definition that its params name.
  * - Producers for Erlang syntax. Each is a class that stores its parts and
  *   renders them in `toString()`: layout ({@link ErlangIndented}), documentation ({@link ErlangComment},
  *   {@link ErlangDoc}), literals ({@link ErlangAtom}, {@link ErlangBinary},
@@ -38,7 +38,12 @@ export const fileExtensions = ['.erl'] as const
 
 export { erlang, MODULE_SCOPE } from '@/src/ErlangLang.ts'
 export { ErlangSnippet } from '@/src/ErlangSnippet.ts'
-export { ErlangFile, type ErlangFileArgs, GENERATED_NOTICE } from '@/src/ErlangFile.ts'
+export {
+  ErlangFile,
+  type ErlangFileArgs,
+  ErlangFileDefinitions,
+  GENERATED_NOTICE,
+} from '@/src/ErlangFile.ts'
 export { ErlangExport, type ErlangExportArgs, ErlangExportLines } from '@/src/ErlangExport.ts'
 export { ErlangSignature, type ErlangSignatureArgs } from '@/src/ErlangSignature.ts'
 export { ErlangImport, type ErlangImportArgs } from '@/src/ErlangImport.ts'
@@ -69,6 +74,8 @@ export { toErlangModelProjectionBase } from '@/src/toErlangModelProjectionBase.t
 export type { ErlangModelProjectionInstance, ErlangModelProjectionBaseClass } from '@/src/toErlangModelProjectionBase.ts'
 export { toErlangOasOperationProjectionBase } from '@/src/toErlangOasOperationProjectionBase.ts'
 export type { ErlangOasOperationProjectionInstance, ErlangOasOperationProjectionBaseClass } from '@/src/toErlangOasOperationProjectionBase.ts'
+export { toErlangParamsProjectionBase } from '@/src/toErlangParamsProjectionBase.ts'
+export type { ErlangParamsProjectionBaseClass, ErlangParamsProjectionInstance } from '@/src/toErlangParamsProjectionBase.ts'
 
 export { ErlangIndented } from '@/src/ErlangIndented.ts'
 export { ErlangComment, ErlangCommentLine } from '@/src/ErlangComment.ts'

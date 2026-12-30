@@ -8,6 +8,7 @@
  * IdentifierBase): core tests stay language-agnostic.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import * as v from 'valibot'
@@ -89,8 +90,8 @@ const operationEntry = toOasOperationEntry({
 })
 const webhookEntry = toWebhookEntry({ id: WEBHOOKS, toEnrichmentSchema: () => schema, transform: () => {} })
 
-const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: undefined, responses: {} })
-const webhook = new OasWebhook({ ...fillers.OasWebhook, name: 'petAdded', method: 'post', pathItem: undefined, responses: {} })
+const operation = new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'get', pathItem: nothing, responses: {} })
+const webhook = new OasWebhook({ ...fillers.OasWebhook, name: 'petAdded', method: 'post', pathItem: nothing, responses: {} })
 const pet = toRefParts({ $ref: '#/components/schemas/Pet' })
 
 const toContext = (

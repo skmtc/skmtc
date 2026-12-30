@@ -1,5 +1,7 @@
 import type { Stringable } from '@skmtc/core'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { KtAnnotation } from './KtAnnotation.ts'
+import { KtAssignedValue, KtTypeAnnotation } from './KtClauses.ts'
 
 /** A single parameter of a Kotlin function signature. */
 export type KtFunctionParameterArgs = {
@@ -11,9 +13,9 @@ export type KtFunctionParameterArgs = {
   type: Stringable
   /** Whether the type is nullable (`Type?`). */
   nullable?: boolean
-  /** Optional default (` = …`) — e.g. `'null'` on optional seam params,
+  /** The default (` = …`), or `nothing` — e.g. `null` on optional seam params,
    * enabling named-args-only call sites. */
-  defaultValue?: Stringable
+  defaultValue: Maybe<Stringable>
   /** Inline annotations rendered before the name (e.g. `@PathVariable("…")`). */
   annotations?: KtAnnotation[]
 }
@@ -31,26 +33,33 @@ export type KtFunctionParameterArgs = {
 export class KtFunctionParameter {
   name: string
   type: Stringable
-  nullable: boolean | undefined
-  defaultValue: Stringable | undefined
-  annotations: KtAnnotation[] | undefined
+  nullable: boolean
+  /** The default, as a caller gives it: `null`. */
+  defaultValue: Maybe<Stringable>
+  /** What follows the type: ` = null`. */
+  defaultClause: Maybe<KtAssignedValue>
+  annotations: KtAnnotation[]
 
-  constructor({ name, type, nullable, defaultValue, annotations }: KtFunctionParameterArgs) {
+  constructor({
+    name,
+    type,
+    nullable = false,
+    defaultValue,
+    annotations = []
+  }: KtFunctionParameterArgs) {
     this.name = name
     this.type = type
     this.nullable = nullable
     this.defaultValue = defaultValue
+    this.defaultClause = defaultValue.map(value => new KtAssignedValue(value))
     this.annotations = annotations
   }
 
   toString(): string {
-    const annotations = this.annotations?.length
-      ? this.annotations.map(annotation => `${annotation} `).join('')
-      : ''
+    const annotations = this.annotations.map(annotation => `${annotation} `).join('')
     const nullable = this.nullable ? '?' : ''
-    const defaultValue = this.defaultValue !== undefined ? ` = ${this.defaultValue}` : ''
 
-    return `${annotations}${this.name}: ${this.type}${nullable}${defaultValue}`
+    return `${annotations}${this.name}: ${this.type}${nullable}${this.defaultClause}`
   }
 }
 
@@ -72,18 +81,18 @@ export type KtFunctionSignatureArgs = {
    */
   modifiers?: KtFunctionModifier[]
   parameters: KtFunctionParameterArgs[]
-  /** Omitted → no `: T` (Kotlin's implicit `Unit`). */
-  returnType?: Stringable
+  /** `nothing` → no `: T` (Kotlin's implicit `Unit`). */
+  returnType: Maybe<Stringable>
   /** Annotations rendered one per line above the signature (e.g. `@GetMapping("…")`). */
   annotations?: KtAnnotation[]
   /** KDoc rendered above the annotations, indented with the signature. */
-  description?: string
+  description: Maybe<string>
   /**
    * Expression body (` = …`), e.g. a delegation
-   * (`service.getUsersId(id, verbose)`). Absent → the abstract form.
+   * (`service.getUsersId(id, verbose)`). `nothing` → the abstract form.
    * Block bodies are deliberately unsupported.
    */
-  body?: Stringable
+  body: Maybe<Stringable>
 }
 
 /**
@@ -105,41 +114,52 @@ export type KtFunctionSignatureArgs = {
  */
 export class KtFunctionSignature {
   name: string
-  modifiers: KtFunctionModifier[] | undefined
+  modifiers: KtFunctionModifier[]
   parameters: KtFunctionParameter[]
-  returnType: Stringable | undefined
-  annotations: KtAnnotation[] | undefined
-  description: string | undefined
-  body: Stringable | undefined
+  /** What follows the parameters: `: User`. */
+  returnType: Maybe<KtTypeAnnotation>
+  annotations: KtAnnotation[]
+  /** The KDoc line above the annotations. */
+  description: Maybe<KtMethodDoc>
+  /** The expression body: ` = service.getUsersId(id)`. */
+  body: Maybe<KtAssignedValue>
 
   constructor({
     name,
-    modifiers,
+    modifiers = [],
     parameters,
     returnType,
-    annotations,
+    annotations = [],
     description,
     body
   }: KtFunctionSignatureArgs) {
     this.name = name
     this.modifiers = modifiers
     this.parameters = parameters.map(parameter => new KtFunctionParameter(parameter))
-    this.returnType = returnType
+    this.returnType = returnType.map(type => new KtTypeAnnotation(type))
     this.annotations = annotations
-    this.description = description
-    this.body = body
+    this.description = description.map(text => (text === '' ? nothing : new KtMethodDoc(text)))
+    this.body = body.map(value => new KtAssignedValue(value))
   }
 
   toString(): string {
-    const kdoc = this.description ? `    /** ${this.description} */\n` : ''
-    const annotations = this.annotations?.length
-      ? this.annotations.map(annotation => `    ${annotation}\n`).join('')
-      : ''
+    const annotations = this.annotations.map(annotation => `    ${annotation}\n`).join('')
+    const modifiers = this.modifiers.map(modifier => `${modifier} `).join('')
     const parameters = this.parameters.join(', ')
-    const returns = this.returnType !== undefined ? `: ${this.returnType}` : ''
-    const body = this.body !== undefined ? ` = ${this.body}` : ''
-    const modifiers = this.modifiers?.length ? `${this.modifiers.join(' ')} ` : ''
 
-    return `${kdoc}${annotations}    ${modifiers}fun ${this.name}(${parameters})${returns}${body}`
+    return `${this.description}${annotations}    ${modifiers}fun ${this.name}(${parameters})${this.returnType}${this.body}`
+  }
+}
+
+/** The KDoc of a method, on a line of its own, indented with the signature. */
+class KtMethodDoc {
+  text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  toString(): string {
+    return `    /** ${this.text} */\n`
   }
 }

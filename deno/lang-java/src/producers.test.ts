@@ -1,4 +1,4 @@
-import { nothing } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { List } from '@skmtc/core/List'
 import { assertEquals } from '@std/assert'
 import { JavaAnnotation, JavaAnnotations, JavaElementArray, JavaElementValue } from '@/src/JavaAnnotation.ts'
@@ -26,12 +26,12 @@ Deno.test('JavaIndented puts two spaces before each line and leaves an empty lin
 Deno.test('JavaBlock renders braces, and {} for no items', () => {
   assertEquals(`${new JavaBlock(['a;', 'b;'])}`, '{\n  a;\n\n  b;\n}')
   assertEquals(`${JavaBlock.toLines(['a;', 'b;'])}`, '{\n  a;\n  b;\n}')
-  assertEquals(`${new JavaBlock([nothing, []])}`, '{}')
+  assertEquals(`${new JavaBlock([nothing, new List([])])}`, '{}')
 })
 
 Deno.test('JavaBlock reads its items when it renders, and each item of a list', () => {
   const methods: string[] = []
-  const block = new JavaBlock(['field;', methods])
+  const block = new JavaBlock(['field;', new List(methods, '\n\n')])
 
   methods.push('first();', 'second();')
 
@@ -39,38 +39,42 @@ Deno.test('JavaBlock reads its items when it renders, and each item of a list', 
 })
 
 Deno.test('JavaDoc renders a doc comment, and nothing for no text', () => {
-  assertEquals(`${new JavaDoc({ text: 'An order.' })}`, '/**\n * An order.\n */\n')
-  assertEquals(`${new JavaDoc({ text: 'One.\n\nTwo.' })}`, '/**\n * One.\n *\n * Two.\n */\n')
-  assertEquals(`${new JavaDoc({ text: undefined })}`, '')
-  assertEquals(`${new JavaDoc({ text: '  ' })}`, '')
-  assertEquals(`${new JavaDoc()}`, '')
+  assertEquals(`${new JavaDoc({ text: new Present('An order.'), returns: nothing })}`, '/**\n * An order.\n */\n')
+  assertEquals(`${new JavaDoc({ text: new Present('One.\n\nTwo.'), returns: nothing })}`, '/**\n * One.\n *\n * Two.\n */\n')
+  assertEquals(`${new JavaDoc({ text: nothing, returns: nothing })}`, '')
+  assertEquals(`${new JavaDoc({ text: new Present('  '), returns: nothing })}`, '')
 })
 
 Deno.test('JavaDoc describes each component that has a description', () => {
   const doc = new JavaDoc({
-    text: 'An order.',
+    text: new Present('An order.'),
     params: [
-      new JavaDocParam({ name: 'id', text: 'The id of the order.' }),
-      new JavaDocParam({ name: 'notes', text: undefined }),
+      new JavaDocParam({ name: 'id', text: new Present('The id of the order.') }),
+      new JavaDocParam({ name: 'notes', text: nothing }),
       nothing
-    ]
+    ],
+    returns: nothing
   })
 
   assertEquals(`${doc}`, '/**\n * An order.\n *\n * @param id The id of the order.\n */\n')
 
   // A comment with parameters only has no blank line first.
   assertEquals(
-    `${new JavaDoc({ params: [new JavaDocParam({ name: 'id', text: 'The id.' })] })}`,
+    `${new JavaDoc({
+      text: nothing,
+      params: [new JavaDocParam({ name: 'id', text: new Present('The id.') })],
+      returns: nothing
+    })}`,
     '/**\n * @param id The id.\n */\n'
   )
 })
 
 Deno.test('JavaDoc starts each later paragraph with <p>, and says what a method returns', () => {
   const doc = new JavaDoc({
-    text: 'Find a pet.',
-    paragraphs: ['GET /pets/{petId}', nothing, '  '],
-    params: [new JavaDocParam({ name: 'petId', text: 'The id.' })],
-    returns: 'The <pet>.'
+    text: new Present('Find a pet.'),
+    paragraphs: [new Present('GET /pets/{petId}'), nothing, new Present('  ')],
+    params: [new JavaDocParam({ name: 'petId', text: new Present('The id.') })],
+    returns: new Present('The <pet>.')
   })
 
   assertEquals(
@@ -79,8 +83,8 @@ Deno.test('JavaDoc starts each later paragraph with <p>, and says what a method 
   )
 
   // A part with no text leaves no line.
-  assertEquals(`${new JavaDoc({ returns: 'The pet.' })}`, '/**\n * @return The pet.\n */\n')
-  assertEquals(`${new JavaDoc({ paragraphs: ['Only.'], returns: undefined })}`, '/**\n * <p>Only.\n */\n')
+  assertEquals(`${new JavaDoc({ text: nothing, returns: new Present('The pet.') })}`, '/**\n * @return The pet.\n */\n')
+  assertEquals(`${new JavaDoc({ text: nothing, paragraphs: [new Present('Only.')], returns: nothing })}`, '/**\n * <p>Only.\n */\n')
 })
 
 Deno.test('JavaClause lists types after its keyword, and renders nothing for none', () => {
@@ -89,44 +93,46 @@ Deno.test('JavaClause lists types after its keyword, and renders nothing for non
 })
 
 Deno.test('JavaDocText keeps text from ending the comment or starting a tag', () => {
-  assertEquals(`${new JavaDocText('ends */ here')}`, 'ends *&#47; here')
-  assertEquals(`${new JavaDocText('@deprecated <b>&</b>')}`, '&#64;deprecated &lt;b&gt;&amp;&lt;/b&gt;')
-  assertEquals(`${new JavaDocText('C:\\users')}`, 'C:&#92;users')
-  assertEquals(`${new JavaDocText(undefined)}`, '')
+  assertEquals(`${new JavaDocText(new Present('ends */ here'))}`, 'ends *&#47; here')
+  assertEquals(`${new JavaDocText(new Present('@deprecated <b>&</b>'))}`, '&#64;deprecated &lt;b&gt;&amp;&lt;/b&gt;')
+  assertEquals(`${new JavaDocText(new Present('C:\\users'))}`, 'C:&#92;users')
+  assertEquals(`${new JavaDocText(nothing)}`, '')
 })
 
 Deno.test('JavaAnnotation renders with and without arguments', () => {
-  assertEquals(`${new JavaAnnotation({ name: 'JsonValue' })}`, '@JsonValue')
+  assertEquals(`${new JavaAnnotation({ name: 'JsonValue', arguments: nothing })}`, '@JsonValue')
   assertEquals(
-    `${new JavaAnnotation({ name: 'JsonProperty', arguments: new JavaStringLiteral('id') })}`,
+    `${new JavaAnnotation({ name: 'JsonProperty', arguments: new Present(new JavaStringLiteral('id')) })}`,
     '@JsonProperty("id")'
   )
   assertEquals(
     `${new JavaAnnotation({
       name: 'JsonIgnoreProperties',
-      arguments: new JavaElementValue({ name: 'ignoreUnknown', value: true })
+      arguments: new Present(new JavaElementValue({ name: 'ignoreUnknown', value: true }))
     })}`,
     '@JsonIgnoreProperties(ignoreUnknown = true)'
   )
   assertEquals(
     `${new JavaAnnotation({
       name: 'JsonInclude',
-      arguments: new JavaMember({ owner: 'JsonInclude', name: 'Include.NON_NULL' })
+      arguments: new Present(new JavaMember({ owner: 'JsonInclude', name: 'Include.NON_NULL' }))
     })}`,
     '@JsonInclude(JsonInclude.Include.NON_NULL)'
   )
   // The trap: `0` and `false` are arguments, and not the absent argument.
-  assertEquals(`${new JavaAnnotation({ name: 'Min', arguments: 0 })}`, '@Min(0)')
+  assertEquals(`${new JavaAnnotation({ name: 'Min', arguments: new Present(0) })}`, '@Min(0)')
 })
 
 Deno.test('JavaAnnotation takes several elements, and an element with several values', () => {
   assertEquals(
     `${new JavaAnnotation({
       name: 'JsonTypeInfo',
-      arguments: new List([
-        new JavaElementValue({ name: 'property', value: new JavaStringLiteral('kind') }),
-        new JavaElementValue({ name: 'names', value: new JavaElementArray(['"a"', nothing, '"b"']) })
-      ])
+      arguments: new Present(
+        new List([
+          new JavaElementValue({ name: 'property', value: new JavaStringLiteral('kind') }),
+          new JavaElementValue({ name: 'names', value: new JavaElementArray(['"a"', nothing, '"b"']) })
+        ])
+      )
     })}`,
     '@JsonTypeInfo(property = "kind", names = {"a", "b"})'
   )
@@ -136,7 +142,7 @@ Deno.test('JavaSealedInterface names each type that implements it', () => {
   assertEquals(
     `${new JavaSealedInterface({
       name: 'Pet',
-      javadoc: new JavaDoc({ text: 'A pet.' }),
+      javadoc: new Present(new JavaDoc({ text: new Present('A pet.'), returns: nothing })),
       annotations: ['@A'],
       permits: ['Cat', nothing, 'Dog'],
       members: ['record Unknown() implements Pet {}']
@@ -160,8 +166,8 @@ Deno.test('JavaAnnotations puts its separator after each annotation, and renders
 Deno.test('JavaRecord renders the whole declaration of a record', () => {
   const record = new JavaRecord({
     name: 'Order',
-    javadoc: new JavaDoc({ text: 'An order.' }),
-    annotations: [new JavaAnnotation({ name: 'Valid' })],
+    javadoc: new Present(new JavaDoc({ text: new Present('An order.'), returns: nothing })),
+    annotations: [new JavaAnnotation({ name: 'Valid', arguments: nothing })],
     components: [
       new JavaComponent({ name: 'id', type: 'String', annotations: ['@JsonProperty("id")'] }),
       new JavaComponent({ name: 'total', type: 'Long' })
@@ -182,16 +188,17 @@ public record Order(
 })
 
 Deno.test('JavaRecord renders () for no component, and its members in the body', () => {
-  assertEquals(`${new JavaRecord({ name: 'Empty', components: [] })}`, 'public record Empty() {}')
+  assertEquals(`${new JavaRecord({ name: 'Empty', javadoc: nothing, components: [] })}`, 'public record Empty() {}')
 
   const nestedTypes: string[] = []
 
   const record = new JavaRecord({
     name: 'Tags',
+    javadoc: nothing,
     components: ['List<String> value'],
     members: [
       new JavaCompactConstructor({ name: 'Tags', annotations: ['@JsonCreator'] }),
-      nestedTypes
+      new List(nestedTypes, '\n\n')
     ]
   })
 
@@ -214,7 +221,7 @@ Deno.test('JavaRecord renders () for no component, and its members in the body',
 Deno.test('JavaEnum renders the whole declaration of an enum', () => {
   const javaEnum = new JavaEnum({
     name: 'OrderStatus',
-    javadoc: new JavaDoc({ text: 'The status.' }),
+    javadoc: new Present(new JavaDoc({ text: new Present('The status.'), returns: nothing })),
     constants: [
       new JavaEnumConstant({ name: 'PENDING', annotations: ['@JsonProperty("pending")'] }),
       new JavaEnumConstant({ name: 'UNDEFINED' })
@@ -238,7 +245,7 @@ Deno.test('JavaClass renders a field, a constructor and each method', () => {
 
   const javaClass = new JavaClass({
     name: 'PetsService',
-    javadoc: new JavaDoc({ text: 'The pets.' }),
+    javadoc: new Present(new JavaDoc({ text: new Present('The pets.'), returns: nothing })),
     members: [
       new JavaField({ name: 'client', type: 'ApiClient' }),
       new JavaConstructor({
@@ -246,7 +253,7 @@ Deno.test('JavaClass renders a field, a constructor and each method', () => {
         parameters: [new JavaParameter({ name: 'client', type: 'ApiClient' })],
         statements: [new JavaAssignment({ field: 'client', value: 'client' })]
       }),
-      methods
+      new List(methods, '\n\n')
     ]
   })
 
@@ -254,7 +261,8 @@ Deno.test('JavaClass renders a field, a constructor and each method', () => {
   methods.push(
     new JavaMethod({
       name: 'store',
-      returnType: 'StoreService',
+      javadoc: nothing,
+      returnType: new Present('StoreService'),
       statements: [new JavaReturn(new JavaNew({ type: 'StoreService', arguments: ['client'] }))]
     })
   )
@@ -281,8 +289,9 @@ public final class PetsService {
 Deno.test('JavaMethod renders its doc comment, its annotations and its head, and is void with no return type', () => {
   const method = new JavaMethod({
     name: 'deletePet',
-    javadoc: new JavaDoc({ text: 'Deletes a pet.' }),
-    annotations: [new JavaAnnotation({ name: 'Deprecated' }), nothing],
+    javadoc: new Present(new JavaDoc({ text: new Present('Deletes a pet.'), returns: nothing })),
+    returnType: nothing,
+    annotations: [new JavaAnnotation({ name: 'Deprecated', arguments: nothing }), nothing],
     parameters: [new JavaParameter({ name: 'petId', type: 'Long' }), nothing, 'String reason'],
     statements: ['first();', 'second();']
   })
@@ -300,17 +309,26 @@ public void deletePet(Long petId, String reason) {
 }`
   )
 
-  assertEquals(`${new JavaMethod({ name: 'ping', statements: [] })}`, 'public void ping() {}')
+  assertEquals(
+    `${new JavaMethod({ name: 'ping', javadoc: nothing, returnType: nothing, statements: [] })}`,
+    'public void ping() {}'
+  )
 
   assertEquals(
-    `${new JavaMethod({ name: 'ping', exceptions: ['IOException', 'InterruptedException'], statements: [] })}`,
+    `${new JavaMethod({
+      name: 'ping',
+      javadoc: nothing,
+      returnType: nothing,
+      exceptions: ['IOException', 'InterruptedException'],
+      statements: []
+    })}`,
     'public void ping() throws IOException, InterruptedException {}'
   )
 })
 
 Deno.test('JavaRecord names the interfaces that it implements', () => {
   assertEquals(
-    `${new JavaRecord({ name: 'Cat', components: [], interfaces: ['Pet', nothing] })}`,
+    `${new JavaRecord({ name: 'Cat', javadoc: nothing, components: [], interfaces: ['Pet', nothing] })}`,
     'public record Cat() implements Pet {}'
   )
 })

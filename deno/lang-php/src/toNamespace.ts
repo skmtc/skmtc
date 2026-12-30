@@ -1,6 +1,6 @@
 import { dirname } from '@std/path/posix/dirname'
 import { matchPackage } from '@skmtc/core/matchPackage'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 
 /** One part of a namespace: a PHP name. */
@@ -37,8 +37,8 @@ const toFolders = (path: string, root: string): string[] =>
  * @throws {Error} When a folder of the path is not a PHP name. The folder
  *   would not be the part of the namespace that PSR-4 reads from it.
  */
-export const toNamespace = (path: string, settings: ClientSettings | undefined): string => {
-  const { innermost } = matchPackage({ path, packages: settings?.packages }) ?? {}
+export const toNamespace = (path: string, settings: RunSettings): string => {
+  const { innermost } = matchPackage({ path, packages: settings.packages }) ?? {}
 
   const prefix = (innermost?.moduleName ?? '').split('\\').filter((part) => part !== '')
   const folders = toFolders(path, innermost?.rootPath ?? '')

@@ -35,7 +35,8 @@ export type GoFieldArgs = {
   name: string
   type: Stringable
   tags?: (GoTag | GoOmitTag | Maybe<GoTag | GoOmitTag>)[]
-  description?: string
+  /** The comment above the field, or `nothing`. */
+  description: Maybe<Stringable>
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { SwiftAccess } from '@/src/SwiftAccess.ts'
 import { SwiftComment } from '@/src/SwiftComment.ts'
@@ -9,8 +10,8 @@ export type SwiftComputedPropertyArgs = {
   type: Stringable
   /** The expression that gives the value on each read. */
   value: Stringable
-  /** The documentation comment above the property. */
-  description?: Stringable
+  /** The documentation comment above the property, or `nothing` for a property with none. */
+  description: Maybe<Stringable>
   /** Whether code outside the module can read the property. Defaults to `true`. */
   exported?: boolean
 }

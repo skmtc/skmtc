@@ -5,7 +5,7 @@
  */
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { GenerateContext } from '@skmtc/core/GenerateContext'
-import { Present } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { OasDocument } from '@skmtc/core/OasDocument'
 import { OasInfo } from '@skmtc/core/OasInfo'
 import { OasOperation } from '@skmtc/core/OasOperation'
@@ -61,7 +61,7 @@ const toStack = () => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Cakes'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, tags: ['Cakes'], responses: {} })
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
@@ -108,7 +108,13 @@ class CakeModel extends ModelBase {
     const price = this.insert({ projection: MoneyModel, ref: toSchemaComponentRef('Money' as RefName) })
 
     this.fields = new BloodBlock([
-      new BloodField({ name: 'price', type: price.toName() })
+      new BloodField({
+        name: 'price',
+        type: price.toName(),
+        description: nothing,
+        attribute: nothing,
+        defaultValue: nothing
+      })
     ])
   }
 
@@ -146,10 +152,10 @@ Deno.test('a description argument comes before the description of the value', ()
   const identifier = blood.toIdentifier({ name: 'Cake', type: 'struct' })
 
   assertEquals(
-    `${blood.toDefinition({ context, identifier, value: '{}', description: 'A cake.' })}`,
+    `${blood.toDefinition({ context, identifier, value: '{}', description: new Present('A cake.') })}`,
     '/// A cake.\npub struct Cake {}'
   )
-  assertEquals(`${blood.toDefinition({ context, identifier, value: '{}' })}`, 'pub struct Cake {}')
+  assertEquals(`${blood.toDefinition({ context, identifier, value: '{}', description: nothing })}`, 'pub struct Cake {}')
 })
 
 const ServiceBase = toBloodIndexBase<GeneratedValue>({

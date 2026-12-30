@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import * as log from '@std/log'
@@ -280,7 +281,7 @@ Deno.test('toArtifacts pruning - a broken path-level parameter removes the opera
   const [put] = context.oasDocument.operations.filter(({ path }) => path === '/shared')
 
   assertEquals(put.method, 'put')
-  assertEquals(put.pathItem?.parameters, [])
+  assertEquals(put.pathItem.map(({ parameters }) => parameters), new Present([]))
 })
 
 // A request body and a header with an error each share a name with a schema

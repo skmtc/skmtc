@@ -1,4 +1,6 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { nothing, Present } from '@skmtc/core/Nothing'
+import { fillers } from '@skmtc/core/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { PhpFile } from '@/src/PhpFile.ts'
 import { PhpImport } from '@/src/PhpImport.ts'
@@ -116,14 +118,17 @@ Deno.test('a name is one class in a folder', () => {
 })
 
 Deno.test('toNamespace reads the folders of a file below basePath', () => {
-  assertEquals(toNamespace('@/Model/Order.php', undefined), 'Model')
-  assertEquals(toNamespace('@/Api/Model/Order.php', {}), 'Api\\Model')
+  assertEquals(toNamespace('@/Model/Order.php', fillers.RunSettings), 'Model')
+  assertEquals(toNamespace('@/Api/Model/Order.php', fillers.RunSettings), 'Api\\Model')
   // A file at the top is in the global namespace.
-  assertEquals(toNamespace('@/Order.php', undefined), '')
+  assertEquals(toNamespace('@/Order.php', fillers.RunSettings), '')
 })
 
 Deno.test('toNamespace starts from the prefix of the package of a file', () => {
-  const settings = { packages: [{ rootPath: './src', moduleName: 'Acme\\Shop\\' }] }
+  const settings = {
+    ...fillers.RunSettings,
+    packages: [{ rootPath: './src', moduleName: 'Acme\\Shop\\' }],
+  }
 
   assertEquals(toNamespace('@/src/Order.php', settings), 'Acme\\Shop')
   assertEquals(toNamespace('@/src/Model/Order.php', settings), 'Acme\\Shop\\Model')
@@ -133,14 +138,17 @@ Deno.test('toNamespace starts from the prefix of the package of a file', () => {
 
 Deno.test('toNamespace refuses a folder that is not a PHP name', () => {
   assertThrows(
-    () => toNamespace('@/pet-store/Order.php', undefined),
+    () => toNamespace('@/pet-store/Order.php', fillers.RunSettings),
     Error,
     "'pet-store' is not a PHP name",
   )
 })
 
 Deno.test('an import of a class of a library is a use line', () => {
-  assertEquals(`${new PhpImport({ name: 'GuzzleHttp\\Client' })}`, 'use GuzzleHttp\\Client;')
+  assertEquals(
+    `${new PhpImport({ name: 'GuzzleHttp\\Client', path: nothing, alias: nothing })}`,
+    'use GuzzleHttp\\Client;',
+  )
   assertEquals(
     `${PhpImport.fromConcise({ name: 'GuzzleHttp\\Client', alias: 'HttpClient' })}`,
     'use GuzzleHttp\\Client as HttpClient;',
@@ -148,14 +156,14 @@ Deno.test('an import of a class of a library is a use line', () => {
 })
 
 Deno.test('a file writes a use line for a class of another namespace only', () => {
-  const file = new PhpFile({ path: normalizeWorkspacePath('@/Model/Order.php'), settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Model/Order.php'), settings: fillers.RunSettings })
 
   file.addImports([
     PhpImport.fromConcise('JsonSerializable'),
     PhpImport.fromConcise('DateTimeImmutable'),
     // The engine registers these two for definitions in other files.
-    new PhpImport({ name: 'Address', path: '@/Model/Address.php' }),
-    new PhpImport({ name: 'Money', path: '@/Shared/Money.php' }),
+    PhpImport.fromConcise({ name: 'Address', path: '@/Model/Address.php' }),
+    PhpImport.fromConcise({ name: 'Money', path: '@/Shared/Money.php' }),
     PhpImport.fromConcise('JsonSerializable'),
     // The trap: one class by its full name and by its file is one use line.
     PhpImport.fromConcise('Shared\\Money'),
@@ -180,7 +188,7 @@ use Shared\\Money;
 
 Deno.test('a file in the global namespace writes no use line for a name with no namespace', () => {
   // The trap: PHP warns that `use JsonSerializable;` has no effect there.
-  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: fillers.RunSettings })
 
   file.addImports([
     PhpImport.fromConcise('JsonSerializable'),
@@ -201,9 +209,9 @@ use Psr\\Log\\LoggerInterface;
 })
 
 Deno.test('a file renders custom content in place of the notice, and refuses a re-export', () => {
-  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Order.php'), settings: fillers.RunSettings })
 
-  file.custom = '// Written by hand.'
+  file.custom = new Present('// Written by hand.')
 
   assertEquals(`${file}`, '<?php\n\n// Written by hand.\n\ndeclare(strict_types=1);\n')
   assertThrows(
@@ -235,26 +243,26 @@ Deno.test('PhpVariableNames and PhpCaseNames give each key of one list a PHP nam
 })
 
 Deno.test('a file fails for a short name that two classes have, and names both', () => {
-  const file = new PhpFile({ path: normalizeWorkspacePath('@/Api/PetsService.php'), settings: undefined })
+  const file = new PhpFile({ path: normalizeWorkspacePath('@/Api/PetsService.php'), settings: fillers.RunSettings })
 
-  file.addImports([new PhpImport({ name: 'Transport', path: '@/Api/Transport.php' })])
+  file.addImports([PhpImport.fromConcise({ name: 'Transport', path: '@/Api/Transport.php' })])
   // The same class twice is one class.
-  file.addImports([new PhpImport({ name: 'Api\\Transport' })])
+  file.addImports([PhpImport.fromConcise('Api\\Transport')])
 
   assertThrows(
-    () => file.addImports([new PhpImport({ name: 'Transport', path: '@/Model/Transport.php' })]),
+    () => file.addImports([PhpImport.fromConcise({ name: 'Transport', path: '@/Model/Transport.php' })]),
     Error,
     "names two classes 'Transport': 'Api\\Transport' and 'Model\\Transport'",
   )
   // PHP reads the name of a class in any case.
   assertThrows(
-    () => file.addImports([new PhpImport({ name: 'GuzzleHttp\\TRANSPORT' })]),
+    () => file.addImports([PhpImport.fromConcise('GuzzleHttp\\TRANSPORT')]),
     Error,
     'names two classes',
   )
 
   // An alias gives the second class a name of its own.
-  file.addImports([new PhpImport({ name: 'Model\\Transport', alias: 'TransportModel' })])
+  file.addImports([PhpImport.fromConcise({ name: 'Model\\Transport', alias: 'TransportModel' })])
 
   assertEquals(
     `${file}`,

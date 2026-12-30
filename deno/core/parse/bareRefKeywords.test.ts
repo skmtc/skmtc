@@ -1,11 +1,10 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 const toDocument = (openapi: string) =>
   ({

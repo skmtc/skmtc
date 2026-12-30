@@ -1,3 +1,4 @@
+import { fillers } from '@/testing/mod.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDiscriminatorV3 } from './toDiscriminatorV3.ts'
@@ -29,7 +30,7 @@ Deno.test('toDiscriminatorV3', async t => {
         context: mockParseContext
       })
 
-      assertEquals(result, new OasDiscriminator({ propertyName: 'type' }))
+      assertEquals(result, new OasDiscriminator({ ...fillers.OasDiscriminator, propertyName: 'type' }))
     })
 
     await t.step('should handle discriminator with propertyName as empty string', () => {
@@ -67,6 +68,7 @@ Deno.test('toDiscriminatorV3', async t => {
       assertEquals(
         result,
         new OasDiscriminator({
+          ...fillers.OasDiscriminator,
           propertyName: 'petType',
           mapping: {
             dog: '#/components/schemas/Dog'

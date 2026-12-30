@@ -27,7 +27,12 @@ export const scala: Lang = {
       `ScalaDefinition needs a ScalaIdentifier to render '${identifier.name}', got a foreign identifier`,
     )
 
-    return new ScalaDefinition({ context, identifier, value, description })
+    return new ScalaDefinition({
+      context,
+      identifier,
+      value,
+      description,
+    })
   },
 
   // The file that gets the import changes the export path into a package.

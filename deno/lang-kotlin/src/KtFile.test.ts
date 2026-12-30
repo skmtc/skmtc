@@ -1,6 +1,8 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { assertEquals } from '@std/assert'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import { nothing, Present } from '@skmtc/core/Nothing'
+import { fillers } from '@skmtc/core/testing'
 import { KtFile } from './KtFile.ts'
 import { KtImport } from './KtImport.ts'
 import { KtDefinition } from './KtDefinition.ts'
@@ -13,19 +15,20 @@ const context = {} as unknown as GenerateContextType
 const destinationPath = normalizeWorkspacePath('@/test/Test.generated.kt')
 
 Deno.test('package directive is derived from the file path', () => {
-  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: undefined })
+  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: fillers.RunSettings })
 
   assertEquals(file.packageName, 'com.example.api')
 })
 
 Deno.test('a root-level file renders no package line (default package)', () => {
-  const file = new KtFile({ path: normalizeWorkspacePath('@/Scratch.kt'), settings: undefined })
+  const file = new KtFile({ path: normalizeWorkspacePath('@/Scratch.kt'), settings: fillers.RunSettings })
   file.index.definitions.set(
     'MAX',
     new KtDefinition({
       context,
       identifier: createDataClass('User'),
-      value: new KtParameterList([{ name: 'id', type: 'String' }])
+      description: nothing,
+      value: new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])
     })
   )
 
@@ -33,7 +36,7 @@ Deno.test('a root-level file renders no package line (default package)', () => {
 })
 
 Deno.test('imports render sorted alphabetically (registration-order independence)', () => {
-  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: undefined })
+  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: fillers.RunSettings })
   file.addImports([
     KtImport.fromConcise('kotlinx.serialization', ['Serializable']),
     KtImport.fromConcise('com.example.shared', ['Money'])
@@ -48,7 +51,7 @@ Deno.test('imports render sorted alphabetically (registration-order independence
 })
 
 Deno.test('same-package imports are suppressed (Kotlin needs no import for them)', () => {
-  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/Order.generated.kt'), settings: undefined })
+  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/Order.generated.kt'), settings: fillers.RunSettings })
   file.addImports([
     // The Driver's cross-file peer import: same package → suppressed
     KtImport.fromConcise('@/com/example/api/User.generated.kt', ['User']),
@@ -61,7 +64,7 @@ Deno.test('same-package imports are suppressed (Kotlin needs no import for them)
 
 Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (note 19 snapshot)', () => {
   class AnnotatedDataClassValue {
-    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable' })]
+    annotations = [new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing })]
     parameters: KtParameterList
 
     constructor(parameters: KtParameterList) {
@@ -73,7 +76,7 @@ Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (note 19 sn
     }
   }
 
-  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: undefined })
+  const file = new KtFile({ path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'), settings: fillers.RunSettings })
 
   file.addImports([KtImport.fromConcise('kotlinx.serialization', ['Serializable', 'SerialName'])])
 
@@ -82,15 +85,18 @@ Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (note 19 sn
     new KtDefinition({
       context,
       identifier: createDataClass('User'),
+      description: nothing,
       value: new AnnotatedDataClassValue(
         new KtParameterList([
           {
             name: 'userId',
             type: 'String',
-            annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', args: ['"user_id"'] })]
+            defaultValue: nothing,
+            visibility: nothing,
+            annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', target: nothing, packageName: nothing, args: ['"user_id"'] })]
           },
-          { name: 'name', type: 'String' },
-          { name: 'email', type: 'String', nullable: true, defaultValue: 'null' }
+          { name: 'name', type: 'String', defaultValue: nothing, visibility: nothing },
+          { name: 'email', type: 'String', nullable: true, defaultValue: new Present('null'), visibility: nothing }
         ])
       )
     })
@@ -115,6 +121,7 @@ Deno.test('the Track 2 User-DTO worked example renders byte-for-byte (note 19 sn
 
 Deno.test('multi-package mode derives the package with the owning rootPath stripped', () => {
   const settings = {
+    ...fillers.RunSettings,
     basePath: 'generated',
     packages: [
       { rootPath: 'my-sdk-core/src/main/kotlin' },
@@ -132,6 +139,7 @@ Deno.test('multi-package mode derives the package with the owning rootPath strip
 
 Deno.test('multi-package mode resolves cross-rootPath imports to real dotted packages', () => {
   const settings = {
+    ...fillers.RunSettings,
     basePath: 'generated',
     packages: [
       { rootPath: 'my-sdk-core/src/main/kotlin' },
@@ -164,9 +172,9 @@ Deno.test('multi-package mode resolves cross-rootPath imports to real dotted pac
 Deno.test('the custom slot renders above the package directive (leading content)', () => {
   const file = new KtFile({
     path: normalizeWorkspacePath('@/com/example/api/User.generated.kt'),
-    settings: undefined
+    settings: fillers.RunSettings
   })
-  file.custom = '// Generated file — do not edit.'
+  file.custom = new Present('// Generated file — do not edit.')
   file.addImports([KtImport.fromConcise('kotlinx.serialization', ['Serializable'])])
 
   assertEquals(

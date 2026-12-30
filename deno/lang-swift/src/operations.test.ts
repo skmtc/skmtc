@@ -3,7 +3,7 @@
  * operation adds a method to the struct of its service, which is an
  * Index.
  */
-import { nothing } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
@@ -33,7 +33,7 @@ const ServiceBase = toSwiftIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  comment = new SwiftComment('The pets of the store.')
+  comment = new SwiftComment(new Present('The pets of the store.'))
   value: SwiftTypeBody
 
   constructor(args: IndexConstructorArgs) {
@@ -65,19 +65,19 @@ class ServiceMethod extends MethodBase {
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.comment = new SwiftComment(`${this.operation.method} ${this.operation.path}`)
+    this.comment = new SwiftComment(new Present(`${this.operation.method} ${this.operation.path}`))
 
     this.value = new SwiftFunctionValue({
       parameters: [new SwiftParameter({ name: 'limit', type: 'Int?', optional: true })],
       isAsync: true,
       throws: true,
-      result: 'Date',
+      result: new Present('Date'),
       statements: [
         new SwiftCall({
           callee: 'try await client.send',
           arguments: [
-            new SwiftArgument({ value: new SwiftStringLiteral(this.operation.method) }),
-            new SwiftArgument({ label: 'path', value: new SwiftStringLiteral(this.operation.path) })
+            new SwiftArgument({ label: nothing, value: new SwiftStringLiteral(this.operation.method) }),
+            new SwiftArgument({ label: new Present('path'), value: new SwiftStringLiteral(this.operation.path) })
           ]
         })
       ]
@@ -158,15 +158,15 @@ public struct PetsService: Sendable {
 
 Deno.test('SwiftFunctionValue renders the parameters, the effects, the result and the body', () => {
   assertEquals(
-    `${new SwiftFunctionValue({ parameters: [], statements: ['return'] })}`,
+    `${new SwiftFunctionValue({ parameters: [], result: nothing, statements: ['return'] })}`,
     '() {\n    return\n}'
   )
   assertEquals(
-    `${new SwiftFunctionValue({ parameters: ['a: A', nothing, 'b: B'], throws: true, result: 'C', statements: [] })}`,
+    `${new SwiftFunctionValue({ parameters: ['a: A', nothing, 'b: B'], throws: true, result: new Present('C'), statements: [] })}`,
     '(a: A, b: B) throws -> C {}'
   )
   assertEquals(
-    `${new SwiftFunctionValue({ parameters: [], isAsync: true, statements: [] })}`,
+    `${new SwiftFunctionValue({ parameters: [], isAsync: true, result: nothing, statements: [] })}`,
     '() async {}'
   )
 })
@@ -175,7 +175,7 @@ Deno.test('SwiftCall renders its arguments, with a label where the argument has 
   assertEquals(
     `${new SwiftCall({
       callee: 'APIRequest',
-      arguments: [new SwiftArgument({ label: 'method', value: '"GET"' }), nothing, new SwiftArgument({ value: 0 })]
+      arguments: [new SwiftArgument({ label: new Present('method'), value: '"GET"' }), nothing, new SwiftArgument({ label: nothing, value: 0 })]
     })}`,
     'APIRequest(method: "GET", 0)'
   )

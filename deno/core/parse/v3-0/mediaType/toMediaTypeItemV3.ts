@@ -1,3 +1,4 @@
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toOptionalSchemaV3 } from '../schema/toSchemasV3.ts'
@@ -148,9 +149,11 @@ export const toMediaTypeItemV3 = ({
       const value = toOptionalSchemaV3({ schema, stackTrail: st, context })
 
       return schema === undefined || value === undefined
-        ? undefined
-        : context.extractMediaTypeSchema({ value, schema, stackTrail: st })
+        ? nothing
+        : new Present(context.extractMediaTypeSchema({ value, schema, stackTrail: st }))
     }),
+    itemSchema: nothing,
+    itemEncoding: nothing,
     // toExamplesV3 traces `examples` (or `example`) itself.
     examples: toExamplesV3({
       example,

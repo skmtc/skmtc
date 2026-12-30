@@ -11,6 +11,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { toSchemaComponentRef } from '@skmtc/core/refFns'
 import type { RefName } from '@skmtc/core/RefName'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { JavaAnnotation } from '@/src/JavaAnnotation.ts'
 import { JavaDoc } from '@/src/JavaDoc.ts'
@@ -43,6 +44,7 @@ class StatusModel extends StatusBase {
 
     this.declaration = new JavaEnum({
       name: args.settings.identifier.name,
+      javadoc: nothing,
       constants: [new JavaEnumConstant({ name: 'AVAILABLE' }), new JavaEnumConstant({ name: 'SOLD' })]
     })
   }
@@ -83,12 +85,12 @@ class PetModel extends PetBase {
 
     this.declaration = new JavaRecord({
       name: settings.identifier.name,
-      javadoc: new JavaDoc({ text: 'A pet.' }),
+      javadoc: new Present(new JavaDoc({ text: new Present('A pet.'), returns: nothing })),
       components: [
         new JavaComponent({
           name: 'id',
           type: new JavaTypeName({ context, destinationPath, qualifiedName: 'java.lang.Long' }),
-          annotations: [new JavaAnnotation({ name: jsonProperty, arguments: new JavaStringLiteral('id') })]
+          annotations: [new JavaAnnotation({ name: jsonProperty, arguments: new Present(new JavaStringLiteral('id')) })]
         }),
         new JavaComponent({
           name: 'tags',

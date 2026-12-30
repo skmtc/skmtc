@@ -1,6 +1,6 @@
 import { basename } from '@std/path/posix/basename'
 import { dirname } from '@std/path/posix/dirname'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
 import { bloodKeywords, bloodPackageNamespaces } from '@/src/keywords.ts'
 
@@ -18,10 +18,10 @@ export const DEFAULT_NAMESPACE = 'api'
  *
  * The name of a package gives the default too ({@link bloodPackageNamespaces}).
  */
-export const toNamespace = (path: string, settings: ClientSettings | undefined): string => {
+export const toNamespace = (path: string, settings: RunSettings): string => {
   const folder = dirname(toWorkspacePath(path))
 
-  const name = basename(folder === '.' ? toWorkspacePath(settings?.basePath ?? '') : folder)
+  const name = basename(folder === '.' ? toWorkspacePath(settings.basePath) : folder)
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, '_')
 

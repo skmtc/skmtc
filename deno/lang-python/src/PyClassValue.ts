@@ -7,8 +7,8 @@ import { PyBody } from '@/src/PyBody.ts'
 export type PyClassValueArgs = {
   /** The base classes: `(BaseModel)`. */
   bases: Stringable[]
-  /** The text of the class docstring. */
-  description?: string
+  /** The text of the class docstring, or `nothing` for a class with none. */
+  description: Maybe<Stringable>
   /**
    * The statements of the body. The array is read when the class renders,
    * and a member that is a `Nothing` is absent.

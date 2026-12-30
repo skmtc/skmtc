@@ -11,7 +11,7 @@ export type JavaRecordArgs = {
   /** The name of the record: the name of its identifier. */
   name: string
   /** The doc comment above the record: a `JavaDoc`. */
-  javadoc?: Stringable
+  javadoc: Maybe<Stringable>
   annotations?: (Stringable | Maybe<Stringable>)[]
   components: (Stringable | Maybe<Stringable>)[]
   /** The interfaces that the record implements: the sealed interface of a union. */
@@ -38,7 +38,7 @@ export type JavaRecordArgs = {
  */
 export class JavaRecord {
   name: string
-  javadoc: Stringable
+  javadoc: Maybe<Stringable>
   annotations: JavaAnnotations
   components: JavaComponents
   interfaces: JavaClause
@@ -46,7 +46,7 @@ export class JavaRecord {
 
   constructor({
     name,
-    javadoc = '',
+    javadoc,
     annotations = [],
     components,
     interfaces = [],
@@ -70,19 +70,20 @@ export class JavaRecord {
  * With no component it renders `()`.
  */
 export class JavaComponents {
-  items: (Stringable | Maybe<Stringable>)[]
+  items: List
+  /** The components, one level deeper. */
+  lines: JavaIndented
 
   constructor(items: (Stringable | Maybe<Stringable>)[]) {
-    this.items = items
+    this.items = new List(items, ',\n')
+    this.lines = new JavaIndented(this.items)
   }
 
   toString(): string {
-    const items = new List(this.items, ',\n')
-
-    return items.isNothing()
+    return this.items.isNothing()
       ? '()'
       : `(
-${new JavaIndented(items)}
+${this.lines}
 )`
   }
 }

@@ -6,6 +6,7 @@ import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
@@ -30,7 +31,7 @@ const ServiceBase = toRubyIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  description = new Present('The pets of the store.')
   body: RubyBody
 
   constructor(args: IndexConstructorArgs) {
@@ -68,7 +69,7 @@ class Documentation {
 
   constructor(route: string) {
     this.route = route
-    this.returns = new RubyYardReturn({ type: 'Hash' })
+    this.returns = new RubyYardReturn({ type: 'Hash', description: nothing })
   }
 
   toString(): string {
@@ -87,18 +88,22 @@ const MethodBase = toRubyOasOperationProjectionBase<EmptyEnrichments>({
 
 class ServiceMethod extends MethodBase {
   // A producer, which the definition renders with the file.
-  description: Documentation
+  description: Maybe<Documentation>
   value: RubyMethodValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = new Documentation(`${this.operation.method} ${this.operation.path}`)
+    this.description = new Present(
+      new Documentation(`${this.operation.method} ${this.operation.path}`)
+    )
 
     this.value = new RubyMethodValue({
       parameters: this.operation
         .toParams(['path'])
-        .map(({ name }) => new RubyPositionalParameter({ name: new RubyName(name).toSnake() })),
+        .map(({ name }) =>
+          new RubyPositionalParameter({ name: new RubyName(name).toSnake(), defaultValue: nothing })
+        ),
       statements: [new RequestStatement(this.operation)]
     })
 

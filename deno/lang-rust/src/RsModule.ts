@@ -95,6 +95,11 @@ export class RsModuleDeclaration {
     this.isFound = fileName === `${name}.rs` || fileName === MODULE_FILE
   }
 
+  /** The modules of a folder are sorted by name. */
+  get sortKey(): string {
+    return this.name
+  }
+
   toString(): string {
     return this.isFound
       ? `pub mod ${this.name};`
@@ -115,15 +120,27 @@ export type RsReExportArgs = {
  * `pub use order::Order;`. A module with no public name has no line.
  */
 export class RsReExport {
+  module: string
   names: string[]
   use: RsUse
 
   constructor({ module, names }: RsReExportArgs) {
+    this.module = module
     this.names = names
     this.use = new RsUse({ path: module, names, exported: true })
   }
 
+  /** The lines of a folder are sorted by the name of the module. */
+  get sortKey(): string {
+    return this.module
+  }
+
+  /** True when the module has no public name, so the list of the lines leaves it out. */
+  isNothing(): boolean {
+    return this.names.length === 0
+  }
+
   toString(): string {
-    return this.names.length === 0 ? '' : `${this.use}`
+    return this.isNothing() ? '' : `${this.use}`
   }
 }

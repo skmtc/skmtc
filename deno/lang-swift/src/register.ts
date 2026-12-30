@@ -1,6 +1,7 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { SwiftFile } from '@/src/SwiftFile.ts'
@@ -73,15 +74,15 @@ export type SwiftDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * Makes a {@link SwiftDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first: the first
- * definition of a name stays in a file. Call `context.findDefinition`
- * before it where the value is costly to build.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: SwiftDefineAndRegisterArgs<Value>
 ): SwiftDefinition<Value> => {
-  const definition = new SwiftDefinition({ context, identifier, value })
+  const definition = new SwiftDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

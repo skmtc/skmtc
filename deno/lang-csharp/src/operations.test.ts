@@ -6,6 +6,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toOasOperationEntry } from '@skmtc/core/toOasOperationEntry'
@@ -31,14 +32,14 @@ const ServiceBase = toCsIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  description = new Present('The pets of the store.')
   value: CsClassValue
 
   constructor(args: IndexConstructorArgs) {
     super(args)
 
     this.value = new CsClassValue({
-      parameters: [new CsParameter({ name: 'client', type: 'ApiClient' })],
+      parameters: [new CsParameter({ name: 'client', type: 'ApiClient', defaultValue: nothing })],
       members: this.definitions
     })
   }
@@ -73,22 +74,22 @@ class SendStatement {
 }
 
 class ServiceMethod extends MethodBase {
-  description: string
-  returnType: CsGeneric
+  description: Maybe<string>
+  returnType: Maybe<CsGeneric>
   value: CsMethodValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
-    this.returnType = new CsGeneric({ name: 'Task', arguments: ['string'] })
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
+    this.returnType = new Present(new CsGeneric({ name: 'Task', arguments: ['string'] }))
 
     this.value = new CsMethodValue({
       parameters: [
         new CsParameter({
           name: 'cancellationToken',
           type: 'CancellationToken',
-          defaultValue: 'default'
+          defaultValue: new Present('default')
         })
       ],
       statements: [new SendStatement(this.operation)]

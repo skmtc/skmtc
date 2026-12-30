@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import { toSecuritySchemesV3 } from './toSecuritySchemes.ts'
 import { assertEquals, assertExists } from '@std/assert'
@@ -12,7 +12,6 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toSecuritySchemesV3', async t => {
@@ -133,7 +132,7 @@ Deno.test('toSecuritySchemesV3', async t => {
         http: new OasHttpSecurityScheme({
           ...fillers.OasHttpSecurityScheme,
           scheme: 'bearer',
-          bearerFormat: 'JWT'
+          bearerFormat: new Present('JWT')
         })
       })
     })
@@ -178,7 +177,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
       assertEquals((result.http as OasHttpSecurityScheme).description, nothing)
-      assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, undefined)
+      assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, nothing)
     })
 
     await t.step('should extract and log skipped/unknown fields', () => {
@@ -354,15 +353,15 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals(result.oauth2.type, 'oauth2')
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.authorizationUrl,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ authorizationUrl }) => authorizationUrl).valueOr(undefined),
         'https://example.com/oauth/authorize'
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.tokenUrl,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ tokenUrl }) => tokenUrl).valueOr(undefined),
         'https://example.com/oauth/token'
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.scopes.read,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ scopes }) => scopes.read).valueOr(undefined),
         'Read access'
       )
     })
@@ -389,11 +388,11 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials?.tokenUrl,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials.map(({ tokenUrl }) => tokenUrl).valueOr(undefined),
         'https://example.com/oauth/token'
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials?.scopes.admin,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials.map(({ scopes }) => scopes.admin).valueOr(undefined),
         'Admin access'
       )
     })
@@ -420,11 +419,11 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.implicit?.authorizationUrl,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.implicit.map(({ authorizationUrl }) => authorizationUrl).valueOr(undefined),
         'https://example.com/oauth/authorize'
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.implicit?.scopes.profile,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.implicit.map(({ scopes }) => scopes.profile).valueOr(undefined),
         'Profile access'
       )
     })
@@ -451,11 +450,11 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.password?.tokenUrl,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.password.map(({ tokenUrl }) => tokenUrl).valueOr(undefined),
         'https://example.com/oauth/token'
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.password?.scopes.user,
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.password.map(({ scopes }) => scopes.user).valueOr(undefined),
         'User access'
       )
     })
@@ -484,10 +483,10 @@ Deno.test('toSecuritySchemesV3', async t => {
       })
 
       assertExists(result)
-      assertExists((result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode)
-      assertExists((result.oauth2 as OasOAuth2SecurityScheme).flows.implicit)
-      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials, undefined)
-      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.password, undefined)
+      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.isNothing(), false)
+      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.implicit.isNothing(), false)
+      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.clientCredentials, nothing)
+      assertEquals((result.oauth2 as OasOAuth2SecurityScheme).flows.password, nothing)
     })
 
     await t.step('should handle OAuth2 with empty scopes', () => {
@@ -512,7 +511,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals(
         Object.keys(
-          (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.scopes ?? {}
+          (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ scopes }) => scopes).valueOr({})
         ).length,
         0
       )
@@ -545,12 +544,12 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertExists(result)
       assertEquals(
         Object.keys(
-          (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.scopes ?? {}
+          (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ scopes }) => scopes).valueOr({})
         ).length,
         4
       )
       assertEquals(
-        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.scopes['read:users'],
+        (result.oauth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ scopes }) => scopes['read:users']).valueOr(undefined),
         'Read user information'
       )
     })
@@ -587,12 +586,11 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals(
-        (result.oauth2WithRefresh as OasOAuth2SecurityScheme).flows.authorizationCode?.refreshUrl,
+        (result.oauth2WithRefresh as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ refreshUrl }) => refreshUrl).valueOr(undefined),
         'https://example.com/oauth/refresh'
       )
       assertEquals(
-        (result.oauth2WithoutRefresh as OasOAuth2SecurityScheme).flows.authorizationCode
-          ?.refreshUrl,
+        (result.oauth2WithoutRefresh as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ refreshUrl }) => refreshUrl).valueOr(undefined),
         undefined
       )
     })
@@ -693,7 +691,7 @@ Deno.test('toSecuritySchemesV3', async t => {
 
       assertExists(result)
       assertEquals((result.http as OasHttpSecurityScheme).scheme, 'bearer')
-      assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, 'JWT')
+      assertEquals((result.http as OasHttpSecurityScheme).bearerFormat, new Present('JWT'))
       assertEquals((result.http as OasHttpSecurityScheme).description, new Present('Bearer token'))
     })
 
@@ -898,7 +896,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       // Verify Bearer auth
       assertEquals(result.BearerAuth.type, 'http')
       assertEquals((result.BearerAuth as OasHttpSecurityScheme).scheme, 'bearer')
-      assertEquals((result.BearerAuth as OasHttpSecurityScheme).bearerFormat, 'JWT')
+      assertEquals((result.BearerAuth as OasHttpSecurityScheme).bearerFormat, new Present('JWT'))
 
       // Verify API key
       assertEquals(result.ApiKeyAuth.type, 'apiKey')
@@ -909,7 +907,7 @@ Deno.test('toSecuritySchemesV3', async t => {
       assertEquals(result.OAuth2.type, 'oauth2')
       assertEquals(
         Object.keys(
-          (result.OAuth2 as OasOAuth2SecurityScheme).flows.authorizationCode?.scopes ?? {}
+          (result.OAuth2 as OasOAuth2SecurityScheme).flows.authorizationCode.map(({ scopes }) => scopes).valueOr({})
         ).length,
         3
       )

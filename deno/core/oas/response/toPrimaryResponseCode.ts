@@ -1,5 +1,6 @@
 import type { OasResponse } from './Response.ts'
 import type { OasRef } from '../ref/Ref.ts'
+import { Maybe } from '@/dsl/Nothing.ts'
 
 /**
  * The status code of the primary success/ack response in a `responses` map.
@@ -9,7 +10,7 @@ import type { OasRef } from '../ref/Ref.ts'
  *   1. the lowest specific `2xx` numeric code,
  *   2. otherwise a `2XX` range key (case-insensitive),
  *   3. otherwise `default`,
- *   4. otherwise `undefined`.
+ *   4. otherwise `nothing`.
  *
  * `parseInt('2XX')` is `2` (< 200), so the numeric scan never mis-claims a
  * range key — the range step handles it explicitly. Shared by
@@ -18,11 +19,11 @@ import type { OasRef } from '../ref/Ref.ts'
  */
 export const toPrimaryResponseCode = (
   responses: Record<string, OasResponse | OasRef<'response'>>
-): string | undefined => toPrimaryResponseCodeOf(Object.keys(responses))
+): Maybe<string> => Maybe.fromUndefined(toPrimaryResponseCodeOf(Object.keys(responses)))
 
 /**
  * {@link toPrimaryResponseCode} for the keys of a `responses` map, for code
- * that reads a document before it is parsed.
+ * that reads a document before it is parsed. `undefined` when there is none.
  */
 export const toPrimaryResponseCodeOf = (keys: string[]): string | undefined => {
   const [lowest2xx] = keys

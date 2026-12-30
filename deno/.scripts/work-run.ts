@@ -17,7 +17,7 @@ import {
   emptyEnrichmentSchema,
   isEmpty,
   List,
-  Maybe,
+  nothing,
   OasVoid,
   StackTrail,
   toArtifacts,
@@ -35,6 +35,7 @@ import type {
   EmptyEnrichments,
   GenerateContextType,
   GeneratorKey,
+  Maybe,
   Modifiers,
   OasArray,
   OasBoolean,
@@ -210,7 +211,7 @@ class WorkArray extends TsSnippet {
 class WorkUnion extends TsSnippet {
   type = 'union' as const
   members: TypeSystemValue[]
-  discriminator: string | undefined
+  discriminator: Maybe<string>
   modifiers: Modifiers
 
   constructor(args: ValueArgs<OasUnion>) {
@@ -219,7 +220,7 @@ class WorkUnion extends TsSnippet {
     super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
-    this.discriminator = schema.discriminator?.propertyName
+    this.discriminator = schema.discriminator.map(({ propertyName }) => propertyName)
     this.members = schema.members.map(member =>
       toWorkValue({ context, destinationPath, required: true, schema: member })
     )
@@ -323,27 +324,28 @@ class WorkRecordProperties extends TsSnippet {
 
 class WorkObject extends TsSnippet {
   type = 'object' as const
-  objectProperties: WorkProperties | null
-  recordProperties: WorkRecordProperties | null
+  objectProperties: Maybe<WorkProperties>
+  recordProperties: Maybe<WorkRecordProperties>
+  /** The forms that the object has, with ` & ` between them. */
+  parts: List<Stringable>
   modifiers: Modifiers
 
   constructor(args: ValueArgs<OasObject>) {
     const { context, destinationPath, generatorKey, modifiers, schema } = args
-    const { properties, required = [], additionalProperties } = schema
+    const { properties, required, additionalProperties } = schema
 
     super({ context, generatorKey, stackTrail: schema.stackTrail })
 
     this.modifiers = modifiers
-    this.objectProperties =
-      properties && !isEmpty(properties)
-        ? new WorkProperties({
-            context,
-            destinationPath,
-            generatorKey,
-            properties,
-            required
-          })
-        : null
+    this.objectProperties = isEmpty(properties)
+      ? nothing
+      : new WorkProperties({
+          context,
+          destinationPath,
+          generatorKey,
+          properties,
+          required
+        })
     this.recordProperties = additionalProperties
       ? new WorkRecordProperties({
           context,
@@ -351,13 +353,12 @@ class WorkObject extends TsSnippet {
           generatorKey,
           schema: additionalProperties
         })
-      : null
+      : nothing
+    this.parts = new List<Stringable>([this.objectProperties, this.recordProperties], ' & ')
   }
 
   override toString(): string {
-    const parts = [this.objectProperties, this.recordProperties].filter(part => part !== null)
-
-    return applyModifiers(parts.length ? `(${parts.join(' & ')})` : '{}', this.modifiers)
+    return applyModifiers(this.parts.isNothing() ? '{}' : `(${this.parts})`, this.modifiers)
   }
 }
 
@@ -403,13 +404,8 @@ const toWorkValue: SchemaToValueFn = args => {
   const generatorKey = toGeneratorOnlyKey({ generatorId: MODEL_ID })
   const modifiers: Modifiers = {
     required,
-    nullable: 'nullable' in schema ? schema.nullable : undefined,
-    description:
-      schema.type === 'ref'
-        ? Maybe.fromUndefined(schema.description)
-        : 'description' in schema
-          ? schema.description
-          : undefined
+    nullable: 'nullable' in schema && schema.nullable,
+    description: 'description' in schema ? schema.description : nothing
   }
   const shared = { context, destinationPath, generatorKey, modifiers }
 

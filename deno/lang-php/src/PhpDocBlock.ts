@@ -1,5 +1,5 @@
 import { List } from '@skmtc/core/List'
-import { nothing, type Maybe } from '@skmtc/core/Nothing'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Constructor arguments for {@link PhpDocTag}. */
@@ -55,8 +55,11 @@ export class PhpDocParam {
 
 /** Constructor arguments for {@link PhpDocBlock}. */
 export type PhpDocBlockArgs = {
-  /** The text of the comment: a string of the document, or a producer that renders the text. */
-  description?: Stringable
+  /**
+   * The text of the comment, a string of the document or a producer that renders the text, or
+   * `nothing` for a comment with tags only.
+   */
+  description: Maybe<Stringable>
   /** The tags below the text. A `Nothing` is an absent tag. */
   tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
@@ -85,12 +88,9 @@ export class PhpDocBlock {
   body: PhpDocLines
 
   constructor({ description, tags = [] }: PhpDocBlockArgs) {
-    const text = new PhpDocText(description)
-    const tagLines = new List(tags, '\n')
-
-    this.paragraphs = new List([
-      text.isEmpty ? nothing : text,
-      tagLines.isNothing() ? nothing : tagLines,
+    this.paragraphs = new List<Stringable>([
+      new PhpDocText(description),
+      new List(tags, '\n'),
     ], '\n\n')
 
     this.body = new PhpDocLines(this.paragraphs)
@@ -107,16 +107,18 @@ ${this.body}
 /**
  * The text of a doc comment. The two characters that end a comment are
  * written with a space between them, so text of the document cannot end
- * the comment.
+ * the comment. A `List` leaves out a text that is absent or empty.
  */
 export class PhpDocText {
   text: string
-  /** Whether there is no text to write. */
-  isEmpty: boolean
 
-  constructor(text: Stringable = '') {
+  constructor(text: Maybe<Stringable>) {
     this.text = `${text}`.replaceAll('*/', '* /').trim()
-    this.isEmpty = this.text === ''
+  }
+
+  /** Whether there is no text to write. */
+  isNothing(): boolean {
+    return this.text === ''
   }
 
   toString(): string {

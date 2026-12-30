@@ -15,7 +15,7 @@ import { toRsEntityType } from '@/src/createIdentifier.ts'
  * `noExport` is not read: `exported` on the identifier is Rust's `pub`. A
  * `description` is the doc comment above the declaration. With none, the
  * comment comes from the value
- * ({@link import('@/src/RsDefinition.ts').RsDocumented}).
+ * ({@link import('@skmtc/core/Documented').Documented}).
  */
 export const rust: Lang = {
   createFile: ({ path }) => new RsFile({ path }),
@@ -27,7 +27,12 @@ export const rust: Lang = {
       )
     }
 
-    return new RsDefinition({ context, identifier, value, description })
+    return new RsDefinition({
+      context,
+      identifier,
+      value,
+      description
+    })
   },
 
   // `use super::order::Order;`: the name, from the module that the file is.

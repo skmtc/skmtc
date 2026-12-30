@@ -1,5 +1,6 @@
 import { CodeFileBase, FileIndex } from '@skmtc/core'
-import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
+import type { DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { KtImport } from './KtImport.ts'
 import { KtIdentifier } from './KtIdentifier.ts'
 import type { KtEntityType } from './createIdentifier.ts'
@@ -11,7 +12,7 @@ import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
  */
 export type KtFileArgs = {
   path: WorkspacePath
-  settings: ClientSettings | undefined
+  settings: RunSettings
 }
 
 /**
@@ -50,7 +51,7 @@ export class KtFile extends CodeFileBase {
    */
   packageName: string
   /** Threaded into package derivation and same-package suppression. */
-  settings: ClientSettings | undefined
+  settings: RunSettings
 
   /** The file's Index: definitions keyed by name (first write wins; Kotlin has no declaration merging). */
   index = new FileIndex<DefinitionBase>({
@@ -66,7 +67,7 @@ export class KtFile extends CodeFileBase {
 
   constructor({ path, settings }: KtFileArgs) {
     super({ path })
-    this.packageName = toPackageName(path, settings?.packages)
+    this.packageName = toPackageName(path, settings.packages)
     this.settings = settings
   }
 
@@ -87,7 +88,7 @@ export class KtFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const packages = this.settings?.packages
+    const packages = this.settings.packages
 
     const importLines = Array.from(this.imports.values())
       .flatMap(importEntry => {
@@ -111,7 +112,7 @@ export class KtFile extends CodeFileBase {
       // The neutral leading-content slot (FileBase.custom) — e.g. a
       // generated-file attribution banner; only comments may precede
       // `package`. Set through the register vocabulary's `custom` field.
-      this.custom === undefined ? '' : `${this.custom}`,
+      `${this.custom}`,
       this.packageName ? `package ${this.packageName}` : '',
       importLines.join('\n'),
       definitions

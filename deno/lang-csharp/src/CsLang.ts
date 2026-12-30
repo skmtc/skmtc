@@ -28,7 +28,12 @@ export const csharp: Lang = {
       `CsDefinition needs a CsIdentifier to render '${identifier.name}', got a foreign identifier`
     )
 
-    return new CsDefinition({ context, identifier, value, description })
+    return new CsDefinition({
+      context,
+      identifier,
+      value,
+      description
+    })
   },
 
   // C# imports a namespace and never a name, so the identifier is not read.

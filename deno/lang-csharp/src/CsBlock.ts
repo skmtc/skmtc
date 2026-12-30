@@ -26,23 +26,20 @@ export type CsBlockOptions = {
  * `{\n}`.
  */
 export class CsBlock {
-  members: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  members: List
+  /** The members, one level deeper. */
+  body: CsIndented
 
   constructor(members: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: CsBlockOptions = {}) {
-    this.members = members
-    this.separator = separator
+    this.members = new List(members, separator)
+    this.body = new CsIndented(this.members)
   }
 
   toString(): string {
-    // The list is made here, and not in the constructor: the members
-    // arrive after the constructor.
-    const members = new List(this.members, this.separator)
-
-    return members.isNothing()
+    return this.members.isNothing()
       ? '{\n}'
       : `{
-${new CsIndented(members)}
+${this.body}
 }`
   }
 }

@@ -4,6 +4,7 @@ import type { GoIdentifierType } from '@/src/GoIdentifier.ts'
  * struct with a comment, one that is an alias, and an Index type that
  * gets a method for each operation.
  */
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import { GenerateContext } from '@skmtc/core/GenerateContext'
@@ -60,7 +61,7 @@ const toStack = () => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
@@ -86,15 +87,15 @@ const ModelBase = toGoModelProjectionBase<EmptyEnrichments>({
 })
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  description = new Present('A pet.')
   value: GoStruct
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
     this.value = new GoStruct([
-      new GoField({ name: 'ID', type: 'int64', tags: [new GoTag({ key: 'json', name: 'id' })] }),
-      new GoField({ name: 'BornAt', type: 'Timestamp' })
+      new GoField({ name: 'ID', type: 'int64', tags: [new GoTag({ key: 'json', name: 'id' })], description: nothing }),
+      new GoField({ name: 'BornAt', type: 'Timestamp', description: nothing })
     ])
 
     // A file of the same folder: Go reads its names with no import.
@@ -146,10 +147,10 @@ Deno.test('a description argument comes before the description of the value', ()
   const identifier = go.toIdentifier({ name: 'Pet', type: 'type' })
 
   assertEquals(
-    `${go.toDefinition({ context, identifier, value: 'struct{}', description: 'A pet.' })}`,
+    `${go.toDefinition({ context, identifier, value: 'struct{}', description: new Present('A pet.') })}`,
     '// A pet.\ntype Pet struct{}'
   )
-  assertEquals(`${go.toDefinition({ context, identifier, value: 'struct{}' })}`, 'type Pet struct{}')
+  assertEquals(`${go.toDefinition({ context, identifier, value: 'struct{}', description: nothing })}`, 'type Pet struct{}')
 })
 
 Deno.test('an alias renders with its import', () => {
@@ -180,7 +181,7 @@ const ServiceBase = toGoIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  description = 'The pets of the store.'
+  description = new Present('The pets of the store.')
   value: GoMethodSet
 
   constructor(args: IndexConstructorArgs) {
@@ -216,13 +217,13 @@ class RequestStatement {
 }
 
 class ServiceMethod extends MethodBase {
-  description: string
+  description: Maybe<string>
   value: GoFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
 
     this.value = new GoFunctionValue({
       parameters: [new GoParameter({ name: 'ctx', type: 'context.Context' })],

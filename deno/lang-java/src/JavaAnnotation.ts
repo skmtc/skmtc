@@ -12,7 +12,7 @@ export type JavaAnnotationArgs = {
    * or a `List` of arguments for several elements. With none, the
    * annotation has no parentheses.
    */
-  arguments?: Stringable
+  arguments: Maybe<Stringable>
 }
 
 /**
@@ -27,17 +27,28 @@ export type JavaAnnotationArgs = {
  */
 export class JavaAnnotation {
   name: Stringable
-  arguments: Stringable | undefined
+  arguments: Maybe<JavaAnnotationArguments>
 
   constructor({ name, arguments: annotationArguments }: JavaAnnotationArgs) {
     this.name = name
-    this.arguments = annotationArguments
+    this.arguments = annotationArguments.map(value => new JavaAnnotationArguments(value))
   }
 
   toString(): string {
-    return this.arguments === undefined || this.arguments === null
-      ? `@${this.name}`
-      : `@${this.name}(${this.arguments})`
+    return `@${this.name}${this.arguments}`
+  }
+}
+
+/** What follows the name of an annotation, in its parentheses: `("id")`. */
+class JavaAnnotationArguments {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return `(${this.value})`
   }
 }
 
@@ -68,14 +79,14 @@ export class JavaElementValue {
  * `{"a", "b"}`. It reads its values when it renders.
  */
 export class JavaElementArray {
-  values: (Stringable | Maybe<Stringable>)[]
+  values: List
 
   constructor(values: (Stringable | Maybe<Stringable>)[]) {
-    this.values = values
+    this.values = new List(values)
   }
 
   toString(): string {
-    return `{${new List(this.values)}}`
+    return `{${this.values}}`
   }
 }
 
@@ -93,12 +104,10 @@ export class JavaElementArray {
  * renders.
  */
 export class JavaAnnotations {
-  items: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  items: List
 
   constructor(items: (Stringable | Maybe<Stringable>)[], { separator }: { separator: string }) {
-    this.items = items
-    this.separator = separator
+    this.items = new List(items, separator)
   }
 
   /** Each annotation on a line of its own, above a declaration. */
@@ -112,8 +121,6 @@ export class JavaAnnotations {
   }
 
   toString(): string {
-    const items = new List(this.items, this.separator)
-
-    return items.isNothing() ? '' : `${items}${this.separator}`
+    return this.items.isNothing() ? '' : `${this.items}${this.items.separator}`
   }
 }

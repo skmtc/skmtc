@@ -128,6 +128,7 @@ await build({
     { name: './oasOperationTypes', path: './dsl/operation/oas/types.ts' },
     { name: './toOasOperationProjectionBase', path: './dsl/operation/oas/toOasOperationProjectionBase.ts' },
     { name: './toIndexBase', path: './dsl/toIndexBase.ts' },
+    { name: './Documented', path: './dsl/Documented.ts' },
     { name: './toParamsProjectionBase', path: './dsl/toParamsProjectionBase.ts' },
     { name: './modelTypes', path: './dsl/model/types.ts' },
     { name: './toModelProjectionBase', path: './dsl/model/toModelProjectionBase.ts' },

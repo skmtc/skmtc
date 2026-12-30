@@ -1,3 +1,4 @@
+import type { Maybe } from '@/dsl/Nothing.ts'
 import { emptyArray, emptyRecord } from '@/helpers/empty.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '../ref/Ref.ts'
@@ -13,9 +14,9 @@ export type MediaTypeFields = {
   /** The media type string (e.g., 'application/json', 'text/xml') */
   mediaType: string
   /** The ref of the schema of the content. The parser makes that schema a component. */
-  schema?: OasRef<'schema'> | undefined
+  schema: Maybe<OasRef<'schema'>>
   /** The schema of each item in a sequential media type (OpenAPI 3.2) */
-  itemSchema?: OasFlatSchema | OasRef<'schema'> | undefined
+  itemSchema: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Example values for the media type */
   examples?: Readonly<Record<string, OasExample | OasRef<'example'>>> | undefined
   /** Custom extension fields (x-* properties) */
@@ -25,7 +26,7 @@ export type MediaTypeFields = {
   /** Positional Encoding Objects for a multipart array (OpenAPI 3.2) */
   prefixEncoding?: readonly Record<string, unknown>[] | undefined
   /** Encoding Object for each array item (OpenAPI 3.2) */
-  itemEncoding?: Record<string, unknown> | undefined
+  itemEncoding: Maybe<Record<string, unknown>>
 }
 
 /**
@@ -58,13 +59,18 @@ export type MediaTypeFields = {
  * declare const userRef: OasRef<'schema'>
  *
  * const jsonContent = new OasMediaType({
+ *   itemSchema: nothing,
+ *   itemEncoding: nothing,
  *   mediaType: 'application/json',
- *   schema: userRef,
+ *   schema: new Present(userRef),
  *   examples: {
  *     user: new OasExample({
+ *       dataValue: nothing,
+ *       serializedValue: nothing,
+ *       externalValue: nothing,
  *       summary: new Present('Sample user'),
  *       description: nothing,
- *       value: { name: 'John Doe', email: 'john@example.com' }
+ *       value: new Present({ name: 'John Doe', email: 'john@example.com' })
  *     })
  *   }
  * });
@@ -72,15 +78,17 @@ export type MediaTypeFields = {
  *
  * @example File upload with multipart form data
  * ```typescript
- * import { OasMediaType } from '@skmtc/core';
+ * import { OasMediaType, Present, nothing } from '@skmtc/core';
  * import type { OasRef } from '@skmtc/core';
  *
  * // A `$ref` to an object schema with a `file` property of format `binary`
  * declare const uploadRef: OasRef<'schema'>
  *
  * const fileUpload = new OasMediaType({
+ *   itemSchema: nothing,
+ *   itemEncoding: nothing,
  *   mediaType: 'multipart/form-data',
- *   schema: uploadRef,
+ *   schema: new Present(uploadRef),
  *   encoding: {
  *     file: {
  *       contentType: 'image/png, image/jpeg',
@@ -92,20 +100,25 @@ export type MediaTypeFields = {
  *
  * @example XML content
  * ```typescript
- * import { OasExample, OasMediaType, nothing } from '@skmtc/core';
+ * import { OasExample, OasMediaType, nothing, Present } from '@skmtc/core';
  * import type { OasRef } from '@skmtc/core';
  *
  * // A `$ref` to `#/components/schemas/Product`
  * declare const productRef: OasRef<'schema'>
  *
  * const xmlContent = new OasMediaType({
+ *   itemSchema: nothing,
+ *   itemEncoding: nothing,
  *   mediaType: 'application/xml',
- *   schema: productRef,
+ *   schema: new Present(productRef),
  *   examples: {
  *     sample: new OasExample({
+ *       dataValue: nothing,
+ *       serializedValue: nothing,
+ *       externalValue: nothing,
  *       summary: nothing,
  *       description: nothing,
- *       value: '<product><name>Widget</name><price>19.99</price></product>'
+ *       value: new Present('<product><name>Widget</name><price>19.99</price></product>')
  *     })
  *   }
  * });
@@ -116,10 +129,13 @@ export class OasMediaType extends OasBase {
   oasType: 'mediaType' = 'mediaType'
   /** The media type identifier (e.g., 'application/json', 'text/xml') */
   mediaType: string
-  /** The ref of the schema of the content. The parser makes that schema a component, whatever its kind. */
-  schema: OasRef<'schema'> | undefined
-  /** The schema of each item in a sequential media type (OpenAPI 3.2) */
-  itemSchema: OasFlatSchema | OasRef<'schema'> | undefined
+  /**
+   * The ref of the schema of the content. The parser makes that schema a
+   * component, whatever its kind. `nothing` when the media type has no schema.
+   */
+  schema: Maybe<OasRef<'schema'>>
+  /** The schema of each item in a sequential media type (OpenAPI 3.2). `nothing` when it has none. */
+  itemSchema: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Example values demonstrating the media type content */
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Custom extension fields (x-* properties) defined for this media type */
@@ -128,8 +144,8 @@ export class OasMediaType extends OasBase {
   encoding: Readonly<Record<string, unknown>>
   /** Positional Encoding Objects for a multipart array (OpenAPI 3.2), stored as-is */
   prefixEncoding: readonly Record<string, unknown>[]
-  /** Encoding Object for each array item (OpenAPI 3.2), stored as-is */
-  itemEncoding?: Record<string, unknown> | undefined
+  /** Encoding Object for each array item (OpenAPI 3.2), stored as-is. `nothing` when it has none. */
+  itemEncoding: Maybe<Record<string, unknown>>
   /**
    * Creates a new OasMediaType instance.
    *

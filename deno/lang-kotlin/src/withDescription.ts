@@ -1,11 +1,12 @@
 import type { Stringable } from '@skmtc/core'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 
 /**
  * Arguments for {@link withDescription}.
  */
 export type WithDescriptionArgs = {
-  /** Optional description text for the KDoc comment. */
-  description?: string
+  /** The text of the KDoc comment, or `nothing` for no comment. */
+  description: Maybe<Stringable>
 }
 
 /**
@@ -22,18 +23,31 @@ export const withDescription = (
   value: Stringable,
   { description }: WithDescriptionArgs
 ): string => {
-  if (!description) {
-    return `${value}`
+  const comment = description
+    .map(text => `${text}`)
+    .map(text => (text === '' ? nothing : new KtDocComment(text)))
+
+  return `${comment}${value}`
+}
+
+/** A KDoc comment, with the line break after it. */
+class KtDocComment {
+  text: string
+
+  constructor(text: string) {
+    this.text = text
   }
 
-  if (!description.includes('\n')) {
-    return `/** ${description} */\n${value}`
+  toString(): string {
+    if (!this.text.includes('\n')) {
+      return `/** ${this.text} */\n`
+    }
+
+    const lines = this.text
+      .split('\n')
+      .map(line => (line === '' ? ' *' : ` * ${line}`))
+      .join('\n')
+
+    return `/**\n${lines}\n */\n`
   }
-
-  const body = description
-    .split('\n')
-    .map(line => (line.length ? ` * ${line}` : ' *'))
-    .join('\n')
-
-  return `/**\n${body}\n */\n${value}`
 }

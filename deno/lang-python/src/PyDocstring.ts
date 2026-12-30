@@ -1,7 +1,9 @@
+import type { Stringable } from '@skmtc/core'
+
 /**
  * The docstring of a module, a class or a function: `"""text"""`.
  *
- * With no text it renders nothing, so a producer always holds one and its
+ * A producer whose text can be absent holds a `Maybe<PyDocstring>`, so its
  * template has one place for it. The line that an absent docstring leaves
  * is empty, which Python accepts.
  *
@@ -9,20 +11,16 @@
  * the document cannot end the literal.
  */
 export class PyDocstring {
-  text: string | undefined
+  text: Stringable
 
-  constructor(text: string | undefined | null) {
-    this.text = text ?? undefined
+  constructor(text: Stringable) {
+    this.text = text
   }
 
   toString(): string {
-    if (this.text === undefined) {
-      return ''
-    }
-
     // The last quote first: after it, no `"""` can stand at the end, so
     // the two rules never escape one quote twice.
-    const escaped = this.text
+    const escaped = `${this.text}`
       .replaceAll('\\', '\\\\')
       .replace(/"$/, '\\"')
       .replaceAll('"""', '\\"\\"\\"')

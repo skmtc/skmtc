@@ -9,7 +9,7 @@ import type {
   TypeSystemVoid,
   TypeSystemString
 } from '@skmtc/core'
-import { nothing } from '@skmtc/core'
+import { nothing, Present } from '@skmtc/core'
 
 // Mock helper to create a simple Definition-like object. FunctionParameter
 // only consumes the neutral `DefinitionBase` surface (`.value`), so the mock
@@ -54,12 +54,12 @@ Deno.test('FunctionParameter - constructor creates void parameter', () => {
 Deno.test('FunctionParameter - constructor creates regular parameter with name', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -80,13 +80,13 @@ Deno.test('FunctionParameter - constructor creates regular parameter with name',
 Deno.test('FunctionParameter - constructor creates destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType(),
         email: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -106,12 +106,12 @@ Deno.test('FunctionParameter - constructor creates destructured parameter', () =
 Deno.test('FunctionParameter - constructor creates optional regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         value: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -132,12 +132,12 @@ Deno.test('FunctionParameter - constructor creates optional regular parameter', 
 Deno.test('FunctionParameter - constructor throws error for object without name and not destructured', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -159,12 +159,12 @@ Deno.test('FunctionParameter - constructor throws error for object without name 
 Deno.test('FunctionParameter - constructor throws error for destructured without required', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -195,13 +195,13 @@ Deno.test('FunctionParameter - hasProperty returns false for void parameter', ()
 Deno.test('FunctionParameter - hasProperty returns true for existing property in regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType(),
         email: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -219,12 +219,12 @@ Deno.test('FunctionParameter - hasProperty returns true for existing property in
 Deno.test('FunctionParameter - hasProperty returns false for non-existing property in regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -241,13 +241,13 @@ Deno.test('FunctionParameter - hasProperty returns false for non-existing proper
 Deno.test('FunctionParameter - hasProperty returns true for existing property in destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType(),
         age: mockNumberType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -265,12 +265,12 @@ Deno.test('FunctionParameter - hasProperty returns true for existing property in
 Deno.test('FunctionParameter - hasProperty returns false for non-existing property in destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -297,12 +297,12 @@ Deno.test('FunctionParameter - toPropertyNames returns empty for void parameter'
 Deno.test('FunctionParameter - toPropertyNames returns name for regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         value: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -319,14 +319,14 @@ Deno.test('FunctionParameter - toPropertyNames returns name for regular paramete
 Deno.test('FunctionParameter - toPropertyNames returns properties for destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType(),
         email: mockStringType(),
         age: mockNumberType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -353,12 +353,12 @@ Deno.test('FunctionParameter - toInbound returns empty for void parameter', () =
 Deno.test('FunctionParameter - toInbound returns name for regular parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         value: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -375,13 +375,13 @@ Deno.test('FunctionParameter - toInbound returns name for regular parameter', ()
 Deno.test('FunctionParameter - toInbound returns destructured syntax for destructured parameter', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         name: mockStringType(),
         email: mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -409,12 +409,12 @@ Deno.test('FunctionParameter - toString returns correct syntax for required regu
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           value: mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'UserType'
@@ -434,12 +434,12 @@ Deno.test('FunctionParameter - toString returns correct syntax for optional regu
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           value: mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'OptionsType'
@@ -459,13 +459,13 @@ Deno.test('FunctionParameter - toString returns correct syntax for destructured 
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           name: mockStringType(),
           email: mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'UserParams'
@@ -485,10 +485,10 @@ Deno.test('FunctionParameter - skipEmpty option returns empty for empty object p
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {}
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'EmptyType'
@@ -509,12 +509,12 @@ Deno.test('FunctionParameter - skipEmpty option works correctly for non-empty pr
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           name: mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'NonEmptyType'
@@ -534,10 +534,10 @@ Deno.test('FunctionParameter - skipEmpty option works correctly for non-empty pr
 Deno.test('FunctionParameter - toInbound with skipEmpty for empty properties', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {}
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -553,11 +553,11 @@ Deno.test('FunctionParameter - toInbound with skipEmpty for empty properties', (
 })
 
 // Test: hasProperty with object having no objectProperties
-Deno.test('FunctionParameter - hasProperty returns false when objectProperties is null', () => {
+Deno.test('FunctionParameter - hasProperty returns false when objectProperties is nothing', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: null,
+    recordProperties: nothing,
+    objectProperties: nothing,
     modifiers: { required: true, nullable: false }
   })
 
@@ -575,12 +575,12 @@ Deno.test('FunctionParameter - defaults required to false when not specified for
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           value: mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'SomeType'
@@ -599,13 +599,13 @@ Deno.test('FunctionParameter - defaults required to false when not specified for
 Deno.test('FunctionParameter - toInbound handles invalid identifiers in destructured params', () => {
   const objectDef = createMockDefinition({
     type: 'object',
-    recordProperties: null,
-    objectProperties: {
+    recordProperties: nothing,
+    objectProperties: new Present({
       properties: {
         'user-id': mockStringType(),
         'api-key': mockStringType()
       }
-    },
+    }),
     modifiers: { required: true, nullable: false }
   })
 
@@ -623,12 +623,12 @@ Deno.test('FunctionParameter - toString handles invalid identifiers in destructu
   const objectDef = createMockDefinition(
     {
       type: 'object',
-      recordProperties: null,
-      objectProperties: {
+      recordProperties: nothing,
+      objectProperties: new Present({
         properties: {
           'user-id': mockStringType()
         }
-      },
+      }),
       modifiers: { required: true, nullable: false }
     },
     'ParamsType'
@@ -648,10 +648,10 @@ const toDestructuredParameter = (keys: string[]): FunctionParameter => {
     typeDefinition: createMockDefinition(
       {
         type: 'object',
-        recordProperties: null,
-        objectProperties: {
+        recordProperties: nothing,
+        objectProperties: new Present({
           properties: Object.fromEntries(keys.map(key => [key, mockStringType()]))
-        },
+        }),
         modifiers: { required: true, nullable: false }
       },
       'Args'

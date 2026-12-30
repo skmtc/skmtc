@@ -1,7 +1,7 @@
 import * as v from 'valibot'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import { toProse } from '@/helpers/toProse.ts'
-import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { type JsonValue, isJsonValue } from '@/types/JsonValue.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
@@ -24,10 +24,11 @@ import { integerFormat } from '@/oas/integer/integer-types.ts'
  * `clone` leaves out, for a generator to log.
  *
  * Each field overrides the target's field of the same name, so a field that
- * is `undefined` does not override: the target's value stays. This is why
- * `properties`, `required` and `extensionFields` stay optional here, while a
- * schema class gives them an empty default. A field that is set overrides
- * even when it is empty: `description: ''` removes the target's description.
+ * is `nothing` (`undefined` for a flag and for `additionalProperties`) does
+ * not override: the target's value stays. This is why `properties`,
+ * `required` and `extensionFields` are each a `Maybe` here, while a schema
+ * class gives them an empty default. A field that is present overrides even
+ * when it is empty: `description: ''` removes the target's description.
  * `properties`, `required` and `extensionFields` merge with the target's
  * instead.
  */
@@ -42,7 +43,7 @@ export type SiblingKeywords = {
    * schema.nullable`) to render `Foo | null`, while `ModelDriver` builds the
    * un-nullable shared model from the refName.
    */
-  nullable?: boolean
+  nullable: boolean | undefined
   /**
    * Use-site `readOnly`: set where a property marks a reference read-only,
    * `{ allOf: [{ $ref }], readOnly: true }` (the 3.0 idiom, as keywords next
@@ -50,42 +51,100 @@ export type SiblingKeywords = {
    * reference: the shared model is not read-only everywhere. Read it through
    * `isReadOnly`, which also looks at what the reference points to.
    */
-  readOnly?: boolean
+  readOnly: boolean | undefined
   /** Use-site `writeOnly`, as {@link readOnly}. */
-  writeOnly?: boolean
+  writeOnly: boolean | undefined
   /**
    * The `type` written next to the reference, merged in from the schema that
    * holds the one-member `allOf`. It must agree with the target's; the copy
    * always has the target's type. Not `type`, which on an `OasRef` is `'ref'`.
    */
-  _type?: unknown
-  title?: string
-  description?: string
-  deprecated?: boolean
-  example?: unknown
+  _type: Maybe<unknown>
+  title: Maybe<string>
+  description: Maybe<string>
+  deprecated: boolean | undefined
+  example: Maybe<unknown>
   /** The `examples` array next to the reference (3.1 and 3.2), every entry in document order. */
-  examples?: JsonValue[]
-  default?: unknown
-  enums?: unknown[]
-  extensionFields?: Record<string, unknown>
-  format?: string
-  minLength?: number
-  maxLength?: number
-  pattern?: string
-  multipleOf?: number
-  minimum?: number
-  maximum?: number
-  exclusiveMinimum?: boolean
-  exclusiveMaximum?: boolean
-  minItems?: number
-  maxItems?: number
-  uniqueItems?: boolean
-  properties?: Record<string, OasFlatSchema | OasRef<'schema'>>
-  required?: string[]
-  additionalProperties?: boolean | OasFlatSchema | OasRef<'schema'>
-  minProperties?: number
-  maxProperties?: number
+  examples: Maybe<JsonValue[]>
+  default: Maybe<unknown>
+  enums: Maybe<unknown[]>
+  extensionFields: Maybe<Readonly<Record<string, unknown>>>
+  format: Maybe<string>
+  minLength: Maybe<number>
+  maxLength: Maybe<number>
+  pattern: Maybe<string>
+  multipleOf: Maybe<number>
+  minimum: Maybe<number>
+  maximum: Maybe<number>
+  exclusiveMinimum: boolean | undefined
+  exclusiveMaximum: boolean | undefined
+  minItems: Maybe<number>
+  maxItems: Maybe<number>
+  uniqueItems: boolean | undefined
+  properties: Maybe<Readonly<Record<string, OasFlatSchema | OasRef<'schema'>>>>
+  required: Maybe<readonly string[]>
+  additionalProperties: boolean | OasFlatSchema | OasRef<'schema'> | undefined
+  minProperties: Maybe<number>
+  maxProperties: Maybe<number>
 }
+
+/** The keywords that code gives to a reference. A keyword that it leaves out is absent. */
+export type SiblingFields = Partial<SiblingKeywords>
+
+/** Each keyword as absent. */
+const noSiblings: Readonly<SiblingKeywords> = Object.freeze({
+  nullable: undefined,
+  readOnly: undefined,
+  writeOnly: undefined,
+  _type: nothing,
+  title: nothing,
+  description: nothing,
+  deprecated: undefined,
+  example: nothing,
+  examples: nothing,
+  default: nothing,
+  enums: nothing,
+  extensionFields: nothing,
+  format: nothing,
+  minLength: nothing,
+  maxLength: nothing,
+  pattern: nothing,
+  multipleOf: nothing,
+  minimum: nothing,
+  maximum: nothing,
+  exclusiveMinimum: undefined,
+  exclusiveMaximum: undefined,
+  minItems: nothing,
+  maxItems: nothing,
+  uniqueItems: undefined,
+  properties: nothing,
+  required: nothing,
+  additionalProperties: undefined,
+  minProperties: nothing,
+  maxProperties: nothing
+})
+
+/** Whether a site has the keyword: a flag that is written, or a value that is present. */
+const isSet = (keyword: unknown): boolean => keyword !== undefined && !Nothing.is(keyword)
+
+/** Whether `siblings` holds any keyword. */
+export const hasSiblingKeywords = (siblings: SiblingFields): boolean => Object.values(siblings).some(isSet)
+
+/** The siblings shared by every reference that has none. */
+const emptySiblings: Readonly<SiblingFields> = Object.freeze({})
+
+/** The keywords of `fields` that are present, which a reference stores. Other keys of `fields` are left out. */
+export const toPresentSiblings = (fields: SiblingFields): Readonly<SiblingFields> => {
+  const present = Object.entries(fields).filter(([key, value]) => Object.hasOwn(noSiblings, key) && isSet(value))
+
+  return present.length === 0 ? emptySiblings : Object.fromEntries(present)
+}
+
+/** Every keyword of a site, from the ones that a reference stores. A schema copied with no reference has none. */
+export const toSiblings = (present: Readonly<SiblingFields> = emptySiblings): Readonly<SiblingKeywords> => ({
+  ...noSiblings,
+  ...present
+})
 
 /** A keyword `clone` can apply. `_type` only has to agree. */
 export type SiblingKeyword = Exclude<keyof SiblingKeywords, '_type'>
@@ -148,37 +207,41 @@ const SIBLING_KEYWORDS: SiblingKeyword[] = [...new Set(Object.values(SIBLINGS_BY
  * and `required` names add up, as each schema class's `clone` merges them
  * into a schema.
  */
-export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeywords | undefined): SiblingKeywords => ({
+export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeywords): SiblingKeywords => ({
   ...toMergedSiblingExamples(base, over),
-  nullable: base.nullable || over?.nullable || undefined,
-  readOnly: base.readOnly || over?.readOnly || undefined,
-  writeOnly: base.writeOnly || over?.writeOnly || undefined,
-  _type: over?._type ?? base._type,
-  title: over?.title ?? base.title,
-  description: over?.description ?? base.description,
-  deprecated: over?.deprecated ?? base.deprecated,
-  default: firstDefined(over?.default, base.default),
-  enums: over?.enums ?? base.enums,
-  extensionFields: base.extensionFields === undefined && over?.extensionFields === undefined
-    ? undefined
-    : { ...base.extensionFields, ...over?.extensionFields },
-  format: over?.format ?? base.format,
-  minLength: over?.minLength ?? base.minLength,
-  maxLength: over?.maxLength ?? base.maxLength,
-  pattern: over?.pattern ?? base.pattern,
-  multipleOf: over?.multipleOf ?? base.multipleOf,
-  minimum: over?.minimum ?? base.minimum,
-  maximum: over?.maximum ?? base.maximum,
-  exclusiveMinimum: over?.exclusiveMinimum ?? base.exclusiveMinimum,
-  exclusiveMaximum: over?.exclusiveMaximum ?? base.exclusiveMaximum,
-  minItems: over?.minItems ?? base.minItems,
-  maxItems: over?.maxItems ?? base.maxItems,
-  uniqueItems: over?.uniqueItems ?? base.uniqueItems,
-  properties: over?.properties === undefined ? base.properties : { ...base.properties, ...over.properties },
-  required: over?.required === undefined ? base.required : [...new Set([...(base.required ?? []), ...over.required])],
-  additionalProperties: over?.additionalProperties ?? base.additionalProperties,
-  minProperties: over?.minProperties ?? base.minProperties,
-  maxProperties: over?.maxProperties ?? base.maxProperties
+  nullable: base.nullable || over.nullable || undefined,
+  readOnly: base.readOnly || over.readOnly || undefined,
+  writeOnly: base.writeOnly || over.writeOnly || undefined,
+  _type: over._type.or(base._type),
+  title: over.title.or(base.title),
+  description: over.description.or(base.description),
+  deprecated: over.deprecated ?? base.deprecated,
+  default: over.default.or(base.default),
+  enums: over.enums.or(base.enums),
+  extensionFields: over.extensionFields
+    .map(fields => ({ ...base.extensionFields.valueOr({}), ...fields }))
+    .or(base.extensionFields),
+  format: over.format.or(base.format),
+  minLength: over.minLength.or(base.minLength),
+  maxLength: over.maxLength.or(base.maxLength),
+  pattern: over.pattern.or(base.pattern),
+  multipleOf: over.multipleOf.or(base.multipleOf),
+  minimum: over.minimum.or(base.minimum),
+  maximum: over.maximum.or(base.maximum),
+  exclusiveMinimum: over.exclusiveMinimum ?? base.exclusiveMinimum,
+  exclusiveMaximum: over.exclusiveMaximum ?? base.exclusiveMaximum,
+  minItems: over.minItems.or(base.minItems),
+  maxItems: over.maxItems.or(base.maxItems),
+  uniqueItems: over.uniqueItems ?? base.uniqueItems,
+  properties: over.properties
+    .map(properties => ({ ...base.properties.valueOr({}), ...properties }))
+    .or(base.properties),
+  required: over.required
+    .map(names => [...new Set([...base.required.valueOr([]), ...names])])
+    .or(base.required),
+  additionalProperties: over.additionalProperties ?? base.additionalProperties,
+  minProperties: over.minProperties.or(base.minProperties),
+  maxProperties: over.maxProperties.or(base.maxProperties)
 })
 
 /**
@@ -189,16 +252,12 @@ export const mergeSiblingKeywords = (base: SiblingKeywords, over: SiblingKeyword
  */
 const toMergedSiblingExamples = (
   base: SiblingKeywords,
-  over: SiblingKeywords | undefined
+  over: SiblingKeywords
 ): Pick<SiblingKeywords, 'example' | 'examples'> => {
-  const from = over?.example !== undefined || over?.examples !== undefined ? over : base
+  const { example, examples } = isSet(over.example) || isSet(over.examples) ? over : base
 
-  return { example: from.example, examples: from.examples }
+  return { example, examples }
 }
-
-/** Whether `siblings` holds any keyword. */
-export const hasSiblingKeywords = (siblings: SiblingKeywords): boolean =>
-  siblings._type !== undefined || SIBLING_KEYWORDS.some(keyword => siblings[keyword] !== undefined)
 
 /** The keywords that change which values a site accepts, not only how it is described. */
 const VALUE_KEYWORDS: SiblingKeyword[] = [
@@ -233,6 +292,10 @@ const BOOLEAN_KEYWORDS: SiblingKeyword[] = [
   'uniqueItems'
 ]
 
+/** The field of a schema class that holds a keyword. An `OasArray` holds its `default` as `defaultValue`. */
+const toFieldName = (schema: OasSchema, keyword: SiblingKeyword): string =>
+  schema.type === 'array' && keyword === 'default' ? 'defaultValue' : keyword
+
 /**
  * The keywords next to a reference that make `copy` (the target with them
  * applied) differ from `target`. A keyword the target's type does not take,
@@ -244,7 +307,7 @@ const toChangedKeywords = (copy: OasSchema, target: OasSchema, siblings: Sibling
   const objectKeywords = target.type === 'intersection' ? toChangedObjectKeywords(target, siblings) : []
 
   return SIBLINGS_BY_TYPE[target.type].filter(keyword => {
-    if (siblings[keyword] === undefined) {
+    if (!isSet(siblings[keyword])) {
       return false
     }
 
@@ -252,8 +315,9 @@ const toChangedKeywords = (copy: OasSchema, target: OasSchema, siblings: Sibling
       return objectKeywords.includes(keyword)
     }
 
-    const applied: unknown = Reflect.get(copy, keyword)
-    const original: unknown = Reflect.get(target, keyword)
+    const field = toFieldName(target, keyword)
+    const applied: unknown = Reflect.get(copy, field)
+    const original: unknown = Reflect.get(target, field)
 
     return BOOLEAN_KEYWORDS.includes(keyword)
       ? (applied === true) !== (original === true)
@@ -282,7 +346,7 @@ export type SiteExamples<T> = {
 
 /** The keywords of a site, the check that the type of its target makes for a value, and whether the site takes `null`. */
 type ToSiteExamplesArgs<T> = {
-  siblings: SiblingKeywords | undefined
+  siblings: SiblingKeywords
   check: (value: unknown) => value is T
   nullable: boolean | undefined
 }
@@ -291,26 +355,29 @@ type ToSiteExamplesArgs<T> = {
  * The `example` and `examples` that `siblings` give a copy of their target,
  * for a schema class's `clone`. The two are read as one: with these, the copy
  * has none from the target. A value that does not pass `check` is left out,
- * as the parser leaves out an invalid `example` of a schema. `undefined` when
+ * as the parser leaves out an invalid `example` of a schema. `nothing` when
  * no value is left: the site then has no examples of its own.
  */
-export const toSiteExamples = <T>({ siblings, check, nullable }: ToSiteExamplesArgs<T>): SiteExamples<T> | undefined => {
+export const toSiteExamples = <T>({ siblings, check, nullable }: ToSiteExamplesArgs<T>): Maybe<SiteExamples<T>> => {
   const fits = (value: unknown): value is T | null => (value === null && nullable === true) || check(value)
-  const examples = (siblings?.examples ?? []).filter(entry => fits(entry))
+  const examples = siblings.examples.valueOr([]).filter(entry => fits(entry))
   // The `example` as written, or the first entry of `examples` when the schema does not take it.
-  const candidates: unknown[] = [siblings?.example, ...examples]
-  const example = candidates.find(fits)
+  const written: unknown[] = siblings.example.map(value => [value]).valueOr([])
+  const candidates = [...written, ...examples].filter(fits)
 
-  return example === undefined
-    ? undefined
-    : { example: new Present(example), examples: examples.length === 0 ? nothing : new Present(examples) }
+  return candidates.length === 0
+    ? nothing
+    : new Present({
+      example: new Present(candidates[0]),
+      examples: examples.length === 0 ? nothing : new Present(examples)
+    })
 }
 
 /** A copy of `target` with `siblings` applied, which has the examples of `target`. */
 type RemoveLimitedExamplesArgs = {
   copy: OasSchema
   target: OasSchema
-  siblings: SiblingKeywords | undefined
+  siblings: SiblingKeywords
 }
 
 /**
@@ -326,7 +393,7 @@ type RemoveLimitedExamplesArgs = {
 export const removeLimitedExamples = ({ copy, target, siblings }: RemoveLimitedExamplesArgs): void => {
   const hasExamples = !target.example.isNothing() || !target.examples.isNothing()
 
-  if (hasExamples && siblings !== undefined && changesValues(copy, target, siblings)) {
+  if (hasExamples && changesValues(copy, target, siblings)) {
     copy.example = nothing
     copy.examples = nothing
   }
@@ -348,9 +415,10 @@ export const toSkippedSiblings = (
 ): string[] => {
   const taken = SIBLINGS_BY_TYPE[target.type]
   const fits = VALUE_CHECKS[target.type]
+  const fitsSite = (item: unknown): boolean => fits(item) || (nullable === true && item === null)
 
-  const isSkipped = (keyword: SiblingKeyword, value: unknown): boolean => {
-    if (value === undefined) {
+  const isSkipped = (keyword: SiblingKeyword): boolean => {
+    if (!isSet(siblings[keyword])) {
       return false
     }
 
@@ -361,21 +429,21 @@ export const toSkippedSiblings = (
     switch (keyword) {
       case 'example':
       case 'default':
-        return !fits(value)
+        return !siblings[keyword].map(fits).valueOr(true)
       case 'enums':
-        return !Array.isArray(value) || !value.every(item => fits(item) || (nullable === true && item === null))
+        return !siblings.enums.map(items => items.every(fitsSite)).valueOr(true)
       case 'examples':
         // `clone` takes the entries that fit, so the keyword is left out only when none does.
-        return !Array.isArray(value) || !value.some(item => fits(item) || (nullable === true && item === null))
+        return !siblings.examples.map(items => items.some(fitsSite)).valueOr(true)
       case 'format':
-        return !fitsFormat(target.type, value)
+        return !siblings.format.map(format => fitsFormat(target.type, format)).valueOr(true)
       default:
         return false
     }
   }
 
-  const type = siblings._type !== undefined && !agrees(siblings._type, target) ? ['type'] : []
-  const others = SIBLING_KEYWORDS.filter(keyword => isSkipped(keyword, siblings[keyword])).map(toDocumentKeyword)
+  const type = siblings._type.map(type => agrees(type, target)).valueOr(true) ? [] : ['type']
+  const others = SIBLING_KEYWORDS.filter(isSkipped).map(toDocumentKeyword)
 
   return [...type, ...others]
 }
@@ -389,15 +457,15 @@ export const toSkippedSiblings = (
 export const toChangedObjectKeywords = (target: OasIntersection, siblings: SiblingKeywords): SiblingKeyword[] => {
   const objects = target.toTargetParts().filter(part => part.type === 'object')
   const isSameCount = (keyword: 'minProperties' | 'maxProperties'): boolean =>
-    objects.some(object => object[keyword].valueOr(undefined) === siblings[keyword])
+    objects.some(object => isDeepEqual(object[keyword], siblings[keyword]))
 
   const isUnchanged = (keyword: SiblingKeyword): boolean => {
     switch (keyword) {
       case 'required':
-        return (siblings.required ?? []).every(name => objects.some(object => object.required.includes(name)))
+        return siblings.required.valueOr([]).every(name => objects.some(object => object.required.includes(name)))
       case 'properties':
-        return Object.keys(siblings.properties ?? {}).every(name =>
-          objects.some(object => isDeepEqual(object.properties[name], siblings.properties?.[name]))
+        return Object.entries(siblings.properties.valueOr({})).every(([name, property]) =>
+          objects.some(object => isDeepEqual(object.properties[name], property))
         )
       case 'additionalProperties':
         return objects.some(object => isDeepEqual(object.additionalProperties, siblings.additionalProperties))
@@ -409,7 +477,7 @@ export const toChangedObjectKeywords = (target: OasIntersection, siblings: Sibli
     }
   }
 
-  return OBJECT_KEYWORDS.filter(keyword => siblings[keyword] !== undefined && !isUnchanged(keyword))
+  return OBJECT_KEYWORDS.filter(keyword => isSet(siblings[keyword]) && !isUnchanged(keyword))
 }
 
 /**
@@ -505,12 +573,10 @@ const toDocumentKeyword = (keyword: SiblingKeyword): string => (keyword === 'enu
  * A sibling `title` or `description` is the document's own text, so it is read through `toProse` here: `''` next to
  * a reference gives `nothing`, which removes the target's text.
  */
-export const toSiblingAnnotations = (target: OasSchema, siblings: SiblingKeywords | undefined) => ({
-  title: siblings?.title === undefined ? target.title : toProse(siblings.title),
-  description: siblings?.description === undefined ? target.description : toProse(siblings.description),
-  extensionFields: target.extensionFields === undefined && siblings?.extensionFields === undefined
-    ? undefined
-    : { ...target.extensionFields, ...siblings?.extensionFields }
+export const toSiblingAnnotations = (target: OasSchema, siblings: SiblingKeywords) => ({
+  title: isSet(siblings.title) ? siblings.title.map(toProse) : target.title,
+  description: isSet(siblings.description) ? siblings.description.map(toProse) : target.description,
+  extensionFields: { ...target.extensionFields, ...siblings.extensionFields.valueOr({}) }
 })
 
 /** The value checks the parser makes for `example`, `default` and each `enum` member, by type. */
@@ -539,43 +605,37 @@ export const VALUE_CHECKS: Record<OasSchema['type'], (value: unknown) => boolean
 export const isNumberFormat = (value: unknown): value is 'float' | 'double' => v.is(numberFormat, value)
 export const isIntegerFormat = (value: unknown): value is 'int32' | 'int64' => v.is(integerFormat, value)
 
+/** `value` when it passes `check`, else `nothing`: a `format` next to a reference. */
+export const toFittingValue = <T>(value: Maybe<unknown>, check: (value: unknown) => value is T): Maybe<T> =>
+  value.map(written => (check(written) ? new Present(written) : nothing))
+
 /**
  * `value` when it passes `check`, or when it is `null` at a nullable site;
- * else `undefined`. For `example`, `default` and `format`. `null` is a value.
+ * else `nothing`. For `default`. `null` is a value.
  */
 export const toSiblingValue = <T>(
-  value: unknown,
+  value: Maybe<unknown>,
   check: (value: unknown) => value is T,
   nullable?: boolean | undefined
-): T | null | undefined => (value === null && nullable === true ? null : check(value) ? value : undefined)
+): Maybe<T | null> =>
+  toFittingValue(value, (written): written is T | null => (written === null && nullable === true) || check(written))
 
 /**
- * `over` unless it is `undefined`, else `base`. A sibling's value replaces
- * the target's even when it is `null`, which `??` would drop.
- */
-export const firstDefined = <A, B>(over: A | undefined, base: B): A | B => (over === undefined ? base : over)
-
-/**
- * `enums` when every member passes `check`, else `undefined`. A `null` member
+ * `enums` when every member passes `check`, else `nothing`. A `null` member
  * stays at a nullable site. At a site that is not nullable it does not make
  * the site nullable: it is removed and the other members stay, as `parseEnum`
  * does for a schema's own `enum`. When no other member is left, the result is
- * `undefined`, so the target keeps its own enum.
+ * `nothing`, so the target keeps its own enum.
  */
 export const toSiblingEnums = <T>(
-  enums: unknown[] | undefined,
+  enums: Maybe<unknown[]>,
   check: (value: unknown) => value is T,
   nullable: boolean | undefined
-): (T | null)[] | undefined => {
-  if (enums === undefined) {
-    return undefined
-  }
+): Maybe<(T | null)[]> =>
+  enums.map(written => {
+    const members = written.filter(item => nullable === true || item !== null)
+    const isOnlyNull = members.length === 0 && written.length > 0
+    const fits = members.every((item): item is T | null => item === null || check(item))
 
-  const members = enums.filter(item => nullable === true || item !== null)
-
-  if (members.length === 0 && enums.length > 0) {
-    return undefined
-  }
-
-  return members.every((item): item is T | null => item === null || check(item)) ? members : undefined
-}
+    return fits && !isOnlyNull ? new Present(members) : nothing
+  })

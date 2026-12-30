@@ -1,6 +1,5 @@
 import { omitNothing } from '@/helpers/omitNothing.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { type Maybe, nothing, Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toServerV3, toServersV3, toOptionalServersV3 } from './toServerV3.ts'
@@ -11,7 +10,6 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import * as log from '@std/log'
 import { assert } from '@std/assert'
 import { toDocumentObject } from '@/test/toDocumentObject.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 Deno.test('toServerV3 - basic server with only url', () => {
   const stackTrail = new StackTrail(['TEST'])
@@ -215,7 +213,7 @@ Deno.test('toServerV3 - reads the 3.2 name', () => {
     context
   })
 
-  assertEquals(oasServer.name, 'production')
+  assertEquals(oasServer.name, new Present('production'))
   assertEquals(context.issues, [])
 })
 
@@ -319,7 +317,7 @@ Deno.test('toServersV3 - a bad path-item server is one issue at its index', () =
   })
 
   assertEquals(issues, [invalidServer('TEST:paths:/pets:servers:0')])
-  assertEquals(toUrls(document.operations[0].pathItem?.servers), ['https://path.example.com'])
+  assertEquals(toUrls(document.operations[0].pathItem.map(({ servers }) => servers)), ['https://path.example.com'])
 })
 
 Deno.test('toServersV3 - a bad operation server is one issue at its index', () => {
@@ -383,7 +381,7 @@ for (const [shape, servers] of [
     const { issues, document } = parseDocument({ paths: { '/pets': { servers, get: ok } } })
 
     assertEquals(issues, [invalidServer('TEST:paths:/pets:servers')])
-    assertEquals(toUrls(document.operations[0].pathItem?.servers), [])
+    assertEquals(toUrls(document.operations[0].pathItem.map(({ servers }) => servers)), [])
     assertEquals(
       document.operations.map(({ path }) => path),
       ['/pets']

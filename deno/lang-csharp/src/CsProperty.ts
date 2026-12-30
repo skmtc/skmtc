@@ -1,4 +1,4 @@
-import type { Maybe } from '@skmtc/core/Nothing'
+import { type Maybe, nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { CsAttributes, type CsAttribute } from '@/src/CsAttribute.ts'
 import { CsDocComment } from '@/src/CsDocComment.ts'
@@ -11,7 +11,7 @@ export type CsPropertyArgs = {
   /** Whether the code that makes the object must set the property. */
   required: boolean
   attributes?: (CsAttribute | Maybe<CsAttribute>)[]
-  description?: Stringable
+  description: Maybe<Stringable>
 }
 
 /**
@@ -41,7 +41,7 @@ export class CsProperty {
     this.type = type
     this.required = required
     this.attributes = new CsAttributes(attributes)
-    this.comment = new CsDocComment(description)
+    this.comment = new CsDocComment({ summary: description, remarks: nothing })
   }
 
   toString(): string {

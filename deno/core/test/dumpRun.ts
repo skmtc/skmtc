@@ -125,13 +125,15 @@ class OperationDump extends OperationBase {
     super(args)
 
     const { operation, context } = args
-    const response = operation.toSuccessResponse()?.resolve().toSchema()
-    const pathParameters = (operation.pathItem?.parameters ?? []).map(parameter =>
+    const pathParameters = operation.pathItem.map(({ parameters }) => parameters).valueOr([]).map(parameter =>
       parameter.isRef() ? parameter.$ref : `${parameter.name} in ${parameter.location}`
     )
 
     // The operation inserts the model of its response, so the plan holds the model's file for it.
-    const model = response?.isRef() === true ? context.insert({ projection: ModelDump, ref: response }).toName() : 'none'
+    const model = operation
+      .toSuccessSchema()
+      .map(ref => context.insert({ projection: ModelDump, ref }).toName())
+      .valueOr('none')
 
     this.text = [
       operation.stackTrail.toString(),
@@ -161,7 +163,7 @@ const toResponsesDump = (onExportPath: (operation: OasOperation) => void) => {
     toExportPath: ({ operation, toWorkspacePath }) => {
       onExportPath(operation)
 
-      return toWorkspacePath(`@/responses/${operation.toSuccessResponseCode() ?? 'none'}.txt`)
+      return toWorkspacePath(`@/responses/${operation.toSuccessResponseCode().valueOr('none')}.txt`)
     }
   })
 

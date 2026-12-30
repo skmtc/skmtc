@@ -1,4 +1,4 @@
-import { nothing } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { RsAttribute, RsAttributes, RsNameValue } from '@/src/RsAttribute.ts'
 import { RsBlock } from '@/src/RsBlock.ts'
@@ -38,29 +38,29 @@ Deno.test('RsBlock reads its items when it renders', () => {
 
 Deno.test('RsDocComment renders each line as a doc comment, and nothing for no text', () => {
   assertEquals(
-    `${new RsDocComment('A pet.\r\n\r\nIt has an owner. ')}`,
+    `${new RsDocComment(new Present('A pet.\r\n\r\nIt has an owner. '))}`,
     '/// A pet.\n///\n/// It has an owner.\n'
   )
-  assertEquals(`${new RsDocComment(undefined)}`, '')
-  assertEquals(`${new RsDocComment('  ')}`, '')
+  assertEquals(`${new RsDocComment(nothing)}`, '')
+  assertEquals(`${new RsDocComment(new Present('  '))}`, '')
 })
 
 Deno.test('RsDocComment starts each line at its first character', () => {
   // The trap: rustdoc reads a line with four spaces as Rust code, and
   // `cargo test` compiles it.
-  assertEquals(`${new RsDocComment('Use:\n    GET /pets')}`, '/// Use:\n/// GET /pets\n')
+  assertEquals(`${new RsDocComment(new Present('Use:\n    GET /pets'))}`, '/// Use:\n/// GET /pets\n')
 })
 
 Deno.test('RsDocComment gives a code fence with no language the language `text`', () => {
   // The trap: rustdoc reads a fence with no language as Rust, and
   // `cargo test` compiles it as a doc test.
   assertEquals(
-    `${new RsDocComment('A body. Example:\n```\n{"name": "rex"}\n```')}`,
+    `${new RsDocComment(new Present('A body. Example:\n```\n{"name": "rex"}\n```'))}`,
     '/// A body. Example:\n/// ```text\n/// {"name": "rex"}\n/// ```\n'
   )
   // A fence that names its language stays as it is, and so does the fence that closes it.
   assertEquals(
-    `${new RsDocComment('```json\n{}\n```\n\n~~~\nGET /pets\n~~~')}`,
+    `${new RsDocComment(new Present('```json\n{}\n```\n\n~~~\nGET /pets\n~~~'))}`,
     '/// ```json\n/// {}\n/// ```\n///\n/// ~~~text\n/// GET /pets\n/// ~~~\n'
   )
 })
@@ -70,23 +70,23 @@ Deno.test('RsDocComment gives a Rust code block of a description the language `t
   // block as a doc test when one word of its info string is `rust` or an
   // attribute of a doc test, and it ignores the other words.
   assertEquals(
-    `${new RsDocComment('```rust\nlet x = sdk::Item::default();\n```')}`,
+    `${new RsDocComment(new Present('```rust\nlet x = sdk::Item::default();\n```'))}`,
     '/// ```text\n/// let x = sdk::Item::default();\n/// ```\n'
   )
-  assertEquals(`${new RsDocComment('```no_run\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
-  assertEquals(`${new RsDocComment('```rust,should_panic\nx\n```')}`, '/// ```text\n/// x\n/// ```\n')
-  assertEquals(`${new RsDocComment('~~~ edition2021\nx\n~~~')}`, '/// ~~~text\n/// x\n/// ~~~\n')
-  assertEquals(`${new RsDocComment('```rust,json\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
-  assertEquals(`${new RsDocComment('```no_run,json\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
-  assertEquals(`${new RsDocComment('```json rust\n{}\n```')}`, '/// ```text\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```no_run\nx\n```'))}`, '/// ```text\n/// x\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```rust,should_panic\nx\n```'))}`, '/// ```text\n/// x\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('~~~ edition2021\nx\n~~~'))}`, '/// ~~~text\n/// x\n/// ~~~\n')
+  assertEquals(`${new RsDocComment(new Present('```rust,json\n{}\n```'))}`, '/// ```text\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```no_run,json\n{}\n```'))}`, '/// ```text\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```json rust\n{}\n```'))}`, '/// ```text\n/// {}\n/// ```\n')
   // An info string with no rustdoc word stays as it is: rustdoc does not compile it.
-  assertEquals(`${new RsDocComment('```json\n{}\n```')}`, '/// ```json\n/// {}\n/// ```\n')
-  assertEquals(`${new RsDocComment('```Rust\nx\n```')}`, '/// ```Rust\n/// x\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```json\n{}\n```'))}`, '/// ```json\n/// {}\n/// ```\n')
+  assertEquals(`${new RsDocComment(new Present('```Rust\nx\n```'))}`, '/// ```Rust\n/// x\n/// ```\n')
 })
 
 Deno.test('RsDocComment keeps a fence inside a longer fence as text of the block', () => {
   assertEquals(
-    `${new RsDocComment('````markdown\n```\nx\n```\n````')}`,
+    `${new RsDocComment(new Present('````markdown\n```\nx\n```\n````'))}`,
     '/// ````markdown\n/// ```\n/// x\n/// ```\n/// ````\n'
   )
 })
@@ -127,11 +127,11 @@ Deno.test('RsAttributes renders each attribute on its own line', () => {
 
 Deno.test('RsStruct renders its fields with their comments and attributes', () => {
   const struct = new RsStruct([
-    new RsField({ name: 'id', type: 'i64' }),
+    new RsField({ name: 'id', type: 'i64', description: nothing }),
     new RsField({
       name: 'pet_name',
       type: new RsGeneric({ name: 'Option', arguments: ['String'] }),
-      description: 'The name of the pet.',
+      description: new Present('The name of the pet.'),
       attributes: [
         new RsAttribute({
           name: 'serde',
@@ -157,7 +157,7 @@ Deno.test('RsEnum renders a variant with no value and a variant that holds one',
   const values = new RsEnum([
     new RsUnitVariant({
       name: 'InTransit',
-      description: 'On its way.',
+      description: new Present('On its way.'),
       attributes: [
         new RsAttribute({
           name: 'serde',
@@ -165,7 +165,11 @@ Deno.test('RsEnum renders a variant with no value and a variant that holds one',
         })
       ]
     }),
-    new RsTupleVariant({ name: 'Cat', type: new RsGeneric({ name: 'Box', arguments: ['Cat'] }) })
+    new RsTupleVariant({
+      name: 'Cat',
+      type: new RsGeneric({ name: 'Box', arguments: ['Cat'] }),
+      description: nothing
+    })
   ])
 
   assertEquals(
@@ -207,7 +211,7 @@ Deno.test('RsTerminator ends an alias and a constant, and no declaration with a 
 
 Deno.test('RsDocComment reads a producer when it renders', () => {
   const lines = ['A pet.']
-  const comment = new RsDocComment({ toString: () => lines.join('\n\n') })
+  const comment = new RsDocComment(new Present({ toString: () => lines.join('\n\n') }))
 
   lines.push('`GET /pets`')
 
@@ -216,7 +220,7 @@ Deno.test('RsDocComment reads a producer when it renders', () => {
 
 Deno.test('RsField has no pub when it is not exported', () => {
   assertEquals(
-    `${new RsField({ name: 'client', type: 'ApiClient', exported: false })}`,
+    `${new RsField({ name: 'client', type: 'ApiClient', description: nothing, exported: false })}`,
     'client: ApiClient,'
   )
 })
@@ -225,7 +229,7 @@ Deno.test('RsFunctionValue renders the parameters, the result and the body', () 
   assertEquals(
     `${new RsFunctionValue({
       parameters: ['&self', nothing, new RsParameter({ name: 'pet_id', type: 'i64' })],
-      result: new RsGeneric({ name: 'Option', arguments: ['Pet'] }),
+      result: new Present(new RsGeneric({ name: 'Option', arguments: ['Pet'] })),
       statements: ['self.find(pet_id)']
     })}`,
     `(&self, pet_id: i64) -> Option<Pet> {
@@ -235,7 +239,7 @@ Deno.test('RsFunctionValue renders the parameters, the result and the body', () 
 })
 
 Deno.test('RsFunctionValue has no arrow with no result', () => {
-  assertEquals(`${new RsFunctionValue({ parameters: [], statements: [] })}`, '() {}')
+  assertEquals(`${new RsFunctionValue({ parameters: [], result: nothing, statements: [] })}`, '() {}')
 })
 
 Deno.test('RsChain renders one call on each line, and leaves out an absent one', () => {
@@ -248,8 +252,8 @@ Deno.test('RsChain renders one call on each line, and leaves out an absent one',
 })
 
 Deno.test('RsOption wraps a type that can be absent or null, and no other', () => {
-  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: true } })}`, 'String')
-  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: false } })}`, 'Option<String>')
+  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: true, nullable: false } })}`, 'String')
+  assertEquals(`${new RsOption({ type: 'String', modifiers: { required: false, nullable: false } })}`, 'Option<String>')
   // The trap: a required value that is nullable is an Option too, and only once.
   assertEquals(
     `${new RsOption({ type: 'String', modifiers: { required: true, nullable: true } })}`,

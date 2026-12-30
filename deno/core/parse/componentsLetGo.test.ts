@@ -216,11 +216,7 @@ class ModelDump extends ModelBase {
 const readParameterSchemas = (operation: OasOperation): void => {
   operation.toEffectiveParameters().forEach(parameter => {
     try {
-      const { schema } = parameter.resolve()
-
-      if (schema !== undefined) {
-        toResolved(schema)
-      }
+      parameter.resolve().schema.map(toResolved)
     } catch (error) {
       if (!DanglingRefError.is(error)) {
         throw error
@@ -247,13 +243,13 @@ class OperationDump extends OperationBase {
     super(args)
 
     const { operation } = args
-    const response = operation.toSuccessResponse()?.resolve().toSchema()
+    const response = operation.toSuccessSchema().valueOr(undefined)
     // The schema of each parameter, which a parameter component holds.
     const parameters = operation.toEffectiveParameters().map(parameter => {
       try {
         const { name, schema } = parameter.resolve()
 
-        return schema === undefined ? name : `${name}: ${toResolved(schema)}`
+        return schema.map(present => `${name}: ${toResolved(present)}`).valueOr(name)
       } catch (error) {
         if (DanglingRefError.is(error)) {
           return `${parameter.isRef() ? parameter.$ref : parameter.name} (unresolved)`

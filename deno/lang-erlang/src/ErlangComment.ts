@@ -1,4 +1,6 @@
 import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
+import type { Stringable } from '@skmtc/core/Stringable'
 
 
 /**
@@ -27,7 +29,7 @@ export class ErlangCommentLine {
  * %% It never changes.
  * ```
  *
- * Text that is `undefined` or empty renders nothing. The description of a
+ * Text that is `nothing` or empty renders nothing. The description of a
  * type or a function is not a comment: it is a `-doc` attribute
  * ({@link import('@/src/ErlangDoc.ts').ErlangDoc}).
  */
@@ -35,8 +37,8 @@ export class ErlangComment {
   text: string
   lines: List<ErlangCommentLine>
 
-  constructor(text: string | undefined) {
-    this.text = (text ?? '').trim()
+  constructor(text: Maybe<Stringable>) {
+    this.text = `${text}`.trim()
 
     this.lines = new List(
       this.text.split(/\r?\n/).map((line) => new ErlangCommentLine(line)), '\n',

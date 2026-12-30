@@ -9,7 +9,7 @@ import {
 } from '../securitySchemes/SecurityScheme.ts'
 import type { OasDocument } from '../document/Document.ts'
 import { OasComponents } from '../components/Components.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { Present, nothing } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // Helper function to create a mock OasDocument with security schemes
@@ -191,7 +191,7 @@ Deno.test('OasSecurityRequirement - toSecurityScheme() returns multiple security
   const bearerScheme = new OasHttpSecurityScheme({
     ...fillers.OasHttpSecurityScheme,
     scheme: 'bearer',
-    bearerFormat: 'JWT'
+    bearerFormat: new Present('JWT')
   })
 
   const mockDoc = createMockDocument({
@@ -351,7 +351,7 @@ Deno.test('OasSecurityRequirement - toJsonSchema() returns correct OpenAPI v3 st
 Deno.test('OasSecurityRequirement - integration with OasHttpSecurityScheme (bearer)', () => {
   const bearerScheme = new OasHttpSecurityScheme({
     scheme: 'bearer',
-    bearerFormat: 'JWT',
+    bearerFormat: new Present('JWT'),
     description: new Present('JWT Bearer authentication')
   })
 
@@ -373,7 +373,7 @@ Deno.test('OasSecurityRequirement - integration with OasHttpSecurityScheme (bear
 
   const httpScheme = schemes[0] as OasHttpSecurityScheme
   assertEquals(httpScheme.scheme, 'bearer')
-  assertEquals(httpScheme.bearerFormat, 'JWT')
+  assertEquals(httpScheme.bearerFormat, new Present('JWT'))
 })
 
 Deno.test('OasSecurityRequirement - integration with OasApiKeySecurityScheme (header)', () => {
@@ -408,7 +408,9 @@ Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme wit
   const oauth2Scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {
@@ -416,7 +418,7 @@ Deno.test('OasSecurityRequirement - integration with OasOAuth2SecurityScheme wit
           'write:users': 'Write user data',
           'delete:users': 'Delete user data'
         }
-      }
+      })
     }
   })
 
@@ -474,10 +476,12 @@ Deno.test('OasSecurityRequirement - integration with all security scheme types',
   const oauth2Scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      clientCredentials: {
+      ...fillers.OasOAuth2Flows,
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/token',
         scopes: {}
-      }
+      })
     }
   })
   const openIdScheme = new OasOpenIdSecurityScheme({
@@ -531,13 +535,15 @@ Deno.test('OasSecurityRequirement - OAuth2 with empty scopes array', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      clientCredentials: {
+      ...fillers.OasOAuth2Flows,
+      clientCredentials: new Present({
+        refreshUrl: nothing,
         tokenUrl: 'https://example.com/token',
         scopes: {
           read: 'Read access',
           write: 'Write access'
         }
-      }
+      })
     }
   })
 
@@ -585,7 +591,9 @@ Deno.test('OasSecurityRequirement - complex OAuth2 scopes scenario', () => {
   const oauth2Scheme = new OasOAuth2SecurityScheme({
     ...fillers.OasOAuth2SecurityScheme,
     flows: {
-      authorizationCode: {
+      ...fillers.OasOAuth2Flows,
+      authorizationCode: new Present({
+        refreshUrl: nothing,
         authorizationUrl: 'https://example.com/oauth/authorize',
         tokenUrl: 'https://example.com/oauth/token',
         scopes: {
@@ -595,7 +603,7 @@ Deno.test('OasSecurityRequirement - complex OAuth2 scopes scenario', () => {
           'write:posts': 'Write posts',
           admin: 'Admin access'
         }
-      }
+      })
     }
   })
 

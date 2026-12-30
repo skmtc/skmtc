@@ -1,4 +1,5 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
+import type { Maybe } from '@skmtc/core/Nothing'
 
 /**
  * The concise import form a Java generator passes to `register`: the full
@@ -9,7 +10,8 @@ export type JavaImportArg = string
 /** Constructor arguments for {@link JavaImport}. */
 export type JavaImportArgs = {
   name: string
-  path?: string
+  /** The export path of the file that declares the type, or `nothing` for a type of a library. */
+  path: Maybe<string>
 }
 
 /**
@@ -21,7 +23,7 @@ export type JavaImportArgs = {
  *
  * It has two forms:
  *
- * - `name` alone is the full name of a type of a library
+ * - `name` with no `path` is the full name of a type of a library
  *   (`'java.util.List'`), which a generator registers.
  * - `name` with `path` is a definition of the project: its simple name
  *   (`'Order'`) and the export path of its file (`'@/Order.java'`). The
@@ -35,7 +37,7 @@ export type JavaImportArgs = {
  */
 export class JavaImport extends ImportBase {
   name: string
-  path: string | undefined
+  path: Maybe<string>
 
   constructor({ name, path }: JavaImportArgs) {
     super()
@@ -45,7 +47,7 @@ export class JavaImport extends ImportBase {
 
   /** One type in one file is one import. */
   override mergeKey(): string {
-    return `${this.path ?? ''} ${this.name}`
+    return `${this.path} ${this.name}`
   }
 
   /** Two imports of one key are the same import. */

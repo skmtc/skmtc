@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toSpecificationExtensionsV3 } from '../specificationExtensions/toSpecificationExtensionsV3.ts'
@@ -20,8 +21,8 @@ export const toLicenseV3 = (
   })
 
   return new OasLicense({
-    name,
-    url,
+    name: Maybe.fromUndefined(name),
+    url: Maybe.fromUndefined(url),
     extensionFields
   })
 }

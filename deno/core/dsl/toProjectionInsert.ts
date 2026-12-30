@@ -29,7 +29,7 @@ export type ProjectionInsertSchemaArgs<
  * definition of a schema.
  */
 export type ProjectionInsert = {
-  <V extends ParamsProjectionInstance<Params>, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
   <V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
     args: InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
   ): Inserted<V, EnrichmentType>
@@ -62,7 +62,7 @@ type InsertOwner = {
 
 /** `insert` for the projection `owner`. A projection base has it as its `insert`. */
 export const toProjectionInsert = (owner: InsertOwner): ProjectionInsert => {
-  function insert<V extends ParamsProjectionInstance<Params>, Params = undefined>(
+  function insert<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(
     args: InsertParamsArgs<V, Params>
   ): Inserted<V, undefined>
   function insert<V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(

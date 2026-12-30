@@ -229,7 +229,7 @@ const toOperationProjection = ({
 
       // The body is a component, so its position has a ref. The test names an
       // inline schema, as a generator names a schema that it builds itself.
-      const schema = args.operation.toRequestBody(({ schema }) => schema)?.resolve()
+      const schema = args.operation.toRequestBodySchema().valueOr(undefined)?.resolve()
 
       this.bodyName =
         body === undefined || schema === undefined

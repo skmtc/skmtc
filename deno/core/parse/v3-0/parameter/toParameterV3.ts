@@ -1,3 +1,4 @@
+import { Maybe, Nothing, Present } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -213,14 +214,14 @@ const toParameterV3 = ({
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     required: defaultRequired,
     deprecated,
-    style: parsedStyle,
+    style: Maybe.fromUndefined(parsedStyle),
     explode: stackTrail.trace('explode', st =>
       toExplode({ explode, style: parsedStyle, stackTrail: st })
     ),
     allowEmptyValue,
     allowReserved,
-    schema: stackTrail.trace('schema', st =>
-      toOptionalSchemaV3({ schema, stackTrail: st, context })
+    schema: Maybe.fromUndefined(
+      stackTrail.trace('schema', st => toOptionalSchemaV3({ schema, stackTrail: st, context }))
     ),
     // toExamplesV3 traces `examples` (or `example`) itself.
     examples: toExamplesV3({
@@ -237,14 +238,16 @@ const toParameterV3 = ({
   }
 
   // A `null` schema or content reads as absent; a boolean schema does not.
-  if (typeof schema !== 'boolean' && fields.schema === undefined && fields.content === undefined) {
-    fields.schema = toMissingParameterSchema({
-      parameter,
-      name,
-      location: parsedLocation,
-      stackTrail,
-      context
-    })
+  if (typeof schema !== 'boolean' && Nothing.is(fields.schema) && fields.content === undefined) {
+    fields.schema = new Present(
+      toMissingParameterSchema({
+        parameter,
+        name,
+        location: parsedLocation,
+        stackTrail,
+        context
+      })
+    )
   }
 
   return context.withStackTrail(stackTrail, () => new OasParameter(fields, context))

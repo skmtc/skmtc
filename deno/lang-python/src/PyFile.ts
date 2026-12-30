@@ -1,6 +1,8 @@
 import { CodeFileBase, FileIndex } from '@skmtc/core'
-import type { ClientSettings, DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
-import { PyImport, type PyImportGroup, type PyImportSpecifier } from '@/src/PyImport.ts'
+import type { DefinitionBase, ImportBase, ReExportBase } from '@skmtc/core'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
+import type { RunSettings } from '@skmtc/core/Settings'
+import { PyImport, type PyImportGroup } from '@/src/PyImport.ts'
 import { PyIdentifier } from '@/src/PyIdentifier.ts'
 import { toModuleParts } from '@/src/toModuleName.ts'
 import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
@@ -8,7 +10,13 @@ import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 /** Constructor arguments for {@link PyFile}: the `Lang.createFile` shape. */
 export type PyFileArgs = {
   path: WorkspacePath
-  settings: ClientSettings | undefined
+  settings: RunSettings
+}
+
+/** One name of an import from another copy of this package: a version of it can hold the alias as a string. */
+type PyImportSpecifierFields = {
+  name: string
+  alias?: string | Maybe<string>
 }
 
 /**
@@ -18,7 +26,7 @@ export type PyFileArgs = {
  */
 type PyImportFields = {
   module: string
-  specifiers: PyImportSpecifier[]
+  specifiers: PyImportSpecifierFields[]
   deferred: boolean
 }
 
@@ -59,7 +67,7 @@ const hasPyImportFields = (entry: object): entry is PyImportFields =>
  *   and a definition. Python keeps the last one, and the other is lost.
  */
 export class PyFile extends CodeFileBase {
-  settings: ClientSettings | undefined
+  settings: RunSettings
 
   /** The definitions of the module, by name. The first one of a name stays. */
   index = new FileIndex<DefinitionBase>({
@@ -86,7 +94,12 @@ export class PyFile extends CodeFileBase {
         )
       }
 
-      const importEntry = new PyImport(entry.module, entry.specifiers, { deferred: entry.deferred })
+      const specifiers = entry.specifiers.map(({ name, alias }) => ({
+        name,
+        alias: typeof alias === 'string' ? new Present(alias) : alias ?? nothing
+      }))
+
+      const importEntry = new PyImport(entry.module, specifiers, { deferred: entry.deferred })
       const key = importEntry.mergeKey()
       const existing = this.imports.get(key)
 
@@ -109,7 +122,7 @@ export class PyFile extends CodeFileBase {
       .join('\n\n\n')
 
     const sections = [
-      this.custom === undefined ? '' : `${this.custom}`,
+      `${this.custom}`,
       this.#toImportGroup('future'),
       this.#toImportGroup('absolute'),
       this.#toImportGroup('relative')
@@ -147,7 +160,7 @@ export class PyFile extends CodeFileBase {
 
     for (const importEntry of this.#toRenderedImports()) {
       for (const { name, alias } of importEntry.specifiers) {
-        const bound = alias ?? name
+        const bound = alias.valueOr(name)
         const source = `the import from '${importEntry.module}'`
         const existing = sources.get(bound)
 

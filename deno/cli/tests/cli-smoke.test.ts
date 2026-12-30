@@ -95,9 +95,10 @@ import { toTsOasOperationProjectionBase } from '@skmtc/lang-typescript'
 
 const OperationBase = toTsOasOperationProjectionBase<EmptyEnrichments>({
   id: '@fake/gen-minimal',
-  toIdentifierName: ({ operation }) => operation.operationId ?? 'unnamed',
+  toIdentifierName: ({ operation }) => operation.operationId.valueOr('unnamed'),
   toIdentifierType: () => ({ type: 'type' }),
-  toExportPath: ({ operation }) => '@/operations/' + operation.operationId + '.ts'
+  toExportPath: ({ operation, toWorkspacePath }) =>
+    toWorkspacePath('@/operations/' + operation.operationId.valueOr('unnamed') + '.ts')
 })
 
 class FakeProjection extends OperationBase {
@@ -109,11 +110,11 @@ class FakeProjection extends OperationBase {
 export default toOasOperationEntry({
   id: '@fake/gen-minimal',
   transform: ({ context, operation }) => {
-    if (operation.operationId === 'throws') {
+    if (operation.operationId.valueOr('unnamed') === 'throws') {
       throw new Error('this generator cannot write the operation')
     }
 
-    context.insertOperation({ projection: FakeProjection, operation })
+    context.insert({ projection: FakeProjection, operation })
   },
   toEnrichmentSchema: () => emptyEnrichmentSchema
 })

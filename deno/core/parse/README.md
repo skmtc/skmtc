@@ -130,6 +130,15 @@ must pass it through `keptRefs.copy`.
 Inside a merge, an intersection is an `allOf` of the kept refs and one other
 schema (`keptIntersection.ts`); `toIntersection` parses it.
 
+Under `parse.intersections: 'merge'`, a merge follows the `$ref`s in a cycle
+too. A property that `allOf`s the schema it is in then leads back to itself.
+`recursiveMerge.ts` ends this for all trees. When the parser is inside a
+schema and finds one with the same content, the inner position gets a `$ref`
+to the outer schema, which becomes a component
+(`ParseContext.readRecursive`). When the merge needs its own result, there is
+no schema to refer to. It throws a `RecursiveMergeError`, and the parser
+reports an `INVALID_SCHEMA` issue at the property.
+
 Multi-type arrays (`type: ['string','number']`) are modelled as a `oneOf` of
 the bare types, so the existing union machinery builds the `OasUnion`. A
 multi-type array carrying type-specific constraints (e.g. `maxLength` next to

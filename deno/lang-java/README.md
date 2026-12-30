@@ -72,8 +72,9 @@ import { JavaComponent, JavaRecord } from '@skmtc/lang-java/JavaRecord'
   type that implements it. A `JavaRecord` names its interface in
   `interfaces`.
 - **A method is inside its class.** `toJavaIndexBase` makes
-  an Index that is a class. Its `JavaClass` takes the `definitions` of
-  the Index, which are the methods, as one of its `members`.
+  an Index that is a class. The `definitions` of the Index are its
+  methods. Put them in a `List`, and give that list to the `JavaClass` as
+  one of its `members`: `new List(this.definitions, '\n\n')`.
 - **Text of the document can break a file.** A description can end its
   comment with `*/`. Java also reads a backslash and `u` as an escape in
   a comment. `JavaDocText` changes both. `JavaStringLiteral` writes a

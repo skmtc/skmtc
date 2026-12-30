@@ -103,7 +103,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 Deno.test('an operation built without its document has nothing to inherit', () => {
   const operation = new OasOperation({
     ...fillers.OasOperation,
-    pathItem: undefined,
+    pathItem: nothing,
     path: '/standalone',
     method: 'get',
     responses: {}

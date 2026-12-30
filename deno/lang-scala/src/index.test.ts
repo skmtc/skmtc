@@ -8,6 +8,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import type { OpenAPIV3 } from 'openapi-types'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaClass } from '@/src/ScalaClass.ts'
 import type { OasOperation } from '@skmtc/core/OasOperation'
@@ -31,7 +32,7 @@ const ServiceBase = toScalaIndexBase<GeneratedValue>({
 })
 
 class PetsService extends ServiceBase {
-  doc = new ScalaDoc({ description: 'The pets of the store.' })
+  doc = new ScalaDoc({ description: new Present('The pets of the store.') })
   value: ScalaClass
 
   constructor(args: IndexConstructorArgs) {
@@ -84,10 +85,10 @@ class ServiceMethod extends MethodBase {
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.doc = new ScalaDoc({ description: new Route(this.operation) })
+    this.doc = new ScalaDoc({ description: new Present(new Route(this.operation)) })
 
     this.value = new ScalaMethod({
-      parameters: [new ScalaParameter({ name: 'at', type: 'Instant' })],
+      parameters: [new ScalaParameter({ name: 'at', type: 'Instant', defaultValue: nothing })],
       result: 'Unit',
       body: new RequestExpression(this.operation.path),
     })

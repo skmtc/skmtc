@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import type { RefParts } from '@/helpers/refFns.ts'
 import {
   toOasOperationGeneratorKey,
@@ -36,7 +37,7 @@ Deno.test('toWebhookGeneratorKey - extracts name and method from an OasWebhook',
     ...fillers.OasWebhook,
     name: 'newPet',
     method: 'post',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -129,7 +130,7 @@ Deno.test('toOasOperationGeneratorKey - creates key from operation object', () =
     ...fillers.OasOperation,
     path: '/products/{id}',
     method: 'post',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 

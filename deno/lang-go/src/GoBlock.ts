@@ -25,21 +25,17 @@ export type GoBlockOptions = {
  * with no statements renders `{}`.
  */
 export class GoBlock {
-  statements: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  statements: List
 
   constructor(statements: (Stringable | Maybe<Stringable>)[], { separator = '\n\n' }: GoBlockOptions = {}) {
-    this.statements = statements
-    this.separator = separator
+    this.statements = new List(statements, separator)
   }
 
   toString(): string {
-    const statements = new List(this.statements, this.separator)
-
-    return statements.isNothing()
+    return this.statements.isNothing()
       ? '{}'
       : `{
-${new GoIndented(statements)}
+${new GoIndented(this.statements)}
 }`
   }
 }

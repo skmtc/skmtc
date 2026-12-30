@@ -27,6 +27,7 @@ import type {
   ModelProjectionConstructorArgs,
   RefName
 } from '@skmtc/core'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import * as log from 'jsr:@std/log@0.224/logger'
 import { assertEquals } from '@std/assert/equals'
 import { KtAnnotation } from './KtAnnotation.ts'
@@ -77,7 +78,7 @@ type ExampleValueArgs = {
 /** The value object, built with the skill §8 per-property loop verbatim. */
 class ExampleDataClassValue extends KtSnippet {
   annotations: KtAnnotation[]
-  description: string | undefined = undefined
+  description: Maybe<string> = nothing
   parameterList: KtParameterList
 
   constructor({ context, destinationPath }: ExampleValueArgs) {
@@ -88,7 +89,8 @@ class ExampleDataClassValue extends KtSnippet {
         context,
         destinationPath,
         name: 'Serializable',
-        packageName: 'kotlinx.serialization'
+        target: nothing,
+        packageName: new Present('kotlinx.serialization')
       })
     ]
 
@@ -102,7 +104,8 @@ class ExampleDataClassValue extends KtSnippet {
             context,
             destinationPath,
             name: 'SerialName',
-            packageName: 'kotlinx.serialization',
+            target: nothing,
+            packageName: new Present('kotlinx.serialization'),
             args: [`"${key}"`]
           })
         )
@@ -111,7 +114,8 @@ class ExampleDataClassValue extends KtSnippet {
       return {
         name: propertyName.toString(),
         type,
-        defaultValue: required ? undefined : 'null',
+        defaultValue: required ? nothing : new Present('null'),
+        visibility: nothing,
         annotations
       }
     })
@@ -139,7 +143,7 @@ class ExampleProjection extends ExampleBase {
   // the KtDefinition's value, so KtDefinition reads them off the wrapper.
   // Canon is reference assignment — one array, two names; never copy.
   annotations: KtAnnotation[]
-  description: string | undefined
+  description: Maybe<string>
 
   constructor(args: ModelProjectionConstructorArgs<Enrichments<undefined, undefined, undefined>>) {
     super(args)

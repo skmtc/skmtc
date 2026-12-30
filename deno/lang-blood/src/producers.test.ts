@@ -25,9 +25,9 @@ Deno.test('an empty line gets no indent', () => {
 })
 
 Deno.test('a doc comment has a mark on each line, and none for no text', () => {
-  assertEquals(`${new BloodDocComment('A cake.\n\nWith layers. ')}`, '/// A cake.\n///\n/// With layers.\n')
+  assertEquals(`${new BloodDocComment(new Present('A cake.\n\nWith layers. '))}`, '/// A cake.\n///\n/// With layers.\n')
   assertEquals(`${new BloodDocComment(nothing)}`, '')
-  assertEquals(`${new BloodDocComment(' ')}`, '')
+  assertEquals(`${new BloodDocComment(new Present(' '))}`, '')
 })
 
 Deno.test('an attribute with no arguments renders nothing', () => {
@@ -45,7 +45,7 @@ Deno.test('a field has its comment, its attribute, its type and its default', ()
     name: 'notes',
     type: new BloodOption('str'),
     description: new Present('For the bakers.'),
-    attribute: new BloodAttribute({ name: 'std.Json', arguments: ['omit_empty'] }),
+    attribute: new Present(new BloodAttribute({ name: 'std.Json', arguments: ['omit_empty'] })),
     defaultValue: new Present('.None')
   })
 
@@ -53,12 +53,26 @@ Deno.test('a field has its comment, its attribute, its type and its default', ()
     `${field}`,
     '/// For the bakers.\n@std.Json(omit_empty)\npub notes: Option<str> = .None,'
   )
-  assertEquals(`${new BloodField({ name: 'id', type: 'str' })}`, 'pub id: str,')
+  const bare = new BloodField({
+    name: 'id',
+    type: 'str',
+    description: nothing,
+    attribute: nothing,
+    defaultValue: nothing
+  })
+
+  assertEquals(`${bare}`, 'pub id: str,')
 })
 
 Deno.test('a variant holds a type or nothing', () => {
-  assertEquals(`${new BloodVariant({ name: 'Lemon' })}`, 'Lemon,')
-  assertEquals(`${new BloodVariant({ name: 'Tags', type: new Present(new BloodVec('str')) })}`, 'Tags(Vec<str>),')
+  assertEquals(`${new BloodVariant({ name: 'Lemon', attribute: nothing, type: nothing })}`, 'Lemon,')
+  const tags = new BloodVariant({
+    name: 'Tags',
+    attribute: nothing,
+    type: new Present(new BloodVec('str'))
+  })
+
+  assertEquals(`${tags}`, 'Tags(Vec<str>),')
 })
 
 Deno.test('the generic types of std hold any type', () => {

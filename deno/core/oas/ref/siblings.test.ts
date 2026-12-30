@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import * as log from '@std/log'
 import type { OpenAPIV3 } from 'openapi-types'
@@ -6,10 +6,12 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { OasObject } from '@/oas/object/Object.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
-import type { OasRef } from '@/oas/ref/Ref.ts'
+import type { OasRef, RefFields } from '@/oas/ref/Ref.ts'
 import type { CustomValue } from '@/dsl/CustomValue.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { OasString } from '@/oas/string/String.ts'
+import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
+import { fillers } from '@/testing/mod.ts'
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
@@ -184,7 +186,7 @@ Deno.test('a use-site flag alone is a sibling: the reference resolves to a copy 
   assertEquals(flagged?.isRef() ? flagged.hasSiblings() : undefined, true)
   assertEquals(copy.type === 'string' ? [copy.nullable, copy.description] : [], [true, new Present('A name.')])
   // The trap: the shared Name does not become nullable.
-  assertEquals(atSite(site.plain).nullable, undefined)
+  assertEquals(atSite(site.plain).nullable, false)
   // `nullable` changes values, but a reference renders it by name (`name.nullable()`).
   assertEquals(flagged?.isRef() ? flagged.hasValueSiblings() : undefined, false)
 })
@@ -203,14 +205,14 @@ Deno.test(
 
     const copy = short.clone(at)
 
-    assertEquals([copy.refName, copy.minLength, copy.maxLength], ['Name', 2, 10])
+    assertEquals([copy.refName, copy.minLength, copy.maxLength], ['Name', new Present(2), new Present(10)])
     const resolved = copy.resolve()
     assertEquals(
       resolved.type === 'string' ? [resolved.minLength, resolved.maxLength] : [],
       [new Present(2), new Present(10)]
     )
     // The trap: Short keeps only its own keyword.
-    assertEquals([short.minLength, short.maxLength], [undefined, 10])
+    assertEquals([short.minLength, short.maxLength], [nothing, new Present(10)])
   }
 )
 
@@ -226,7 +228,7 @@ Deno.test('clone(ref) carries the use-site flags onto the copy at a site with ke
 
   // The trap: the shared Name is neither nullable nor read-only.
   const name = atSite(site.plain)
-  assertEquals(name.type === 'string' ? [name.nullable, name.isReadOnly()] : [], [undefined, false])
+  assertEquals(name.type === 'string' ? [name.nullable, name.isReadOnly()] : [], [false, false])
 })
 
 Deno.test('keywords apply to a target the parser types without a `type` keyword', () => {
@@ -399,4 +401,36 @@ Deno.test('keywords apply next to a 3.1 type list', () => {
   const maybe = atSite(site?.type === 'object' ? site.properties?.maybe : undefined)
 
   assertEquals(maybe.type === 'string' ? [maybe.minLength, maybe.nullable] : [], [new Present(3), true])
+})
+
+/** A reference to a string with a description and extensions, with `siblings` next to it. */
+const toNameRef = (siblings: Partial<RefFields<'schema'>> = {}) =>
+  toSchemaRefs(() => ({
+    Name: new OasString({ ...fillers.OasString, description: new Present('A name.'), extensionFields: { 'x-a': 1 } })
+  })).ref('Name', siblings)
+
+Deno.test('a ref with nothing next to it gives each keyword as a schema without it does', () => {
+  const bare = toNameRef()
+
+  assertEquals(
+    [bare.title, bare.description, bare.default, bare.enums, bare.format, bare.example, bare.examples, bare.minLength],
+    Array.from({ length: 8 }, () => nothing)
+  )
+  assertEquals([bare.properties, bare.required, bare.extensionFields], [{}, [], {}])
+  assertEquals([bare.nullable, bare.readOnly, bare.additionalProperties], [false, false, undefined])
+  assertEquals(bare.siblings, {})
+  assertEquals(bare.hasSiblings(), false)
+})
+
+Deno.test('a ref gives a description with no text as nothing, and it still removes the description of the target', () => {
+  const blank = toNameRef({ description: new Present('') })
+
+  assertEquals(blank.description, nothing)
+  assertEquals(blank.siblings, { description: new Present('') })
+  assertEquals(blank.resolve().description, nothing)
+  assertEquals(toNameRef().resolve().description, new Present('A name.'))
+})
+
+Deno.test('a default of null next to a ref is a value', () => {
+  assertEquals(toNameRef({ default: new Present(null) }).default, new Present(null))
 })

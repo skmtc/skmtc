@@ -1,6 +1,7 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { ErlangFile } from '@/src/ErlangFile.ts'
@@ -65,17 +66,17 @@ export type ErlangDefineAndRegisterArgs<Value extends GeneratedValue> = {
   identifier: ErlangIdentifier
   value: Value
   destinationPath: WorkspacePath
-  /** The documentation of the declaration. */
-  description?: string
+  /** The documentation of the declaration, or `nothing`. */
+  description: Maybe<Stringable>
 }
 
 /**
  * Makes an {@link ErlangDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection with params and
+ * call `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

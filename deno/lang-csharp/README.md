@@ -54,7 +54,8 @@ import { CsName } from '@skmtc/lang-csharp/CsName'
   reads them from the fields `description`, `remarks`, `attributes` and
   `returnType` of its value. The type `CsDeclared` names the four fields,
   and a projection that has one implements it. `description` is the
-  `<summary>` of the comment, and `remarks` is its `<remarks>`.
+  `<summary>` of the comment, and `remarks` is its `<remarks>`. These two
+  and `returnType` are each a `Maybe`.
 - **A method is a member of a class.** C# declares a method inside its
   class. An Index (`toCsIndexBase`) is the class, and its members are
   the methods. Give its `definitions` array to a `CsClassValue`, which

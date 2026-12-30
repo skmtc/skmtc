@@ -3,6 +3,7 @@
  * an Index block that gets a function for each operation, an operation
  * with a file of its own, and the `mod.rs` that declares both files.
  */
+import { type Maybe, Present } from '@skmtc/core/Nothing'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema, type EmptyEnrichments } from '@skmtc/core/Enrichments'
 import { StackTrail } from '@skmtc/core/StackTrail'
@@ -81,17 +82,17 @@ const MethodBase = toRsOasOperationProjectionBase<EmptyEnrichments>({
 })
 
 class ServiceMethod extends MethodBase {
-  description: string
+  description: Maybe<string>
   value: RsFunctionValue
 
   constructor(args: OasOperationProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)
 
-    this.description = `${this.operation.method} ${this.operation.path}`
+    this.description = new Present(`${this.operation.method} ${this.operation.path}`)
 
     this.value = new RsFunctionValue({
       parameters: [new RsReceiver()],
-      result: 'Response',
+      result: new Present('Response'),
       statements: [new RequestChain(this.operation)]
     })
   }
@@ -117,7 +118,7 @@ class RouteFunction extends FunctionBase {
 
     this.value = new RsFunctionValue({
       parameters: [],
-      result: "&'static str",
+      result: new Present("&'static str"),
       statements: [toStringLiteral(this.operation.path)]
     })
   }

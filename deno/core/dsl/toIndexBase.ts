@@ -73,7 +73,7 @@ export interface IndexInstance<Member extends GeneratedValue = GeneratedValue, P
 
 /** `insert` of an Index: {@link import('@/context/generateTypes.ts').Insert}, for the members of the Index. */
 export type IndexInsert<Member extends GeneratedValue> = {
-  <V extends ParamsProjectionInstance<InnerParams>, InnerParams = undefined>(
+  <V extends ParamsProjectionInstance<InnerParams> & GeneratedValue, InnerParams = undefined>(
     args: InsertParamsArgs<V, InnerParams> & MemberProjection<Member>
   ): Inserted<V, undefined>
   <V extends Member, EnrichmentType = undefined, ProjectionOptions = undefined>(
@@ -143,7 +143,7 @@ export const toIndexBase = <
       return matchDefinitions(this.definitions, query, () => undefined)
     }
 
-    insert<V extends ParamsProjectionInstance<InnerParams>, InnerParams = undefined>(
+    insert<V extends ParamsProjectionInstance<InnerParams> & GeneratedValue, InnerParams = undefined>(
       args: InsertParamsArgs<V, InnerParams> & MemberProjection<Member>
     ): Inserted<V, undefined>
     insert<V extends Member, EnrichmentType = undefined, ProjectionOptions = undefined>(

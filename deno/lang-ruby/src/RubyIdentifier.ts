@@ -1,5 +1,6 @@
 import { IdentifierBase } from '@skmtc/core/IdentifierBase'
 import type { IdentifierType } from '@skmtc/core/IdentifierType'
+import { Maybe } from '@skmtc/core/Nothing'
 import type { RubyEntityType } from '@/src/createIdentifier.ts'
 
 /**
@@ -14,6 +15,19 @@ export type RubyIdentifierArgs = {
   typeName?: string
   exported?: boolean
   type: RubyEntityType
+}
+
+/** The class that a class is made from: the ` < Error` of `class NotFound < Error`. */
+export class RubySuperclass {
+  name: string
+
+  constructor(name: string) {
+    this.name = name
+  }
+
+  toString(): string {
+    return ` < ${this.name}`
+  }
 }
 
 /**
@@ -39,10 +53,12 @@ export type RubyIdentifierArgs = {
  */
 export class RubyIdentifier extends IdentifierBase {
   type: RubyEntityType
+  superclass: Maybe<RubySuperclass>
 
   constructor({ name, typeName, exported, type }: RubyIdentifierArgs) {
     super({ name, typeName, exported })
     this.type = type
+    this.superclass = this.typeName.map(name => new RubySuperclass(name))
   }
 
   override toString(): string {
@@ -50,9 +66,7 @@ export class RubyIdentifier extends IdentifierBase {
       case 'constant':
         return `${this.name} = `
       case 'class':
-        return this.typeName === undefined
-          ? `class ${this.name}`
-          : `class ${this.name} < ${this.typeName}`
+        return `class ${this.name}${this.superclass}`
       case 'module':
         return `module ${this.name}`
       case 'method':

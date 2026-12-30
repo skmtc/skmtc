@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toString, toParsedString } from './toString.ts'
@@ -7,7 +7,6 @@ import { OasString } from '@/oas/string/String.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { spy } from '@std/testing/mock'
 import type { ParseContextType } from '@/context/parseTypes.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('toString', async t => {
@@ -75,7 +74,7 @@ Deno.test('toString', async t => {
         context: mockParseContext
       })
 
-      assertEquals(oasString.nullable, undefined)
+      assertEquals(oasString.nullable, false)
     })
   })
 
@@ -515,7 +514,7 @@ Deno.test('toParsedString', async t => {
       })
 
       assertEquals(oasString.type, 'string')
-      assertEquals(oasString.nullable, undefined)
+      assertEquals(oasString.nullable, false)
       assertEquals(oasString.example, nothing)
       assertEquals(oasString.enums, nothing)
       assertEquals(oasString.default, nothing)

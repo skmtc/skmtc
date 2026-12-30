@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert/equals'
 import {
   toEndpointType,
@@ -14,7 +15,7 @@ Deno.test('toEndpointType - returns query for QUERY method', () => {
     ...fillers.OasOperation,
     method: 'query',
     path: '/users',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 
@@ -26,7 +27,7 @@ Deno.test('toEndpointName - generates name for QUERY', () => {
     ...fillers.OasOperation,
     method: 'query',
     path: '/users',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: {}
   })
 

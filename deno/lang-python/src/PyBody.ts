@@ -1,13 +1,13 @@
 import { List } from '@skmtc/core/List'
-import { Maybe } from '@skmtc/core/Nothing'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core'
 import { PyDocstring } from '@/src/PyDocstring.ts'
 import { PyIndented } from '@/src/PyIndented.ts'
 
 /** Constructor options for {@link PyBody}. */
 export type PyBodyOptions = {
-  /** The text of the docstring: the first statement of the body. */
-  description?: string
+  /** The text of the docstring, the first statement of the body, or `nothing` for a body with none. */
+  description: Maybe<Stringable>
   /**
    * The text between two statements. `'\n'` (the default) for the fields
    * of a class and the statements of a function. `'\n\n'` for the methods
@@ -31,26 +31,27 @@ export type PyBodyOptions = {
  *
  * @example
  * ```typescript
- * this.body = new PyBody(this.definitions, { separator: '\n\n' })
+ * this.body = new PyBody(this.definitions, { description: nothing, separator: '\n\n' })
  * ```
  */
 export class PyBody {
-  docstring: PyDocstring | undefined
-  statements: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  /** `nothing` for a body with no description. */
+  docstring: Maybe<PyDocstring>
+  /** The docstring, then the statements. */
+  content: List
 
   constructor(
     statements: (Stringable | Maybe<Stringable>)[],
-    { description, separator = '\n' }: PyBodyOptions = {}
+    { description, separator = '\n' }: PyBodyOptions
   ) {
-    this.docstring = description === undefined ? undefined : new PyDocstring(description)
-    this.statements = statements
-    this.separator = separator
+    this.docstring = description.map(text => new PyDocstring(text))
+
+    // The inner list holds the array itself, so it has each statement that
+    // arrives later. With no statement it is absent, and its separator too.
+    this.content = new List<Stringable>([this.docstring, new List(statements, separator)], separator)
   }
 
   toString(): string {
-    const statements = new List([Maybe.fromUndefined(this.docstring), ...this.statements], this.separator)
-
-    return `${new PyIndented(statements.isNothing() ? 'pass' : statements)}`
+    return `${new PyIndented(this.content.isNothing() ? 'pass' : this.content)}`
   }
 }

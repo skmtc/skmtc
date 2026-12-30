@@ -1,3 +1,4 @@
+import { fillers } from '@/testing/mod.ts'
 import { mockParseContext } from '@/test/mockParseContext.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toContactV3 } from './toContactV3.ts'
@@ -9,5 +10,5 @@ Deno.test('toContactV3 - basic contact object', () => {
   const stackTrail = new StackTrail(['TEST'])
   const oasContact = toContactV3(contact, stackTrail, mockParseContext)
 
-  assertEquals(oasContact, new OasContact())
+  assertEquals(oasContact, new OasContact(fillers.OasContact))
 })

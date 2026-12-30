@@ -6,6 +6,7 @@
  */
 
 import { assert, assertEquals } from '@std/assert'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -189,7 +190,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       paths: { '/users': { get: { responses: { '404': { $ref: '#/components/responses/errors~1NotFound' } } } } },
       components: { responses: { 'errors/NotFound': json(toObject({ message: text })) } }
     })
-    const schema = responses.get('errors/NotFound')?.resolve().toSchema()
+    const schema = responses.get('errors/NotFound')?.resolve().toSchema().valueOr(undefined)
 
     assertEquals(keys, ['errors/NotFoundResponse'])
     assertEquals(operations, ['get /users'])
@@ -203,7 +204,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const { responses, keys, issues } = parse(openapi, {
       components: { responses: { '100%': json(toObject({ message: text })) } }
     })
-    const schema = responses.get('100%')?.resolve().toSchema()
+    const schema = responses.get('100%')?.resolve().toSchema().valueOr(undefined)
 
     assertEquals(keys, ['100%Response'])
     assertEquals(issues, [])
@@ -306,7 +307,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
         paths: { '/health': { get: { responses: { '200': { description: 'ok', content: { '*/*': { schema } } } } } } }
       })
 
-      return { content: document.operations[0]?.toSuccessResponse()?.resolve().toJsonContent(), issues }
+      return { content: document.operations[0]?.toSuccessResponse().map(response => response.resolve().toJsonContent()), issues }
     }
 
     const choice = toContent({ type: 'string', enum: ['UP', 'DOWN'] })
@@ -314,10 +315,10 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const object = toContent(toObject({ a: text }))
 
     // The enum is a component, and the body is a string as before: the parser reads no JSON from it.
-    assertEquals(choice.content, undefined)
+    assertEquals(choice.content, nothing)
     assertEquals(choice.issues, plain.issues)
     assertEquals(choice.issues, ['NO_JSON_MEDIA_TYPE'])
-    assertEquals(object.content?.mediaType, '*/*')
+    assertEquals(object.content?.map(({ mediaType }) => mediaType), new Present('*/*'))
     assertEquals(object.issues, ['WILDCARD_MEDIA_TYPE'])
   })
 }

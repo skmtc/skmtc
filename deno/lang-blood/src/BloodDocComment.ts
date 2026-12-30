@@ -14,9 +14,9 @@ import type { Stringable } from '@skmtc/core/Stringable'
  * Text that is `nothing` or empty renders nothing.
  */
 export class BloodDocComment {
-  text: Stringable | Maybe<Stringable>
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable | Maybe<Stringable>) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 

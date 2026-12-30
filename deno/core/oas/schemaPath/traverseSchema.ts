@@ -1,3 +1,4 @@
+import { Nothing } from '@/dsl/Nothing.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasUnion } from '@/oas/union/Union.ts'
@@ -79,13 +80,13 @@ export const traverseSchema = (
     }
 
     case 'string': {
-      if (segment !== 'contentSchema' || schema.contentSchema === undefined) {
+      if (segment !== 'contentSchema' || Nothing.is(schema.contentSchema)) {
         throw new Error(
           `Schema path segment "${segment}" cannot traverse a "string" schema; only "contentSchema" can, when the string has one`
         )
       }
 
-      return traverseSchema(schema.contentSchema, rest)
+      return traverseSchema(schema.contentSchema.inner, rest)
     }
 
     case 'union': {
@@ -135,7 +136,7 @@ const takesSegment = (schema: OasSchema, segment: string): boolean => {
     case 'array':
       return segment === 'items'
     case 'string':
-      return segment === 'contentSchema' && schema.contentSchema !== undefined
+      return segment === 'contentSchema' && !schema.contentSchema.isNothing()
     case 'union':
       return /^(\$|\[\d+\]$|\{)/.test(segment)
     default:
@@ -177,19 +178,21 @@ const selectUnionMember = (union: OasUnion, segment: string): OasSchema | OasRef
   if (discriminatorMatch) {
     const [, propertyName, value] = discriminatorMatch
 
-    if (!union.discriminator) {
+    if (Nothing.is(union.discriminator)) {
       throw new Error(
         `Schema path segment "${segment}" needs a discriminated union, but this union has no discriminator`
       )
     }
 
-    if (union.discriminator.propertyName !== propertyName) {
+    const discriminator = union.discriminator.inner
+
+    if (discriminator.propertyName !== propertyName) {
       throw new Error(
-        `Schema path segment "${segment}" discriminates on "${propertyName}", but this union's discriminator is "${union.discriminator.propertyName}"`
+        `Schema path segment "${segment}" discriminates on "${propertyName}", but this union's discriminator is "${discriminator.propertyName}"`
       )
     }
 
-    const mapped = union.discriminator.mapping[value]
+    const mapped = discriminator.mapping[value]
     // A mapping holds a whole `$ref` or a bare schema name.
     const member = mapped?.includes('#')
       ? findMemberByPointer(union, mapped)

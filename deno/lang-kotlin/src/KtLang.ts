@@ -33,7 +33,7 @@ export const kotlin: Lang = {
       context,
       // Kotlin has no definition-level visibility — `noExport` becomes
       // `exported: false` on the identifier, rendered in its head.
-      identifier: noExport ? new KtIdentifier({ ...identifier, exported: false }) : identifier,
+      identifier: noExport ? identifier.toPrivate() : identifier,
       value,
       description
     })

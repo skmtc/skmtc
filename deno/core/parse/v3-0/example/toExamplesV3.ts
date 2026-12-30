@@ -1,4 +1,4 @@
-import { nothing } from '@/dsl/Nothing.ts'
+import { Maybe, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import { hasUsableExample } from '@/parse/hasUsableExample.ts'
@@ -37,7 +37,14 @@ export type ToExampleSimpleV3Args = {
 export const toExampleSimpleV3 = ({
   example
 }: ToExampleSimpleV3Args): OasExample | OasRef<'example'> => {
-  const fields: ExampleFields = { value: example, summary: nothing, description: nothing }
+  const fields: ExampleFields = {
+    value: Maybe.fromUndefined(example),
+    dataValue: nothing,
+    serializedValue: nothing,
+    externalValue: nothing,
+    summary: nothing,
+    description: nothing
+  }
 
   return new OasExample(fields)
 }
@@ -178,8 +185,10 @@ export const toExampleV3 = ({
   return new OasExample({
     summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
-    value,
-    externalValue,
+    value: Maybe.fromUndefined(value),
+    dataValue: nothing,
+    serializedValue: nothing,
+    externalValue: Maybe.fromUndefined(externalValue),
     extensionFields
   })
 }

@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -141,8 +142,8 @@ export const toTagV3 = ({ tag, stackTrail, context }: ToTagV3Args): OasTag => {
     name,
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
     summary: toProse(toDescriptiveText({ key: 'summary', value: summary, stackTrail, context })),
-    parent,
-    kind,
+    parent: Maybe.fromUndefined(parent),
+    kind: Maybe.fromUndefined(kind),
     externalDocs: parsedExternalDocs,
     extensionFields
   }

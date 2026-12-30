@@ -1,3 +1,4 @@
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 
 /** Constructor arguments for {@link ScalaParameter}. */
@@ -17,7 +18,7 @@ export type ScalaParameterArgs = {
    * `kind: Kind = Kind.Cat`. With none, a parameter that is not required
    * has `None`, and a required one has no default.
    */
-  defaultValue?: Stringable
+  defaultValue: Maybe<Stringable>
   /**
    * Whether the parameter is a member that other code reads:
    * `val value: String`. A field of a case class is one with no `val`.
@@ -38,24 +39,20 @@ export type ScalaParameterArgs = {
 export class ScalaParameter {
   name: string
   type: Stringable
-  defaultValue: Stringable | undefined
+  defaultValue: Maybe<Stringable>
   /** The name with its type: `limit: Option[Long]`. */
   typedName: ScalaTypedName
   /** What follows the type: ` = None`, or nothing for a parameter with no default. */
-  default: ScalaDefault | ScalaNoDefault
+  default: Maybe<ScalaDefault>
 
   constructor(
-    { name, type, required = true, member = false, defaultValue = required ? undefined : ABSENT }:
-      ScalaParameterArgs,
+    { name, type, required = true, member = false, defaultValue }: ScalaParameterArgs,
   ) {
     this.name = name
     this.type = type
-    this.defaultValue = defaultValue
+    this.defaultValue = defaultValue.or(required ? nothing : new Present(ABSENT))
     this.typedName = new ScalaTypedName({ name, type, member })
-
-    this.default = defaultValue === undefined
-      ? new ScalaNoDefault()
-      : new ScalaDefault(defaultValue)
+    this.default = this.defaultValue.map((value) => new ScalaDefault(value))
   }
 
   toString(): string {
@@ -76,13 +73,6 @@ class ScalaDefault {
   }
 }
 
-/** A parameter with no default: a caller must give a value. */
-class ScalaNoDefault {
-  toString(): string {
-    return ''
-  }
-}
-
 /** The absent value, which is the default of a parameter that a caller can leave out. */
 const ABSENT = 'None'
 
@@ -94,12 +84,12 @@ type ScalaTypedNameArgs = {
 
 /** A name with its type: `petId: Long`, or `val value: String` for a member. */
 class ScalaTypedName {
-  member: Stringable
+  member: Maybe<ScalaMemberModifier>
   name: string
   type: Stringable
 
   constructor({ name, type, member }: ScalaTypedNameArgs) {
-    this.member = member ? new ScalaMemberModifier() : ''
+    this.member = member ? new Present(new ScalaMemberModifier()) : nothing
     this.name = name
     this.type = type
   }

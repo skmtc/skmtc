@@ -4,6 +4,7 @@ import type { DefinitionBase, GenerateContextType, GeneratedValue, Stringable } 
 import { KtFile } from './KtFile.ts'
 import { KtImport, type KtImportNameArg } from './KtImport.ts'
 import { KtDefinition } from './KtDefinition.ts'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { KtIdentifier } from './KtIdentifier.ts'
 import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
@@ -89,14 +90,14 @@ export type KtDefineAndRegisterArgs<Value extends GeneratedValue> = {
   destinationPath: WorkspacePath
   /**
    * KDoc description rendered above the declaration — wins over the
-   * value-carried {@link import('./KtDocumented.ts').KtDocumented}
-   * protocol, exactly as on {@link KtDefinition}'s constructor.
+   * value-carried {@link import('@skmtc/core/Documented').Documented}
+   * description, exactly as on {@link KtDefinition}'s constructor.
    *
    * There is deliberately no `noExport` here: visibility is the
    * identifier's fact — pass `exported: false` to the identifier factory
    * (`createDataClass(name, { exported: false })`) instead.
    */
-  description?: string
+  description: Maybe<string>
 }
 
 /**
@@ -105,8 +106,9 @@ export type KtDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * `this.defineAndRegister` — a transform (a closure with no class) imports
  * this directly; the language comes from the import, like everything else.
  *
- * No cache check — callers wrap with `context.findDefinition` first where
- * dedup is wanted (the gen-msw accumulator pattern).
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection with params and
+ * call `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,

@@ -1,4 +1,4 @@
-import { List } from '@skmtc/core/List'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 
 /**
@@ -11,7 +11,7 @@ import type { Stringable } from '@skmtc/core/Stringable'
  * # It has an owner.
  * ```
  *
- * Text that is `undefined` or empty renders nothing, so a declaration
+ * Text that is absent or empty renders nothing, so a declaration
  * with no description has no empty comment above it.
  *
  * Ruby refuses a NUL in a source file, and reads `=begin` and `=end` at
@@ -19,22 +19,23 @@ import type { Stringable } from '@skmtc/core/Stringable'
  * end the comment. A NUL and a byte order mark (U+FEFF) are left out.
  */
 export class RubyComment {
-  text: Stringable | undefined
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    const text = `${this.text ?? ''}`.replaceAll(/[\0﻿]/g, '').trim()
+    const text = `${this.text}`.replaceAll(/[\0﻿]/g, '').trim()
 
     if (text === '') {
       return ''
     }
 
-    const lines = new List(
-      text.split(/\r\n|\r|\n/).map(line => (line.trim() === '' ? '#' : `# ${line.trimEnd()}`))
-    , '\n')
+    const lines = text
+      .split(/\r\n|\r|\n/)
+      .map(line => (line.trim() === '' ? '#' : `# ${line.trimEnd()}`))
+      .join('\n')
 
     return `${lines}\n`
   }

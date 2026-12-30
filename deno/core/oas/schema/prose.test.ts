@@ -3,9 +3,8 @@ import type { OpenAPIV3 } from 'openapi-types'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
 
 const parse = (openapi: string, schemas: Record<string, unknown>) => {
   const document: OpenAPIV3.Document = JSON.parse(

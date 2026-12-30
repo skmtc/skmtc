@@ -1,4 +1,5 @@
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { SwiftEntityType } from '@/src/createIdentifier.ts'
 import { SwiftDefinition } from '@/src/SwiftDefinition.ts'
@@ -94,7 +95,9 @@ export class SwiftNestedTypes implements SwiftTypeScope {
   declare({ createIdentifier, value }: SwiftDeclareArgs): string {
     const identifier = createIdentifier(this.toTypeName(this.parts.join(' ')))
 
-    this.definitions.push(new SwiftDefinition({ context: this.context, identifier, value }))
+    this.definitions.push(
+      new SwiftDefinition({ context: this.context, identifier, value, description: nothing })
+    )
 
     return identifier.name
   }
@@ -125,7 +128,7 @@ export type SwiftOwnTypeArgs = {
  * const own = new SwiftOwnType({ context, destinationPath, toTypeName, name })
  * const type = toType({ schema, scope: own, … })
  *
- * this.value = own.value ?? type
+ * this.value = own.value.valueOr(type)
  * this.declareAs(own.kind)
  * ```
  *
@@ -136,7 +139,8 @@ export class SwiftOwnType implements SwiftTypeScope {
   name: string
   parts: SwiftFileTypes
   kind: SwiftEntityType = 'typealias'
-  value: GeneratedValue | undefined
+  /** What the schema declared, or `nothing` for a schema that needs no type of its own. */
+  value: Maybe<GeneratedValue> = nothing
 
   constructor({ context, destinationPath, toTypeName, name }: SwiftOwnTypeArgs) {
     this.name = name
@@ -149,7 +153,7 @@ export class SwiftOwnType implements SwiftTypeScope {
 
   declare({ createIdentifier, value }: SwiftDeclareArgs): string {
     this.kind = createIdentifier(this.name).type
-    this.value = value
+    this.value = new Present(value)
 
     return this.name
   }

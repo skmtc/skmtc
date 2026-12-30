@@ -18,6 +18,7 @@ import type { GenerateContextType, InsertWebhookArgs } from '@/context/generateT
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 
 /**
  * The `insert` call plus the context. The Driver defaults `variant`
@@ -153,7 +154,8 @@ export class WebhookDriver<
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
 
     this.ensureFile(exportPath)

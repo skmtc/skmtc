@@ -87,11 +87,23 @@ export class Present<T> implements Stringable {
     return `${this.inner}`
   }
 
-  /** The value, so `JSON.stringify` writes the value and not a wrapper. */
-  toJSON(): T {
-    return this.inner
+  /**
+   * What `JSON.stringify` writes for the value, so it writes the value and not
+   * a wrapper. `JSON.stringify` calls `toJSON` once, on the `Present`, so a
+   * value with a `toJSON` of its own (an `OasRef`) is asked here.
+   */
+  toJSON(): unknown {
+    return hasToJson(this.inner) ? this.inner.toJSON() : this.inner
   }
 }
+
+/** A value that says how `JSON.stringify` writes it. */
+type HasToJson = {
+  toJSON(): unknown
+}
+
+const hasToJson = (value: unknown): value is HasToJson =>
+  typeof value === 'object' && value !== null && 'toJSON' in value && typeof value.toJSON === 'function'
 
 /**
  * A value that is absent. It renders `''`.

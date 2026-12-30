@@ -3,6 +3,7 @@
  * operation is a function in the file of its tag, and the file is the
  * module.
  */
+import { nothing, Present } from '@skmtc/core/Nothing'
 import type { GeneratorEntry, GeneratorsMapContainer } from '@skmtc/core/GeneratorType'
 import type { OasOperationProjectionConstructorArgs } from '@skmtc/core/oasOperationTypes'
 import { emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
@@ -46,6 +47,7 @@ class PetsFunction extends FunctionBase {
 
     this.value = new ErlangFunction({
       name: this.settings.identifier.name,
+      description: nothing,
       parameters: [new ErlangParameter({ name: 'Client', type: 'map()' })],
       result: 'ok',
       expressions: ['ok = maps:get(ok, Client)'],
@@ -56,7 +58,8 @@ class PetsFunction extends FunctionBase {
         new ErlangDefinition({
           context: args.context,
           identifier: createModule('pets_api'),
-          value: new ErlangDoc({ text: 'The pets.', attribute: 'moduledoc' }),
+          value: new ErlangDoc({ text: new Present('The pets.'), attribute: 'moduledoc' }),
+          description: nothing,
         }),
       ],
     })
@@ -77,7 +80,8 @@ class OrdersFunction extends FunctionBase {
         new ErlangDefinition({
           context: args.context,
           identifier: createModule('orders_api'),
-          value: new ErlangDoc({ text: 'The orders.', attribute: 'moduledoc' }),
+          value: new ErlangDoc({ text: new Present('The orders.'), attribute: 'moduledoc' }),
+          description: nothing,
         }),
       ],
     })

@@ -152,7 +152,7 @@ export const toEnrichmentSchema = () => emptyEnrichmentSchema
   }
 
   toKt() {
-    return `import type { SchemaType, TypeSystemArgs, TypeSystemValue } from '@skmtc/core'
+    return `import type { Modifiers, SchemaType, TypeSystemArgs, TypeSystemValue } from '@skmtc/core'
 import { ArrayValue } from './ArrayValue.ts'
 import { BooleanValue } from './BooleanValue.ts'
 import { DataClassValue } from './DataClassValue.ts'
@@ -186,6 +186,13 @@ import { StringValue } from './StringValue.ts'
 export const toKtValue = (args: TypeSystemArgs<SchemaType>): TypeSystemValue & KtValueFields => {
   const { schema, destinationPath, required, context } = args
 
+  // What the schema says about the value. The scaffolded snippets keep it
+  // and render none of it: nullability is policy, yours to decide.
+  const modifiers: Modifiers = {
+    required,
+    nullable: 'nullable' in schema && schema.nullable
+  }
+
   switch (schema.type) {
     case 'string':
       // Baseline: plain String. The snippet captures \`format\` and
@@ -201,30 +208,30 @@ export const toKtValue = (args: TypeSystemArgs<SchemaType>): TypeSystemValue & K
         context,
         stringSchema: schema,
         destinationPath,
-        modifiers: { required }
+        modifiers
       })
     case 'integer':
-      return new IntegerValue({ context, integerSchema: schema, modifiers: { required } })
+      return new IntegerValue({ context, integerSchema: schema, modifiers })
     case 'number':
-      return new NumberValue({ context, numberSchema: schema, modifiers: { required } })
+      return new NumberValue({ context, numberSchema: schema, modifiers })
     case 'boolean':
-      return new BooleanValue({ context, modifiers: { required } })
+      return new BooleanValue({ context, modifiers })
     case 'array':
       return new ArrayValue({
         context,
         arraySchema: schema,
         destinationPath,
-        modifiers: { required }
+        modifiers
       })
     case 'object':
       return new DataClassValue({
         context,
         objectSchema: schema,
         destinationPath,
-        modifiers: { required }
+        modifiers
       })
     case 'ref':
-      return new RefValue({ context, ref: schema, modifiers: { required } })
+      return new RefValue({ context, ref: schema, modifiers })
     case 'union':
       // Which Kotlin shape a oneOf/anyOf becomes is a DECISION, not a
       // mapping: a discriminated union is idiomatically a sealed
@@ -259,7 +266,7 @@ export const toKtValue = (args: TypeSystemArgs<SchemaType>): TypeSystemValue & K
   }
 
   toProtocol() {
-    return `import type { Stringable } from '@skmtc/core'
+    return `import type { Maybe, Stringable } from '@skmtc/core'
 import type { KtAnnotation, KtParameterArgs } from '@skmtc/lang-kotlin'
 
 /**
@@ -280,20 +287,21 @@ export type KtDataClassParameter = KtParameterArgs & { wireName: string }
  *   for its type; empty when the type implies none (that mild burden
  *   is the point: consumers read fields, never narrow).
  * - \`defaultValue\` — an inherent zero value (e.g. a Map's
- *   \`emptyMap()\`), when the type has one.
+ *   \`emptyMap()\`), or \`nothing\` when the type has none.
  * - \`parameters\` — object values only: the entries array their
  *   KtParameterList renders, exposed for generate-time edits.
  */
 export type KtValueFields = {
   annotations: KtAnnotation[]
-  defaultValue?: Stringable
+  defaultValue: Maybe<Stringable>
   parameters?: KtDataClassParameter[]
 }
 `
   }
 
   toStringValue() {
-    return `import type { GenerateContextType, Maybe, Modifiers, OasString, WorkspacePath } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, OasString, Stringable, WorkspacePath } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -324,6 +332,8 @@ export class StringValue extends KtSnippet {
   // Empty — plain String implies none. A format-specific sibling
   // (BigDecimalValue, OffsetDateTimeValue) fills its own.
   annotations: KtAnnotation[] = []
+  // Protocol field (protocol.ts): a String has no default of its own.
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, stringSchema, modifiers }: StringValueArgs) {
     super({ context })
@@ -346,7 +356,8 @@ export class StringValue extends KtSnippet {
   }
 
   toIntegerValue() {
-    return `import type { GenerateContextType, Maybe, Modifiers, OasInteger } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, OasInteger, Stringable } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -360,8 +371,10 @@ export class IntegerValue extends KtSnippet {
   type = 'integer' as const
   format: Maybe<'int32' | 'int64'>
   modifiers: Modifiers
-  // Protocol field (protocol.ts) — this type implies no annotations.
+  // Protocol fields (protocol.ts) — this type implies no annotations
+  // and has no default of its own.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, integerSchema, modifiers }: IntegerValueArgs) {
     super({ context })
@@ -383,7 +396,8 @@ export class IntegerValue extends KtSnippet {
   }
 
   toNumberValue() {
-    return `import type { GenerateContextType, Maybe, Modifiers, OasNumber } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, OasNumber, Stringable } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -397,8 +411,10 @@ export class NumberValue extends KtSnippet {
   type = 'number' as const
   format: Maybe<'float' | 'double'>
   modifiers: Modifiers
-  // Protocol field (protocol.ts) — this type implies no annotations.
+  // Protocol fields (protocol.ts) — this type implies no annotations
+  // and has no default of its own.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, numberSchema, modifiers }: NumberValueArgs) {
     super({ context })
@@ -419,7 +435,8 @@ export class NumberValue extends KtSnippet {
   }
 
   toBooleanValue() {
-    return `import type { GenerateContextType, Modifiers } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, Stringable } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 
@@ -431,8 +448,10 @@ type BooleanValueArgs = {
 export class BooleanValue extends KtSnippet {
   type = 'boolean' as const
   modifiers: Modifiers
-  // Protocol field (protocol.ts) — this type implies no annotations.
+  // Protocol fields (protocol.ts) — this type implies no annotations
+  // and has no default of its own.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, modifiers }: BooleanValueArgs) {
     super({ context })
@@ -448,7 +467,8 @@ export class BooleanValue extends KtSnippet {
   }
 
   toArrayValue() {
-    return `import type { GenerateContextType, Modifiers, OasArray, TypeSystemValue, WorkspacePath } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, OasArray, Stringable, TypeSystemValue, WorkspacePath } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 import { toKtValue } from './Kt.ts'
@@ -464,8 +484,10 @@ export class ArrayValue extends KtSnippet {
   type = 'array' as const
   items: TypeSystemValue
   modifiers: Modifiers
-  // Protocol field (protocol.ts) — this type implies no annotations.
+  // Protocol fields (protocol.ts) — this type implies no annotations
+  // and has no default of its own.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, arraySchema, destinationPath, modifiers }: ArrayValueArgs) {
     super({ context })
@@ -499,7 +521,8 @@ export class ArrayValue extends KtSnippet {
   }
 
   toRefValue(mainModule: string) {
-    return `import type { GenerateContextType, Modifiers, OasRef } from '@skmtc/core'
+    return `import { nothing } from '@skmtc/core'
+import type { GenerateContextType, Maybe, Modifiers, OasRef, Stringable } from '@skmtc/core'
 import type { KtAnnotation } from '@skmtc/lang-kotlin'
 import { KtSnippet } from '@skmtc/lang-kotlin'
 import { ${mainModule}Projection } from './${mainModule}Projection.ts'
@@ -514,8 +537,10 @@ export class RefValue extends KtSnippet {
   type = 'ref' as const
   name: string
   modifiers: Modifiers
-  // Protocol field (protocol.ts) — this type implies no annotations.
+  // Protocol fields (protocol.ts) — this type implies no annotations
+  // and has no default of its own.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
 
   constructor({ context, ref, modifiers }: RefValueArgs) {
     super({ context })
@@ -544,11 +569,15 @@ export class RefValue extends KtSnippet {
   }
 
   toDataClassValue() {
-    return `import type {
+    return `import { nothing, Present } from '@skmtc/core'
+import type {
   GenerateContextType,
+  Maybe,
   Modifiers,
   OasObject,
+  Stringable,
   TypeSystemObjectProperties,
+  TypeSystemRecord,
   TypeSystemValue,
   WorkspacePath
 } from '@skmtc/core'
@@ -570,8 +599,8 @@ export class DataClassValue extends KtSnippet {
   // return type. Every snippet you add for another schema type
   // carries its own output type's fields the same way.
   type = 'object' as const
-  recordProperties: null = null
-  objectProperties: TypeSystemObjectProperties | null
+  recordProperties: Maybe<TypeSystemRecord> = nothing
+  objectProperties: Maybe<TypeSystemObjectProperties>
   modifiers: Modifiers
   // Protocol fields (protocol.ts). A bare data class implies no
   // class-level annotations. \`parameters\` is the SAME array the
@@ -580,6 +609,7 @@ export class DataClassValue extends KtSnippet {
   // its discriminator property) is visible at render. Push into it or
   // splice it; never reassign it.
   annotations: KtAnnotation[] = []
+  defaultValue: Maybe<Stringable> = nothing
   parameters: KtDataClassParameter[]
 
   parameterList: KtParameterList
@@ -619,13 +649,14 @@ export class DataClassValue extends KtSnippet {
           name: sanitizePropertyName(wireName),
           type: value,
           nullable: !required.includes(wireName),
-          defaultValue: required.includes(wireName) ? undefined : 'null'
+          defaultValue: required.includes(wireName) ? nothing : new Present('null'),
+          visibility: nothing
         }
       }
     )
     this.parameterList = new KtParameterList(this.parameters)
 
-    this.objectProperties = { properties }
+    this.objectProperties = new Present({ properties })
   }
 
   override toString(): string {

@@ -8,9 +8,9 @@ import type { OasRef } from '../ref/Ref.ts'
  */
 export type LinkFields = {
   /** A relative or absolute URI reference to an OAS operation (mutually exclusive with `operationId`) */
-  operationRef?: string
+  operationRef: Maybe<string>
   /** The name of an existing, resolvable OAS operation */
-  operationId?: string
+  operationId: Maybe<string>
   /** A map of parameter names to values or runtime expressions passed to the linked operation */
   parameters?: Readonly<Record<string, unknown>>
   /** A value or runtime expression to use as the request body when calling the linked operation */
@@ -18,7 +18,7 @@ export type LinkFields = {
   /** A description of the link */
   description: Maybe<string>
   /** A server to use for the linked operation */
-  server?: OasServer
+  server: Maybe<OasServer>
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
 }
@@ -34,10 +34,12 @@ export type LinkFields = {
  *
  * @example
  * ```typescript
- * import { OasLink, Present } from '@skmtc/core';
+ * import { OasLink, Present, nothing } from '@skmtc/core';
  *
  * const getUserByUserId = new OasLink({
- *   operationId: 'getUser',
+ *   operationRef: nothing,
+ *   server: nothing,
+ *   operationId: new Present('getUser'),
  *   parameters: { userId: '$response.body#/id' },
  *   description: new Present('The `id` of the created user is the `userId` of GET /users/{userId}')
  * });
@@ -45,18 +47,18 @@ export type LinkFields = {
  */
 export class OasLink {
   oasType: 'link' = 'link'
-  /** A URI reference to a target operation */
-  operationRef: string | undefined
-  /** The `operationId` of a target operation */
-  operationId: string | undefined
+  /** A URI reference to a target operation. `nothing` when `operationId` names it. */
+  operationRef: Maybe<string>
+  /** The `operationId` of a target operation. `nothing` when `operationRef` names it. */
+  operationId: Maybe<string>
   /** Parameter values or runtime expressions for the target operation */
   parameters: Readonly<Record<string, unknown>>
   /** The request body value or runtime expression for the target operation */
   requestBody: unknown
   /** A description of the link */
   description: Maybe<string>
-  /** A server to use for the target operation */
-  server: OasServer | undefined
+  /** A server to use for the target operation, or `nothing` */
+  server: Maybe<OasServer>
   /** Specification Extension fields */
   extensionFields: Readonly<Record<string, unknown>>
 

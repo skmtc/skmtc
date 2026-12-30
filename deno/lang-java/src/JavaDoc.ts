@@ -18,14 +18,14 @@ import type { Stringable } from '@skmtc/core/Stringable'
  * A NUL and a byte order mark (U+FEFF) are left out.
  */
 export class JavaDocText {
-  text: Stringable | Maybe<Stringable> | undefined
+  text: Maybe<Stringable>
 
-  constructor(text: Stringable | Maybe<Stringable> | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = text
   }
 
   toString(): string {
-    return `${this.text ?? ''}`
+    return `${this.text}`
       .replaceAll(/[\0\uFEFF]/g, '')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
@@ -41,7 +41,7 @@ export class JavaDocText {
 export type JavaDocParamArgs = {
   /** The Java name of the component or the parameter. */
   name: string
-  text: Stringable | undefined
+  text: Maybe<Stringable>
 }
 
 /**
@@ -78,7 +78,7 @@ export class JavaDocParam {
 export class JavaDocParagraph {
   text: JavaDocText
 
-  constructor(text: Stringable | Maybe<Stringable>) {
+  constructor(text: Maybe<Stringable>) {
     this.text = new JavaDocText(text)
   }
 
@@ -96,7 +96,7 @@ export class JavaDocParagraph {
 export class JavaDocReturn {
   text: JavaDocText
 
-  constructor(text: Stringable | undefined) {
+  constructor(text: Maybe<Stringable>) {
     this.text = new JavaDocText(text)
   }
 
@@ -123,7 +123,7 @@ export class JavaDocParts {
 
   toString(): string {
     return this.items
-      .map(item => `${item ?? ''}`)
+      .map(item => `${item}`)
       .filter(text => text !== '')
       .join(this.separator)
   }
@@ -151,12 +151,12 @@ export class JavaDocLines {
 /** Arguments for {@link JavaDoc}. */
 export type JavaDocArgs = {
   /** The first paragraph: a string of the document, or a producer of text. */
-  text?: Stringable | undefined
+  text: Maybe<Stringable>
   /** The text of each later paragraph. Each one starts with `<p>`. */
-  paragraphs?: (Stringable | Maybe<Stringable>)[]
+  paragraphs?: Maybe<Stringable>[]
   params?: (JavaDocParam | Maybe<JavaDocParam>)[]
   /** What the method returns: the text of the `@return` line. */
-  returns?: Stringable | undefined
+  returns: Maybe<Stringable>
 }
 
 /**
@@ -193,7 +193,7 @@ export class JavaDoc {
   /** The paragraphs, then the tags: `@param` for each parameter, and `@return`. */
   content: JavaDocParts
 
-  constructor({ text, paragraphs = [], params = [], returns }: JavaDocArgs = {}) {
+  constructor({ text, paragraphs = [], params = [], returns }: JavaDocArgs) {
     this.content = new JavaDocParts(
       [
         new JavaDocText(text),

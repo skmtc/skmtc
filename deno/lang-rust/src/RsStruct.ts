@@ -35,7 +35,8 @@ export type RsFieldArgs = {
   type: Stringable
   /** The attributes of the field, each a producer that ends with its own line break. */
   attributes?: (Stringable | Maybe<Stringable>)[]
-  description?: string
+  /** The comment above the field, or `nothing`. */
+  description: Maybe<Stringable>
   /** Whether code outside the module reads the field: `pub`. Defaults to `true`. */
   exported?: boolean
 }

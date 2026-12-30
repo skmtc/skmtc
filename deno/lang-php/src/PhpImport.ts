@@ -1,5 +1,6 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import { Maybe, nothing } from '@skmtc/core/Nothing'
+import { type RunSettings, toRunSettings } from '@skmtc/core/Settings'
 import { PhpClassName } from '@/src/PhpClassName.ts'
 import { toNamespace } from '@/src/toNamespace.ts'
 
@@ -20,10 +21,10 @@ export type PhpImportArgs = {
    * name, and the namespace comes from the path.
    */
   name: string
-  /** The export path of the project file that declares the class. */
-  path?: string
-  /** The name that the file reads the class by. */
-  alias?: string
+  /** The export path of the project file that declares the class, or `nothing` for a class that is named in full. */
+  path: Maybe<string>
+  /** The name that the file reads the class by, or `nothing` for its own name. */
+  alias: Maybe<string>
 }
 
 /**
@@ -44,8 +45,10 @@ export type PhpImportArgs = {
  */
 export class PhpImport extends ImportBase {
   name: string
-  path: string | undefined
-  alias: string | undefined
+  /** `nothing` for a class that is named in full. */
+  path: Maybe<string>
+  /** `nothing` for a class that the file reads by its own name. */
+  alias: Maybe<string>
 
   constructor({ name, path, alias }: PhpImportArgs) {
     super()
@@ -56,14 +59,22 @@ export class PhpImport extends ImportBase {
 
   /** Build from the concise form a generator passes. */
   static fromConcise(argument: PhpImportArg): PhpImport {
-    return new PhpImport(typeof argument === 'string' ? { name: argument } : argument)
+    return typeof argument === 'string'
+      ? new PhpImport({ name: argument, path: nothing, alias: nothing })
+      : new PhpImport({
+        name: argument.name,
+        path: Maybe.fromUndefined(argument.path),
+        alias: Maybe.fromUndefined(argument.alias),
+      })
   }
 
   /** The full name of the class: `GuzzleHttp\Client`. */
-  toClassName(settings: ClientSettings | undefined): PhpClassName {
-    return this.path === undefined
-      ? PhpClassName.parse(this.name)
-      : new PhpClassName({ namespace: toNamespace(this.path, settings), short: this.name })
+  toClassName(settings: RunSettings): PhpClassName {
+    return this.path
+      .map((path) =>
+        new PhpClassName({ namespace: toNamespace(path, settings), short: this.name })
+      )
+      .valueOrElse(() => PhpClassName.parse(this.name))
   }
 
   /** One class under two aliases is two imports. */
@@ -82,34 +93,46 @@ export class PhpImport extends ImportBase {
    * {@link import('@/src/PhpFile.ts').PhpFile} renders it.
    */
   override toString(): string {
-    return `${new PhpUse({ className: this.toClassName(undefined), alias: this.alias })}`
+    return `${new PhpUse({ className: this.toClassName(toRunSettings(undefined)), alias: this.alias })}`
   }
 }
 
 /** Constructor arguments for {@link PhpUse}. */
 export type PhpUseArgs = {
   className: PhpClassName
-  alias?: string
+  /** The name that the file reads the class by, or `nothing` for its own name. */
+  alias: Maybe<string>
+}
+
+/** The name that a file gives to a class: the ` as HttpClient` of a `use` line. */
+export class PhpAlias {
+  name: string
+
+  constructor(name: string) {
+    this.name = name
+  }
+
+  toString(): string {
+    return ` as ${this.name}`
+  }
 }
 
 /** One `use` line: `use GuzzleHttp\Client;`, or `use GuzzleHttp\Client as HttpClient;`. */
 export class PhpUse {
   className: PhpClassName
-  alias: string | undefined
+  alias: Maybe<PhpAlias>
 
   constructor({ className, alias }: PhpUseArgs) {
     this.className = className
-    this.alias = alias
+    this.alias = alias.map((name) => new PhpAlias(name))
   }
 
   /** The name that the code of the file reads the class by: `HttpClient`. */
   get binding(): string {
-    return this.alias ?? this.className.short
+    return this.alias.map(({ name }) => name).valueOr(this.className.short)
   }
 
   toString(): string {
-    return this.alias === undefined
-      ? `use ${this.className};`
-      : `use ${this.className} as ${this.alias};`
+    return `use ${this.className}${this.alias};`
   }
 }

@@ -14,7 +14,9 @@ import { type JsonNode, toJsonSchema, type ToJsonSchemaOptions } from '@/test/to
 // `toJsonSchema` writes neither a ref's keywords (#338) nor all of an intersection's.
 const write = (node: JsonNode, options: ToJsonSchemaOptions) => {
   if (node instanceof OasRef) {
-    const { $ref, nullable, readOnly, writeOnly, description, default: defaultValue, required } = node
+    const { $ref, description, default: defaultValue, siblings } = node
+    // As written: the getters give a flag that is not beside the ref as `false`.
+    const { nullable, readOnly, writeOnly, required } = siblings
 
     return { $ref, nullable, readOnly, writeOnly, description, default: defaultValue, required }
   }
@@ -24,9 +26,9 @@ const write = (node: JsonNode, options: ToJsonSchemaOptions) => {
       ...toJsonSchema(node, { resolve: options.resolve }),
       allOf: node.members.map(member => ({
         ...toJsonSchema(member, options),
-        ...(member.isRef() || member.not === undefined ? {} : { not: {} })
+        ...(member.isRef() || member.not.isNothing() ? {} : { not: {} })
       })),
-      externalDocs: node.externalDocs?.url,
+      externalDocs: node.externalDocs.map(({ url }) => url),
       ...node.extensionFields
     }
   }

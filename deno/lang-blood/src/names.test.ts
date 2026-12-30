@@ -1,4 +1,6 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { Present } from '@skmtc/core/Nothing'
+import { fillers } from '@skmtc/core/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import { BloodIdentifier } from '@/src/BloodIdentifier.ts'
 import { BloodImport } from '@/src/BloodImport.ts'
@@ -99,18 +101,18 @@ Deno.test('a kind of another language stops the run', () => {
 })
 
 Deno.test('the namespace is the folder of the file', () => {
-  const settings = { basePath: './cake-shop', generatedSuffix: '' }
+  const settings = { ...fillers.RunSettings, basePath: './cake-shop' }
 
   assertEquals(toNamespace('@/cake.blood', settings), 'cake_shop')
   assertEquals(toNamespace('@/models/cake.blood', settings), 'models')
-  assertEquals(toNamespace('@/cake.blood', undefined), 'api')
+  assertEquals(toNamespace('@/cake.blood', fillers.RunSettings), 'api')
   assertEquals(toNamespace('@/std/cake.blood', settings), 'api')
   assertEquals(toNamespace('@/http/cake.blood', settings), 'api')
   assertEquals(toNamespace('@/test/cake.blood', settings), 'api')
 })
 
 Deno.test('a file reads its own namespace with no import, and no other folder', () => {
-  const file = new BloodFile({ path: normalizeWorkspacePath('@/cake.blood'), settings: undefined })
+  const file = new BloodFile({ path: normalizeWorkspacePath('@/cake.blood'), settings: fillers.RunSettings })
 
   file.addImports([new BloodImport('@/flavor.blood')])
 
@@ -121,6 +123,14 @@ Deno.test('a file reads its own namespace with no import, and no other folder', 
     Error,
     'which is in another folder'
   )
+})
+
+Deno.test('a file renders custom content in place of the notice', () => {
+  const file = new BloodFile({ path: normalizeWorkspacePath('@/cake.blood'), settings: fillers.RunSettings })
+
+  file.custom = new Present('// Written by hand.')
+
+  assertEquals(`${file}`, '// Written by hand.\n\nnamespace api\n')
 })
 
 Deno.test('BloodIdentifier keeps its kind', () => {

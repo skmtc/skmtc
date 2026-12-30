@@ -7,7 +7,7 @@ import { OasInfo } from '@/oas/info/Info.ts'
 import { toInfoV3 as toInfoV30 } from '@/parse/v3-0/info/toInfoV3.ts'
 import { toInfoV3 as toInfoV31 } from '@/parse/v3-1/info/toInfoV3.ts'
 import { toInfoV3 as toInfoV32 } from '@/parse/v3-2/info/toInfoV3.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // A document whose `info` is missing, `null` or not an object reads as an
@@ -106,7 +106,7 @@ for (const { dialect, toInfoV3 } of trees) {
   Deno.test(`${dialect} info with string title and version logs nothing`, () => {
     const { parsed, logged } = parseInfo({ title: 't', version: '1', description: 'd' })
 
-    assertEquals(parsed, new OasInfo({ title: 't', version: '1', description: new Present('d') }))
+    assertEquals(parsed, new OasInfo({ ...fillers.OasInfo, title: 't', version: '1', description: new Present('d') }))
     assertEquals(logged, [])
   })
 }

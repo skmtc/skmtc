@@ -13,7 +13,7 @@ import { StackTrail } from '@/context/StackTrail.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { RefName } from '@/types/RefName.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 
 const ok = (schema: unknown) => ({ '200': { description: 'ok', content: { 'application/json': { schema } } } })
 const text = { type: 'string' }
@@ -175,7 +175,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
   Deno.test(`${openapi} a ref into #/paths resolves to the schema of that response`, () => {
     const { toOperation } = parse(openapi)
-    const schema = toOperation('/accounts')?.toSuccessResponse()?.resolve().toSchema()
+    const schema = toOperation('/accounts')?.toSuccessSchema().valueOr(undefined)
     assert(schema?.isRef())
     assertEquals(schema.refName, 'schema')
 
@@ -186,7 +186,7 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
 
   Deno.test(`${openapi} an example ref into another operation's examples resolves to that example`, () => {
     const { toOperation, issues } = parse(openapi)
-    const example = toOperation('/disks/{diskId}')?.toSuccessResponse()?.resolve().content?.['application/json']?.examples?.reused
+    const example = toOperation('/disks/{diskId}')?.toSuccessResponse().valueOr(undefined)?.resolve().content?.['application/json']?.examples?.reused
     assert(example?.isRef())
     assertEquals(example.refName, 'created')
     assertEquals(example.resolve().summary, new Present('A new account'))

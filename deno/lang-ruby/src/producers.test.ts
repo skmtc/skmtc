@@ -1,4 +1,4 @@
-import { nothing } from '@skmtc/core/Nothing'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import { RubyArguments, RubyCall, RubyKeywordArgument } from '@/src/RubyArguments.ts'
 import { RubyArray } from '@/src/RubyArray.ts'
@@ -74,24 +74,24 @@ Deno.test('RubyDoBlock renders from do to end', () => {
 })
 
 Deno.test('RubyComment renders each line as a comment, and nothing for no text', () => {
-  assertEquals(`${new RubyComment('A pet.\n\nIt has an owner. ')}`, '# A pet.\n#\n# It has an owner.\n')
-  assertEquals(`${new RubyComment('one\r\ntwo\rthree')}`, '# one\n# two\n# three\n')
-  assertEquals(`${new RubyComment(undefined)}`, '')
-  assertEquals(`${new RubyComment('  ')}`, '')
+  assertEquals(`${new RubyComment(new Present('A pet.\n\nIt has an owner. '))}`, '# A pet.\n#\n# It has an owner.\n')
+  assertEquals(`${new RubyComment(new Present('one\r\ntwo\rthree'))}`, '# one\n# two\n# three\n')
+  assertEquals(`${new RubyComment(nothing)}`, '')
+  assertEquals(`${new RubyComment(new Present('  '))}`, '')
 })
 
 Deno.test('RubyComment leaves out a NUL and a byte order mark', () => {
-  assertEquals(`${new RubyComment('A﻿ pet\0.')}`, '# A pet.\n')
-  assertEquals(`${new RubyComment('\0 \0')}`, '')
+  assertEquals(`${new RubyComment(new Present('A﻿ pet\0.'))}`, '# A pet.\n')
+  assertEquals(`${new RubyComment(new Present('\0 \0'))}`, '')
 })
 
 Deno.test('RubyMethod renders its comment, its parameters and its body', () => {
   const method = new RubyMethod({
     name: 'initialize',
-    documentation: '@param id [String]',
+    documentation: new Present('@param id [String]'),
     parameters: [
-      new RubyKeywordParameter({ name: 'id' }),
-      new RubyKeywordParameter({ name: 'notes', defaultValue: 'nil' })
+      new RubyKeywordParameter({ name: 'id', defaultValue: nothing }),
+      new RubyKeywordParameter({ name: 'notes', defaultValue: new Present('nil') })
     ],
     statements: ['super']
   })
@@ -100,13 +100,13 @@ Deno.test('RubyMethod renders its comment, its parameters and its body', () => {
 })
 
 Deno.test('RubyMethod has no parentheses for no parameter', () => {
-  assertEquals(`${new RubyMethod({ name: 'to_h', statements: ['{}'] })}`, 'def to_h\n  {}\nend')
+  assertEquals(`${new RubyMethod({ name: 'to_h', statements: ['{}'], documentation: nothing })}`, 'def to_h\n  {}\nend')
   assertEquals(`${new RubyParameters([nothing])}`, '')
 })
 
 Deno.test('RubyKeywordParameter keeps a default that is falsy', () => {
-  assertEquals(`${new RubyKeywordParameter({ name: 'count', defaultValue: 0 })}`, 'count: 0')
-  assertEquals(`${new RubyKeywordParameter({ name: 'text', defaultValue: '""' })}`, 'text: ""')
+  assertEquals(`${new RubyKeywordParameter({ name: 'count', defaultValue: new Present(0) })}`, 'count: 0')
+  assertEquals(`${new RubyKeywordParameter({ name: 'text', defaultValue: new Present('""') })}`, 'text: ""')
 })
 
 Deno.test('RubyArguments renders one argument on each line', () => {
@@ -144,17 +144,17 @@ Deno.test('RubySymbol renders a name as a symbol', () => {
 
 Deno.test('a YARD tag renders its type, and its text only when it has one', () => {
   assertEquals(
-    `${new RubyYardParam({ name: 'id', type: 'String', description: 'The id.' })}`,
+    `${new RubyYardParam({ name: 'id', type: 'String', description: new Present('The id.') })}`,
     '@param id [String] The id.'
   )
-  assertEquals(`${new RubyYardParam({ name: 'id', type: 'String, nil' })}`, '@param id [String, nil]')
-  assertEquals(`${new RubyYardReturn({ type: 'Pet' })}`, '@return [Pet]')
-  assertEquals(`${new RubyYardReturn({ type: 'Pet', description: ' ' })}`, '@return [Pet]')
+  assertEquals(`${new RubyYardParam({ name: 'id', type: 'String, nil', description: nothing })}`, '@param id [String, nil]')
+  assertEquals(`${new RubyYardReturn({ type: 'Pet', description: nothing })}`, '@return [Pet]')
+  assertEquals(`${new RubyYardReturn({ type: 'Pet', description: new Present(' ') })}`, '@return [Pet]')
 })
 
 Deno.test('a YARD tag indents each line of its text after the first', () => {
   assertEquals(
-    `${new RubyYardReturn({ type: 'Hash', description: 'The object.\n\nFor JSON.' })}`,
+    `${new RubyYardReturn({ type: 'Hash', description: new Present('The object.\n\nFor JSON.') })}`,
     '@return [Hash] The object.\n\n  For JSON.'
   )
 })
@@ -163,9 +163,9 @@ Deno.test('RubyMethodValue renders what follows the name of a method', () => {
   assertEquals(
     `def get${new RubyMethodValue({
       parameters: [
-        new RubyPositionalParameter({ name: 'id' }),
-        new RubyPositionalParameter({ name: 'body', defaultValue: 'nil' }),
-        new RubyKeywordParameter({ name: 'limit', defaultValue: 'nil' })
+        new RubyPositionalParameter({ name: 'id', defaultValue: nothing }),
+        new RubyPositionalParameter({ name: 'body', defaultValue: new Present('nil') }),
+        new RubyKeywordParameter({ name: 'limit', defaultValue: new Present('nil') })
       ],
       statements: ['a = 1', nothing, 'a']
     })}`,
@@ -203,17 +203,24 @@ Deno.test('RubyPathTemplate escapes a quote and a hash of the path, and has no l
 Deno.test('RubySend calls a method on a receiver, with or with no arguments', () => {
   const item = new RubyLocal('item')
 
-  assertEquals(`${new RubySend({ subject: item, method: 'as_json' })}`, 'item.as_json')
-  assertEquals(`${new RubySend({ subject: item, nilable: true, method: 'iso8601' })}`, 'item&.iso8601')
+  assertEquals(`${new RubySend({ subject: item, method: 'as_json', arguments: nothing })}`, 'item.as_json')
   assertEquals(
-    `${new RubySend({ subject: 'Pet', method: 'from_hash', arguments: new RubyInlineArguments([item]) })}`,
+    `${new RubySend({ subject: item, nilable: true, method: 'iso8601', arguments: nothing })}`,
+    'item&.iso8601'
+  )
+  assertEquals(
+    `${new RubySend({
+      subject: 'Pet',
+      method: 'from_hash',
+      arguments: new Present(new RubyInlineArguments([item]))
+    })}`,
     'Pet.from_hash(item)'
   )
   assertEquals(
     `${new RubySend({
       subject: new RubyInstanceVariable('client'),
       method: 'request',
-      arguments: new RubyArguments(['method: :get'])
+      arguments: new Present(new RubyArguments(['method: :get']))
     })}`,
     '@client.request(\n  method: :get\n)'
   )
@@ -250,7 +257,7 @@ Deno.test('the YARD types render an array, a hash and a value that can be nil', 
   assertEquals(`${new RubyYardNilable({ type: 'Pet', nilable: false })}`, 'Pet')
   assertEquals(`${new RubyYardUnion(['Cat', new RubyYardArray('Dog'), 'Cat'])}`, 'Cat, Array<Dog>')
   assertEquals(
-    `${new RubyYardAttribute({ name: 'id', type: 'String', description: 'The id.' })}`,
+    `${new RubyYardAttribute({ name: 'id', type: 'String', description: new Present('The id.') })}`,
     '@!attribute [r] id\n  @return [String] The id.'
   )
 })

@@ -1,4 +1,5 @@
 import { ImportBase } from '@skmtc/core/ImportBase'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import { hasWorkspaceAnchor } from '@skmtc/core/normalizeWorkspacePath'
 import { basename } from '@std/path/posix/basename'
 import { RubyTopConstant } from '@/src/RubyConstant.ts'
@@ -18,8 +19,8 @@ export type RubyImportGroup = 'library' | 'project'
 /** Constructor arguments for {@link RubyImport}. */
 export type RubyImportArgs = {
   path: string
-  /** The constant that the file at `path` declares. A library has none. */
-  name?: string
+  /** The constant that the file at `path` declares. A library has none: `nothing`. */
+  name: Maybe<string>
 }
 
 /**
@@ -42,7 +43,8 @@ export type RubyImportArgs = {
  */
 export class RubyImport extends ImportBase {
   path: string
-  name: string | undefined
+  /** `nothing` for a library. */
+  name: Maybe<string>
 
   constructor({ path, name }: RubyImportArgs) {
     super()
@@ -52,7 +54,9 @@ export class RubyImport extends ImportBase {
 
   /** Build from the concise form a generator passes. */
   static fromConcise(argument: RubyImportArg): RubyImport {
-    return new RubyImport(typeof argument === 'string' ? { path: argument } : argument)
+    return typeof argument === 'string'
+      ? new RubyImport({ path: argument, name: nothing })
+      : new RubyImport({ path: argument.path, name: new Present(argument.name) })
   }
 
   /** A path with a workspace anchor (`@/address.rb`) is a file of the project. */
@@ -62,12 +66,12 @@ export class RubyImport extends ImportBase {
 
   /** What the file sorts its imports by: the path, then the name. */
   get sortKey(): string {
-    return `${this.path} ${this.name ?? ''}`
+    return `${this.path} ${this.name}`
   }
 
   /** One file can declare two constants, and each is an import of its own. */
   override mergeKey(): string {
-    return `${this.name ?? ''} ${this.path}`
+    return `${this.name} ${this.path}`
   }
 
   /** Two imports of one key are the same import. */
@@ -80,9 +84,11 @@ export class RubyImport extends ImportBase {
    * constant from a file in the folder of the file that reads it.
    */
   override toString(): string {
-    return this.name === undefined
-      ? `${new RubyRequire(this.path)}`
-      : `${new RubyAutoload({ name: this.name, path: basename(this.path) })}`
+    const line = this.name
+      .map(name => new RubyAutoload({ name, path: basename(this.path) }))
+      .valueOrElse(() => new RubyRequire(this.path))
+
+    return `${line}`
   }
 }
 

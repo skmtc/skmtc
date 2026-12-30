@@ -1,6 +1,6 @@
 import { dirname } from '@std/path/posix/dirname'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { CsName } from '@/src/CsName.ts'
 
 /** The namespace of a project whose `basePath` has no folder name that C# can use. */
@@ -30,8 +30,8 @@ export const toNamespaceFolder = (path: string): string => {
  * the folder of the C# project. A namespace does not have to match a
  * folder, so the default is a correct program.
  */
-export const toNamespaceName = (path: string, settings: ClientSettings | undefined): string => {
-  const root = new CsName(toWorkspacePath(settings?.basePath ?? '').split('/').at(-1) ?? '')
+export const toNamespaceName = (path: string, settings: RunSettings): string => {
+  const root = new CsName(toWorkspacePath(settings.basePath).split('/').at(-1) ?? '')
 
   return [root.words.length === 0 ? DEFAULT_NAMESPACE : root.toPascal()]
     .concat(

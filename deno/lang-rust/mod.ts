@@ -41,10 +41,9 @@ export {
   RsFileDefinitions,
   RsFileSection,
   RsGeneratedNotice,
-  RsModuleDeclarations,
-  RsReExports,
-  RsUseGroup,
-  type RsUseGroupArgs
+  RsSortedSection,
+  type RsPutArgs,
+  type RsSortable
 } from '@/src/RsFileSections.ts'
 export { RsModulePath, type RsModulePathArgs } from '@/src/RsModulePath.ts'
 export { RsImport, type RsImportArgs, type RsImportGroup } from '@/src/RsImport.ts'
@@ -67,11 +66,9 @@ export {
   RsDefinition,
   RsTerminator,
   isRsAttributed,
-  isRsDocumented,
   isRsImplemented,
   type RsAttributed,
   type RsDefinitionArgs,
-  type RsDocumented,
   type RsImplemented
 } from '@/src/RsDefinition.ts'
 export {

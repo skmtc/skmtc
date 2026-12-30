@@ -1,4 +1,5 @@
 import { normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals } from '@std/assert'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { KtParameterList } from './KtParameterList.ts'
@@ -14,10 +15,12 @@ Deno.test('parameters render nullability, defaults, and own-line annotations', (
     {
       name: 'userId',
       type: 'String',
-      annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', args: ['"user_id"'] })]
+      defaultValue: nothing,
+      visibility: nothing,
+      annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', target: nothing, packageName: nothing, args: ['"user_id"'] })]
     },
-    { name: 'name', type: 'String' },
-    { name: 'email', type: 'String', nullable: true, defaultValue: 'null' }
+    { name: 'name', type: 'String', defaultValue: nothing, visibility: nothing },
+    { name: 'email', type: 'String', nullable: true, defaultValue: new Present('null'), visibility: nothing }
   ])
 
   assertEquals(
@@ -33,12 +36,13 @@ Deno.test('parameters render nullability, defaults, and own-line annotations', (
 
 Deno.test('parameters render visibility after annotations (Kotlin modifier order)', () => {
   const parameters = new KtParameterList([
-    { name: 'service', type: 'UsersService', visibility: 'private' },
+    { name: 'service', type: 'UsersService', defaultValue: nothing, visibility: new Present('private') },
     {
       name: 'tagged',
       type: 'String',
-      visibility: 'internal',
-      annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', args: ['"t"'] })]
+      defaultValue: nothing,
+      visibility: new Present('internal'),
+      annotations: [new KtAnnotation({ context, destinationPath, name: 'SerialName', target: nothing, packageName: nothing, args: ['"t"'] })]
     }
   ])
 
@@ -53,12 +57,12 @@ Deno.test('parameters render visibility after annotations (Kotlin modifier order
 })
 
 Deno.test('no trailing comma after the last parameter (formatter territory)', () => {
-  const parameters = new KtParameterList([{ name: 'id', type: 'String' }])
+  const parameters = new KtParameterList([{ name: 'id', type: 'String', defaultValue: nothing, visibility: nothing }])
 
   assertEquals(parameters.toString(), '(\n    val id: String\n)')
 })
 
 Deno.test('KtAnnotation renders bare and with args', () => {
-  assertEquals(new KtAnnotation({ context, destinationPath, name: 'Serializable' }).toString(), '@Serializable')
-  assertEquals(new KtAnnotation({ context, destinationPath, name: 'SerialName', args: ['"user_id"'] }).toString(), '@SerialName("user_id")')
+  assertEquals(new KtAnnotation({ context, destinationPath, name: 'Serializable', target: nothing, packageName: nothing }).toString(), '@Serializable')
+  assertEquals(new KtAnnotation({ context, destinationPath, name: 'SerialName', target: nothing, packageName: nothing, args: ['"user_id"'] }).toString(), '@SerialName("user_id")')
 })

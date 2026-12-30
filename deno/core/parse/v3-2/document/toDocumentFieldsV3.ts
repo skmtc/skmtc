@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toTagsV3 } from '@/parse/v3-2/tag/toTagsV3.ts'
@@ -82,7 +83,7 @@ export const toDocumentFieldsV3 = ({
 
   return {
     openapi,
-    $self,
+    $self: Maybe.fromUndefined($self),
     info: parsedInfo,
     servers: parsedServers,
     operations: toOperationsWithValidSecurity({ items: parsedOperations, check: securityCheck }),

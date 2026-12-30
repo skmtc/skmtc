@@ -25,11 +25,19 @@ import { mergeIntersection } from './merge-intersection.ts'
 import { collapseNullOnlyUnion, mergeCrossProduct, toOwnSystem } from './merge-union.ts'
 import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isNullOnly, mergeNullOnly } from './nullable-merge.ts'
+import { mergeOnce } from '@/parse/recursiveMerge.ts'
 import { mergeKept, toIntersectionParts } from '@/parse/keptIntersection.ts'
 import { withoutUnknownAnyOf } from '@/parse/anyOfSystem.ts'
 import { withMergedExamples } from '@/parse/mergedExamples.ts'
 
-export const mergeSchemasOrRefs = ({
+export const mergeSchemasOrRefs = (args: MergeArgs<SchemaOrReference>): SchemaOrReference =>
+  mergeOnce({
+    steps: args.system.steps,
+    step: { allOf: args.system.allOf, schemas: [args.first, args.second] },
+    merge: () => mergeTwo(args)
+  })
+
+const mergeTwo = ({
   first: inputFirst,
   second: inputSecond,
   getRef,

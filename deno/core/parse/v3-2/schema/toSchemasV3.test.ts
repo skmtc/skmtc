@@ -897,7 +897,7 @@ Deno.test('toSchemaV3 - OpenAPI 3.1 type arrays', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasBoolean)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 
   await t.step('a multi-member type array becomes a union (CASE 2 — native 3.1)', () => {
@@ -1235,7 +1235,7 @@ Deno.test('toSchemaV3 - single-member combinator collapse (CASE 1)', async t => 
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasString)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })
 
@@ -1283,7 +1283,7 @@ Deno.test('toSchemaV3 - single-member nullable reference collapse', async t => {
     const result = toSchemaV3({ schema, stackTrail, context })
 
     assert(result instanceof OasRef)
-    assertEquals(result.nullable, undefined)
+    assertEquals(result.nullable, false)
   })
 })
 

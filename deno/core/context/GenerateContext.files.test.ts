@@ -2,6 +2,7 @@ import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { FileBase } from '@/dsl/FileBase.ts'
 import { JsonFile } from '@/dsl/JsonFile.ts'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -55,6 +56,22 @@ Deno.test('addFile stores a non-core FileBase that getFile returns', () => {
   context.addFile(file)
 
   assertEquals(context.getFile(normalizeWorkspacePath('@/models/User.ts')), file)
+})
+
+Deno.test('register sets `custom` to the last write, and `undefined` or `nothing` leaves it', () => {
+  const context = createContext()
+  const destinationPath = normalizeWorkspacePath('@/models/User.ts')
+  const file = new LangFile({ path: destinationPath })
+  context.addFile(file)
+
+  assertEquals(file.custom, nothing)
+
+  context.register({ destinationPath, custom: 'first' })
+  context.register({ destinationPath, custom: 'second' })
+  context.register({ destinationPath })
+  context.register({ destinationPath, custom: nothing })
+
+  assertEquals(file.custom, new Present('second'))
 })
 
 Deno.test('inspectedFiles enumerates every registered file', () => {

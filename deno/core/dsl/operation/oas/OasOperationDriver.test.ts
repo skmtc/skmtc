@@ -1,3 +1,4 @@
+import { Present, nothing } from '@/dsl/Nothing.ts'
 import type { WorkspacePath } from '@/types/WorkspacePath.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { MockFile } from '@/test/MockFile.ts'
@@ -15,13 +16,13 @@ import type { GeneratedValue } from '@/dsl/GeneratedValue.ts'
 import type { IdentifierType } from '@/dsl/IdentifierType.ts'
 import { ContentSettings } from '@/dsl/ContentSettings.ts'
 import { DefinitionBase } from '@/dsl/Definition.ts'
-import { TsDefinition } from '@skmtc/lang-typescript'
 import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { OasOperation } from '@/oas/operation/Operation.ts'
 import type { Method } from '@/types/Method.ts'
 import { SnippetBase } from '@/dsl/SnippetBase.ts'
 import { toEnrichmentReaders } from '@/test/toEnrichmentsContext.ts'
 import { fillers } from '@/testing/mod.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // ============================================================================
 // Test Helpers
@@ -57,6 +58,7 @@ const createMockContext = (options?: {
   const registerSpy = spy((_args: any) => {})
 
   const mockContext = {
+    settings: fillers.RunSettings,
     toOperationContentSettings: toOperationContentSettingsSpy,
     findDefinition: findDefinitionSpy,
     register: registerSpy,
@@ -92,8 +94,8 @@ const createMockOperation = (options?: {
     ...fillers.OasOperation,
     path: options?.path ?? '/users',
     method: (options?.method ?? 'get') as Method,
-    pathItem: undefined,
-    operationId: options?.operationId ?? 'getUsers',
+    pathItem: nothing,
+    operationId: new Present(options?.operationId ?? 'getUsers'),
     responses: {}
   })
 }
@@ -115,7 +117,7 @@ const createMockProjection = (options?: {
     static isSupported = options?.isSupported
 
     static toIdentifierName({ operation }: ToOasOperationIdentifierNameArgs): string {
-      return operation.operationId ?? 'operation'
+      return operation.operationId.valueOr('operation')
     }
 
     static toIdentifierType(): IdentifierType {
@@ -526,7 +528,7 @@ Deno.test('OasOperationDriver', async t => {
         static type = 'oasOperation' as const
         static lang = typescript
         static toIdentifierName = ({ operation }: ToOasOperationIdentifierNameArgs) =>
-          operation.operationId ?? 'op'
+          operation.operationId.valueOr('op')
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static createIdentifier = (name: string) => createVariable(name)
@@ -657,7 +659,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: mockContext,
         identifier: createVariable('cached'),
         value: cachedValue
@@ -686,7 +688,7 @@ Deno.test('OasOperationDriver', async t => {
         static type = 'oasOperation' as const
         static lang = typescript
         static toIdentifierName = ({ operation }: ToOasOperationIdentifierNameArgs) =>
-          operation.operationId ?? 'op'
+          operation.operationId.valueOr('op')
         static toIdentifierType = (): IdentifierType => ({ type: 'variable' })
         static toExportPath = (_args: ToOasOperationExportPathArgs) => './test.ts'
         static createIdentifier = (name: string) => createVariable(name)
@@ -728,7 +730,7 @@ Deno.test('OasOperationDriver', async t => {
       // Reset flag after creating cached value
       instantiated = false
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('cached'),
         value: tempValue
@@ -750,7 +752,7 @@ Deno.test('OasOperationDriver', async t => {
     })
 
     await t.step('should preserve settings when using cached definition', () => {
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('cached'),
         value: {
@@ -820,7 +822,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -861,7 +863,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -892,7 +894,7 @@ Deno.test('OasOperationDriver', async t => {
         path: '/test',
         method: 'get'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('testOperation'),
         value: {
@@ -932,7 +934,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -987,7 +989,7 @@ Deno.test('OasOperationDriver', async t => {
 
     await t.step('should handle edge case of wrong value type', () => {
       const operation = createMockOperation()
-      const wrongDef = new TsDefinition({
+      const wrongDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1057,7 +1059,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -1086,7 +1088,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1143,7 +1145,7 @@ Deno.test('OasOperationDriver', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         // operationId is undefined
         responses: {}
       })
@@ -1200,7 +1202,7 @@ Deno.test('OasOperationDriver', async t => {
         operation
       })
 
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: cachedValue
@@ -1359,7 +1361,7 @@ Deno.test('OasOperationDriver', async t => {
         ...fillers.OasOperation,
         path: '/test',
         method: 'get',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
 
@@ -1426,7 +1428,7 @@ Deno.test('OasOperationDriver', async t => {
         operation,
         variant: 'main'
       })
-      const cachedDef = new TsDefinition({
+      const cachedDef = toTsDefinition({
         context: {} as any,
         identifier: createVariable('test'),
         value: {
@@ -1515,6 +1517,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any — context settings is typed minimally here
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': {
@@ -1545,6 +1548,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': {
@@ -1584,7 +1588,7 @@ Deno.test('OasOperationDriver', async t => {
           operation,
           variant: 'main'
         })
-        const cachedDef = new TsDefinition({
+        const cachedDef = toTsDefinition({
           context: {} as any,
           identifier: createVariable('getQuotesForm'),
           value: {
@@ -1596,6 +1600,7 @@ Deno.test('OasOperationDriver', async t => {
         const { context } = createMockContext({ findDefinition: cachedDef })
         // deno-lint-ignore no-explicit-any
         ;(context as any).settings = {
+          ...fillers.RunSettings,
           enrichments: {
             'forgetful-form': {
               '/quotes/{id}': {
@@ -1638,6 +1643,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context, registerSpy } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': { patch: { main: {}, customer: {} } }
@@ -1672,6 +1678,7 @@ Deno.test('OasOperationDriver', async t => {
       const { context } = createMockContext()
       // deno-lint-ignore no-explicit-any
       ;(context as any).settings = {
+        ...fillers.RunSettings,
         enrichments: {
           'peer-gen': {
             '/quotes/{id}': { patch: { main: {}, customer: {} } }

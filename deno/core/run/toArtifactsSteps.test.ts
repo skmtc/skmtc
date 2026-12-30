@@ -241,7 +241,7 @@ class FolderSnippet extends SnippetBase {
 
 const NamedBase = toOasOperationProjectionBase<Enrichments>(FolderSnippet, {
   id: 'named',
-  toIdentifierName: ({ operation }) => operation.operationId ?? 'none',
+  toIdentifierName: ({ operation }) => operation.operationId.valueOr('none'),
   toIdentifierType: () => ({ type: 'entity' }),
   toExportPath: ({ name, toWorkspacePath }) => toWorkspacePath(`@/named/${name}.txt`)
 })

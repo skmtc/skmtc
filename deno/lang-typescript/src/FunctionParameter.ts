@@ -288,12 +288,17 @@ export class FunctionParameter {
       case 'regular': {
         const { typeDefinition } = this.properties
         const { value } = typeDefinition
-        return Boolean(value.type === 'object' && value.objectProperties?.properties[name])
+        return (
+          value.type === 'object' &&
+          value.objectProperties.map(({ properties }) => Object.hasOwn(properties, name)).valueOr(false)
+        )
       }
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        return Boolean(typeDefinition.value.objectProperties?.properties[name])
+        return typeDefinition.value.objectProperties
+          .map(({ properties }) => Object.hasOwn(properties, name))
+          .valueOr(false)
       }
 
       default: {
@@ -346,7 +351,9 @@ export class FunctionParameter {
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        return Object.keys(typeDefinition.value.objectProperties?.properties ?? {}).map(toVariable)
+        return typeDefinition.value.objectProperties
+          .map(({ properties }) => Object.keys(properties).map(toVariable))
+          .valueOr([])
       }
 
       default: {
@@ -455,10 +462,12 @@ export class FunctionParameter {
 
       case 'destructured': {
         const { typeDefinition } = this.properties
-        if (this.skipEmpty) {
-          if (isEmpty(typeDefinition.value.objectProperties?.properties ?? {})) {
-            return ''
-          }
+        const isBare = typeDefinition.value.objectProperties
+          .map(({ properties }) => isEmpty(properties))
+          .valueOr(true)
+
+        if (this.skipEmpty && isBare) {
+          return ''
         }
 
         return `${new DestructuredProperties(typeDefinition, { skipEmpty: this.skipEmpty })}: ${typeDefinition.identifier}`
@@ -492,8 +501,12 @@ class DestructuredProperties {
     typeDefinition: DefinitionBase<TypeSystemObject>,
     { skipEmpty = false }: DestructuredPropertiesOptions = {}
   ) {
+    const keys = typeDefinition.value.objectProperties
+      .map(({ properties }) => Object.keys(properties))
+      .valueOr([])
+
     this.properties = new List(
-      Object.keys(typeDefinition.value.objectProperties?.properties ?? {}).map(key => {
+      keys.map(key => {
         const variable = toVariable(key)
 
         return variable === key ? key : new List([toPropertyKey(key), variable], ': ')

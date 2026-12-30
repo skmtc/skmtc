@@ -11,8 +11,8 @@ export type RubyMethodArgs = {
   singleton?: boolean
   parameters?: (Stringable | Maybe<Stringable>)[]
   statements: (Stringable | Maybe<Stringable>)[]
-  /** The comment above the method: its description and its YARD tags. */
-  documentation?: Stringable
+  /** The comment above the method, its description and its YARD tags, or `nothing` for a method with none. */
+  documentation: Maybe<Stringable>
 }
 
 /**
@@ -85,8 +85,21 @@ export class RubyMethodValue {
 /** Constructor arguments for {@link RubyPositionalParameter}. */
 export type RubyPositionalParameterArgs = {
   name: string
-  /** The value of the parameter when the caller gives none. With none, the caller must give one. */
-  defaultValue?: Stringable
+  /** The value of the parameter when the caller gives none. With `nothing`, the caller must give one. */
+  defaultValue: Maybe<Stringable>
+}
+
+/** The default of a parameter that the caller gives by its place: the ` = nil` of `body = nil`. */
+export class RubyPositionalDefault {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return ` = ${this.value}`
+  }
 }
 
 /**
@@ -95,15 +108,17 @@ export type RubyPositionalParameterArgs = {
  */
 export class RubyPositionalParameter {
   name: string
-  defaultValue: Stringable | undefined
+  defaultValue: Maybe<RubyPositionalDefault>
 
   constructor({ name, defaultValue }: RubyPositionalParameterArgs) {
     this.name = name
+
     this.defaultValue = defaultValue
+      .map(value => new RubyPositionalDefault(value))
   }
 
   toString(): string {
-    return this.defaultValue === undefined ? this.name : `${this.name} = ${this.defaultValue}`
+    return `${this.name}${this.defaultValue}`
   }
 }
 
@@ -123,8 +138,21 @@ export class RubyParameters {
 /** Constructor arguments for {@link RubyKeywordParameter}. */
 export type RubyKeywordParameterArgs = {
   name: string
-  /** The value of the parameter when the caller gives none. With none, the caller must give one. */
-  defaultValue?: Stringable
+  /** The value of the parameter when the caller gives none. With `nothing`, the caller must give one. */
+  defaultValue: Maybe<Stringable>
+}
+
+/** The default of a keyword parameter: the ` nil` of `notes: nil`. */
+export class RubyKeywordDefault {
+  value: Stringable
+
+  constructor(value: Stringable) {
+    this.value = value
+  }
+
+  toString(): string {
+    return ` ${this.value}`
+  }
 }
 
 /**
@@ -133,15 +161,17 @@ export type RubyKeywordParameterArgs = {
  */
 export class RubyKeywordParameter {
   name: string
-  defaultValue: Stringable | undefined
+  defaultValue: Maybe<RubyKeywordDefault>
 
   constructor({ name, defaultValue }: RubyKeywordParameterArgs) {
     this.name = name
+
     this.defaultValue = defaultValue
+      .map(value => new RubyKeywordDefault(value))
   }
 
   toString(): string {
-    return this.defaultValue === undefined ? `${this.name}:` : `${this.name}: ${this.defaultValue}`
+    return `${this.name}:${this.defaultValue}`
   }
 }
 

@@ -28,22 +28,19 @@ export type PhpBlockOptions = {
  * the two braces, each on its own line.
  */
 export class PhpBlock {
-  items: (Stringable | Maybe<Stringable>)[]
-  separator: string
+  items: List
 
   constructor(items: (Stringable | Maybe<Stringable>)[], { separator = '\n' }: PhpBlockOptions = {}) {
-    this.items = items
-    this.separator = separator
+    // The list holds the array itself, so it has each item that arrives later.
+    this.items = new List(items, separator)
   }
 
   toString(): string {
-    const items = new List(this.items, this.separator)
-
-    return items.isNothing()
+    return this.items.isNothing()
       ? `{
 }`
       : `{
-${new PhpIndented(items)}
+${new PhpIndented(this.items)}
 }`
   }
 }

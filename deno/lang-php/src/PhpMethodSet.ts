@@ -32,15 +32,14 @@ export type PhpMethodSetArgs = {
  * the Index itself: the methods arrive after the constructor.
  */
 export class PhpMethodSet {
-  members: (Stringable | Maybe<Stringable>)[]
-  methods: Stringable[]
+  /** The members, then the methods. Each list holds the array itself, so it has what arrives later. */
+  content: List<List>
 
   constructor({ members, methods }: PhpMethodSetArgs) {
-    this.members = members
-    this.methods = methods
+    this.content = new List([new List(members, '\n\n'), new List(methods, '\n\n')], '\n\n')
   }
 
   toString(): string {
-    return `${new List([...this.members, ...this.methods], '\n\n')}`
+    return `${this.content}`
   }
 }

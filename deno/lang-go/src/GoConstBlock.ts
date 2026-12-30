@@ -6,7 +6,8 @@ import { GoIndented } from '@/src/GoIndented.ts'
 
 /** Constructor arguments for {@link GoConstBlock}. */
 export type GoConstBlockArgs = {
-  description?: string
+  /** The comment above the block, or `nothing`. */
+  description: Maybe<Stringable>
   constants: (Stringable | Maybe<Stringable>)[]
 }
 

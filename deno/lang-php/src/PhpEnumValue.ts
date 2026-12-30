@@ -9,8 +9,8 @@ export type PhpEnumCaseArgs = {
   name: string
   /** The value on the wire, as PHP code: a string literal or a number. */
   value: Stringable
-  /** The text of the doc comment above the case. */
-  description?: string
+  /** The text of the doc comment above the case, or `nothing` for none. */
+  description: Maybe<string>
 }
 
 /** One case of a backed enum: `case Pending = 'pending';`. */

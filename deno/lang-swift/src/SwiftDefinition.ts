@@ -1,6 +1,7 @@
 import { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { GenerateContextType } from '@skmtc/core/generate'
+import type { Maybe } from '@skmtc/core/Nothing'
 import { isSwiftAttributed, SwiftAttributes } from '@/src/SwiftAttributes.ts'
 import { SwiftComment } from '@/src/SwiftComment.ts'
 import type { SwiftIdentifier } from '@/src/SwiftIdentifier.ts'
@@ -10,8 +11,8 @@ export type SwiftDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: SwiftIdentifier
   value: Value
-  /** The comment above the declaration. With none, it is the `comment` of the value. */
-  description?: string
+  /** The comment above the declaration. With `nothing`, it is the `comment` of the value. */
+  description: Maybe<string>
 }
 
 /**
@@ -70,7 +71,7 @@ export class SwiftDefinition<
 
     this.attributes = isSwiftAttributed(value) ? value.attributes : new SwiftAttributes([])
 
-    this.comment = description === undefined && isSwiftDocumented(value)
+    this.comment = description.isNothing() && isSwiftDocumented(value)
       ? value.comment
       : new SwiftComment(description)
   }

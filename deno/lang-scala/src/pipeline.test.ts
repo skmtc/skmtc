@@ -11,6 +11,7 @@ import { StackTrail } from '@skmtc/core/StackTrail'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import type { OpenAPIV3 } from 'openapi-types'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ScalaCaseClass } from '@/src/ScalaCaseClass.ts'
 import { ScalaDoc } from '@/src/ScalaDoc.ts'
@@ -33,16 +34,16 @@ const ModelBase = toScalaModelProjectionBase<EmptyEnrichments>({
 type Args = ModelProjectionConstructorArgs<EmptyEnrichments>
 
 class PetModel extends ModelBase {
-  doc = new ScalaDoc({ description: 'A pet.' })
+  doc = new ScalaDoc({ description: new Present('A pet.') })
   value: ScalaCaseClass
 
   constructor(args: Args) {
     super(args)
 
     this.value = new ScalaCaseClass([
-      new ScalaParameter({ name: 'id', type: 'UUID' }),
-      new ScalaParameter({ name: 'status', type: 'PetStatus' }),
-      new ScalaParameter({ name: 'price', type: 'Money' }),
+      new ScalaParameter({ name: 'id', type: 'UUID', defaultValue: nothing }),
+      new ScalaParameter({ name: 'status', type: 'PetStatus', defaultValue: nothing }),
+      new ScalaParameter({ name: 'price', type: 'Money', defaultValue: nothing }),
     ])
 
     this.register({

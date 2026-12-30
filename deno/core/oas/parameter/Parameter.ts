@@ -1,5 +1,5 @@
 import { emptyRecord } from '@/helpers/empty.ts'
-import type { Maybe } from '@/dsl/Nothing.ts'
+import { type Maybe, Nothing, nothing } from '@/dsl/Nothing.ts'
 import type { OasFlatSchema } from '@/oas/schema/Schema.ts'
 import type { OasParameterLocation, OasParameterStyle } from './parameter-types.ts'
 import type { OasMediaType } from '../mediaType/MediaType.ts'
@@ -7,6 +7,7 @@ import type { OasRef } from '../ref/Ref.ts'
 import type { OasExample } from '../example/Example.ts'
 import type { OasSchema } from '../schema/Schema.ts'
 import { OasBase } from '@/types/OasBase.ts'
+import { leftOutFlags, type LeftOutFlags, toLeftOutFlags, toWrittenFields } from '@/oas/writtenFlags.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { toContentSchema } from '@/oas/mediaType/toContentSchema.ts'
 
@@ -32,18 +33,22 @@ export type ParameterFields = {
   /** Whether reserved characters are allowed in the parameter value */
   allowReserved?: boolean
   /** The schema defining the parameter's data type */
-  schema?: OasFlatSchema | OasRef<'schema'>
+  schema: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Example values for the parameter */
   examples?: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for the parameter content */
   content?: Readonly<Record<string, OasMediaType>>
   /** The serialization style for the parameter */
-  style?: OasParameterStyle
-  /** Whether to explode parameter values */
+  style: Maybe<OasParameterStyle>
+  /** Whether to explode parameter values. Left out, it is the default of `style`. */
   explode?: boolean
   /** Custom extension fields (x-* properties) */
   extensionFields?: Readonly<Record<string, unknown>>
 }
+
+/** The `explode` that OpenAPI gives a parameter that does not write one. `cookie` is a style of OpenAPI 3.2. */
+const toDefaultExplode = (style: Maybe<OasParameterStyle>): boolean =>
+  style.map(value => value === 'form' || value === 'cookie').valueOr(false)
 
 /**
  * Represents a Parameter Object in the OpenAPI Specification.
@@ -73,7 +78,7 @@ export type ParameterFields = {
  *   location: 'path',
  *   description: new Present('Unique identifier for the user'),
  *   required: true,
- *   schema: new OasString({
+ *   schema: new Present(new OasString({
  *     title: nothing,
  *     description: nothing,
  *     format: nothing,
@@ -83,8 +88,8 @@ export type ParameterFields = {
  *     maxLength: nothing,
  *     minLength: nothing,
  *     example: new Present('507f1f77bcf86cd799439011')
- *   }),
- *   style: 'simple',
+ *   })),
+ *   style: new Present('simple'),
  *   explode: false
  * });
  *
@@ -95,14 +100,14 @@ export type ParameterFields = {
  * ```typescript
  * import { OasExample, OasInteger, OasParameter, Present, nothing } from '@skmtc/core';
  *
- * const toExample = (value: number) => new OasExample({ summary: nothing, description: nothing, value })
+ * const toExample = (value: number) => new OasExample({ dataValue: nothing, serializedValue: nothing, externalValue: nothing, summary: nothing, description: nothing, value: new Present(value) })
  *
  * const pageSizeParam = new OasParameter({
  *   name: 'pageSize',
  *   location: 'query',
  *   description: new Present('Number of items to return per page'),
  *   required: false,
- *   schema: new OasInteger({
+ *   schema: new Present(new OasInteger({
  *     title: nothing,
  *     description: nothing,
  *     format: nothing,
@@ -112,8 +117,8 @@ export type ParameterFields = {
  *     multipleOf: nothing,
  *     maximum: new Present(100),
  *     minimum: new Present(1)
- *   }),
- *   style: 'form',
+ *   })),
+ *   style: new Present('form'),
  *   explode: true,
  *   examples: {
  *     small: toExample(10),
@@ -127,21 +132,22 @@ export type ParameterFields = {
  *
  * @example Complex parameter with content
  * ```typescript
- * import { OasMediaType, OasParameter, Present } from '@skmtc/core';
+ * import { OasMediaType, OasParameter, Present, nothing } from '@skmtc/core';
  * import type { OasRef } from '@skmtc/core';
  *
  * // A `$ref` to an object schema with `category` and `priceRange`
  * declare const filterRef: OasRef<'schema'>
  *
  * const filterParam = new OasParameter({
+ *   schema: nothing,
  *   name: 'filter',
  *   location: 'query',
  *   description: new Present('Complex filter object'),
  *   required: false,
  *   content: {
- *     'application/json': new OasMediaType({ mediaType: 'application/json', schema: filterRef })
+ *     'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(filterRef) })
  *   },
- *   style: 'deepObject',
+ *   style: new Present('deepObject'),
  *   explode: true
  * });
  *
@@ -160,7 +166,7 @@ export type ParameterFields = {
  *   location: 'query',
  *   description: new Present('Filter by multiple tags'),
  *   required: false,
- *   schema: new OasArray({
+ *   schema: new Present(new OasArray({
  *     items: tagSchema,
  *     title: nothing,
  *     description: nothing,
@@ -169,8 +175,8 @@ export type ParameterFields = {
  *     minItems: new Present(1),
  *     enums: nothing,
  *     defaultValue: nothing
- *   }),
- *   style: 'form',
+ *   })),
+ *   style: new Present('form'),
  *   explode: true // Results in: ?tags=tech&tags=api&tags=rest
  * });
  *
@@ -187,26 +193,37 @@ export class OasParameter extends OasBase {
   location: OasParameterLocation
   /** A brief description of the parameter's purpose and usage */
   description: Maybe<string>
-  /** Determines whether this parameter is mandatory for the operation */
-  required?: boolean | undefined
-  /** Indicates that the parameter is deprecated and should be avoided */
-  deprecated?: boolean | undefined
-  /** Whether to allow empty values for this parameter */
-  allowEmptyValue?: boolean | undefined
-  /** Whether reserved characters are allowed in parameter values */
-  allowReserved?: boolean | undefined
-  /** The schema defining the parameter's data type and validation rules */
-  schema?: OasFlatSchema | OasRef<'schema'> | undefined
+  /** Whether the operation needs this parameter. The default is `false`; the parser gives `true` for a path parameter. */
+  required: boolean
+  /** Whether the parameter is deprecated. The default is `false`. */
+  deprecated: boolean
+  /** Whether the parameter can be sent with an empty value. The default is `false`. */
+  allowEmptyValue: boolean
+  /** Whether reserved characters are allowed in parameter values. The default is `false`. */
+  allowReserved: boolean
+  /** The schema defining the parameter's data type and validation rules. `nothing` when `content` gives it: read {@link toSchema}. */
+  schema: Maybe<OasFlatSchema | OasRef<'schema'>>
   /** Example values demonstrating parameter usage */
   examples: Readonly<Record<string, OasExample | OasRef<'example'>>>
   /** Media type definitions for complex parameter content */
   content: Readonly<Record<string, OasMediaType>>
-  /** The serialization style for the parameter (form, simple, etc.) */
-  style: OasParameterStyle | undefined
-  /** Whether to explode parameter values into separate key-value pairs */
-  explode: boolean | undefined
+  /**
+   * The serialization style for the parameter (form, simple, etc.). The parser
+   * gives the default of the location, so it is `nothing` only for a
+   * `querystring` parameter, which its `content` serializes.
+   */
+  style: Maybe<OasParameterStyle>
+  /**
+   * Whether to explode parameter values into separate key-value pairs. The
+   * default is `true` for the styles `form` and `cookie`, and `false` for each
+   * other style and for a `querystring` parameter, which has none.
+   */
+  explode: boolean
   /** Custom extension fields (x-* properties) defined for this parameter */
   extensionFields: Readonly<Record<string, unknown>>
+  /** The flags that were left out, for `toJSON`: see {@link toWrittenFlag}. */
+  readonly [leftOutFlags]: LeftOutFlags
+
   /**
    * Creates a new OasParameter instance.
    *
@@ -217,16 +234,17 @@ export class OasParameter extends OasBase {
     this.name = fields.name
     this.location = fields.location
     this.style = fields.style
-    this.explode = fields.explode
+    this.explode = fields.explode ?? toDefaultExplode(fields.style)
     this.description = fields.description
-    this.required = fields.required
-    this.deprecated = fields.deprecated
-    this.allowEmptyValue = fields.allowEmptyValue
-    this.allowReserved = fields.allowReserved
+    this.required = fields.required ?? false
+    this.deprecated = fields.deprecated ?? false
+    this.allowEmptyValue = fields.allowEmptyValue ?? false
+    this.allowReserved = fields.allowReserved ?? false
     this.schema = fields.schema
     this.examples = fields.examples ?? emptyRecord
     this.content = fields.content ?? emptyRecord
     this.extensionFields = fields.extensionFields ?? emptyRecord
+    this[leftOutFlags] = toLeftOutFlags(fields, ['required', 'deprecated', 'allowEmptyValue', 'allowReserved', 'explode'])
   }
 
   /**
@@ -278,8 +296,8 @@ export class OasParameter extends OasBase {
    * @throws Error if the parameter has neither schema nor content, or no schema is found for the specified media type
    */
   toSchema(mediaType?: string): OasFlatSchema | OasRef<'schema'> {
-    if (this.schema) {
-      return this.schema
+    if (!Nothing.is(this.schema)) {
+      return this.schema.inner
     }
 
     const contentEntries = Object.values(this.content)
@@ -290,9 +308,9 @@ export class OasParameter extends OasBase {
 
     const onlyEntry = contentEntries.length === 1 ? contentEntries[0] : undefined
 
-    const schema = toContentSchema(this.content, mediaType) ?? onlyEntry?.schema
+    const schema = toContentSchema(this.content, mediaType).or(onlyEntry?.schema ?? nothing)
 
-    if (!schema) {
+    if (Nothing.is(schema)) {
       throw new Error(
         mediaType === undefined
           ? 'Schema not found for a JSON media type'
@@ -300,6 +318,11 @@ export class OasParameter extends OasBase {
       )
     }
 
-    return schema
+    return schema.inner
+  }
+
+  /** The fields for `JSON.stringify`. A flag that was left out is not written. */
+  toJSON(): object {
+    return toWrittenFields(this)
   }
 }

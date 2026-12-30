@@ -2,6 +2,7 @@ import invariant from 'tiny-invariant'
 import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normalizeWorkspacePath'
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import { CsFile } from '@/src/CsFile.ts'
@@ -84,15 +85,15 @@ export type CsDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * Makes a {@link CsDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection and call
+ * `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: CsDefineAndRegisterArgs<Value>
 ): CsDefinition<Value> => {
-  const definition = new CsDefinition({ context, identifier, value })
+  const definition = new CsDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

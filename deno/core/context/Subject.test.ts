@@ -4,6 +4,7 @@
  * three, through a real run, so a kind that answers the
  * runner differently from the others fails beside them.
  */
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -71,10 +72,10 @@ const oasDocument = new OasDocument({
   openapi: '3.1.0',
   info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
   operations: ['first', 'second'].map(
-    name => new OasOperation({ ...fillers.OasOperation, path: `/${name}`, method: 'get', pathItem: undefined, responses: {} })
+    name => new OasOperation({ ...fillers.OasOperation, path: `/${name}`, method: 'get', pathItem: nothing, responses: {} })
   ),
   webhooks: ['first', 'second'].map(
-    name => new OasWebhook({ ...fillers.OasWebhook, name, method: 'post', pathItem: undefined, responses: {} })
+    name => new OasWebhook({ ...fillers.OasWebhook, name, method: 'post', pathItem: nothing, responses: {} })
   ),
   components: new OasComponents({
     schemas: Object.fromEntries(['first', 'second'].map(name => [name, new OasString(fillers.OasString)]))

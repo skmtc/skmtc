@@ -17,6 +17,7 @@ const document = {
     schemas: {
       Obj: { type: 'object', description: 'An object.', properties: { a: { type: 'string' } } },
       Str: { type: 'string', maxLength: 10 },
+      Arr: { type: 'array', items: { type: 'string' }, default: ['a'] },
       NullableStr: { type: ['string', 'null'] },
       Site: {
         type: 'object',
@@ -28,10 +29,12 @@ const document = {
           // A keyword with the target's own value.
           sameDescription: { ...ref('Obj'), description: 'An object.' },
           sameMaxLength: { ...ref('Str'), maxLength: 10 },
+          sameArrayDefault: { allOf: [ref('Arr')], default: ['a'] },
           // `readOnly: false` beside a target without it.
           notReadOnly: { allOf: [ref('Obj')], readOnly: false },
           // Keywords that do change the target.
           shorter: { ...ref('Str'), maxLength: 3 },
+          arrayDefault: { allOf: [ref('Arr')], default: ['x'] },
           described: { ...ref('Obj'), description: 'Another description.' }
         }
       }
@@ -71,6 +74,7 @@ Deno.test('resolve() returns the shared model when the keywords beside the refer
   assertStrictEquals(toSite('alreadyNullable').resolve(), toSchema('NullableStr'))
   assertStrictEquals(toSite('sameDescription').resolve(), toSchema('Obj'))
   assertStrictEquals(toSite('sameMaxLength').resolve(), toSchema('Str'))
+  assertStrictEquals(toSite('sameArrayDefault').resolve(), toSchema('Arr'))
   assertStrictEquals(toSite('notReadOnly').resolve(), toSchema('Obj'))
 })
 
@@ -82,6 +86,15 @@ Deno.test('resolve() returns a copy when a keyword beside the reference changes 
   assertNotStrictEquals(shorter, toSchema('Str'))
   assertEquals(shorter.type === 'string' ? shorter.maxLength : undefined, new Present(3))
   assertEquals(described.description, new Present('Another description.'))
+})
+
+// `OasArray` names the field `defaultValue`, so a comparison of `default` found no change.
+Deno.test('resolve() keeps a default beside a reference to an array', () => {
+  const { toSchema, toSite } = parse()
+  const resolved = toSite('arrayDefault').resolve()
+
+  assertNotStrictEquals(resolved, toSchema('Arr'))
+  assertEquals(resolved.type === 'array' ? resolved.defaultValue : undefined, new Present(['x']))
 })
 
 Deno.test('resolve() keeps its copy and returns it on every call', () => {

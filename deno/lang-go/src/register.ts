@@ -3,6 +3,7 @@ import { hasWorkspaceAnchor, normalizeWorkspacePath } from '@skmtc/core/normaliz
 import type { DefinitionBase } from '@skmtc/core/Definition'
 import type { GenerateContextType } from '@skmtc/core/generate'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
+import { nothing } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { GoFile } from '@/src/GoFile.ts'
 import { GoImport, type GoImportArg } from '@/src/GoImport.ts'
@@ -85,15 +86,15 @@ export type GoDefineAndRegisterArgs<Value extends GeneratedValue> = {
  * Makes a {@link GoDefinition} from `value` and registers it at
  * `destinationPath`.
  *
- * It does not look for a definition of the same name first. Call
- * `context.findDefinition` before it where one definition must serve many
- * callers.
+ * It does not look for a definition of the same name first. Where one
+ * definition must serve many callers, make it a projection with params and
+ * call `context.insert`, which builds it once.
  */
 export const defineAndRegister = <Value extends GeneratedValue>(
   context: GenerateContextType,
   { identifier, value, destinationPath }: GoDefineAndRegisterArgs<Value>
 ): GoDefinition<Value> => {
-  const definition = new GoDefinition({ context, identifier, value })
+  const definition = new GoDefinition({ context, identifier, value, description: nothing })
 
   register(context, { definitions: [definition], destinationPath })
 

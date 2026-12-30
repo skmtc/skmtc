@@ -1,3 +1,4 @@
+import { Present, nothing } from '@/dsl/Nothing.ts'
 import { assertEquals } from '@std/assert'
 import * as log from 'jsr:@std/log@^0.224.0'
 import { ParseContext } from '@/context/ParseContext.ts'
@@ -74,12 +75,15 @@ Deno.test('v3-2 security schemes - 3.2 fields are on the IR with no warning', ()
     oauth: new OasOAuth2SecurityScheme({
       ...fillers.OasOAuth2SecurityScheme,
       deprecated: true,
-      oauth2MetadataUrl: 'https://example.com/.well-known/oauth-authorization-server',
+      oauth2MetadataUrl: new Present('https://example.com/.well-known/oauth-authorization-server'),
       flows: {
-        deviceAuthorization: {
+        ...fillers.OasOAuth2Flows,
+        deviceAuthorization: new Present({
+          refreshUrl: nothing,
           deviceAuthorizationUrl: 'https://example.com/device',
-          tokenUrl: 'https://example.com/token'
-        }
+          tokenUrl: 'https://example.com/token',
+          scopes: nothing
+        })
       }
     })
   })

@@ -75,6 +75,8 @@ export { PyBody, type PyBodyOptions } from '@/src/PyBody.ts'
 export { PyDocstring } from '@/src/PyDocstring.ts'
 export { PyClassValue, type PyClassValueArgs } from '@/src/PyClassValue.ts'
 export { PyFunctionValue, type PyFunctionValueArgs } from '@/src/PyFunctionValue.ts'
+export { PyAnnotation } from '@/src/PyAnnotation.ts'
+export { PyDefaultValue } from '@/src/PyDefaultValue.ts'
 export { PyParameter, type PyParameterArgs } from '@/src/PyParameter.ts'
 export { PyParameters, type PyParametersArgs } from '@/src/PyParameters.ts'
 export {

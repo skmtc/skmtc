@@ -105,7 +105,7 @@ export const toUnion = ({
           ),
           nullable,
           default: Maybe.fromUndefined(defaultValue),
-          discriminator: discriminatorParsed,
+          discriminator: Maybe.fromUndefined(discriminatorParsed),
           members: membersParsed,
           example: Maybe.fromUndefined(example),
           extensionFields

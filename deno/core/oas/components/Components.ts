@@ -142,10 +142,11 @@ const withoutEntry = <K extends string, T>(
  *
  * const toPageParameter = (name: string, maximum: number | undefined, defaultValue: number) =>
  *   new OasParameter({
+ *     style: nothing,
  *     name,
  *     location: 'query',
  *     description: nothing,
- *     schema: new OasInteger({
+ *     schema: new Present(new OasInteger({
  *       title: nothing,
  *       description: nothing,
  *       format: nothing,
@@ -155,7 +156,7 @@ const withoutEntry = <K extends string, T>(
  *       multipleOf: nothing,
  *       maximum: maximum === undefined ? nothing : new Present(maximum),
  *       minimum: new Present(1)
- *     })
+ *     }))
  *   })
  *
  * const components = new OasComponents({
@@ -184,7 +185,7 @@ const withoutEntry = <K extends string, T>(
  *     summary: nothing,
  *     description: new Present(description),
  *     content: {
- *       'application/json': new OasMediaType({ mediaType: 'application/json', schema })
+ *       'application/json': new OasMediaType({ itemSchema: nothing, itemEncoding: nothing, mediaType: 'application/json', schema: new Present(schema) })
  *     }
  *   })
  *

@@ -1,3 +1,4 @@
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
 
 /**
@@ -18,13 +19,14 @@ export class PhpDocList {
 
 /**
  * The type of a JSON object with any keys in a doc comment:
- * `array<string, int>`. With no value type it is `array<string, mixed>`.
+ * `array<string, int>`. With `nothing` for the type of the values it is
+ * `array<string, mixed>`.
  */
 export class PhpDocMap {
   values: Stringable
 
-  constructor(values: Stringable = 'mixed') {
-    this.values = values
+  constructor(values: Maybe<Stringable>) {
+    this.values = values.valueOr('mixed')
   }
 
   toString(): string {

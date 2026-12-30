@@ -1,3 +1,4 @@
+import { Maybe, nothing } from '@/dsl/Nothing.ts'
 import { toSubjectRef } from '@/oas/document/extractedSchemas.ts'
 import {
   applyGeneratedSuffixToWorkspacePath,
@@ -5,7 +6,6 @@ import {
 } from '@/helpers/normalizeWorkspacePath.ts'
 import type { ToWorkspacePath, WorkspacePath } from '@/types/WorkspacePath.ts'
 import { setOwn, toOwnChild } from '@/helpers/ownKeys.ts'
-import { DEFAULT_GENERATED_SUFFIX } from '@/helpers/applyGeneratedSuffix.ts'
 import type { DefinitionBase } from '@/dsl/Definition.ts'
 import type { PendingDefinition } from '@/dsl/PendingDefinition.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
@@ -60,9 +60,12 @@ import type {
   ClientSettings,
   IncludeModelRefs,
   IncludePaths,
+  RunSettings,
   SkipModelRefs,
   SkipPaths
 } from '@/types/Settings.ts'
+import { toRunSettings } from '@/types/Settings.ts'
+import { isEmpty } from '@/helpers/isEmpty.ts'
 import { isMethod, type Method } from '@/types/Method.ts'
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import { OasOperationDriver } from '@/dsl/operation/oas/OasOperationDriver.ts'
@@ -392,7 +395,7 @@ const toOperationIdentityKey = ({
   variant: string
 }): string => `${operation.path.length}:${operation.method}:${operation.path}${variant}`
 
-type MadeBy<V extends ParamsProjectionInstance<Params>, Params> = {
+type MadeBy<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params> = {
   projection: ParamsProjection<V, Params>
   settings: ContentSettings
 }
@@ -402,7 +405,7 @@ type MadeBy<V extends ParamsProjectionInstance<Params>, Params> = {
  * made. The definition is an argument of its own: a type guard cannot name a
  * property of an object argument.
  */
-const isParamsDefinition = <V extends ParamsProjectionInstance<Params>, Params>(
+const isParamsDefinition = <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params>(
   definition: DefinitionBase,
   { projection, settings }: MadeBy<V, Params>
 ): definition is DefinitionBase<V> =>
@@ -615,8 +618,8 @@ export class GenerateContext implements GenerateContextType {
    * Canonical representation; model and operation dispatch read through this.
    */
   document: SkmtcParsedDocument
-  /** Client settings for customization (optional) */
-  settings: ClientSettings | undefined
+  /** The settings of the run: the ones the host gives, with a default for each that generation reads. */
+  settings: RunSettings
   /** Logger instance for tracking generation progress */
   logger: Logger
   /** Function to capture processing results at current stack position */
@@ -663,7 +666,7 @@ export class GenerateContext implements GenerateContextType {
     this.#files = new Map()
     this.#previews = {}
     this.document = document
-    this.settings = settings
+    this.settings = toRunSettings(settings)
     this.captureCurrentResult = captureCurrentResult
     this.toGeneratorConfigMap = toGeneratorConfigMap
     this.#captureChannel = captureChannel
@@ -682,7 +685,7 @@ export class GenerateContext implements GenerateContextType {
     // Recording only matters when there is config to audit — on the common
     // no-enrichment run, skip the bookkeeping entirely (finalize would
     // early-return anyway, so the consumed sets would be pure waste).
-    if (this.settings?.enrichments !== undefined) {
+    if (!isEmpty(this.settings.enrichments)) {
       this.#enrichmentAudit.consume(segments)
     }
     return getPath(this.settings, ['enrichments', ...segments])
@@ -760,7 +763,7 @@ export class GenerateContext implements GenerateContextType {
    */
   #assertDeclaredGeneratorsInStack(generators: GeneratorEntry[]): void {
     const stackIds = generators.map(({ id }) => id)
-    const skipped = this.settings?.skip ?? []
+    const skipped = this.settings.skip
 
     const missing = generators
       .filter(({ id }) => !skipped.includes(id))
@@ -917,9 +920,9 @@ export class GenerateContext implements GenerateContextType {
     // typo'd ids / paths / methods / model names, or entries orphaned by
     // spec evolution. Warn-level, fail-open.
     const enrichmentWarnings = this.#enrichmentAudit.finalize({
-      enrichments: this.settings?.enrichments,
+      enrichments: this.settings.enrichments,
       generators: generators.map(({ id, type }) => ({ id, type })),
-      skippedGeneratorIds: (this.settings?.skip ?? []).filter(
+      skippedGeneratorIds: this.settings.skip.filter(
         (entry): entry is string => typeof entry === 'string'
       )
     })
@@ -948,7 +951,7 @@ export class GenerateContext implements GenerateContextType {
    * leaves the run as it is: its reads of enrichments are not recorded.
    */
   toFilePlan({ subjects, reach }: ToFilePlanArgs): FilePlan {
-    const skipped = this.settings?.skip ?? []
+    const skipped = this.settings.skip
     const generators: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
 
     const projections = generators
@@ -1003,7 +1006,7 @@ export class GenerateContext implements GenerateContextType {
       stackTrail.trace(entry.id, st => {
         // Whole-generator skip (string entry in `skip`). No per-operation
         // `skipped` results emitted.
-        if (this.settings?.skip?.includes(entry.id)) {
+        if (this.settings.skip.includes(entry.id)) {
           this.#logGeneratorLine(st, `${entry.id}: skipped by settings.skip`)
           return
         }
@@ -1169,7 +1172,7 @@ export class GenerateContext implements GenerateContextType {
       files: 0
     })
 
-    const toFilter = (kind: 'skip' | 'include', id: string) => toGeneratorFilter(this.settings?.[kind], id)
+    const toFilter = (kind: 'skip' | 'include', id: string) => toGeneratorFilter(this.settings[kind], id)
 
     const toPathFilters = (id: string) => ({
       include: toIncludePaths(toFilter('include', id), id),
@@ -1177,7 +1180,7 @@ export class GenerateContext implements GenerateContextType {
     })
 
     const active = generators.filter(({ id }) => {
-      const isSkipped = this.settings?.skip?.includes(id) ?? false
+      const isSkipped = this.settings.skip.includes(id)
 
       if (isSkipped) {
         this.#logGeneratorLine(stackTrail.clone().append(id), `${id}: skipped by settings.skip`)
@@ -1292,7 +1295,7 @@ export class GenerateContext implements GenerateContextType {
     // entry carries no per-operation filter and is a no-op.)
 
     // skmtc#330: every object entry for this generator, merged, not only the first one.
-    const skip = toGeneratorFilter(this.settings?.skip, entry.id)
+    const skip = toGeneratorFilter(this.settings.skip, entry.id)
 
     // Extract the per-generator include slice (if any). Same
     // dispatch shape as skip: object entries get matched by key,
@@ -1300,7 +1303,7 @@ export class GenerateContext implements GenerateContextType {
     // "everything from this generator is included", which is
     // semantically equivalent to "no per-op filter" once the
     // whole-generator gate above has admitted us).
-    const include = toGeneratorFilter(this.settings?.include, entry.id)
+    const include = toGeneratorFilter(this.settings.include, entry.id)
 
     switch (entry.type) {
       case 'oasOperation':
@@ -1683,14 +1686,14 @@ export class GenerateContext implements GenerateContextType {
   #toExportFilePath(exportPath: string, generatorId?: string): WorkspacePath {
     return applyGeneratedSuffixToWorkspacePath(
       normalizeWorkspacePath(exportPath, { generatorId }),
-      this.settings?.generatedSuffix ?? DEFAULT_GENERATED_SUFFIX,
+      this.settings.generatedSuffix,
       { generatorId }
     )
   }
 
   /** Whether a path that differs from another only in case is that path: `settings.generate.fileCase`. */
   get #mergesFileCase(): boolean {
-    return this.settings?.generate?.fileCase !== 'strict'
+    return this.settings.generate.fileCase !== 'strict'
   }
 
   /**
@@ -1874,10 +1877,8 @@ export class GenerateContext implements GenerateContextType {
 
     // `custom` is language-neutral — it lives on `FileBase`, so any file
     // (code or not, e.g. a JSON/Markdown file) can receive it. Last
-    // non-`undefined` write wins.
-    if (custom !== undefined) {
-      currentFile.custom = custom
-    }
+    // write wins; a write of `undefined` or `nothing` changes nothing.
+    currentFile.custom = Maybe.fromUndefined(custom).or(currentFile.custom)
 
     // Definitions, imports, and re-exports — and their duplication/merge
     // policy — are code-file concerns owned by the language subclass.
@@ -1967,7 +1968,7 @@ export class GenerateContext implements GenerateContextType {
    *
    * @mutates this.files
    */
-  insert<V extends ParamsProjectionInstance<Params>, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  insert<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
   insert<V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
     args: InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
   ): Inserted<V, EnrichmentType>
@@ -2029,7 +2030,13 @@ export class GenerateContext implements GenerateContextType {
       this.getFile(destinationPath) ??
       this.addFile(projection.lang.createFile({ path: destinationPath, settings: this.settings }))
 
-    const definition = projection.lang.toDefinition({ context: this, identifier, value, noExport })
+    const definition = projection.lang.toDefinition({
+      context: this,
+      identifier,
+      value,
+      noExport,
+      description: nothing
+    })
 
     this.register({ definitions: [definition], destinationPath: file.path })
 
@@ -2074,7 +2081,7 @@ export class GenerateContext implements GenerateContextType {
   }
 
   /** `insert` for a projection with params. */
-  #insertParams<V extends ParamsProjectionInstance<Params>, Params = undefined>(
+  #insertParams<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(
     args: InsertParamsArgs<V, Params>
   ): Inserted<V, undefined> {
     const { projection } = args
@@ -2124,7 +2131,8 @@ export class GenerateContext implements GenerateContextType {
       context: this,
       identifier: settings.identifier,
       value,
-      noExport: false
+      noExport: false,
+      description: nothing
     })
 
     if (holder !== undefined) {
@@ -2172,7 +2180,7 @@ export class GenerateContext implements GenerateContextType {
    * identifier and its export path, as its statics give them. It builds
    * nothing.
    */
-  toParamsContentSettings<V extends ParamsProjectionInstance<Params>, Params = undefined>(
+  toParamsContentSettings<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(
     args: InsertParamsArgs<V, Params>
   ): ContentSettings {
     const { projection } = args
@@ -2552,7 +2560,7 @@ export class GenerateContext implements GenerateContextType {
 
   /** Whether the second definition that claims a name gets a counter: `settings.generate.deduplicate`. */
   get #countsNames(): boolean {
-    return this.settings?.generate?.deduplicate !== 'none'
+    return this.settings.generate.deduplicate !== 'none'
   }
 
   /**
@@ -2687,7 +2695,7 @@ export class GenerateContext implements GenerateContextType {
 
   /** The projection classes that the entries of the run declare, without those of a generator that `settings.skip` names whole. */
   #toDeclaredProjections(): unknown[] {
-    const skipped = this.settings?.skip ?? []
+    const skipped = this.settings.skip
 
     return Object.values(this.toGeneratorConfigMap())
       .filter(({ id }) => !skipped.includes(id))
@@ -2846,8 +2854,8 @@ export class GenerateContext implements GenerateContextType {
   /** The operations that `settings.include` and `settings.skip` name for a generator, as `#runGenerator` reads them. */
   #toPathFilters(generatorId: string): SubjectFilters<IncludePaths | SkipPaths> {
     return {
-      include: toIncludePaths(toGeneratorFilter(this.settings?.include, generatorId), generatorId),
-      skip: toSkipPaths(toGeneratorFilter(this.settings?.skip, generatorId), generatorId)
+      include: toIncludePaths(toGeneratorFilter(this.settings.include, generatorId), generatorId),
+      skip: toSkipPaths(toGeneratorFilter(this.settings.skip, generatorId), generatorId)
     }
   }
 
@@ -2860,7 +2868,7 @@ export class GenerateContext implements GenerateContextType {
   markLeftOut(issues: readonly ParseIssue[]): ParseIssue[] {
     const entries: GeneratorEntry[] = Object.values(this.toGeneratorConfigMap())
     const active = entries
-      .filter(({ id }) => !this.settings?.skip?.includes(id))
+      .filter(({ id }) => !this.settings.skip.includes(id))
       .map(({ id, type }) => ({ type, filters: this.#toPathFilters(id) }))
 
     const isTaken = ({ type, path, method }: IssuePlace): boolean =>
@@ -3266,10 +3274,10 @@ const mergeFilters = (
  * later one was ignored with no warning. `undefined` when no entry names it.
  */
 const toGeneratorFilter = (
-  entries: readonly (string | GeneratorFilter)[] | undefined,
+  entries: readonly (string | GeneratorFilter)[],
   generatorId: string
 ): GeneratorFilter | undefined => {
-  const filters = (entries ?? []).flatMap(entry => {
+  const filters = entries.flatMap(entry => {
     const filter = typeof entry === 'object' ? entry[generatorId] : undefined
 
     return filter === undefined ? [] : [filter]

@@ -17,6 +17,7 @@ import { toModelKey, type RefParts } from '@/helpers/refFns.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import type { Lang } from '@/dsl/Lang.ts'
 import { CodeFileBase } from '@/dsl/CodeFileBase.ts'
 import { PendingDefinition } from '@/dsl/PendingDefinition.ts'
@@ -191,7 +192,8 @@ export class ModelDriver<V extends GeneratedValue, EnrichmentType, ProjectionOpt
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
     definition.leadsTo = marker.leadsTo === marker ? undefined : marker.leadsTo
 
@@ -274,7 +276,7 @@ const assertSameKey = ({
     // this clash is one that the setting does not resolve: an inline model,
     // a definition of another kind, or a name with options.
     const fix =
-      context.settings?.generate?.deduplicate === 'none' ? ` ${DUPLICATE_NAME_FIX}` : ''
+      context.settings.generate.deduplicate === 'none' ? ` ${DUPLICATE_NAME_FIX}` : ''
 
     throw new Error(
       `Registered definition mismatch: '${name}' in file '${exportPath}'. Cached key '${cachedKey}' does not match new key '${generatorKey}'.${fix}`

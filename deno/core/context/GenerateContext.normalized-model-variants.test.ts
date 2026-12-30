@@ -24,6 +24,7 @@
  * variant suffix.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf } from '@std/assert'
 import type * as log from '@std/log'
 import { GenerateContext } from '@/context/GenerateContext.ts'
@@ -93,7 +94,9 @@ class FormProjection extends FormBase {
     defineAndRegister(this.context, {
       identifier: createType(fallbackName),
       value: { toString: () => `type ${fallbackName} = { /* body */ }` },
-      destinationPath: this.settings.exportPath
+      destinationPath: this.settings.exportPath,
+      description: nothing,
+      leadingComment: nothing
     })
 
     this.bodyName = fallbackName
@@ -113,7 +116,7 @@ Deno.test('variant-bound fallbackName - each variant produces a distinct body De
         ...fillers.OasOperation,
         path: '/quotes/{id}',
         method: 'patch',
-        pathItem: undefined,
+        pathItem: nothing,
         responses: {}
       })
     ]

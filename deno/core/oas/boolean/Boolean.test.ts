@@ -1,11 +1,10 @@
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
-import { nothing } from '@/dsl/Nothing.ts'
+import { nothing, Present } from '@/dsl/Nothing.ts'
 import { assertEquals, assertStrictEquals } from '@std/assert'
 import { OasBoolean } from './Boolean.ts'
 import type * as v from 'valibot'
 import { assertType, type IsExact } from '@std/testing/types'
 import { oasBooleanData, type OasBooleanData } from '@/oas/boolean/boolean-types.ts'
-import { Present } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
@@ -15,14 +14,14 @@ Deno.test('OasBoolean - constructor with no arguments (default values)', () => {
   assertEquals(bool.type, 'boolean')
   assertEquals(bool.title, nothing)
   assertEquals(bool.description, nothing)
-  assertEquals(bool.nullable, undefined)
+  assertEquals(bool.nullable, false)
   assertEquals(bool.extensionFields, {})
   assertEquals(bool.example, nothing)
   assertEquals(bool.enums, nothing)
   assertEquals(bool.default, nothing)
-  assertEquals(bool.readOnly, undefined)
-  assertEquals(bool.writeOnly, undefined)
-  assertEquals(bool.deprecated, undefined)
+  assertEquals(bool.readOnly, false)
+  assertEquals(bool.writeOnly, false)
+  assertEquals(bool.deprecated, false)
 })
 
 Deno.test('OasBoolean - constructor with title and description', () => {

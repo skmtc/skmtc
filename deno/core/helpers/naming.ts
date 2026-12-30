@@ -16,11 +16,14 @@ import type { Method } from '@/types/Method.ts'
  *
  * const toOperation = (method: 'get' | 'post') =>
  *   new OasOperation({
+ *     operationId: nothing,
+ *     externalDocs: nothing,
  *     path: '/users',
  *     method,
- *     pathItem: undefined,
+ *     pathItem: nothing,
  *     summary: nothing,
  *     description: nothing,
+ *     requestBody: nothing,
  *     responses: {},
  *     security: nothing,
  *     servers: nothing
@@ -48,11 +51,14 @@ export const toEndpointType = (operation: OasOperation): 'query' | 'mutation' =>
  * import { toEndpointName } from '@skmtc/core/naming'
  *
  * const op = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/users/{id}/profile',
  *   method: 'post',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   responses: {},
  *   security: nothing,
  *   servers: nothing
@@ -102,11 +108,14 @@ export const toEndpointNameOf = ({
  * import { toResponseName } from '@skmtc/core/naming'
  *
  * const op = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/users',
  *   method: 'get',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   responses: {},
  *   security: nothing,
  *   servers: nothing
@@ -133,11 +142,14 @@ export const toResponseName = (operation: OasOperation): string => {
  * import { toArgsName } from '@skmtc/core/naming'
  *
  * const op = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/users/{id}',
  *   method: 'put',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   responses: {},
  *   security: nothing,
  *   servers: nothing

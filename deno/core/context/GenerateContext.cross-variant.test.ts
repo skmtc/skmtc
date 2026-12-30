@@ -26,6 +26,7 @@
  * Definition and the consumer ships a doubled symbol.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertExists, assertInstanceOf, assertStringIncludes } from '@std/assert'
 import type * as log from '@std/log'
 import * as v from 'valibot'
@@ -114,7 +115,7 @@ Deno.test('cross-variant - peer Definition is registered exactly once across two
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: nothing, responses: {} })
     ]
   })
 
@@ -180,7 +181,7 @@ Deno.test('cross-variant - both form variants import from the shared peer file',
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: PATH, method: METHOD, pathItem: nothing, responses: {} })
     ]
   })
 

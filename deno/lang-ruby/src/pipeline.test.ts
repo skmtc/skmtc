@@ -8,6 +8,7 @@ import { assertEquals } from '@std/assert'
 import type { OpenAPIV3 } from 'openapi-types'
 import type { ModelProjectionConstructorArgs } from '@skmtc/core/modelTypes'
 import { type EmptyEnrichments, emptyEnrichmentSchema } from '@skmtc/core/Enrichments'
+import { Present } from '@skmtc/core/Nothing'
 import { StackTrail } from '@skmtc/core/StackTrail'
 import { toArtifacts } from '@skmtc/core/toArtifacts'
 import { toModelEntry } from '@skmtc/core/toModelEntry'
@@ -26,7 +27,7 @@ const ModelBase = toRubyModelProjectionBase<EmptyEnrichments>({
 })
 
 class PetModel extends ModelBase {
-  description = 'A pet.'
+  description = new Present('A pet.')
 
   constructor(args: ModelProjectionConstructorArgs<EmptyEnrichments>) {
     super(args)

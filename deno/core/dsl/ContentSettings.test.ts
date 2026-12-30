@@ -1,3 +1,4 @@
+import { Present } from '@/dsl/Nothing.ts'
 import { normalizeWorkspacePath } from '@/helpers/normalizeWorkspacePath.ts'
 import { assertEquals } from '@std/assert/equals'
 import { IdentifierBase } from '@/dsl/IdentifierBase.ts'
@@ -45,5 +46,5 @@ Deno.test('ContentSettings - stores identifier properties', () => {
   // Only the neutral identifier facts belong in a core test; the typed `type`
   // is a lang concern, exercised in each `@skmtc/lang-*` package's own tests.
   assertEquals(settings.identifier.name, 'apiClient')
-  assertEquals(settings.identifier.typeName, 'ApiClient')
+  assertEquals(settings.identifier.typeName, new Present('ApiClient'))
 })

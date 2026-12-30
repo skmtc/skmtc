@@ -30,7 +30,13 @@ export const fileExtensions = ['.blood'] as const
 
 export { blood } from '@/src/BloodLang.ts'
 export { BloodSnippet } from '@/src/BloodSnippet.ts'
-export { BloodFile, GENERATED_NOTICE, type BloodFileArgs } from '@/src/BloodFile.ts'
+export {
+  BloodFile,
+  BloodFileDefinitions,
+  BloodNamespaceLine,
+  GENERATED_NOTICE,
+  type BloodFileArgs
+} from '@/src/BloodFile.ts'
 export { BloodImport } from '@/src/BloodImport.ts'
 export {
   BloodIdentifier,
@@ -41,11 +47,9 @@ export {
 export {
   BloodDefinition,
   isBloodAttributed,
-  isBloodDocumented,
   isBloodImplemented,
   type BloodAttributed,
   type BloodDefinitionArgs,
-  type BloodDocumented,
   type BloodImplemented
 } from '@/src/BloodDefinition.ts'
 export {

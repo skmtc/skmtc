@@ -352,7 +352,7 @@ export type TypeSystemString<Nullable extends boolean | undefined = boolean | un
    */
   enums: Maybe<Nullable extends true ? (string | null)[] : string[]>
   /** Type modifiers (optional, nullable, etc.). `nullable` is the same flag as `Nullable`. */
-  modifiers: Modifiers & { nullable?: Nullable }
+  modifiers: Modifiers & { nullable: NonNullable<Nullable> }
   /** Optional generator-specific key for tracking */
   generatorKey?: GeneratorKey
 }
@@ -368,14 +368,14 @@ export type TypeSystemString<Nullable extends boolean | undefined = boolean | un
  *     { type: 'string', modifiers: { optional: false, nullable: false } },
  *     { type: 'number', modifiers: { optional: false, nullable: false } }
  *   ],
- *   discriminator: undefined,
+ *   discriminator: nothing,
  *   modifiers: { optional: false, nullable: false }
  * };
  *
  * const discriminatedUnion: TypeSystemUnion = {
  *   type: 'union',
  *   members: [userType, adminType, guestType],
- *   discriminator: 'type',
+ *   discriminator: new Present('type'),
  *   modifiers: { optional: false, nullable: false }
  * };
  * ```
@@ -385,8 +385,8 @@ export type TypeSystemUnion = {
   type: 'union'
   /** Array of types that are part of the union */
   members: TypeSystemValue[]
-  /** Optional discriminator property name for tagged unions */
-  discriminator: string | undefined
+  /** The name of the property that tells the members apart; `nothing` for a union that has none */
+  discriminator: Maybe<string>
   /** Type modifiers (optional, nullable, etc.) */
   modifiers: Modifiers
   /** Optional generator-specific key for tracking */
@@ -415,14 +415,14 @@ export type TypeSystemIntersection = {
  * ```typescript
  * const userObject: TypeSystemObject = {
  *   type: 'object',
- *   recordProperties: null,
- *   objectProperties: {
+ *   recordProperties: nothing,
+ *   objectProperties: new Present({
  *     properties: {
  *       id: { type: 'string', modifiers: { optional: false, nullable: false } },
  *       name: { type: 'string', modifiers: { optional: false, nullable: false } },
  *       email: { type: 'string', modifiers: { optional: true, nullable: false } }
  *     }
- *   },
+ *   }),
  *   modifiers: { optional: false, nullable: false }
  * };
  * ```
@@ -431,10 +431,10 @@ export type TypeSystemIntersection = {
  * ```typescript
  * const configObject: TypeSystemObject = {
  *   type: 'object',
- *   recordProperties: {
+ *   recordProperties: new Present({
  *     value: { type: 'string', modifiers: { optional: false, nullable: false } }
- *   },
- *   objectProperties: null,
+ *   }),
+ *   objectProperties: nothing,
  *   modifiers: { optional: false, nullable: false }
  * };
  * ```
@@ -442,10 +442,10 @@ export type TypeSystemIntersection = {
 export type TypeSystemObject = {
   /** Discriminator for the object type */
   type: 'object'
-  /** Dynamic key-value properties (Record<string, T>) */
-  recordProperties: TypeSystemRecord | null
-  /** Fixed object properties with known keys */
-  objectProperties: TypeSystemObjectProperties | null
+  /** Dynamic key-value properties (Record<string, T>); `nothing` for an object with known keys only */
+  recordProperties: Maybe<TypeSystemRecord>
+  /** Fixed object properties with known keys; `nothing` for a record */
+  objectProperties: Maybe<TypeSystemObjectProperties>
   /** Type modifiers (optional, nullable, etc.) */
   modifiers: Modifiers
   /** Optional generator-specific key for tracking */
@@ -598,7 +598,7 @@ export type TypeSystemArgs<Schema extends SchemaType> = {
   /** The schema to transform */
   schema: Schema
   /** Whether the schema field is required */
-  required: boolean | undefined
+  required: boolean
 }
 
 /**

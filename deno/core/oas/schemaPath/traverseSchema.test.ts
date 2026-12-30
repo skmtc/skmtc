@@ -20,7 +20,7 @@ import { toRefParseContextStub } from '@/test/mockParseContext.ts'
 import { toSchemaRefs } from '@/test/toSchemaRefs.ts'
 import { traverseSchema } from '@/oas/schemaPath/traverseSchema.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
-import { Present } from '@/dsl/Nothing.ts'
+import { Maybe, Present, nothing } from '@/dsl/Nothing.ts'
 import { fillers } from '@/testing/mod.ts'
 
 // A parse context whose document holds `schemas` in components, so `OasRef`s
@@ -45,13 +45,13 @@ const jsonResponse = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasResponse({
     ...fillers.OasResponse,
     description: new Present('ok'),
-    content: { 'application/json': new OasMediaType({ schema: schema.isRef() ? schema : toSchemaRef(schema), mediaType: 'application/json' }) }
+    content: { 'application/json': new OasMediaType({ ...fillers.OasMediaType, schema: new Present(schema.isRef() ? schema : toSchemaRef(schema)), mediaType: 'application/json' }) }
   })
 
 const jsonRequestBody = (schema: OasFlatSchema | OasRef<'schema'>) =>
   new OasRequestBody({
     ...fillers.OasRequestBody,
-    content: { 'application/json': new OasMediaType({ schema: schema.isRef() ? schema : toSchemaRef(schema), mediaType: 'application/json' }) }
+    content: { 'application/json': new OasMediaType({ ...fillers.OasMediaType, schema: new Present(schema.isRef() ? schema : toSchemaRef(schema)), mediaType: 'application/json' }) }
   })
 
 const operation = (fields: {
@@ -62,9 +62,9 @@ const operation = (fields: {
     ...fillers.OasOperation,
     path: '/things',
     method: 'get',
-    pathItem: undefined,
+    pathItem: nothing,
     responses: fields.responses ?? {},
-    requestBody: fields.requestBody
+    requestBody: Maybe.fromUndefined(fields.requestBody)
   })
 
 // --- schema traversal -------------------------------------------------------
@@ -136,10 +136,13 @@ Deno.test('traverseSchema: union member by refName and by discriminator', () => 
       schemaRef('#/components/schemas/Circle', context),
       schemaRef('#/components/schemas/Square', context)
     ],
-    discriminator: new OasDiscriminator({
-      propertyName: 'type',
-      mapping: { circle: '#/components/schemas/Circle', square: '#/components/schemas/Square' }
-    })
+    discriminator: new Present(
+      new OasDiscriminator({
+        ...fillers.OasDiscriminator,
+        propertyName: 'type',
+        mapping: { circle: '#/components/schemas/Circle', square: '#/components/schemas/Square' }
+      })
+    )
   })
 
   assert(traverseSchema(union, ['$Circle', 'radius']) instanceof OasInteger)

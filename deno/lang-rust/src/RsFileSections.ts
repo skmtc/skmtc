@@ -1,9 +1,9 @@
 import { List } from '@skmtc/core/List'
 import type { DefinitionBase } from '@skmtc/core/Definition'
-import type { FileIndex } from '@skmtc/core/FileIndex'
+import { FileIndex } from '@skmtc/core/FileIndex'
+import type { Maybe } from '@skmtc/core/Nothing'
 import type { Stringable } from '@skmtc/core/Stringable'
-import type { RsImport, RsImportGroup } from '@/src/RsImport.ts'
-import type { RsModule } from '@/src/RsModule.ts'
+import { RsIdentifier } from '@/src/RsIdentifier.ts'
 
 /**
  * The first line of a generated file. Tools read `@generated` as the mark
@@ -32,84 +32,91 @@ export class RsFileSection {
   }
 }
 
-/** Constructor arguments for {@link RsUseGroup}. */
-export type RsUseGroupArgs = {
-  /** The imports of the file. The group reads them when it renders. */
-  imports: Map<string, RsImport>
-  group: RsImportGroup
+/** A line that has a place of its own among the lines of its part. */
+export type RsSortable = Stringable & {
+  /** What the lines of the part are sorted by. */
+  sortKey: string
+}
+
+/** Arguments for {@link RsSortedSection.put}. */
+export type RsPutArgs<Line extends RsSortable> = {
+  line: Line
+  /** The line that the new one takes the place of. */
+  existing: Maybe<Line>
 }
 
 /**
- * The `use` declarations of one group of a file, sorted by path, so the
- * bytes do not depend on the order of registration.
+ * A part of a file whose lines are sorted, so the bytes do not depend on the
+ * order of registration: a group of `use` declarations, the modules that a
+ * `mod.rs` declares, and the names that it makes public from them.
  */
-export class RsUseGroup {
-  imports: Map<string, RsImport>
-  group: RsImportGroup
+export class RsSortedSection<Line extends RsSortable> {
+  /** The lines, in their order. The section reads them when it renders. */
+  lines: Line[] = []
+  section: RsFileSection = new RsFileSection(new List<RsSortable>(this.lines, '\n'))
 
-  constructor({ imports, group }: RsUseGroupArgs) {
-    this.imports = imports
-    this.group = group
+  /** Puts a line in its place, or in the place of the one that it is made from. */
+  put({ line, existing }: RsPutArgs<Line>): void {
+    const replaced = existing.map(present => this.lines.indexOf(present)).valueOr(-1)
+
+    if (replaced === -1) {
+      this.lines.splice(toPlace({ lines: this.lines, sortKey: line.sortKey }), 0, line)
+    } else {
+      this.lines[replaced] = line
+    }
   }
 
   toString(): string {
-    const uses = Array.from(this.imports.values())
-      .filter(importEntry => importEntry.group === this.group)
-      .toSorted((first, second) => `${first.path}`.localeCompare(`${second.path}`, 'en'))
-
-    return `${new RsFileSection(new List(uses, '\n'))}`
+    return `${this.section}`
   }
 }
 
-/** The lines of a `mod.rs` that declare its modules, sorted by name: `pub mod order;`. */
-export class RsModuleDeclarations {
-  modules: Map<string, RsModule>
-
-  constructor(modules: Map<string, RsModule>) {
-    this.modules = modules
-  }
-
-  toString(): string {
-    const declarations = toSortedModules(this.modules).map(module => module.declaration)
-
-    return `${new RsFileSection(new List(declarations, '\n'))}`
-  }
+type ToPlaceArgs = {
+  lines: RsSortable[]
+  sortKey: string
+  /** The part of the lines that can have the place. All of them, when it is left out. */
+  from?: number
+  to?: number
 }
 
-/** The lines of a `mod.rs` that make the names of its modules public: `pub use order::Order;`. */
-export class RsReExports {
-  modules: Map<string, RsModule>
-
-  constructor(modules: Map<string, RsModule>) {
-    this.modules = modules
+/**
+ * The place of a new line among sorted lines, after each line of the same
+ * key. It halves the lines at each step: the `mod.rs` of a large document
+ * has thousands of them.
+ */
+const toPlace = ({ lines, sortKey, from = 0, to = lines.length }: ToPlaceArgs): number => {
+  if (from === to) {
+    return from
   }
 
-  toString(): string {
-    const reExports = toSortedModules(this.modules)
-      .filter(module => module.names.length > 0)
-      .map(module => module.reExport)
+  const middle = Math.floor((from + to) / 2)
 
-    return `${new RsFileSection(new List(reExports, '\n'))}`
-  }
+  return lines[middle].sortKey.localeCompare(sortKey, 'en') > 0
+    ? toPlace({ lines, sortKey, from, to: middle })
+    : toPlace({ lines, sortKey, from: middle + 1, to })
 }
 
 /** The definitions of a file, in the order they were added, with a blank line between. */
-export class RsFileDefinitions {
-  index: FileIndex<DefinitionBase>
+export class RsFileDefinitions extends FileIndex<DefinitionBase> {
+  items: DefinitionBase[] = []
+  /** It reads `items` when it renders: the definitions arrive until then. */
+  section: RsFileSection = new RsFileSection(new List<DefinitionBase>(this.items, '\n\n'))
 
-  constructor(index: FileIndex<DefinitionBase>) {
-    this.index = index
+  constructor() {
+    super({ typeOf: identifier => (identifier instanceof RsIdentifier ? identifier.type : undefined) })
   }
 
-  toString(): string {
-    const definitions: Stringable[] = Array.from(this.index.definitions.values())
+  override addDefinition(definition: DefinitionBase): void {
+    const { size } = this.definitions
 
-    return `${new RsFileSection(new List(definitions, '\n\n'))}`
+    super.addDefinition(definition)
+
+    if (this.definitions.size > size) {
+      this.items.push(definition)
+    }
+  }
+
+  override toString(): string {
+    return `${this.section}`
   }
 }
-
-/** The modules of a file in the order of their names. */
-const toSortedModules = (modules: Map<string, RsModule>): RsModule[] =>
-  Array.from(modules.values()).toSorted((first, second) =>
-    first.name.localeCompare(second.name, 'en')
-  )

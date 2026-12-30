@@ -1,5 +1,6 @@
 import type { Maybe } from '@skmtc/core/Nothing'
 import { DefinitionBase } from '@skmtc/core/Definition'
+import { toValueDescription } from '@skmtc/core/Documented'
 import type { GeneratedValue } from '@skmtc/core/GeneratedValue'
 import type { Stringable } from '@skmtc/core/Stringable'
 import type { GenerateContextType } from '@skmtc/core/generate'
@@ -14,25 +15,9 @@ export type RsDefinitionArgs<Value extends GeneratedValue> = {
   context: GenerateContextType
   identifier: RsIdentifier
   value: Value
-  /** The doc comment above the declaration. With none, it is the `description` of the value. */
-  description?: string
+  /** The doc comment above the declaration. With `nothing`, it is the `description` of the value. */
+  description: Maybe<string>
 }
-
-/**
- * A value that has a doc comment above its declaration. Rust writes the
- * description of a declaration above it, where the value cannot render it.
- * A value with a `description` field gives it to its definition. The
- * description is a string, or a producer that the comment reads when it
- * renders.
- */
-export type RsDocumented = {
-  description: Stringable | undefined
-}
-
-/** Whether a definition's value carries a description for its declaration. */
-export const isRsDocumented = (value: unknown): value is RsDocumented =>
-  typeof value === 'object' && value !== null && 'description' in value &&
-  (value.description === undefined || typeof value.description?.toString === 'function')
 
 /**
  * A value that has attributes above its declaration: `#[derive(…)]`,
@@ -79,7 +64,7 @@ export const isRsImplemented = (value: unknown): value is RsImplemented =>
  * ```
  *
  * The engine passes no description for a projection, so the value
- * carries it: see {@link RsDocumented}. A `description` argument comes
+ * carries it: see {@link toValueDescription}. A `description` argument comes
  * first.
  */
 export class RsDefinition<
@@ -94,9 +79,7 @@ export class RsDefinition<
   constructor({ context, identifier, value, description }: RsDefinitionArgs<Value>) {
     super({ context, identifier, value })
 
-    const valueDescription = isRsDocumented(value) ? value.description : undefined
-
-    this.comment = new RsDocComment(description ?? valueDescription)
+    this.comment = new RsDocComment(description.or(toValueDescription(value)))
     this.attributes = new RsAttributes(isRsAttributed(value) ? value.attributes : [])
     this.terminator = new RsTerminator(identifier.type)
 

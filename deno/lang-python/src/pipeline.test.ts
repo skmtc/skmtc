@@ -37,6 +37,7 @@ import { toPyOasOperationProjectionBase } from '@/src/toPyOasOperationProjection
 import { register } from '@/src/register.ts'
 import { snakeCase } from '@/src/snakeCase.ts'
 import { toStringLiteral } from '@/src/toStringLiteral.ts'
+import { nothing, Present } from '@skmtc/core/Nothing'
 import { fillers } from '@skmtc/core/testing'
 
 const ID = '@test/gen-python'
@@ -67,7 +68,7 @@ const toStack = () => {
 }
 
 const toOperation = (method: 'get' | 'post', path: string) =>
-  new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, tags: ['Pets'], responses: {} })
+  new OasOperation({ ...fillers.OasOperation, path, method, tags: ['Pets'], responses: {} })
 
 const toContext = (operations: OasOperation[] = []) =>
   new GenerateContext({
@@ -101,7 +102,7 @@ class PetModel extends ModelBase {
 
     this.value = new PyClassValue({
       bases: ['BaseModel'],
-      description: 'A pet.',
+      description: new Present('A pet.'),
       members: ['id: int', 'status: PetStatus']
     })
 
@@ -202,6 +203,7 @@ class PetsResource extends ResourceBase {
 
     this.value = new PyClassValue({
       bases: ['SyncAPIResource'],
+      description: nothing,
       members: this.definitions,
       separator: '\n\n'
     })
@@ -243,9 +245,11 @@ class ResourceMethod extends MethodBase {
     super(args)
 
     this.value = new PyFunctionValue({
-      parameters: new PyParameters({ positional: [new PyParameter({ name: 'self' })] }),
+      parameters: new PyParameters({
+        positional: [new PyParameter({ name: 'self', type: nothing, defaultValue: nothing })]
+      }),
       returnType: 'object',
-      description: `${this.operation.method} ${this.operation.path}`,
+      description: new Present(`${this.operation.method} ${this.operation.path}`),
       statements: [new RequestStatement(this.operation)]
     })
   }

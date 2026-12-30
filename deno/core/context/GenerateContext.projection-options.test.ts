@@ -1,3 +1,4 @@
+import { nothing } from '@/dsl/Nothing.ts'
 import type { ToWorkspacePath } from '@/types/WorkspacePath.ts'
 /**
  * End-to-end engine smoke for caller options (`ProjectionOptions`).
@@ -216,7 +217,7 @@ const buildContext = <V extends GeneratedValue>(
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: [
-      new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: undefined, responses: {} })
+      new OasOperation({ ...fillers.OasOperation, path: '/pets', method: 'post', pathItem: nothing, responses: {} })
     ]
   })
 
@@ -312,14 +313,14 @@ const operation = new OasOperation({
   ...fillers.OasOperation,
   path: '/pets',
   method: 'get',
-  pathItem: undefined,
+  pathItem: nothing,
   responses: {}
 })
 const webhook = new OasWebhook({
   ...fillers.OasWebhook,
   name: 'newPet',
   method: 'post',
-  pathItem: undefined,
+  pathItem: nothing,
   responses: {}
 })
 

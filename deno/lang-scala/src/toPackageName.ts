@@ -1,6 +1,6 @@
 import { dirname } from '@std/path/posix/dirname'
 import { toWorkspacePath } from '@skmtc/core/toWorkspacePath'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { scalaKeywords } from '@/src/keywords.ts'
 
 /** The package of a file when no folder gives it a name. */
@@ -52,8 +52,8 @@ export const toPackageFolder = (path: string): string => {
  * underscore. A part that is a keyword or starts with a digit is in
  * backticks.
  */
-export const toPackageName = (path: string, settings: ClientSettings | undefined): string => {
-  const base = toWorkspacePath(settings?.basePath ?? '').split('/')
+export const toPackageName = (path: string, settings: RunSettings): string => {
+  const base = toWorkspacePath(settings.basePath).split('/')
   const root = base.findLastIndex((folder) => SOURCE_ROOT.test(folder))
 
   const folders = [

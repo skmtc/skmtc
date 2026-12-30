@@ -1,5 +1,5 @@
 import { List } from '@skmtc/core/List'
-import type { Maybe } from '@skmtc/core/Nothing'
+import { type Maybe, Present } from '@skmtc/core/Nothing'
 import { PhpCommaLines } from '@/src/PhpCommaLines.ts'
 import type { Stringable } from '@skmtc/core/Stringable'
 import { PhpDocBlock, type PhpDocTag } from '@/src/PhpDocBlock.ts'
@@ -21,14 +21,14 @@ class PhpModifiers {
 
 /** The default of a parameter that the caller can leave out: ` = null`, ` = []`. */
 class PhpDefault {
-  value: Stringable | undefined
+  value: Stringable
 
-  constructor(value: Stringable | undefined) {
+  constructor(value: Stringable) {
     this.value = value
   }
 
   toString(): string {
-    return this.value === undefined ? '' : ` = ${this.value}`
+    return ` = ${this.value}`
   }
 }
 
@@ -44,10 +44,13 @@ export type PhpParameterArgs = {
   modifiers?: string[]
   /** Whether the caller can leave the parameter out. It then has the default `null`. */
   optional?: boolean
-  /** A default that is not `null`, as PHP code: `[]`. A parameter that is `optional` does not read it. */
-  defaultValue?: Stringable
-  /** The text of the doc comment above the parameter. */
-  description?: Stringable
+  /**
+   * A default that is not `null`, as PHP code: `[]`. With `nothing` there is none. A parameter that
+   * is `optional` does not read it.
+   */
+  defaultValue: Maybe<Stringable>
+  /** The text of the doc comment above the parameter, or `nothing` for none. */
+  description: Maybe<Stringable>
   /** The tags of the doc comment above the parameter: `@var list<Pet>`. */
   tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }
@@ -68,7 +71,8 @@ export class PhpParameter {
   name: string
   type: Stringable
   modifiers: PhpModifiers
-  defaultValue: PhpDefault
+  /** `nothing` for a parameter that the caller must give. */
+  defaultValue: Maybe<PhpDefault>
   doc: PhpDocBlock
 
   constructor(
@@ -78,7 +82,10 @@ export class PhpParameter {
     this.name = name
     this.type = type
     this.modifiers = new PhpModifiers(modifiers)
-    this.defaultValue = new PhpDefault(optional ? 'null' : defaultValue)
+
+    this.defaultValue = (optional ? new Present('null') : defaultValue)
+      .map((value) => new PhpDefault(value))
+
     this.doc = new PhpDocBlock({ description, tags })
   }
 
@@ -95,8 +102,8 @@ export type PhpMethodArgs = {
   parameters: (Stringable | Maybe<Stringable>)[]
   returnType: Stringable
   statements: (Stringable | Maybe<Stringable>)[]
-  /** The text of the doc comment above the method. */
-  description?: Stringable
+  /** The text of the doc comment above the method, or `nothing` for none. */
+  description: Maybe<Stringable>
   /** The tags of the doc comment above the method. */
   tags?: (PhpDocTag | Maybe<PhpDocTag>)[]
 }

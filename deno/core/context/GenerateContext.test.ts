@@ -7,12 +7,13 @@ import { StackTrail } from './StackTrail.ts'
 import { spy, assertSpyCalls } from '@std/testing/mock'
 import type { ResultType } from '@/types/Results.ts'
 import type * as log from '@std/log'
-import { TsDefinition, createType, createVariable } from '@skmtc/lang-typescript'
+import { createType, createVariable } from '@skmtc/lang-typescript'
 import { toGeneratorOnlyKey } from '@/dsl/GeneratorKeys.ts'
 import { register } from '@skmtc/lang-typescript'
 import type { JsonFile } from '@/dsl/JsonFile.ts'
 import { emptyEnrichmentSchema } from '@/types/Enrichments.ts'
 import { fillers } from '@/testing/mod.ts'
+import { toTsDefinition } from '@/test/toTsDefinition.ts'
 
 // Mock logger
 const mockLogger: log.Logger = {
@@ -73,16 +74,24 @@ Deno.test('GenerateContext - Constructor', async t => {
 
     assertEquals(context.document.type, 'oas')
     assertEquals(context.document.value, oasDocument)
-    assertEquals(context.settings, settings)
+    assertEquals(context.settings, { ...fillers.RunSettings, ...settings })
     assertEquals(context.logger, mockLogger)
     assertEquals(context.captureCurrentResult, captureCurrentResult)
     assertEquals(context.toGeneratorConfigMap, toGeneratorConfigMap)
     assertEquals(context.pendingStack, [])
   })
 
-  await t.step('should initialize with undefined settings', () => {
+  await t.step('should give each setting its default when the host gives no settings', () => {
     const { context } = createTestContext({ settings: undefined })
-    assertEquals(context.settings, undefined)
+    assertEquals(context.settings, {
+      basePath: '',
+      packages: [],
+      enrichments: {},
+      include: [],
+      skip: [],
+      generatedSuffix: '.generated',
+      generate: { deduplicate: 'increment', fileCase: 'merge' }
+    })
   })
 
   await t.step('should initialize internal files map', () => {
@@ -141,7 +150,7 @@ Deno.test('GenerateContext - File Management', async t => {
   await t.step('register should handle file registration with definitions', () => {
     const { context } = createTestContext()
 
-    const definition = new TsDefinition({
+    const definition = toTsDefinition({
       context,
       identifier: createType('TestType'),
       value: {
@@ -196,7 +205,7 @@ Deno.test('GenerateContext - Definition Lookup', async t => {
   await t.step('findDefinition should find registered definition', () => {
     const { context } = createTestContext()
 
-    const definition = new TsDefinition({
+    const definition = toTsDefinition({
       context,
       identifier: createType('ExistingType'),
       value: {
@@ -221,7 +230,7 @@ Deno.test('GenerateContext - Definition Lookup', async t => {
   await t.step('findDefinition should not find definition in wrong file', () => {
     const { context } = createTestContext()
 
-    const definition = new TsDefinition({
+    const definition = toTsDefinition({
       context,
       identifier: createType('TypeInFile1'),
       value: {
@@ -305,7 +314,7 @@ Deno.test('GenerateContext - Integration', async t => {
     const { context } = createTestContext()
 
     // 1. Register some definitions
-    const definition1 = new TsDefinition({
+    const definition1 = toTsDefinition({
       context,
       identifier: createType('User'),
       value: {
@@ -314,7 +323,7 @@ Deno.test('GenerateContext - Integration', async t => {
       }
     })
 
-    const definition2 = new TsDefinition({
+    const definition2 = toTsDefinition({
       context,
       identifier: createType('Product'),
       value: {
@@ -356,7 +365,7 @@ Deno.test('GenerateContext - Integration', async t => {
     })
 
     // Register TypeScript file
-    const definition = new TsDefinition({
+    const definition = toTsDefinition({
       context,
       identifier: createVariable('CONFIG'),
       value: {
@@ -377,7 +386,7 @@ Deno.test('GenerateContext - Integration', async t => {
   await t.step('should maintain separate definition namespaces per file', () => {
     const { context } = createTestContext()
 
-    const typeDefinition = new TsDefinition({
+    const typeDefinition = toTsDefinition({
       context,
       identifier: createType('Config'),
       value: {
@@ -386,7 +395,7 @@ Deno.test('GenerateContext - Integration', async t => {
       }
     })
 
-    const constantDefinition = new TsDefinition({
+    const constantDefinition = toTsDefinition({
       context,
       identifier: createVariable('Config'),
       value: {

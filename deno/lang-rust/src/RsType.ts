@@ -22,7 +22,7 @@ export class RsOption {
 
   constructor({ type, modifiers }: RsOptionArgs) {
     this.type = type
-    this.optional = !modifiers.required || modifiers.nullable === true
+    this.optional = !modifiers.required || modifiers.nullable
   }
 
   toString(): string {

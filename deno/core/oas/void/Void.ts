@@ -61,11 +61,14 @@ export type VoidFields = {
  * import { OasOperation, OasResponse, Present, nothing } from '@skmtc/core';
  *
  * const deleteOperation = new OasOperation({
+ *   operationId: nothing,
+ *   externalDocs: nothing,
  *   path: '/users/{id}',
  *   method: 'delete',
- *   pathItem: undefined,
+ *   pathItem: nothing,
  *   summary: nothing,
  *   description: nothing,
+ *   requestBody: nothing,
  *   security: nothing,
  *   servers: nothing,
  *   responses: {

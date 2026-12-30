@@ -1,4 +1,6 @@
+import { Maybe, nothing } from '@/dsl/Nothing.ts'
 import { toProse } from '@/helpers/toProse.ts'
+import { toOAuth2Flows } from '@/parse/toOAuth2Flows.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toDescriptiveText } from '@/parse/descriptiveFields.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
@@ -132,7 +134,7 @@ const toSecuritySchemeV3 = ({
       return new OasHttpSecurityScheme({
         description: toProse(description),
         scheme,
-        bearerFormat
+        bearerFormat: Maybe.fromUndefined(bearerFormat)
       })
     }
 
@@ -177,7 +179,8 @@ const toSecuritySchemeV3 = ({
 
       return new OasOAuth2SecurityScheme({
         description: toProse(description),
-        flows
+        oauth2MetadataUrl: nothing,
+        flows: toOAuth2Flows(flows)
       })
     }
 

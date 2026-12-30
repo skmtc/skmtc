@@ -1,4 +1,5 @@
 import type { GenerateContextType, Stringable } from '@skmtc/core'
+import { type Maybe, Nothing } from '@skmtc/core/Nothing'
 import { register } from './register.ts'
 import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 
@@ -33,14 +34,14 @@ export type KtAnnotationArgs = {
    * property, field, and getter at once). The imported symbol is still
    * `name` alone; the target is render-only grammar.
    */
-  target?: KtAnnotationTarget
+  target: Maybe<KtAnnotationTarget>
   /**
    * Dotted package the annotation class lives in — self-registers
-   * `import <packageName>.<name>` into `destinationPath`. Omitted for
+   * `import <packageName>.<name>` into `destinationPath`. `nothing` for
    * default-scope annotations (`@Deprecated`, `@Suppress` — `kotlin.*`
    * needs no import): the annotation then only renders.
    */
-  packageName?: string
+  packageName: Maybe<string>
   /**
    * The file the annotation renders into — where its import registers.
    * Always explicit, like every snippet: the parent knows its target
@@ -74,25 +75,39 @@ export type KtAnnotationArgs = {
 export class KtAnnotation {
   name: string
   args: Stringable[]
-  target: KtAnnotationTarget | undefined
+  /** The use-site target, with its colon: `field:`. */
+  target: Maybe<KtUseSite>
 
   constructor({ context, name, args = [], target, packageName, destinationPath }: KtAnnotationArgs) {
     this.name = name
     this.args = args
-    this.target = target
+    this.target = target.map(site => new KtUseSite(site))
 
-    if (packageName !== undefined) {
+    if (!Nothing.is(packageName)) {
       register(context, {
-        imports: { [packageName]: [name] },
+        imports: { [packageName.inner]: [name] },
         destinationPath
       })
     }
   }
 
   toString(): string {
-    const head = this.target ? `@${this.target}:${this.name}` : `@${this.name}`
+    const head = `@${this.target}${this.name}`
 
     return this.args.length ? `${head}(${this.args.join(', ')})` : head
+  }
+}
+
+/** The use-site target of an annotation, before its name: `field:`. */
+class KtUseSite {
+  target: KtAnnotationTarget
+
+  constructor(target: KtAnnotationTarget) {
+    this.target = target
+  }
+
+  toString(): string {
+    return `${this.target}:`
   }
 }
 

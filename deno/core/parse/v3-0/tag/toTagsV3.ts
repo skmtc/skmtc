@@ -56,6 +56,8 @@ export const toTagV3 = ({ tag, stackTrail, context }: ToTagV3Args): OasTag => {
     name,
     summary: nothing,
     description: toProse(toDescriptiveText({ key: 'description', value: description, stackTrail, context })),
+    parent: nothing,
+    kind: nothing,
     externalDocs: parsedExternalDocs,
     extensionFields
   }

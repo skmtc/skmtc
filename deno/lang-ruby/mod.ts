@@ -102,14 +102,13 @@ export { RubyArray } from '@/src/RubyArray.ts'
 export {
   RubyIdentifier,
   isRubyIdentifier,
+  RubySuperclass,
   type RubyIdentifierArgs,
   type RubyIdentifierType
 } from '@/src/RubyIdentifier.ts'
 export {
   RubyDefinition,
-  isRubyDocumented,
-  type RubyDefinitionArgs,
-  type RubyDocumented
+  type RubyDefinitionArgs
 } from '@/src/RubyDefinition.ts'
 export {
   createClass,
@@ -143,7 +142,9 @@ export {
   RubyMethod,
   RubyMethodValue,
   RubyParameters,
+  RubyKeywordDefault,
   RubyKeywordParameter,
+  RubyPositionalDefault,
   RubyPositionalParameter,
   RubySplat,
   RubySuper,

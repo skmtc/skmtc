@@ -27,7 +27,7 @@ import type { ReExportBase } from '@/dsl/ReExportBase.ts'
 import type { Stringable } from '@/dsl/Stringable.ts'
 import type { IdentifierPath, Index, IndexPath } from '@/dsl/Index.ts'
 import type { ParamsProjection, ParamsProjectionInstance } from '@/dsl/toParamsProjectionBase.ts'
-import type { ClientSettings } from '@/types/Settings.ts'
+import type { RunSettings } from '@/types/Settings.ts'
 import type { StackTrail } from './StackTrail.ts'
 import type { SkmtcParsedDocument } from '@/types/SkmtcDocument.ts'
 import type { AttributionState } from '@/types/AttributionState.ts'
@@ -67,7 +67,7 @@ export type InsertOasOperationArgs<
 export type IndexTarget = Index & { settings: ContentSettings<unknown> }
 
 /** Arguments for `GenerateContext.insert`. `params` is left out for a projection that has none. */
-export type InsertParamsArgs<V extends ParamsProjectionInstance<Params>, Params = undefined> =
+export type InsertParamsArgs<V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined> =
   & {
     projection: ParamsProjection<V, Params>
     /** The Index to insert into. An Index passes itself: call `insert` on the Index. */
@@ -148,7 +148,7 @@ export type InsertedSchema<Schema extends OasSchema | OasVoid> = Inserted<TypeSy
  * into.
  */
 export type Insert = {
-  <V extends ParamsProjectionInstance<Params>, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
+  <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(args: InsertParamsArgs<V, Params>): Inserted<V, undefined>
   <V extends GeneratedValue, EnrichmentType = undefined, ProjectionOptions = undefined>(
     args: InsertOasOperationArgs<V, EnrichmentType, ProjectionOptions>
   ): Inserted<V, EnrichmentType>
@@ -471,7 +471,8 @@ export type ContextRegisterArgs = {
   /**
    * Free-form content set on the destination file's neutral `custom` slot
    * ({@link FileBase.custom}) — a codegen banner on a code file, or the
-   * body of an ad-hoc non-code file. Last non-`undefined` write wins.
+   * body of an ad-hoc non-code file. Last write wins; a write of
+   * `undefined` or `nothing` changes nothing.
    */
   custom?: Stringable
   /** The destination file path. */
@@ -654,7 +655,8 @@ export type ToWebhookSettingsArgs<
  * does with the context.
  */
 export type GenerateContextType = {
-  settings: ClientSettings | undefined
+  /** The settings of the run: each one that generation reads has a value, also when the host gives none. */
+  settings: RunSettings
   /**
    * The run's logger. A line logged inside a transform carries the
    * subject's stack trail, and a `warn` or `error` line sets the
@@ -742,7 +744,7 @@ export type GenerateContextType = {
    */
   insert: Insert
   /** The identifier and the export path of a projection with params. It builds nothing. */
-  toParamsContentSettings: <V extends ParamsProjectionInstance<Params>, Params = undefined>(
+  toParamsContentSettings: <V extends ParamsProjectionInstance<Params> & GeneratedValue, Params = undefined>(
     args: InsertParamsArgs<V, Params>
   ) => ContentSettings
   /** The Definition named `name` in `exportPath` (or inside the declaration `into`), or `undefined`. */

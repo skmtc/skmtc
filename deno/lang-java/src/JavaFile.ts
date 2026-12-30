@@ -1,12 +1,11 @@
-import { Maybe, nothing } from '@skmtc/core/Nothing'
-import { List } from '@skmtc/core/List'
 import invariant from 'tiny-invariant'
 import { CodeFileBase } from '@skmtc/core/CodeFileBase'
 import { FileIndex } from '@skmtc/core/FileIndex'
 import type { ImportBase } from '@skmtc/core/ImportBase'
+import { type Maybe, nothing, Present } from '@skmtc/core/Nothing'
 import type { ReExportBase } from '@skmtc/core/ReExportBase'
 import type { DefinitionBase } from '@skmtc/core/Definition'
-import type { ClientSettings } from '@skmtc/core/Settings'
+import type { RunSettings } from '@skmtc/core/Settings'
 import { isJavaIdentifier } from '@/src/JavaIdentifier.ts'
 import { JavaImport } from '@/src/JavaImport.ts'
 import { JavaPackage } from '@/src/JavaPackage.ts'
@@ -15,7 +14,7 @@ import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
 /** Constructor arguments for {@link JavaFile}: the `Lang.createFile` shape. */
 export type JavaFileArgs = {
   path: WorkspacePath
-  settings: ClientSettings | undefined
+  settings: RunSettings
 }
 
 /** The first line of a generated file. */
@@ -32,8 +31,13 @@ const LANG_PACKAGE = 'java.lang'
  */
 type JavaImportFields = {
   name: string
-  path?: string
+  /** A version of this package can hold the path as a string. */
+  path?: string | Maybe<string>
 }
+
+/** The path of {@link JavaImportFields}, as a {@link JavaImport} of this copy holds it. */
+const toImportPath = (path: string | Maybe<string> | undefined): Maybe<string> =>
+  typeof path === 'string' ? new Present(path) : (path ?? nothing)
 
 const hasJavaImportFields = (entry: object): entry is JavaImportFields =>
   'name' in entry && typeof entry.name === 'string'
@@ -64,7 +68,7 @@ const hasJavaImportFields = (entry: object): entry is JavaImportFields =>
  */
 export class JavaFile extends CodeFileBase {
   packageName: string
-  settings: ClientSettings | undefined
+  settings: RunSettings
 
   /** The definitions of the file, by name. The first one of a name stays. */
   index: FileIndex<DefinitionBase> = new FileIndex<DefinitionBase>({
@@ -74,11 +78,16 @@ export class JavaFile extends CodeFileBase {
   /** Imports by the full name of their type. */
   imports: Map<string, JavaImport> = new Map()
 
+  importLines: JavaImportLines
+  declarations: JavaDeclarations
+
   constructor({ path, settings }: JavaFileArgs) {
     super({ path })
 
     this.settings = settings
     this.packageName = `${new JavaPackage({ path, settings })}`
+    this.importLines = new JavaImportLines(this.imports)
+    this.declarations = new JavaDeclarations(this.index)
   }
 
   override addImports(incoming: ImportBase[]): void {
@@ -92,7 +101,7 @@ export class JavaFile extends CodeFileBase {
 
       // A type of the file's own package and of `java.lang` is read with no import.
       if (imported.packageName !== this.packageName && imported.packageName !== LANG_PACKAGE) {
-        this.imports.set(`${imported}`, new JavaImport({ name: `${imported}` }))
+        this.imports.set(`${imported}`, new JavaImport({ name: `${imported}`, path: nothing }))
       }
     }
   }
@@ -106,20 +115,52 @@ export class JavaFile extends CodeFileBase {
   }
 
   override toString(): string {
-    const imports = new List(
-      Array.from(this.imports.keys())
-        .toSorted()
-        .map(name => Maybe.fromUndefined(this.imports.get(name)))
-    , '\n')
+    return `${this.custom.valueOr(GENERATED_NOTICE)}
 
-    const sections = new List([
-      this.custom ?? GENERATED_NOTICE,
-      `package ${this.packageName};`,
-      imports.isNothing() ? nothing : imports,
-      ...this.index.definitions.values()
-    ], '\n\n')
+package ${this.packageName};${this.importLines}${this.declarations}
+`
+  }
+}
 
-    return `${sections}\n`
+/**
+ * The imports of a file, sorted by the name of their type, with a blank
+ * line before them. It reads the map when it renders: the imports arrive
+ * until then. With no import it renders nothing.
+ */
+class JavaImportLines {
+  imports: Map<string, JavaImport>
+
+  constructor(imports: Map<string, JavaImport>) {
+    this.imports = imports
+  }
+
+  toString(): string {
+    return this.imports.size === 0
+      ? ''
+      : `
+
+${Array.from(this.imports.keys())
+  .toSorted()
+  .map(name => this.imports.get(name))
+  .join('\n')}`
+  }
+}
+
+/**
+ * The definitions of a file, with a blank line before each. It reads the
+ * index when it renders: the definitions arrive until then.
+ */
+class JavaDeclarations {
+  index: FileIndex<DefinitionBase>
+
+  constructor(index: FileIndex<DefinitionBase>) {
+    this.index = index
+  }
+
+  toString(): string {
+    return Array.from(this.index.definitions.values(), definition => `
+
+${definition}`).join('')
   }
 }
 
@@ -131,11 +172,12 @@ class ImportedType {
   packageName: string
   name: string
 
-  constructor({ name, path }: JavaImportFields, settings: ClientSettings | undefined) {
+  constructor({ name, path }: JavaImportFields, settings: RunSettings) {
     const lastDot = name.lastIndexOf('.')
 
-    this.packageName =
-      path === undefined ? name.slice(0, Math.max(lastDot, 0)) : `${new JavaPackage({ path, settings })}`
+    this.packageName = toImportPath(path)
+      .map(file => `${new JavaPackage({ path: file, settings })}`)
+      .valueOr(name.slice(0, Math.max(lastDot, 0)))
 
     this.name = name.slice(lastDot + 1)
   }

@@ -8,8 +8,8 @@ export type PyFunctionValueArgs = {
   parameters: Stringable
   /** The return annotation: `-> Pet`. */
   returnType: Stringable
-  /** The text of the docstring. */
-  description?: string
+  /** The text of the docstring, or `nothing` for a function with none. */
+  description: Maybe<Stringable>
   /** The statements of the body. One that is a `Nothing` is absent. */
   statements: (Stringable | Maybe<Stringable>)[]
 }

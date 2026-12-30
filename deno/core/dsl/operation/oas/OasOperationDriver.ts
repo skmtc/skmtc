@@ -21,6 +21,7 @@ import { toOasOperationGeneratorKey } from '@/dsl/GeneratorKeys.ts'
 import { DEFAULT_VARIANT } from '@/types/Variant.ts'
 import { readProjectionOptions, toValueOptions } from '@/types/ProjectionOptions.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
+import { nothing } from '@/dsl/Nothing.ts'
 import { DUPLICATE_NAME_FIX } from '@/context/NameClaims.ts'
 
 /**
@@ -225,7 +226,8 @@ export class OasOperationDriver<
       context: this.context,
       identifier,
       value,
-      noExport: this.noExport
+      noExport: this.noExport,
+      description: nothing
     })
 
     this.ensureFile(exportPath)
@@ -262,7 +264,7 @@ export class OasOperationDriver<
       // so this clash is one that the setting does not resolve: a definition
       // of another kind, or a name with options.
       const fix =
-        this.context.settings?.generate?.deduplicate === 'none' ? `. ${DUPLICATE_NAME_FIX}` : ''
+        this.context.settings.generate.deduplicate === 'none' ? `. ${DUPLICATE_NAME_FIX}` : ''
 
       throw new Error(
         `Registered definition mismatch: '${definition.identifier.name}' in file '${exportPath}'. Cached key '${definition.generatorKey}' does not match new key '${currentKey}'${fix}`

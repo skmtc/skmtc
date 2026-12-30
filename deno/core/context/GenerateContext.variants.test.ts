@@ -19,6 +19,7 @@
  * path.
  */
 
+import { nothing } from '@/dsl/Nothing.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { spy, type Spy } from '@std/testing/mock'
 import type * as log from '@std/log'
@@ -52,7 +53,7 @@ const makeOasDoc = (ops: Array<{ path: string; method: 'get' | 'post' | 'put' | 
     openapi: '3.0.0',
     info: new OasInfo({ ...fillers.OasInfo, title: 'Test', version: '1.0.0' }),
     operations: ops.map(
-      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: undefined, responses: {} })
+      ({ path, method }) => new OasOperation({ ...fillers.OasOperation, path, method, pathItem: nothing, responses: {} })
     )
   })
 

@@ -1,4 +1,5 @@
 import type { GenerateContext } from '@skmtc/core'
+import { nothing } from '@skmtc/core/Nothing'
 import { TsDefinition } from './TsDefinition.ts'
 import { createType } from './createIdentifier.ts'
 import type { TypeSystemObject } from '@skmtc/core'
@@ -50,12 +51,12 @@ type ConstructorArgs = {
  *   typeName: 'GetUserParams',
  *   typeValue: {
  *     type: 'object',
- *     objectProperties: {
+ *     objectProperties: new Present({
  *       properties: {
  *         id: { type: 'string' },
  *         format: { type: 'string' }
  *       }
- *     }
+ *     })
  *   },
  *   pathTemplate: '/users/{id}'
  * });
@@ -71,12 +72,12 @@ type ConstructorArgs = {
  *   typeName: 'UserPathParams',
  *   typeValue: {
  *     type: 'object',
- *     objectProperties: {
+ *     objectProperties: new Present({
  *       properties: {
  *         userId: { type: 'string' },
  *         projectId: { type: 'string' }
  *       }
- *     }
+ *     })
  *   },
  *   pathTemplate: '/users/{userId}/projects/{projectId}'
  * });
@@ -119,12 +120,12 @@ type ConstructorArgs = {
  *   typeName: 'OrderParams',
  *   typeValue: {
  *     type: 'object',
- *     objectProperties: {
+ *     objectProperties: new Present({
  *       properties: {
  *         orderId: { type: 'string' },
  *         customerId: { type: 'string' }
  *       }
- *     }
+ *     })
  *   },
  *   pathTemplate: '/customers/{customerId}/orders/{orderId}'
  * });
@@ -141,14 +142,14 @@ type ConstructorArgs = {
  *   typeName: 'ComplexPathParams',
  *   typeValue: {
  *     type: 'object',
- *     objectProperties: {
+ *     objectProperties: new Present({
  *       properties: {
  *         orgId: { type: 'string' },
  *         projectId: { type: 'string' },
  *         issueId: { type: 'number' },
  *         commentId: { type: 'string' }
  *       }
- *     }
+ *     })
  *   },
  *   pathTemplate: '/orgs/{orgId}/projects/{projectId}/issues/{issueId}/comments/{commentId}'
  * });
@@ -209,12 +210,12 @@ export class PathParams {
    *   typeName: 'UserPathParams',
    *   typeValue: {
    *     type: 'object',
-   *     objectProperties: {
+   *     objectProperties: new Present({
    *       properties: {
    *         id: { type: 'string' },
    *         format: { type: 'string' }
    *       }
-   *     }
+   *     })
    *   },
    *   pathTemplate: '/users/{id}/profile'
    * });
@@ -226,7 +227,9 @@ export class PathParams {
     this.typeDefinition = new TsDefinition<TypeSystemObject>({
       context,
       identifier: createType(typeName),
-      value: typeValue
+      value: typeValue,
+      description: nothing,
+      leadingComment: nothing
     })
 
     this.parameter = new FunctionParameter({

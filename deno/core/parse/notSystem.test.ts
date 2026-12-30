@@ -67,9 +67,9 @@ const parse = ({ openapi, system }: ParseArgs) => {
 
 /** The `not` a parsed schema keeps, as its type and pointer. */
 const toNot = (schema: OasSchema | OasRef<'schema'> | undefined) =>
-  schema === undefined || schema.isRef() || schema.not === undefined
+  schema === undefined || schema.isRef()
     ? undefined
-    : { type: schema.not.type, pointer: schema.not.stackTrail.toJsonPointer() }
+    : schema.not.map(({ type, stackTrail }) => ({ type, pointer: stackTrail.toJsonPointer() })).valueOr(undefined)
 
 for (const openapi of ['3.0.3', '3.1.0']) {
   Deno.test(`${openapi} parse.not unknown: a schema with not parses with its other keywords, and keeps the not`, () => {

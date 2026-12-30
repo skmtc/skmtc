@@ -122,8 +122,8 @@ for (const openapi of openapis) {
     const ok = get.responses['200']?.resolve()
 
     const refs = [
-      post.requestBody?.resolve().toSchema(),
-      post.responses['201']?.resolve().toSchema(),
+      post.requestBody.map(body => body.resolve().toSchema()).valueOr(undefined),
+      post.responses['201']?.resolve().toSchema().valueOr(undefined),
       get.parameters[0]?.resolve().toSchema(),
       ok?.headers?.['X-Rate']?.resolve().toSchema()
     ].map(toRef)
@@ -147,7 +147,7 @@ for (const openapi of openapis) {
 
   Deno.test(`${openapi} an extracted enum, union and intersection, and the extracted items of an array, are extracted`, () => {
     // The response is a component: an array, with its items a component too.
-    const items = toOperation(document, 'get', '/users').responses['200']?.resolve().toSchema()?.resolve()
+    const items = toOperation(document, 'get', '/users').responses['200']?.resolve().toSchema().valueOr(undefined)?.resolve()
 
     assert(items !== undefined && items.type === 'array', 'not an array')
 
@@ -200,7 +200,7 @@ for (const openapi of openapis) {
       paths: { '/pets': { get: { responses: { '200': { description: 'ok', content: json(schemaRef('Pet')) } } } } }
     })
     const parsed = toParsed(pets)
-    const pet = toRef(toOperation(parsed, 'get', '/pets').responses['200']?.resolve().toSchema())
+    const pet = toRef(toOperation(parsed, 'get', '/pets').responses['200']?.resolve().toSchema().valueOr(undefined))
 
     assertEquals(pet.origin !== 'document', false)
     assertEquals(
@@ -240,7 +240,7 @@ for (const openapi of openapis) {
   })
 
   Deno.test(`${openapi} the document's CreateApiUsersBody is not extracted, and the body of POST /users, CreateApiUsersBody2, is`, () => {
-    const body = toRef(toOperation(document, 'post', '/users').requestBody?.resolve().toSchema())
+    const body = toRef(toOperation(document, 'post', '/users').requestBody.map(body => body.resolve().toSchema()).valueOr(undefined))
 
     assertEquals(body.refName, 'CreateApiUsersBody2')
     assertEquals([isExtractedKey(document, 'CreateApiUsersBody'), body.origin !== 'document'], [false, true])
@@ -364,7 +364,7 @@ for (const openapi of ['3.1.0', '3.2.0']) {
       }
     })
     const webhook = parsed.webhooks.find(({ name, method }) => name === 'ping' && method === 'post')
-    const body = toRef(webhook?.requestBody?.resolve().toSchema())
+    const body = toRef(webhook?.toPayloadSchema().valueOr(undefined))
 
     assertEquals(body.origin !== 'document', true)
   })

@@ -26,8 +26,8 @@
  *   {@link PhpMatchArm} and {@link PhpThrow}. Each is a class that stores its parts and
  *   renders them in `toString()`.
  * - Names and literals: {@link PhpName}, {@link PhpClassName},
- *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames},
- *, {@link toNamespace}.
+ *   {@link PhpNameScope}, {@link PhpVariableNames}, {@link PhpCaseNames}
+ *   and {@link toNamespace}.
  *
  * Each module has an export path of its own (`@skmtc/lang-php/PhpCommaLines`).
  * Import a module by that path, and not from this file.
@@ -46,6 +46,7 @@ export { PhpSnippet } from '@/src/PhpSnippet.ts'
 export { GENERATED_NOTICE, PhpFile, type PhpFileArgs } from '@/src/PhpFile.ts'
 export { PhpClassName, type PhpClassNameArgs } from '@/src/PhpClassName.ts'
 export {
+  PhpAlias,
   PhpImport,
   type PhpImportArg,
   type PhpImportArgs,
@@ -59,10 +60,10 @@ export {
   type PhpIdentifierType,
 } from '@/src/PhpIdentifier.ts'
 export {
-  isPhpDocumented,
+  isPhpTagged,
   PhpDefinition,
   type PhpDefinitionArgs,
-  type PhpDocumented,
+  type PhpTagged,
 } from '@/src/PhpDefinition.ts'
 export {
   createClass,
