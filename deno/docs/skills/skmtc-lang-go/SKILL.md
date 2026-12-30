@@ -49,9 +49,12 @@ The factories are `toGoModelProjectionBase`,
 no model and no operation: its params say which definition it is. The options
 struct of a method is one (`RequestOptions` in `gen-go-http`).
 
-`toExportPath` returns a `WorkspacePath`, and `toWorkspacePath` makes it.
-It adds the suffix of generated files. For a file with a fixed name, use
+For a file with a fixed name, use
 `toWorkspacePath('@/services.go', { suffix: false })`.
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options".
 
 ## 2. A folder is a package
 
@@ -81,9 +84,13 @@ own package with no import.
   folder where it runs, and the engine does not know where that is.
   `GoName.toFileName()` gives a name with no such rule:
   `MaintenanceWindows` is `maintenance_windows_file`.
-- **Two files of the package can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. A type that a
-  generator names `BasketItem` beside a component `BasketItem` compiles to
+- **The engine keeps the names of a folder apart.** The second model,
+  operation or Index with one name in the folder gets a counter
+  (`PetsService2`) and a `DUPLICATE_NAME` warning. Read each name from
+  the result of the insert.
+- **The engine does not see a name that a generator registers itself,
+  or a hand-written file.** A type that a snippet registers as
+  `BasketItem` beside a component `BasketItem` compiles to
   `BasketItem redeclared in this block`. `go build` reports it.
 
 ## 3. Register
@@ -172,8 +179,30 @@ const ServiceBase = toGoIndexBase<ServiceMethod, ServiceParams>({
 ```
 
 A member projection states no `toExportPath`, so the engine writes it
-only in the Index. The entry inserts the Index, and then the member into
-it. An Index can hold another Index:
+only in the Index. Its name has the variant. Apply `withVariant` before
+`GoName`, so that the rules of `GoName` apply to the whole name:
+
+```ts fragment
+const ServiceMethodBase = toGoOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) =>
+    new GoName(withVariant(toEndpointName(operation), variant)).toExported(),
+  toIdentifierType: (operation, context) => {
+    const { identifier } = context.toParamsContentSettings({
+      projection: Service,
+      params: toServiceParams(operation),
+    })
+
+    return { type: 'method', typeName: `*${identifier.name}` }
+  },
+})
+```
+
+The receiver is the name of the service in the run, which can have a
+counter. `context.toParamsContentSettings` gives it and builds nothing.
+
+The entry inserts the Index, and then the member into it. An Index can
+hold another Index:
 
 ```ts fragment
 transform({ context, operation, variant }) {
@@ -183,6 +212,13 @@ transform({ context, operation, variant }) {
   service.toValue().insert({ projection: ServiceMethod, operation, variant })
 }
 ```
+
+**The client gets a field for each service.** `Services` overrides
+`addDefinition`: it calls `super.addDefinition(definition)`, and then adds
+the field `Pets *PetsService`. The engine calls `addDefinition` again for
+each operation of a service, so add the field only for a service that
+the struct does not have. Two tags can give one field name. `Services`
+stops the run for that, because the struct can hold only one of them.
 
 ## 7. Pointers
 
@@ -233,14 +269,10 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 `a, b`, and `new List(items, '\n')` puts one item on each line. `'\n\n'`
 puts a blank line between items.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `GoBlock`, `GoStruct` and `GoMethodSet`
-read their array when they render.
-
-A `description`, and the text of a `GoComment`, is a required `Maybe`. Pass
-the `Maybe` that core gives as it is (`parameter.description`). Pass
-`nothing` for no comment, and `new Present(text)` for a plain string.
+An item of each producer above is a value or a `Maybe` of one.
+`GoBlock`, `GoStruct` and `GoMethodSet` read their array when they
+render. A `description`, and the text of a `GoComment`, is a required
+`Maybe` (`skmtc-generator`, "Rules that the output needs").
 
 ## 10. Names and literals
 
@@ -270,15 +302,11 @@ the position. `gen-go-json` solves this as follows:
 
 - `toGoJsonDeclaration(typeName)` returns the router for the declaration
   of a type. `toGoJsonType` is the router for a type position.
-- A type position never has an object, an enum or a union. From core 0.72
-  the parser makes each of them a component, and the position has a
-  `$ref`. Render the name of that model, as for each `$ref`.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
-  the schema under such a ref, and gives it to `toGoJsonType`:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A type position never has an object, an enum or a union. The parser
+  makes each of them a component, and the position has a `$ref`. Render
+  the name of that model, as for each `$ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the schema under it to `toGoJsonType`.
 - `toIdentifierType` gives the kind of the definition: `type` or
   `alias`. The lint rule `skmtc/single-dispatch` allows a test of
   `schema.type` there.
@@ -291,7 +319,8 @@ the position. `gen-go-json` solves this as follows:
 |---|---|
 | `"fmt" imported and not used` | An import was registered by a producer that does not write the name. Register it in the producer that does |
 | `undefined: url` | The producer that writes `url.PathEscape` did not register `'net/url'` |
-| `Pet redeclared in this block` | Two files of the package declare one name. Give one of them another name in `base.ts` |
+| `Pet redeclared in this block` | A definition that a snippet registers, or a hand-written file, has the name of another definition of the package. Give one of them another name in `base.ts` |
+| A name has a counter (`PetsService2`) | Two models, operations or Indexes of the folder have one name. Read the `DUPLICATE_NAME` warning, and change one name in `base.ts` |
 | `invalid recursive type` | A struct holds itself by value. Make a reference inside a cycle a pointer |
 | A `time.Time` field is written as `{}` | The model is a `type` made from `time.Time`. Declare it as an `alias` |
 | `refers to a definition in '…', which is in another folder` | Put the two files in one folder in `toExportPath` |

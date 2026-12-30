@@ -19,7 +19,7 @@ Read `skmtc-generator` first. The two worked examples are
 `@skmtc/gen-scala-circe` (a model generator) and `@skmtc/gen-scala-sttp`
 (an SDK: an Index for each service, and one Index that holds the services).
 Generated code targets Scala 3.3 or later. The style of both follows
-`softwaremill/sttp-ai`: see "The reference SDK" at the end.
+`softwaremill/sttp-ai`: see `references/reference-sdk.md`.
 
 ## 1. Declare the language
 
@@ -46,7 +46,14 @@ export const ScalaCirceBase = toScalaModelProjectionBase<EnrichmentSchema>({
 ```
 
 The factories are `toScalaModelProjectionBase`,
-`toScalaOasOperationProjectionBase` and `toScalaIndexBase`.
+`toScalaOasOperationProjectionBase` and `toScalaIndexBase`. The package
+has no factory for a projection with params. Use core's:
+`toParamsProjectionBase(ScalaSnippet, config)`, from
+`@skmtc/core/toParamsProjectionBase`.
+
+The two worked examples take no enrichments: their schema is
+`emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
+add a setting, see `engine.md`, "Enrichments and options".
 
 ## 2. A folder is a package
 
@@ -69,10 +76,13 @@ its own package with no import.
   it is `api`. Each folder below `'@/'` adds a part: with no `basePath`,
   `'@/models/Pet.scala'` gives `package api.models`.
   `toPackageName(path, settings)` gives the name.
-- **Two files of the package can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. The compiler
-  reports a name that two files declare, so the layer does not look for
-  it.
+- **The engine keeps the names of a folder apart.** The second model,
+  operation or Index with one name in the folder gets a counter
+  (`PetsService2`) and a `DUPLICATE_NAME` warning. Read each name from
+  the result of the insert.
+- **The engine does not see a name that a generator registers itself,
+  or a hand-written file.** The compiler reports a name that two files
+  declare, so the layer does not look for it.
 
 ## 3. Register
 
@@ -114,7 +124,8 @@ its own package with no import.
 - The kind does not change an import: Scala imports each of them by
   name.
 - A name is public unless it says otherwise. An identifier with
-  `exported: false` starts with `private`.
+  `exported: false` starts with `private`. The layer does not read
+  `noExport` on an insert.
 
 ## 5. Head and value
 
@@ -183,17 +194,47 @@ export const ServiceBase = toScalaIndexBase<ServiceMethod, ServiceParams>({
 })
 ```
 
+The name of the member has the variant. Apply `withVariant` before
+`ScalaName`, so that the rules of `ScalaName` apply to the whole name:
+
+```ts fragment
+export const ServiceMethodBase = toScalaOasOperationProjectionBase<EnrichmentSchema>({
+  id: denoJson.name,
+  toIdentifierName: ({ operation, variant }) =>
+    new ScalaName(withVariant(toEndpointName(operation), variant)).toTerm(),
+  toIdentifierType: () => ({ type: 'def' }),
+})
+```
+
 The entry inserts the Index, and then the member into it. An Index can
 hold another Index:
 
 ```ts fragment
 transform({ context, operation, variant }) {
+  const tag = toTag(operation)
   const services = context.insert({ projection: Services })
-  const service = services.toValue().insert({ projection: Service, params: toServiceParams(operation) })
+
+  const service = services.toValue().insert({
+    projection: Service,
+    params: { serviceName: toServiceName(tag) },
+  })
+
+  services.toValue().addAccessor({ name: toAccessorName(tag), serviceName: service.toName() })
 
   service.toValue().insert({ projection: ServiceMethod, operation, variant })
 }
 ```
+
+**The client gets a member for each service.** `Services` is a trait
+that the hand-written `Client` extends. Its method `addAccessor` adds
+`lazy val pets: PetsService = PetsService(this)`. Without that call, the
+client has no member that gives the service.
+
+- Give `addAccessor` the name from the insert (`service.toName()`): a
+  service has a counter when a model has its name.
+- The entry calls `addAccessor` for each operation. Add the member only
+  for a service, and for a member name, that the trait does not have.
+  Two tags can give one class or one member name.
 
 A definition that you register in the file of the Index is a declaration
 of the file, below the class.
@@ -251,15 +292,14 @@ A list is the `List` of `@skmtc/core/List`. `new List(items)` renders
 adds a comma between the lines, and `'\n\n'` puts a blank line between
 items.
 
-An item is a value or a `Maybe` of one, here and in each producer above.
-An item that is `nothing` is absent. Do not pass `undefined`: write
-`Maybe.fromUndefined(value)`. `ScalaClass`, `ScalaTrait` and
-`ScalaMembers` read their array when they render.
+An item of each producer above is a value or a `Maybe` of one.
+`ScalaClass`, `ScalaTrait` and `ScalaMembers` read their array when they
+render.
 
-An argument for a part that can be absent is a required `Maybe`.
-These are each `description`, the text of a `ScalaDoc`, the
-`defaultValue` of a parameter and the `selfType` of a trait. Pass the `Maybe` that core gives as it is. Pass `nothing` for no part,
-and `new Present(value)` for a plain value.
+An argument for a part that can be absent is a required `Maybe`
+(`skmtc-generator`, "Rules that the output needs"). These are each
+`description`, the text of a `ScalaDoc`, the `defaultValue` of a
+parameter and the `selfType` of a trait.
 
 ## 10. Names and literals
 
@@ -291,15 +331,11 @@ name in a type position. A string with values is an enum in its
 declaration, and only a name in a type position. A union with a
 discriminator is an enum of the same two forms. These rules apply:
 
-- A type position never has an object, an enum or a union. From core
-  0.72 the parser makes each of them a component, and the position has a
-  `$ref`. Render the name of that model, as for each `$ref`.
-- The parser also makes a model of an array or a scalar that is the root
-  schema of a body or a response. Its ref has the `origin` `'root'`, and
-  the entry leaves it out:
-  `isSupported({ ref }) { return ref.origin !== 'root' }`. An SDK reads
-  the schema under such a ref, and gives it to the router:
-  `ref.origin === 'root' ? ref.resolve() : ref`.
+- A type position never has an object, an enum or a union. The parser
+  makes each of them a component, and the position has a `$ref`. Render
+  the name of that model, as for each `$ref`.
+- A ref with the `origin` `'root'` has no model (`engine.md`, "A model
+  is a `ref`"). An SDK gives the schema under it to the router.
 - Thus only the schema of a model is a declaration. The router of the
   model renders it as a case class, an enum or a type alias.
 - A case of a union has the name of its model (`Pet.Cat`). Inside the
@@ -314,7 +350,8 @@ discriminator is an enum of the same two forms. These rules apply:
 | Symptom | Fix |
 |---|---|
 | `Not found: type Json` | The producer that writes `Json` did not register `'io.circe'` |
-| `X is already defined as class X` | Two files of the package declare one name. Give one of them another name in `base.ts` |
+| `X is already defined as class X` | A definition that a snippet registers, or a hand-written file, has the name of another definition of the package. Give one of them another name in `base.ts` |
+| A name has a counter (`PetsService2`) | Two models, operations or Indexes of the folder have one name. Read the `DUPLICATE_NAME` warning, and change one name in `base.ts` |
 | `Generated class X differs only in case from Y` | Two components give names that differ only in case (`imagedata` and `ImageData`). Give one of them another name in the document or with an overlay, or change `toIdentifierName` in a clone |
 | `… does not take type parameters`, in every file | A model has the name of a type that the files read with no package (`Either`, `Option`). Add the name to `reservedNames` |
 | `value values is not a member of …` | A case of an enum has the name of the enum, and hides it in the companion. Put the name of the enum in the `ScalaNameScope` of its cases |
@@ -326,86 +363,8 @@ discriminator is an enum of the same two forms. These rules apply:
 
 ## The reference SDK
 
-The style of the Scala output follows a hand-written SDK:
-`softwaremill/sttp-ai` (the OpenAI module), at commit
-`94567952086ba1ed8b7778f001feb08a5ba653a9`, Apache-2.0. Its authors
-wrote sttp, and it uses sttp client 4 with circe, as the generated code
-does. The source is Scala 2 style, because the project cross-builds.
-The generated code keeps its shapes and uses the Scala 3 form.
-
-Conventions that the generated code follows:
-
-1. Models are plain case classes. The file of a model has the name of
-   its main type. Each is a `final case class`.
-2. Types are `PascalCase` and fields are `camelCase`. No field has its
-   wire name on it: the codec holds the name (`ship_to` is the field
-   `shipTo`).
-3. A reserved word is in backticks, and keeps its name: `` `type` ``.
-4. A value that is optional and a value that can be `null` are both
-   `Option[T]`. An optional field has the default `None`. Required
-   fields need no default, and they come first.
-5. A field with one possible value has that value as its default.
-6. A map is `Map[String, V]`, and free-form JSON is `io.circe.Json`.
-7. A string enum is a Scala 3 `enum` with the wire value on each case.
-   Its codec finds the case by its value. The enum has a fixed set of
-   cases: the decoder fails for an unknown value.
-8. A union with a discriminator is a closed type with one case for each
-   member. The codec reads the discriminator and then the member.
-9. `number` is `Double`.
-10. A comment is Scaladoc on the type, with one `@param` for each field.
-    The description is on the next line, indented. A method has a
-    summary line and then its `@param` lines.
-11. Codecs are explicit, one for each type.
-12. The client is one class that takes the base URI and the fixed
-    headers in its constructor.
-13. A method describes a request and does not send it. Its type is
-    `Request[Either[Error, T]]`, and the caller sends it with a backend.
-14. A path parameter is a plain argument. A query parameter or a header
-    with `required: false` is an `Option[T]` with the default `None`. A
-    required one is a plain argument. The client adds each part of the
-    path to the URI, and joins no strings.
-15. The request body is one argument, the body class.
-16. One shared piece of code reads the response and maps a status that
-    is not a success to an error. A method gives an error in the
-    `Either`, and does not throw it.
-17. The runtime is small and hand-written (`base-files/Client.scala`).
-    The generated code is the part that the document changes.
-
-Where the generated code differs, and why:
-
-- An array is `List[T]`. The reference uses `Seq[T]`. One collection
-  type is in use everywhere.
-- Each codec is a `given` in the companion of its type. The reference
-  has one file of codecs, with `implicit val`.
-- The generator writes each codec field by field, and derives none. Such
-  a codec holds a wire name that is not the field name with no
-  `Configuration` import. It decides between `null` and an absent key
-  itself. It also holds the keys of a map beside the declared fields.
-- A date keeps no wire type. The reference keeps a date as Unix seconds
-  in an `Int`, and has no `java.time`. The generated code reads
-  `format: date-time` as `OffsetDateTime`, `date` as `LocalDate` and
-  `uuid` as `UUID`.
-- `integer` with `format: int32` is `Int`, and with no format it is
-  `Long`. The reference uses `Int` for each integer. An `Int` fails to
-  decode an id above 2,147,483,647.
-- A union with a discriminator is an `enum` with one case that holds
-  each member. The reference has a sealed trait that each member
-  extends. A member can then be in two unions, and the generator needs
-  no search of the document.
-- The value of each case of such an `enum` comes from the `enum` of the
-  discriminator property in the member. The reference takes it from
-  `discriminator.mapping`. The encoder of the member then writes the
-  value that the decoder reads. A member with no such `enum` makes the
-  union `Json`, because core's `OasUnion.isDiscriminable()` does not
-  read `mapping`.
-- A union with no discriminator is `Json`. The reference has a sealed
-  trait for each union.
-- The name of a method comes from its HTTP method and its path
-  (`getApiPetsPetId`). The reference has a verb and a noun (`listPets`).
-- Query parameters are arguments of the method, as in the OpenAPI
-  Generator `scala-sttp4` output. The reference has a parameter class
-  for each operation.
-
-Not for a default generator: retries, a second client that throws,
-streams, exception classes for each status code, convenience overloads
-and pagination helpers.
+The style of the output follows a hand-written SDK,
+`softwaremill/sttp-ai`. Read
+[references/reference-sdk.md](references/reference-sdk.md) before you
+change the style of the output: it lists the conventions that the
+generators copy, and where they differ on purpose.
