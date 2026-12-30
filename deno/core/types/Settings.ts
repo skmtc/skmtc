@@ -226,6 +226,45 @@ export const includeModels: v.GenericSchema<IncludeModels> = v.record(v.string()
 const include: v.GenericSchema<Include> = v.union([includeOperations, includeModels, v.string()])
 
 /**
+ * How a generated file writes an import of another file of its package.
+ * An import of a module by its name (`zod`, `@company/sdk`) is not changed.
+ *
+ * The default is an alias from the package root, with the extension of the
+ * file: `@/models/User.ts`. A package that its build resolves with no alias
+ * sets `style: 'relative'`. A package whose build needs the extension of
+ * the built file (TypeScript `NodeNext`) sets `extension: '.js'`.
+ *
+ * @example
+ * ```typescript
+ * // In `src/client/getUser.ts`, an import of `src/models/User.ts`:
+ * {}                                           // '@/models/User.ts'
+ * { style: 'relative' }                        // '../models/User.ts'
+ * { style: 'relative', extension: '.js' }      // '../models/User.js'
+ * { extension: '' }                            // '@/models/User'
+ * ```
+ */
+export type ImportSettings = {
+  /** `alias` (the default): from the package root, as `@/…`. `relative`: from the folder of the importing file. */
+  style?: 'alias' | 'relative'
+  /** What replaces the extension of the imported file: `.js`, or `''` for none. Not set: the extension stays. */
+  extension?: string
+}
+
+/** Valibot schema for `settings.imports`. See {@link ImportSettings}. */
+export const importSettings: v.GenericSchema<ImportSettings> = v.object({
+  style: v.optional(v.picklist(['alias', 'relative'])),
+  extension: v.optional(
+    v.pipe(
+      v.string(),
+      v.regex(
+        /^(\.[A-Za-z0-9]+)?$/,
+        "an import extension is '' or a dot and letters, such as '.js'"
+      )
+    )
+  )
+})
+
+/**
  * Valibot schema for validating client settings configuration.
  *
  * Validates the complete client settings structure including base paths,
@@ -312,6 +351,7 @@ export const clientSettings: v.GenericSchema<ClientSettings> = v.object({
   generate: v.optional(generateSettings),
   inputDirs: v.optional(v.array(v.string())),
   generatedSuffix: v.optional(v.string()),
+  imports: v.optional(importSettings),
   format: v.optional(formatterConfigs)
 })
 
@@ -701,6 +741,8 @@ export type ClientSettings = {
    * every generate.
    */
   generatedSuffix?: string
+  /** How a generated file writes an import of another file of its package. See {@link ImportSettings}. */
+  imports?: ImportSettings
   /**
    * The formatters that the host runs on the generated files after the run, each
    * with its options and, if wanted, its files. For each file, the first item

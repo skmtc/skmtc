@@ -80,6 +80,14 @@ of `settings.parse`) still work and are deprecated: run
     // file as engine-owned. Usually leave it alone.
     "generatedSuffix": ".generated",
 
+    // Optional. How a generated TypeScript file imports another file
+    // of its package. `style`: "alias" (the default, `@/models/User.ts`)
+    // or "relative" (`../models/User.ts`). `extension`: what replaces
+    // the extension of the imported file, such as ".js" for a package
+    // that TypeScript builds with `NodeNext`. An import of a module by
+    // its name (`zod`) does not change.
+    "imports": { "style": "relative", "extension": ".js" },
+
     // Optional. The formatters that `generate` runs on the files before
     // it writes them: `oxfmt` (TypeScript), `gofmt` (Go), `ruff`
     // (Python). A formatter that is not listed does not run. Each takes

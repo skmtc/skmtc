@@ -1,9 +1,11 @@
 import {
-  isUnderRoot,
   hasWorkspaceAnchor,
+  type ImportSettings,
+  isUnderRoot,
   matchPackage,
   type ModulePackage,
-  type PackageMatch
+  type PackageMatch,
+  toWorkspacePath
 } from '@skmtc/core'
 import { toAliasPath } from '@/src/toAliasPath.ts'
 import type { WorkspacePath } from '@skmtc/core/WorkspacePath'
@@ -198,6 +200,59 @@ const toMissingModuleNameMessage = ({
   return `${message} — a nested root is a subpath export and needs its own name, like '${outermost.moduleName}/${subpath}'.`
 }
 
+/** Arguments for {@link toFileImport}. */
+export type ToFileImportArgs = {
+  /** The file the import is written in. */
+  destinationPath: string
+  /** The imported file: an export path, in any spelling of a workspace path. */
+  module: string
+  /** The import as the default writes it: `@/…` from the package root. */
+  alias: string
+  imports: ImportSettings
+}
+
+/** The path with `extension` in place of its last extension. */
+const withExtension = (path: string, extension: string | undefined): string =>
+  extension === undefined ? path : path.replace(/\.[^./]+$/, '') + extension
+
+/**
+ * The import of a file of the same package, as `settings.imports` asks for
+ * it ({@link ImportSettings}).
+ *
+ * A relative path is the same from the workspace root and from a package
+ * root, because both files are under the one root. So it is made from the
+ * two workspace paths, and needs no package.
+ *
+ * @example
+ * ```typescript
+ * toFileImport({
+ *   destinationPath: '@/src/client/getUser.ts',
+ *   module: '@/src/models/User.ts',
+ *   alias: '@/src/models/User.ts',
+ *   imports: { style: 'relative', extension: '.js' }
+ * }) // '../models/User.js'
+ * ```
+ */
+export const toFileImport = ({
+  destinationPath,
+  module,
+  alias,
+  imports
+}: ToFileImportArgs): string => {
+  if (imports.style !== 'relative') {
+    return withExtension(alias, imports.extension)
+  }
+
+  const from = toWorkspacePath(destinationPath).split('/').slice(0, -1)
+  const to = toWorkspacePath(module).split('/')
+  const shared = from.findIndex((segment, index) => segment !== to[index])
+  const depth = shared === -1 ? from.length : shared
+  const up = from.slice(depth).map(() => '..')
+  const path = [...(up.length > 0 ? up : ['.']), ...to.slice(depth)].join('/')
+
+  return withExtension(path, imports.extension)
+}
+
 /** Arguments for {@link toRenderedModule}. */
 export type ToRenderedModuleArgs = {
   /** The file the import is written in. */
@@ -205,6 +260,8 @@ export type ToRenderedModuleArgs = {
   /** The module as registered: an export path (`@/…`) or a module specifier. */
   module: string
   packages: ToImportModuleArgs['packages']
+  /** How an import of a file of the same package is written. Not set: as `@/…`. */
+  imports?: ImportSettings
 }
 
 /**
@@ -213,6 +270,24 @@ export type ToRenderedModuleArgs = {
  * registered. Header imports (`TsFile`) and dynamic imports
  * (`TsDynamicImport`) both render through this, so one module is never
  * written two ways.
+ *
+ * With `imports`, an import of a file of the same package is then written
+ * by {@link toFileImport}. A module specifier (`zod`) and the `moduleName`
+ * of another package stay as they are.
  */
-export const toRenderedModule = ({ destinationPath, module, packages }: ToRenderedModuleArgs): string =>
-  packages ? toImportModule({ destinationPath, module, packages }) : module
+export const toRenderedModule = ({
+  destinationPath,
+  module,
+  packages,
+  imports
+}: ToRenderedModuleArgs): string => {
+  const rendered = packages ? toImportModule({ destinationPath, module, packages }) : module
+
+  // What `toImportModule` writes for a file of another package is that
+  // package's name, which has no workspace anchor.
+  if (!imports || !hasWorkspaceAnchor(module) || !hasWorkspaceAnchor(rendered)) {
+    return rendered
+  }
+
+  return toFileImport({ destinationPath, module, alias: rendered, imports })
+}

@@ -1047,6 +1047,23 @@
               "generatedSuffix": {
                 "type": "string"
               },
+              "imports": {
+                "type": "object",
+                "properties": {
+                  "style": {
+                    "enum": [
+                      "alias",
+                      "relative"
+                    ],
+                    "type": "string"
+                  },
+                  "extension": {
+                    "type": "string",
+                    "pattern": "^(\\.[A-Za-z0-9]+)?$"
+                  }
+                },
+                "required": []
+              },
               "format": {
                 "type": "array",
                 "items": {
@@ -1657,6 +1674,23 @@
               "generatedSuffix": {
                 "type": "string"
               },
+              "imports": {
+                "type": "object",
+                "properties": {
+                  "style": {
+                    "enum": [
+                      "alias",
+                      "relative"
+                    ],
+                    "type": "string"
+                  },
+                  "extension": {
+                    "type": "string",
+                    "pattern": "^(\\.[A-Za-z0-9]+)?$"
+                  }
+                },
+                "required": []
+              },
               "format": {
                 "type": "array",
                 "items": {
@@ -2246,6 +2280,23 @@
               },
               "generatedSuffix": {
                 "type": "string"
+              },
+              "imports": {
+                "type": "object",
+                "properties": {
+                  "style": {
+                    "enum": [
+                      "alias",
+                      "relative"
+                    ],
+                    "type": "string"
+                  },
+                  "extension": {
+                    "type": "string",
+                    "pattern": "^(\\.[A-Za-z0-9]+)?$"
+                  }
+                },
+                "required": []
               },
               "format": {
                 "type": "array",

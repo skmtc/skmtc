@@ -1,6 +1,6 @@
 import { CodeFileBase, FileIndex } from '@skmtc/core'
 import { toRenderedModule } from './toImportModule.ts'
-import type { ModulePackage, DefinitionBase } from '@skmtc/core'
+import type { DefinitionBase, ImportSettings, ModulePackage } from '@skmtc/core'
 import type { RunSettings } from '@skmtc/core/Settings'
 import { TsImport } from './TsImport.ts'
 import type { TsDefinition } from './TsDefinition.ts'
@@ -31,6 +31,9 @@ export class TsFile extends CodeFileBase {
   /** Package configuration for cross-package module-name resolution. */
   packages: ModulePackage[]
 
+  /** How an import of a file of the same package is written (`settings.imports`). */
+  importSettings: ImportSettings | undefined
+
   /**
    * The file's Index: definitions keyed by each identifier's declaration slot
    * ({@link TsIdentifier.declarationKey} — `(type, name)`). A later definition
@@ -46,8 +49,7 @@ export class TsFile extends CodeFileBase {
    * one before it is defined.
    */
   index = new FileIndex<TsDefinition>({
-    typeOf: identifier =>
-      identifier instanceof TsIdentifier ? identifier.type : undefined
+    typeOf: identifier => (identifier instanceof TsIdentifier ? identifier.type : undefined)
   })
 
   /** Imports keyed by {@link TsImport.mergeKey} (the module path). */
@@ -59,6 +61,7 @@ export class TsFile extends CodeFileBase {
   constructor({ path, settings }: TsFileArgs) {
     super({ path })
     this.packages = settings.packages
+    this.importSettings = settings.imports
   }
 
   /**
@@ -149,7 +152,12 @@ export class TsFile extends CodeFileBase {
 
   /** The module as this file writes it: rewritten by package when `packages` is set. */
   #toRenderedModule(module: string): string {
-    return toRenderedModule({ destinationPath: this.path, module, packages: this.packages })
+    return toRenderedModule({
+      destinationPath: this.path,
+      module,
+      packages: this.packages,
+      imports: this.importSettings
+    })
   }
 }
 
