@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.86",
+    "minor": "0.87",
     "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -685,7 +685,7 @@
     ]
   },
   "@skmtc/lang-typescript": {
-    "minor": "0.22",
+    "minor": "0.23",
     "deno": "2.9.10",
     "exports": {
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",
