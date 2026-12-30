@@ -302,8 +302,9 @@ const toScopeDefinitions = ({ name, schema }: ScopeDefinitionsArgs): Record<stri
 
 /**
  * The variants of one subject of a generator that has a subject scope. The
- * user names the variants, so each key takes the same leaf. A run refuses a
- * subject that has variants and no `main`.
+ * user names the variants, so each key takes the same leaf. A run reads a
+ * subject with no variants (`{}`) as `main` alone, and refuses a subject that
+ * has variants and no `main`. So `main` is needed only when there is a key.
  */
 const toVariantsDefinition = ({
   generator,
@@ -317,8 +318,12 @@ const toVariantsDefinition = ({
     [toVariantsName(generator)]: {
       type: 'object',
       properties: { [DEFAULT_VARIANT]: leaf },
-      required: [DEFAULT_VARIANT],
-      additionalProperties: leaf
+      additionalProperties: leaf,
+      anyOf: [
+        { maxProperties: 0 },
+        // `properties` beside `required`: a validator in strict mode asks for it.
+        { properties: { [DEFAULT_VARIANT]: true }, required: [DEFAULT_VARIANT] }
+      ]
     }
   }
 }

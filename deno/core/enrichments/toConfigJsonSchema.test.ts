@@ -120,9 +120,9 @@ Deno.test('a method points at the variants of its generator, and a variant name 
   assertEquals(at(schema, 'definitions', '@acme/gen-form.variants'), {
     type: 'object',
     properties: { main: { $ref: '#/definitions/@acme~1gen-form.subject' } },
-    // A run refuses a subject that has variants and no `main`.
-    required: ['main'],
-    additionalProperties: { $ref: '#/definitions/@acme~1gen-form.subject' }
+    additionalProperties: { $ref: '#/definitions/@acme~1gen-form.subject' },
+    // No variants at all, or `main` among them: what a run accepts.
+    anyOf: [{ maxProperties: 0 }, { properties: { main: true }, required: ['main'] }]
   })
 })
 

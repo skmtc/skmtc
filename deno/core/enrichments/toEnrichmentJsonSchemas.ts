@@ -72,30 +72,91 @@ export const isJsonSchemaNode = (value: unknown): value is JsonSchemaNode =>
 const PATTERN_FLAGS = new Set(['', 'u'])
 
 /**
- * A `v.regex` whose flags JSON Schema cannot say (`/…/i`) gives a `pattern`
- * that refuses values the run accepts. The rule is left out, like a
- * `v.check`: the schema must never refuse what a run takes.
+ * The rules whose JSON Schema `format` is stricter than the rule: `time` and
+ * `date-time` need seconds and a time zone, and `uri` refuses a `{`.
  */
-const withoutFlaggedPattern = ({
-  valibotAction,
-  jsonSchema
-}: OverrideActionContext): JsonSchema | undefined => {
-  if (valibotAction.type !== 'regex' || !('requirement' in valibotAction)) return undefined
+const STRICTER_FORMATS = new Set(['iso_time', 'iso_date_time', 'url'])
 
-  const { requirement } = valibotAction
+/** Whether a validator, which reads each `pattern` with the `u` flag, can read this one. */
+const isUnicodePattern = (source: string): boolean => {
+  try {
+    new RegExp(source, 'u')
+    return true
+  } catch {
+    return false
+  }
+}
 
-  if (!(requirement instanceof RegExp) || PATTERN_FLAGS.has(requirement.flags)) return undefined
+/**
+ * Whether the `pattern` of a `v.regex` refuses values that the run accepts,
+ * or cannot be read: a flag that JSON Schema cannot say (`/…/i`), or a
+ * pattern that is not valid with `u` (`\@`).
+ */
+const hasUnsafePattern = (action: OverrideActionContext['valibotAction']): boolean => {
+  if (action.type !== 'regex' || !('requirement' in action)) return false
 
-  const { pattern: _pattern, ...rest } = jsonSchema
+  const { requirement } = action
 
-  return rest
+  if (!(requirement instanceof RegExp)) return false
+
+  return !PATTERN_FLAGS.has(requirement.flags) || !isUnicodePattern(requirement.source)
+}
+
+/** Puts `schema` back as `snapshot` has it. The converter keeps the object, so it is changed in place. */
+const restore = (schema: JsonSchema, snapshot: JsonSchema): void => {
+  Object.keys(schema).forEach(key => Reflect.deleteProperty(schema, key))
+  Object.assign(schema, structuredClone(snapshot))
+}
+
+/**
+ * The `overrideAction` of one conversion. The converter calls it after each
+ * action of a pipe, in order, with the JSON Schema that the pipe has made so
+ * far. It takes back what must not be in the schema, because the schema must
+ * never refuse a value that a run accepts:
+ *
+ *  - Each validation after a transformation (`v.trim`, `v.toLowerCase`,
+ *    `v.transform`, ...). The rule is about the changed value, and the schema
+ *    is about the value as the consumer writes it. `v.description` and
+ *    `v.title` after a transformation stay.
+ *  - The `pattern` of a regex that JSON Schema cannot say.
+ *  - A `format` that is stricter than its rule.
+ *
+ * It returns nothing: the converter then keeps its own object, which this
+ * function has changed, and the next call gets the same object.
+ */
+const toActionOverride = (): ((context: OverrideActionContext) => undefined) => {
+  /** The schema of each pipe that has had a transformation, as it was after its last kept action. */
+  const transformed = new WeakMap<JsonSchema, JsonSchema>()
+
+  return ({ valibotAction, jsonSchema }) => {
+    const snapshot = transformed.get(jsonSchema)
+
+    if (snapshot !== undefined && valibotAction.kind === 'validation') {
+      restore(jsonSchema, snapshot)
+      return undefined
+    }
+
+    if (hasUnsafePattern(valibotAction)) {
+      Reflect.deleteProperty(jsonSchema, 'pattern')
+    }
+
+    if (STRICTER_FORMATS.has(valibotAction.type)) {
+      Reflect.deleteProperty(jsonSchema, 'format')
+    }
+
+    if (snapshot !== undefined || valibotAction.kind === 'transformation') {
+      transformed.set(jsonSchema, structuredClone(jsonSchema))
+    }
+
+    return undefined
+  }
 }
 
 /**
  * One Valibot schema as a JSON Schema, without the `$schema` keyword that
  * names the dialect: the schema of the config has it once, at its root.
  *
- * A rule that JSON Schema cannot say (`v.check`, a transform) is left out,
+ * A rule that JSON Schema cannot say is left out (see `toActionOverride`),
  * and the run still applies it. A schema that cannot be converted at all
  * becomes `{}`, which takes any value: the editor then says nothing about
  * the scope, and a generator with an unusual schema does not stop the
@@ -105,10 +166,9 @@ export const toJsonSchemaNode = (schema: v.GenericSchema): JsonSchemaNode => {
   try {
     const { $schema: _dialect, ...node } = toJsonSchema(schema, {
       errorMode: 'ignore',
-      // What the consumer writes, not what the generator gets: the rules of
-      // a pipe after a transform apply to the changed value, and are left out.
+      // What the consumer writes, not what the generator gets.
       typeMode: 'input',
-      overrideAction: withoutFlaggedPattern
+      overrideAction: toActionOverride()
     })
     // Through JSON, so that an `undefined` member is gone and the value is plain.
     const plain: unknown = JSON.parse(JSON.stringify(node))
@@ -119,13 +179,22 @@ export const toJsonSchemaNode = (schema: v.GenericSchema): JsonSchemaNode => {
   }
 }
 
+/** A scope that takes any value: the editor says nothing about it. */
+const anyScopes = (): EnrichmentScopeSchemas => ({ subject: {}, generator: {}, stack: {} })
+
 const toScopeSchemas = (schema: v.GenericSchema | undefined): EnrichmentScopeSchemas => {
   if (!isValibotSchema(schema)) return {}
 
   const { inner } = unwrap(schema)
   const { entries } = inner
 
-  if (!objectTypes.has(inner.type) || !isEntriesRecord(entries)) return {}
+  // A generator that declares no enrichments at all.
+  if (inner.type === 'undefined') return {}
+
+  // An umbrella that is not a plain object (`v.intersect`, `v.objectWithRest`,
+  // `v.lazy`) has scopes that cannot be read here. A run reads them, so each
+  // takes any value: "cannot read" must not become "takes nothing".
+  if (!objectTypes.has(inner.type) || !isEntriesRecord(entries)) return anyScopes()
 
   return Object.fromEntries(
     enrichmentScopes

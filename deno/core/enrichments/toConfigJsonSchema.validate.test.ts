@@ -2,7 +2,7 @@ import { assertEquals } from '@std/assert'
 import { Ajv } from 'ajv'
 import * as v from 'valibot'
 import type { EnrichmentSource } from '@/enrichments/toEnrichmentDescriptor.ts'
-import { toEnrichmentJsonSchemas } from '@/enrichments/toEnrichmentJsonSchemas.ts'
+import { toEnrichmentJsonSchemas, toJsonSchemaNode } from '@/enrichments/toEnrichmentJsonSchemas.ts'
 import { toConfigJsonSchema } from '@/enrichments/toConfigJsonSchema.ts'
 import { setting } from '@/enrichments/setting.ts'
 import type { SupportedSubjects } from '@/types/SupportedSubjects.ts'
@@ -127,6 +127,11 @@ Deno.test('validator - variants with no `main` are refused, as a run refuses the
   assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: { main: {}, customer: {} } } } }), true)
 })
 
+Deno.test('validator - a subject with no variants is accepted: a run reads it as `main` alone', () => {
+  // The trap: `required: ['main']` alone refuses `{}`, which a run takes.
+  assertEquals(accepts({ '@acme/gen-form': { '/pets': { post: {} } } }), true)
+})
+
 Deno.test('validator - accepts a value that only a flag of the regex allows', () => {
   // The trap: `/^[a-z]+$/i` as a `pattern` loses the `i`, and refuses `ABC`.
   assertEquals(accepts(formAt({ code: 'ABC' })), true)
@@ -164,4 +169,100 @@ Deno.test('validator - the schema of a stack with no generators is one that a va
 
   assertEquals(empty({ settings: { include: ['anything'] } }), true)
   assertEquals(empty({ settings: { enrichments: { '@acme/gen-form': {} } } }), false)
+})
+
+/** Whether the JSON Schema of one setting accepts `value`, in a validator. */
+const settingAccepts = (setting: v.GenericSchema, value: unknown): boolean =>
+  new Ajv({ strict: true }).compile(toJsonSchemaNode(setting))(value) === true
+
+Deno.test('validator - a rule after a transformation is about the changed value, so the schema leaves it out', async t => {
+  // Each value passes the Valibot schema. The trap: the rule, applied to the
+  // value as written, refuses it.
+  const cases: [string, v.GenericSchema, unknown][] = [
+    ['toLowerCase then regex', v.pipe(v.string(), v.toLowerCase(), v.regex(/^[a-z]+$/)), 'ABC'],
+    ['trim then regex', v.pipe(v.string(), v.trim(), v.regex(/^[a-z]+$/)), ' abc '],
+    ['trim then maxLength', v.pipe(v.string(), v.trim(), v.maxLength(3)), '  abc  '],
+    ['toUpperCase then startsWith', v.pipe(v.string(), v.toUpperCase(), v.startsWith('X')), 'xy'],
+    ['toMinValue then minValue', v.pipe(v.number(), v.toMinValue(1), v.minValue(1)), 0],
+    [
+      'filterItems then maxLength',
+      v.pipe(
+        v.array(v.string()),
+        v.filterItems(item => item !== ''),
+        v.maxLength(1)
+      ),
+      ['', 'a']
+    ]
+  ]
+
+  for (const [name, setting, value] of cases) {
+    await t.step(name, () => {
+      assertEquals(v.safeParse(setting, value).success, true)
+      assertEquals(settingAccepts(setting, value), true)
+    })
+  }
+})
+
+Deno.test('validator - a rule before a transformation stays, and so does a description after it', () => {
+  const setting = v.pipe(v.string(), v.minLength(2), v.trim(), v.maxLength(3), v.description('A code.'))
+
+  // `maxLength` comes after `trim` and is left out. The rest is kept.
+  assertEquals(toJsonSchemaNode(setting), { type: 'string', minLength: 2, description: 'A code.' })
+  // The type of the value still counts after a transformation.
+  assertEquals(settingAccepts(setting, 3), false)
+})
+
+Deno.test('validator - a regex that is not valid with the `u` flag does not stop the whole schema', () => {
+  // The trap: a validator reads each `pattern` with `u`, which refuses `\@`.
+  // One such pattern makes the schema of every generator unreadable.
+  const setting = v.pipe(v.string(), v.regex(/^\@acme\/[\w-.]+$/))
+
+  assertEquals(toJsonSchemaNode(setting), { type: 'string' })
+  assertEquals(settingAccepts(setting, '@acme/gen-form'), true)
+})
+
+Deno.test('a format that is stricter than its rule is left out', () => {
+  // `10:30`, `2026-12-30T10:30` and `https://a.b/{id}` pass these rules, and
+  // fail the `time`, `date-time` and `uri` formats of JSON Schema.
+  assertEquals(toJsonSchemaNode(v.pipe(v.string(), v.isoTime())), { type: 'string' })
+  assertEquals(toJsonSchemaNode(v.pipe(v.string(), v.isoDateTime())), { type: 'string' })
+  assertEquals(toJsonSchemaNode(v.pipe(v.string(), v.url())), { type: 'string' })
+  // A format that says what its rule says stays.
+  assertEquals(toJsonSchemaNode(v.pipe(v.string(), v.email())), { type: 'string', format: 'email' })
+})
+
+Deno.test('validator - an umbrella that is not a plain object takes any settings: a run reads them', () => {
+  const subject = v.optional(v.object({ title: v.optional(v.string()) }))
+  const umbrellas: [string, v.GenericSchema][] = [
+    [
+      'v.intersect',
+      v.intersect([
+        v.object({ subject }),
+        v.object({ generator: v.undefined(), stack: v.undefined() })
+      ])
+    ],
+    ['v.objectWithRest', v.objectWithRest({ subject }, v.unknown())],
+    ['v.lazy', v.lazy(() => v.object({ subject }))]
+  ]
+
+  for (const [name, umbrella] of umbrellas) {
+    const entry: EnrichmentSource = {
+      id: '@acme/gen-form',
+      type: 'oasOperation',
+      supportsVariant: () => false,
+      toEnrichmentSchema: () => umbrella
+    }
+    const check = new Ajv({ strict: true }).compile(
+      toConfigJsonSchema({ enrichmentSchemas: [toEnrichmentJsonSchemas(entry)], subjects })
+    )
+
+    // The trap: "no scopes" read as "takes nothing" refuses `/pets` here.
+    assertEquals(
+      check({
+        settings: { enrichments: { '@acme/gen-form': { '/pets': { post: { main: { title: 'a' } } } } } }
+      }),
+      true,
+      name
+    )
+  }
 })
