@@ -50,7 +50,8 @@ const hasExactlyOneInput = (
 ): boolean => (body.schema === undefined) !== (body.source === undefined);
 
 /**
- * Body schema for `POST /subjects` and `POST /enrichment-defaults`, and the
+ * Body schema for `POST /subjects`, `POST /config-schema` and
+ * `POST /enrichment-defaults`, and the
  * base of {@link postArtifactsBody}.
  *
  * The schema input is EXACTLY ONE of:

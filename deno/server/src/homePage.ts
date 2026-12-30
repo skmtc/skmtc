@@ -143,6 +143,7 @@ It is deterministic: the same schema always produces the same output.
 const ENDPOINT_LINES: ReadonlyArray<[string, string]> = [
   ["POST /artifacts", "generate all files from a schema"],
   ["POST /subjects", "preview which operations/models would generate"],
+  ["POST /config-schema", "JSON Schema of skmtc.config.json for this stack and schema"],
   ["POST /descriptors", "enrichment configuration schema"],
   ["POST /validate", "check an enrichment config"],
   ["POST /enrichment-defaults", "schema-derived enrichment defaults"],

@@ -528,7 +528,7 @@ the engine stops and your platform code begins.
 | **Hosting generators** | Generators are ordinary JSR packages (`@skmtc/gen-*`). `jsr.skmtc.dev` is already a JSR-compatible private registry. | A registry UX; discovery, search, featured ranking; the publish pipeline. |
 | **Running generators** | A run needs a **bundle** — `worker.ts` (templated from the import map) compiled to `bundle.js`. `toArtifacts` then executes it. Three reference hosts exist: local Worker (CLI), Hono `POST /artifacts` (`@skmtc/server`), the Worker message protocol (`@skmtc/core/worker`). | The run service: validate → convert → `toArtifacts` → return/store `{ artifacts, manifest }`. Bundle build & cache. Execution pooling if you need throughput. |
 | **Tracing** | `traceId`, `spanId` and `deploymentId` already populate the manifest and `StackTrail`; the `results` tree is trace-addressable. Core does not set `region`. | Shipping them to an observability backend; cross-run dashboards. |
-| **Config UI** | Core's `toConfigJsonSchema` makes a JSON Schema of `skmtc.config.json` for a stack and a document: the settings of each generator, and the operations and models that each generator takes. The Worker's describe result has it as `configSchema`. `@skmtc/server` has `/subjects`, `/enrichment-defaults`, `/descriptors` and `/validate`, and no route for the config schema. | A form or an editor for enrichments, with these as its data. |
+| **Config UI** | Core's `toConfigJsonSchema` makes a JSON Schema of `skmtc.config.json` for a stack and a document: the settings of each generator, and the operations and models that each generator takes. The Worker's describe result has it as `configSchema`. `@skmtc/server` has `/subjects`, `/enrichment-defaults`, `/descriptors` and `/validate`. From 0.11.1 it also has `POST /config-schema`, which takes the body of `/subjects` and answers `{ configSchema, parseIssues }`. | A form or an editor for enrichments, with these as its data. |
 | **Provenance** | The attribution / gen-maps subsystem (§7): `sidecars` + `generationMap`, opt-in via `attribution`. | Persisting and serving them; a viewer that maps generated code ↔ schema ↔ generator version. |
 
 ### `@skmtc/server` is the seed of the SaaS
@@ -539,8 +539,9 @@ the engine stops and your platform code begins.
 and with `attribution: true` in the body also `sidecars` and
 `generationMap`. A run that fails has no `sidecars` or
 `generationMap`. The other routes are `GET /generators`,
-`POST /subjects`, `POST /enrichment-defaults`, `POST /descriptors`,
-`POST /validate`, `POST /to-v3-json` and `GET /openapi.json`.
+`POST /subjects`, `POST /config-schema`, `POST /enrichment-defaults`,
+`POST /descriptors`, `POST /validate`, `POST /to-v3-json` and
+`GET /openapi.json`.
 `GET /`, `GET /index.md` and `GET /llms.txt` give the home page of the
 stack. A production run service is this pattern with
 auth, tenancy, persistence, and bundle management added around it.

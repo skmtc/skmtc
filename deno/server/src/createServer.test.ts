@@ -406,6 +406,108 @@ Deno.test("POST /descriptors - returns one descriptor per generator", async () =
   assertEquals(body.descriptors[0].fields[0].type, "toggle");
 });
 
+Deno.test("POST /config-schema - the settings of each generator, at the subjects that it supports", async () => {
+  type Enrichment = { subject?: { name?: string }; generator?: undefined; stack?: undefined };
+  const modelGen = toModelEntry<Enrichment>({
+    id: "modelGen",
+    toEnrichmentSchema: () =>
+      v.object({
+        subject: v.optional(
+          v.object({ name: v.optional(v.pipe(v.string(), v.description("The name of the model."))) }),
+        ),
+        generator: v.undefined(),
+        stack: v.undefined(),
+      }),
+    transform(_args: TransformModelArgs): void {},
+  });
+  const app = createServer({
+    toGeneratorConfigMap: (() => ({ modelGen })) as <
+      EnrichmentType = undefined,
+    >() => GeneratorsMapContainer<EnrichmentType>,
+  });
+
+  const res = await app.request("/config-schema", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      schema: JSON.stringify({
+        ...minimalOas,
+        components: { schemas: { Pet: { type: "object" } } },
+      }),
+    }),
+  });
+
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.parseIssues, []);
+
+  const generator = body.configSchema.properties.settings.properties.enrichments.properties.modelGen;
+  assertEquals(Object.keys(generator.properties), ["Pet"]);
+  assertEquals(JSON.stringify(body.configSchema).includes("The name of the model."), true);
+});
+
+Deno.test("POST /config-schema - the enrichments of the request do not change the schema, and a failed pass says RUN_FAILED", async () => {
+  type Enrichment = { subject?: { hidden?: boolean }; generator?: undefined; stack?: undefined };
+  const schema = v.object({
+    subject: v.optional(v.object({ hidden: v.optional(v.boolean()) })),
+    generator: v.undefined(),
+    stack: v.undefined(),
+  });
+  const toApp = (isSupported: () => boolean) =>
+    createServer({
+      toGeneratorConfigMap: (() => ({
+        modelGen: toModelEntry<Enrichment>({
+          id: "modelGen",
+          toEnrichmentSchema: () => schema,
+          isSupported,
+          transform(_args: TransformModelArgs): void {},
+        }),
+      })) as <EnrichmentType = undefined>() => GeneratorsMapContainer<EnrichmentType>,
+    });
+  const post = (app: ReturnType<typeof createServer>, clientSettings: unknown) =>
+    app.request("/config-schema", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        schema: JSON.stringify({ ...minimalOas, components: { schemas: { Pet: { type: "object" } } } }),
+        clientSettings,
+      }),
+    });
+
+  const plain = await (await post(toApp(() => true), { basePath: "./src" })).json();
+  const withEnrichments = await (await post(toApp(() => true), {
+    basePath: "./src",
+    skip: ["modelGen"],
+    enrichments: { modelGen: { Pet: { main: { hidden: "not a boolean" } } } },
+  })).json();
+
+  assertEquals(withEnrichments.parseIssues, []);
+  assertEquals(withEnrichments.configSchema, plain.configSchema);
+
+  const failed = await (await post(
+    toApp(() => {
+      throw new Error("isSupported failed");
+    }),
+    { basePath: "./src" },
+  )).json();
+
+  assertEquals(failed.parseIssues.map((issue: { type: string }) => issue.type), ["RUN_FAILED"]);
+  assertEquals(
+    Object.keys(failed.configSchema.properties.settings.properties.enrichments.properties.modelGen.properties ?? {}),
+    [],
+  );
+});
+
+Deno.test("POST /config-schema - a body with no schema is refused, as on /subjects", async () => {
+  const res = await mkApp().request("/config-schema", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  assertEquals(res.status, 400);
+});
+
 Deno.test("POST /enrichment-defaults - empty generator map returns empty defaults", async () => {
   const app = mkApp();
   const res = await app.request("/enrichment-defaults", {

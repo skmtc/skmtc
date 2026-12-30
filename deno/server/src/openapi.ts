@@ -397,6 +397,20 @@ const artifactsResponse = (): Schema => ({
   },
 });
 
+const configSchemaResponse: Schema = {
+  type: "object",
+  required: ["configSchema", "parseIssues"],
+  properties: {
+    configSchema: {
+      type: "object",
+      additionalProperties: true,
+      description:
+        "A JSON Schema (draft-07) of `skmtc.config.json`, for the config's `$schema` key.",
+    },
+    parseIssues: { type: "array", items: ref("ParseIssue") },
+  },
+};
+
 const subjectsResponse: Schema = {
   type: "object",
   required: ["subjects", "parseIssues"],
@@ -647,6 +661,28 @@ export const buildOpenApiDocument = (): OpenAPIV3.Document => ({
           "200": jsonResponse(
             "Per-generator supported subjects + parse issues.",
             subjectsResponse,
+          ),
+          ...errorResponses,
+        },
+      },
+    },
+    "/config-schema": {
+      post: {
+        operationId: "configSchema",
+        summary: "The JSON Schema of skmtc.config.json for this stack and schema",
+        description:
+          "Parse + each generator’s `isSupported`, then the settings of each " +
+          "generator as JSON Schema, at the subjects that the generator supports. " +
+          "No transform, no render. Of `clientSettings`, only `parse` is used: the " +
+          "schema does not depend on the enrichments, `include` or `skip` that it " +
+          "describes. Do not keep the schema of an answer that has a `RUN_FAILED` " +
+          "issue: the pass failed, and the schema has no subjects. Another issue of " +
+          "level `error` names one part of the document, and the schema is right.",
+        requestBody: jsonBody(ref("SchemaInputRequest")),
+        responses: {
+          "200": jsonResponse(
+            "The JSON Schema of the config + parse issues.",
+            configSchemaResponse,
           ),
           ...errorResponses,
         },
