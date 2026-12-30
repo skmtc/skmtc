@@ -74,7 +74,7 @@ const captureConsole = <T>(fn: () => T): { value: T; printed: string[] } => {
 }
 
 Deno.test('toArtifacts - a warning logged in a transform prints the subject trail', () => {
-  const { printed } = captureConsole(() => runWith(warningGenerators))
+  const { printed } = captureConsole(() => runWith(warningGenerators, false))
 
   const warning = printed.find(line => line.includes('could not collate example'))
 
@@ -82,6 +82,15 @@ Deno.test('toArtifacts - a warning logged in a transform prints the subject trai
     stripAnsiCode(warning ?? '').includes('Stack: TEST:generate:ops:/pets:get:variant:main'),
     true
   )
+})
+
+Deno.test('toArtifacts - a silent run prints no log line, and returns the lines in `logs`', () => {
+  // The trap: a silent run that hides its progress and still prints each
+  // warning and error, with its stack.
+  const { value: result, printed } = captureConsole(() => runWith(warningGenerators, true))
+
+  assertEquals(printed, [])
+  assertEquals(JSON.stringify(result.logs).includes('could not collate example'), true)
 })
 
 Deno.test('toArtifacts - a warning logged in a transform makes the result a warning', () => {

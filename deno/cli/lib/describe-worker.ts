@@ -32,8 +32,6 @@ type DescribeWithWorkerArgs = {
   fileType: FileType
   clientSettings: ClientSettings | undefined
   bundlePath: string
-  /** The engine writes no log line to stderr: the caller reports a failure itself. */
-  quiet?: boolean
 }
 
 /**
@@ -49,8 +47,7 @@ export const describeWithWorker = ({
   schemaContents,
   fileType,
   clientSettings,
-  bundlePath,
-  quiet
+  bundlePath
 }: DescribeWithWorkerArgs): Promise<DescribeResponse> => {
   const workerUrl = new URL(bundlePath, import.meta.url)
 
@@ -81,8 +78,7 @@ export const describeWithWorker = ({
               type: 'DESCRIBE',
               payload: {
                 document,
-                clientSettings: toEngineSettings(clientSettings),
-                quiet
+                clientSettings: toEngineSettings(clientSettings)
               }
             })
           } catch (error) {

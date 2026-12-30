@@ -201,8 +201,7 @@ const toWorker = (
             settings: payload.clientSettings,
             toGeneratorConfigMap,
             stackTrail: new StackTrail([traceId, spanId]),
-            silent: true,
-            quiet: payload.quiet
+            silent: true
           })
 
           const { enrichmentDefaults, parseIssues: defaultIssues } = toEnrichmentDefaults({
@@ -212,8 +211,7 @@ const toWorker = (
             settings: payload.clientSettings,
             toGeneratorConfigMap,
             stackTrail: new StackTrail([traceId, spanId]),
-            silent: true,
-            quiet: payload.quiet
+            silent: true
           })
 
           const descriptors = Object.values(toGeneratorConfigMap()).map(toEnrichmentDescriptor)

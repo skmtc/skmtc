@@ -123,7 +123,7 @@ Deno.test('CoreContext - constructor sets up logger handlers', () => {
 })
 
 Deno.test('CoreContext - the console handler writes log lines to stderr, not stdout', () => {
-  const context = createTestContext({ spanId: 'console-test' })
+  const context = createTestContext({ spanId: 'console-test', silent: false })
   const errorStub = stub(console, 'error')
   const logStub = stub(console, 'log')
 

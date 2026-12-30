@@ -63,7 +63,7 @@ const result = toArtifacts({
   settings: clientSettings,
   stackTrail: new StackTrail(['debug', 'debug']),
   toGeneratorConfigMap: () => Object.fromEntries(gens.map(g => [g.id, g])),
-  silent: true,
+  silent: false,
   inspect: true
 })
 

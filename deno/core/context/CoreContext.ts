@@ -97,11 +97,6 @@ type CoreContextArgs = {
   spanId: string
   logsPath?: string
   silent: boolean
-  /**
-   * Write no log line to stderr. For a read-only pass whose caller reports
-   * the failure itself, from the `RUN_FAILED` issue of the result.
-   */
-  quiet?: boolean
   /** The lowest level kept in the returned `logs`. Defaults to `'WARN'`. */
   logLevel?: LogLineLevel
 }
@@ -209,7 +204,7 @@ type SetupLoggerArgs = {
   spanId: string
   logsPath?: string
   logLines: LogLinesHandler
-  quiet: boolean
+  silent: boolean
 }
 
 /**
@@ -310,7 +305,8 @@ export class CoreContext {
    * @param args - Configuration for the context
    * @param args.spanId - Unique identifier for this transformation span
    * @param args.logsPath - Optional directory path for log files
-   * @param args.silent - Whether to suppress console output
+   * @param args.silent - Whether to suppress console output, errors too. The
+   *   returned `logs` and the log file still have each line.
    *
    * @example
    * ```typescript
@@ -328,14 +324,14 @@ export class CoreContext {
    * });
    * ```
    */
-  constructor({ spanId, logsPath, silent, quiet = false, logLevel = 'WARN' }: CoreContextArgs) {
+  constructor({ spanId, logsPath, silent, logLevel = 'WARN' }: CoreContextArgs) {
     this.#results = new ResultsLog()
 
     this.#logLines = new LogLinesHandler(logLevel, {
       toTrail: () => this.currentSubjectTrail?.toString()
     })
 
-    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines, quiet })
+    this.logger = this.#setupLogger({ spanId, logsPath, logLines: this.#logLines, silent })
 
     this.silent = silent
     this.#logsPhaseLines = !silent && LogLevels[logLevel] <= LogLevels.INFO
@@ -346,7 +342,7 @@ export class CoreContext {
    * `log.getLogger`, which replace or share process-global state, so a
    * host's loggers and other runs' loggers are left alone.
    */
-  #setupLogger({ spanId, logsPath, logLines, quiet }: SetupLoggerArgs): Logger {
+  #setupLogger({ spanId, logsPath, logLines, silent }: SetupLoggerArgs): Logger {
     const fileHandlers = logsPath
       ? [
           new log.FileHandler('DEBUG', {
@@ -360,7 +356,7 @@ export class CoreContext {
 
     fileHandlers.forEach(handler => handler.setup())
 
-    const stderrHandlers = quiet
+    const stderrHandlers = silent
       ? []
       : [
           new StderrConsoleHandler('DEBUG', {

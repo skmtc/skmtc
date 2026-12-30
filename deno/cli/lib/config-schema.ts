@@ -186,10 +186,7 @@ export const syncConfigSchema = async ({
       schemaContents,
       fileType,
       clientSettings: { parse: clientSettings?.parse, system: clientSettings?.system },
-      bundlePath,
-      // The result of this step says what failed. The engine's own error
-      // line would tell the user to fix a config that can be right.
-      quiet: true
+      bundlePath
     })
 
     const { enrichmentSchemas, subjects, parseIssues } = described

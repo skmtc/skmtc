@@ -172,6 +172,14 @@ export const printDescribeResult = (
       if (result.parseIssues.length > 0) {
         console.log(`  (${result.parseIssues.length} parse issue(s))`)
       }
+
+      // The subjects and the defaults are two passes, so one cause can give
+      // the same failure two times.
+      const failures = result.parseIssues.filter(({ type }) => type === 'RUN_FAILED')
+
+      for (const message of new Set(failures.map(failure => failure.message))) {
+        console.error(`Error: ${message}`)
+      }
       return
     }
     default: {

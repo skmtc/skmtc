@@ -322,10 +322,8 @@ Deno.test('a schema file that a formatter or a checkout changed, with the same c
   })
 })
 
-Deno.test('the pass runs quiet, and a failure in it does not tell the user to fix the config', async () => {
+Deno.test('a failure of the pass does not tell the user to fix the config', async () => {
   await withProject(async projectPath => {
-    const quiet: unknown[] = []
-
     // The engine's own error, not a copy of its text: a new wording in core
     // that the CLI does not know then fails this test.
     const { message } = assertThrows(
@@ -341,10 +339,8 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
 
     const sync = await syncConfigSchema({
       ...toArgs(projectPath, toDescribed()),
-      describeFn: args => {
-        quiet.push(args.quiet)
-
-        return Promise.resolve(
+      describeFn: () =>
+        Promise.resolve(
           toDescribed({
             subjects: {},
             parseIssues: [
@@ -358,13 +354,11 @@ Deno.test('the pass runs quiet, and a failure in it does not tell the user to fi
             ]
           })
         )
-      }
     })
 
     // The trap: this step does not send the enrichments. An `isSupported`
     // that reads them throws here, although the config is right and the run
     // works. The engine's own error says "Fix them in skmtc.config.json".
-    assertEquals(quiet, [true])
     assertEquals(sync, {
       type: 'unavailable',
       reason:
