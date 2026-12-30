@@ -64,7 +64,8 @@ The factories are `toPyModelProjectionBase`,
 `toPyOasOperationProjectionBase` and `toPyIndexBase`. The package has no
 factory for a projection with params. Use core's:
 `toParamsProjectionBase(PySnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`. An Index is a
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator". An Index is a
 `class` that holds other definitions, such as a `def` for each operation.
 Its params say which Index it is:
 
@@ -107,9 +108,11 @@ and then adds the accessor, unless it has one of that name. The engine
 calls `addDefinition` again for each operation of a resource.
 
 **Two tags can give one class.** The tags `OAuth2` and `OAuth 2` both
-give `OAuth2Resource`, with two accessor names. Two sets of params with
-one name in one file fail the run. So the client gives the params of a
-resource
+give `OAuth2Resource`, with two accessor names, and thus two files. The
+name scope is the file, so neither gets a counter. An Index holds one
+member of a name, so the second insert into the client fails with
+`Index rule: … already added with key …`. So the client gives the
+params of a resource
 (`claimResource`): it keeps the params of the first tag for each class
 name.
 
@@ -289,9 +292,9 @@ the position. `gen-pydantic` solves this as follows:
 - `toPydanticValue(position)` returns the router for a position.
   `toPydanticType` is the router for a type. The projection uses the
   router for a declaration.
-- A type position never has an object, an enum or a union: it has a
-  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-  of that model.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - `toIdentifierType` gives the kind of the definition. The lint rule
   `skmtc/single-dispatch` allows a test of `schema.type` there.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
@@ -312,5 +315,5 @@ the position. `gen-pydantic` solves this as follows:
 | `IndentationError` in the output | A template wrote leading spaces. Put the part in a `PyBody` |
 | A class of an Index renders `pass` | The body got a copy of `definitions`. Give it the array itself |
 | `SyntaxError` at a bare `*` | Build the list with `PyParameters` |
-| `Registered definition mismatch` on a member that many operations share | That member is not an operation projection. Make it in `addDefinition` of the Index, one time for each name (`ClientClass` in `gen-httpx-pydantic`) |
+| A member that many operations share is there more than one time, with a counter (`pets`, `pets2`) | That member is not an operation projection. Make it in `addDefinition` of the Index, one time for each name (`ClientClass` in `gen-httpx-pydantic`) |
 | pydantic fails at import on `Field(discriminator=…)` | Render a plain union. A document does not promise a `Literal` discriminator on each member |

@@ -49,7 +49,8 @@ The factories are `toScalaModelProjectionBase`,
 `toScalaOasOperationProjectionBase` and `toScalaIndexBase`. The package
 has no factory for a projection with params. Use core's:
 `toParamsProjectionBase(ScalaSnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`.
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 The two worked examples take no enrichments: their schema is
 `emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
@@ -331,9 +332,9 @@ name in a type position. A string with values is an enum in its
 declaration, and only a name in a type position. A union with a
 discriminator is an enum of the same two forms. These rules apply:
 
-- A type position never has an object, an enum or a union: it has a
-  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-  of that model.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives the schema under it to the router.
 - Thus only the schema of a model is a declaration. The router of the

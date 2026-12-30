@@ -48,7 +48,8 @@ The factories are `toJavaModelProjectionBase`,
 `toJavaOasOperationProjectionBase` and `toJavaIndexBase`. The package
 has no factory for a projection with params. Use core's:
 `toParamsProjectionBase(JavaSnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`.
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 For a file with a fixed name, use
 `toWorkspacePath('@/Api.java', { suffix: false })`.
@@ -400,9 +401,9 @@ A model that is an object with properties is a record. A model that is
 a string with an enum is a Java `enum`. In a type position, each is a
 name.
 
-- **A type position never has an object, an enum or a union.** It has
-  a `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the
-  name of that model.
+- **A type position never has an object, a union, or an enum of two
+  values or more.** It has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives the schema under it to the router.
 - **One router, with the position as an argument.** The router takes an

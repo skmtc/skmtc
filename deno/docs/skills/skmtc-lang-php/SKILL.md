@@ -54,7 +54,8 @@ The factories are `toPhpModelProjectionBase`,
 `toPhpOasOperationProjectionBase` and `toPhpIndexBase`. The package has
 no factory for a projection with params. Use core's:
 `toParamsProjectionBase(PhpSnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`.
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 The two worked examples take no enrichments: their schema is
 `emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
@@ -394,9 +395,9 @@ the schema reads them:
 - **Read a list with `array_values(array_map(…))`.** PHPStan reads
   `array_map` as `array<T>`, and `array_values` makes it `list<T>`. A map
   keeps `array_map` alone, because it needs its keys.
-- **A type position never has an object, an enum or a union.** It has
-  a `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the
-  name of that model.
+- **A type position never has an object, a union, or an enum of two
+  values or more.** It has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 
 ## 12. Pitfalls
 

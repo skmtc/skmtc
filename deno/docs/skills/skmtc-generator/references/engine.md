@@ -78,7 +78,11 @@ an order, a priority or a pass before generation.
   `include`, `skip`). The language package sets the scope of a name
   (`toNameScope` of its `Lang`): the file (TypeScript, Python), the
   folder (Go, Java, Rust), or the whole run (Swift, Erlang). Two
-  definitions get a counter only when they have one name in one scope.
+  models, operations or Indexes with one name get a counter only when
+  the name is in one scope. In a language with one declaration in each
+  file (`oneDeclarationPerFile` of its `Lang`: Java), two definitions
+  with one file get a counter too, also when the two paths differ only
+  in case.
   Read a
   peer's name from the insert, or call
   the static `toIdentifierName` on the peer's class in the run: both
@@ -217,7 +221,10 @@ form of the declaration. When it is not what you want:
   For a language package with no form of its own, give core's the
   snippet base of the language as its first argument:
   `toParamsProjectionBase(JavaSnippet, config)`, from
-  `@skmtc/core/toParamsProjectionBase`.
+  `@skmtc/core/toParamsProjectionBase`. A class from core's factory has
+  no `this.register` and no `this.registerInto`. Call the `register`
+  function of the language package:
+  `register(this.context, { …args, destinationPath: this.settings.exportPath })`.
   The statics get `params`. Two inserts with the same params give the
   same definition. Build the name or the path from the params. Two sets
   of params with one name in one file fail the run.
@@ -272,9 +279,10 @@ form of the declaration. When it is not what you want:
     has no subject, so it is not in that list.
   - An Index that writes a part for each member that it holds, such as
     the accessor of a service in a client, overrides `addDefinition`.
-    Call `super.addDefinition(definition)` first. The engine calls it
-    again for each insert of the same member, so add the part only when
-    `this.definitions.length` is larger after that call.
+    Call `super.addDefinition(definition)` first. For a member with a
+    file of its own, the engine calls it again for each insert of that
+    member. So add the part only when `this.definitions.length` is
+    larger after that call.
 
   Clone `@skmtc/gen-go-http`: `Services` is an Index of the services,
   `Service` is an Index of methods, and `ServiceMethod` is the member. In
@@ -564,11 +572,12 @@ is.
   `ref.origin === 'root' ? ref.resolve() : ref`. A model generator of
   such a language takes no root schema:
   `isSupported({ ref }) { return ref.origin !== 'root' }`.
-- A type position never has an object with properties, an enum or a
-  union. The parser makes each of them a model with the origin
-  `'structure'`, and the position has a `$ref`. Render the name of that
-  model, as for each `$ref`. A position can still hold a scalar, an
-  array or a map.
+- A type position does not have an inline object, a union, or an enum
+  of two values or more. The parser makes each of them a model with the
+  origin `'structure'`, a map too, and the position has a `$ref`. Render
+  the name of that model, as for each `$ref`. A position can still hold
+  a scalar or an array, and a string or a number with an `enum` of one
+  value. A member of an `OasIntersection` can be an inline object.
 - Every model API takes the whole `ref`: `insert({ projection, ref })`,
   `toModelRef({ …, ref })`, `context.resolveSchemaRefOnce(ref)`,
   `toIdentifierType(ref, context)`, and the `ref` key of the statics,

@@ -50,7 +50,8 @@ not read `noExport` on an insert.
 
 The package has three factories. It has none for a projection with
 params: use core's `toParamsProjectionBase(SwiftSnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`.
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 | Factory | For |
 |---|---|
@@ -67,16 +68,15 @@ import, from any folder.
   import for a definition in another file. `SwiftFile` renders nothing
   for it.
 - **Each name is in the whole module.** `toNameScope` gives one scope
-  for every file. Thus the engine gives a counter to the second model
-  that claims a name (`UserGroup2`). The engine does not know which
+  for every file. Thus the engine gives a counter to the second model,
+  operation or Index that claims a name (`UserGroup2`). The engine does not know which
   folders are one module, so it reads the project as one.
 - **A model can hide a type that Swift declares.** A model named
   `Error`, `Data` or `Date` hides that type in the whole module.
   `swiftStandardTypes` lists them. Give such a model another name in
   `base.ts` (`reservedNames` in `gen-swift-codable/src/base.ts`).
-- **Two files of the module can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. `swiftc` reports
-  `invalid redeclaration`.
+- **The engine does not see a name that a generator registers itself,
+  or a hand-written file.** `swiftc` reports `invalid redeclaration`.
 
 ## 3. Register
 
@@ -390,9 +390,9 @@ this.declareAs(own.kind)
   the type in its own `base.ts`. It gives the name and the schema to a
   producer of the model generator: `SwiftCodableType` in
   `gen-swift-codable`. The model generator declares the type.
-- A type position never has an object, an enum or a union: it has a
-  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-  of that model.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives `SwiftCodableType` the schema under it.
 - A member of an intersection can still be an object with no `$ref`.
@@ -404,7 +404,7 @@ this.declareAs(own.kind)
 |---|---|
 | `cannot find type 'Date' in scope` | The producer that writes `Date` did not register `'Foundation'` |
 | `value type 'Category' cannot have a stored property that recursively contains it` | A struct holds itself in place. Hold a reference inside a cycle through a type that stores its value outside the struct |
-| `invalid redeclaration of 'Pet'` | Two files of the module declare one name. Give one of them another name in `base.ts` |
+| `invalid redeclaration of 'Pet'` | A definition that a snippet registers, or a hand-written file, has the name of another definition of the module. Give one of them another name in `base.ts` |
 | `'Data' is ambiguous for type lookup`, or a property of the wrong type | A model has the name of a type of Swift. Give it another name in `base.ts`: `swiftStandardTypes` has the names |
 | `type 'Order' does not conform to protocol 'Decodable'` | A property has a type that is not `Codable`, or a model has the name `CodingKeys` |
 | `initializer is inaccessible due to 'internal' protection level`, in the project that uses the models | The struct has no initializer in the source. Add a `SwiftInitializer` |

@@ -119,6 +119,10 @@ with these conventions before you change what it writes.
   A struct with such a property has its own `encode(to:)`, which
   writes `null` for a `nil` value of that property. The encoder that
   Swift writes leaves out the key.
+- **An inline object or enum is a type in a file of its own**, and not
+  inside its parent (convention 7). The parser makes each inline object,
+  and each inline enum of two values or more, a component. An inline
+  enum of one value stays a type inside its parent.
 - **A union.** `gen-swift-codable` writes an enum only for a union that
   its discriminator decides (`isDiscriminable` of the parser). It writes
   `JSONValue` for each other `oneOf` and `anyOf`. The enum tries each

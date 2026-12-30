@@ -52,7 +52,8 @@ The factories are `toRubyModelProjectionBase`,
 `toRubyOasOperationProjectionBase` and `toRubyIndexBase`. The package
 has no factory for a projection with params. Use core's:
 `toParamsProjectionBase(RubySnippet, config)`, from
-`@skmtc/core/toParamsProjectionBase`.
+`@skmtc/core/toParamsProjectionBase`. Its class has no
+`this.register`: see `engine.md`, "Shapes of generator".
 
 The two worked examples take no enrichments: their schema is
 `emptyEnrichmentSchema`, and `EnrichmentSchema` is `EmptyEnrichments`. To
@@ -84,10 +85,12 @@ above it.
   `Data`, `Time` or `File`. `new RubyTopConstant('Time')` writes
   `::Time`.
 - **Each name is in its whole module.** `toNameScope` gives the folder,
-  so the engine gives the second model of one name a counter.
-- **Two files of one module can declare one name, and the engine does
-  not see it.** A file knows its own definitions only. Ruby then keeps
-  the last assignment of the constant, and gives a warning.
+  so the engine gives the second model, operation or Index of one name
+  in it a counter (`Pet2`) and a `DUPLICATE_NAME` warning. Read each
+  name from the result of the insert.
+- **The engine does not see a name that a generator registers itself,
+  or a hand-written file.** Ruby then keeps the last assignment of the
+  constant, and gives a warning.
 
 ## 3. Register
 
@@ -400,9 +403,9 @@ place of a value, and `toString()` can render one of them:
 - A component can be an array or a map of itself. Its type has no end, so
   the `$ref` back to it is `Object`. The YARD type is `Array<Object>`, and
   the values inside stay as `JSON.parse` read them (`RubyDataRef`).
-- A type position never has an object, an enum or a union: it has a
-  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-  of that model.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A generator can write values of its own: the parameters, the body and
   the response of a method. It calls the exported `toRubyDataValue`.
 

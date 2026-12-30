@@ -285,15 +285,16 @@ sibling generator swaps annotation construction there only.
 
 ## 8b. A type position has a name
 
-A type position never has an object, an enum or a union: it has a
-`$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-of that model.
+A type position never has an object, a union, or an enum of two values
+or more: it has a `$ref` to a model (`engine.md`, "A model is a `ref`").
+Render the name of that model.
 
 - A generator does not declare a sibling for an inline schema. It does
   not derive a name from the `stackTrail`, and it keeps no registry of
   such names.
-- A position can still hold a scalar, an array or a map. Each of them
-  renders as a type expression.
+- A position can still hold a scalar or an array, and a string or a
+  number with an `enum` of one value. Each of them renders as a type
+  expression. A map is a model too.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An operation generator gives the schema under it to
   `toKotlinValue`.

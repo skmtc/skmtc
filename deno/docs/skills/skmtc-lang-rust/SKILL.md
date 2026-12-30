@@ -360,9 +360,9 @@ the position. `gen-rust-serde` solves this as follows:
 
 - `toRsSerdeDeclaration` is the router for the value of a declaration.
   `toRsSerdeType` is the router for a type position.
-- A type position never has an object, an enum or a union: it has a
-  `$ref` to a model (`engine.md`, "A model is a `ref`"). Render the name
-  of that model.
+- A type position never has an object, a union, or an enum of two
+  values or more: it has a `$ref` to a model (`engine.md`, "A model is
+  a `ref`"). Render the name of that model.
 - A ref with the `origin` `'root'` has no model (`engine.md`, "A model
   is a `ref`"). An SDK gives the schema under it to `toRsSerdeType`.
 - Another generator can need the type of a schema in a type position (a
