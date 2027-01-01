@@ -1255,5 +1255,27 @@
     "documents": null,
     "ticket": "skmtc#833",
     "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "type-beside-union-excludes-each-member",
+    "family": "type-beside-ref",
+    "rule": "skmtc-type-beside-union-excludes-each-member",
+    "withoutRule": null,
+    "title": "a oneOf or an anyOf where each member has another type than the type beside the union",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a value must have the type beside the union and the type of one member, so no value is valid for the schema",
+    "practice": "a value of a member is valid: the type beside the union is wrong, or a tool wrote it",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [
+      "INVALID_SCHEMA"
+    ],
+    "documents": null,
+    "ticket": "skmtc#833",
+    "test": "core/parse/openapiEdgeCases.test.ts"
   }
 ]

@@ -10,9 +10,9 @@ Use it to see what core, `skmtc lint` and each generator do with each case.
 
 | File | OpenAPI | Sites |
 | --- | --- | --- |
-| `full.3.0.json` | 3.0 | 52 |
-| `full.3.1.json` | 3.1 | 49 |
-| `full.3.2.json` | 3.2 | 50 |
+| `full.3.0.json` | 3.0 | 53 |
+| `full.3.1.json` | 3.1 | 50 |
+| `full.3.2.json` | 3.2 | 51 |
 
 ```ts
 import full from '@skmtc/cake-shop/full/3.1' with { type: 'json' }

@@ -2212,6 +2212,21 @@
             }
           }
         ]
+      },
+      "EdgeCaseTypeBesideUnionExcludesEachMember": {
+        "x-skmtc-edge-case": "type-beside-union-excludes-each-member",
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   }

@@ -206,6 +206,12 @@ export const sites: Site[] = [
     })
   },
   {
+    id: 'type-beside-union-excludes-each-member',
+    schemas: () => ({
+      X: { type: 'object', oneOf: [text, { type: 'array', items: text }] }
+    })
+  },
+  {
     id: 'not',
     schemas: () => ({ X: { type: 'string', not: { type: 'string', enum: ['a'] } } })
   },
