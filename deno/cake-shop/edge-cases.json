@@ -1197,15 +1197,15 @@
     "family": "meaning-by-position",
     "rule": "skmtc-one-sided-property-redeclared-in-allof",
     "withoutRule": null,
-    "title": "a property that one allOf member has as readOnly or writeOnly, and that another member has without the keyword",
+    "title": "a property that one allOf member has as readOnly or writeOnly, and that another member has again without the keyword",
     "versions": [
       "3.0",
       "3.1",
       "3.2"
     ],
     "rules": "each member of an allOf applies to the same value, so the property has the keyword. JSON Schema 2020-12 says that an annotation such as readOnly is true when one of its occurrences is true",
-    "practice": "a member that adds to a property of a base schema, or a member that says the property again to change it",
-    "reading": "rules",
+    "practice": "the member that has the property again says what the property is for this object: the side has it. Skmtc keeps the property, and its name in required",
+    "reading": "practice",
     "handling": {
       "route": "parser"
     },

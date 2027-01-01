@@ -108,12 +108,12 @@ const cases: PositionCase[] = [
   },
   {
     id: 'one-sided-property-redeclared-in-allof',
-    // Today the model of the request has the property, with the keyword.
+    // The model of the request has the property, as the design says too.
     expected: closed({ id: { type: 'string', readOnly: true }, label: text, bark: text })
   },
   {
     id: 'one-sided-discriminator',
-    // Today each member has the property and requires it, as the design says too.
+    // Each member has the property and requires it, as the design says too.
     models: [
       {
         oneOf: [

@@ -445,7 +445,7 @@ fn required_elsewhere_message(name: &str, key: &str, side: Side) -> String {
 fn redeclared_message(name: &str, side: Side) -> String {
     let (keyword, side, _) = side_words(side);
     format!(
-        "One member of this \"allOf\" has the property \"{name}\" as \"{keyword}\", and another member has \"{name}\" too, without the keyword. Each member is for the same object, so it is one property, and it is \"{keyword}\". Skmtc leaves the property out of each member in the model of a {side}. Write the keyword in each member that has the property, or write the property in one member only."
+        "One member of this \"allOf\" has the property \"{name}\" as \"{keyword}\", and another member has \"{name}\" again, without the keyword. The document gives two signals about the property, so Skmtc does not leave it out: the model of a {side} keeps the property in each member, and keeps its name in \"required\". To leave the property out of a {side}, write the keyword in each member that has the property. To make it plain that a {side} has the property, remove the keyword."
     )
 }
 
@@ -861,13 +861,17 @@ fn union_members(doc: &Document, id: u32, key: &str) -> Vec<u32> {
 
 /// The names that a `required` list of `requiring` has, and that a schema of
 /// `others` has as a property with the keyword. No pair of one schema with
-/// itself: that is the case of `skmtc-read-only-required-in-request`.
+/// itself: that is the case of `skmtc-read-only-required-in-request`. No
+/// name of a property that a schema of the object has again without the
+/// keyword: Skmtc keeps such a property, and its name in `required`
+/// (`skmtc-one-sided-property-redeclared-in-allof`).
 fn required_elsewhere(doc: &Document, is_3_0: bool, keyword: &str, requiring: &[u32], others: &[u32]) -> Vec<String> {
     let mut names = Vec::new();
     for &schema in requiring {
         for name in required_names(doc, schema) {
             let is_one_sided = others.iter().filter(|&&other| other != schema).filter_map(|&other| property(doc, other, &name)).any(|value| has_flag(doc, is_3_0, value, keyword));
-            if is_one_sided && !names.contains(&name) {
+            let is_plain_too = requiring.iter().chain(others).filter_map(|&other| property(doc, other, &name)).any(|value| !has_flag(doc, is_3_0, value, keyword));
+            if is_one_sided && !is_plain_too && !names.contains(&name) {
                 names.push(name);
             }
         }
@@ -932,8 +936,9 @@ pub fn required_of_one_sided_property_in_allof(doc: &Document) -> Vec<Finding> {
 
 /// A property that one member of an `allOf` has as `readOnly`, for a
 /// request, or as `writeOnly`, for a response, and that another member has
-/// too, without the keyword
-/// (`skmtc-one-sided-property-redeclared-in-allof`).
+/// again, without the keyword
+/// (`skmtc-one-sided-property-redeclared-in-allof`). Skmtc keeps such a
+/// property.
 pub fn one_sided_property_redeclared_in_allof(doc: &Document) -> Vec<Finding> {
     let is_3_0 = is_3_0(doc);
     for_each_side(doc, |id, keyword, side| {
@@ -1226,14 +1231,17 @@ mod tests {
     }
 
     // `ReadOnlyInEachMember` has the keyword in each member that has the property.
+    // `RequiredAndDeclaredAgain` has the property again in the member with the
+    // `required` list, so the property and its name in the list stay. It is no
+    // case of `skmtc-required-of-one-sided-property-in-allof`.
     #[test]
     fn a_property_of_one_side_that_another_member_has_without_the_keyword_has_a_result() {
         for version in ["3.0", "3.1", "3.2"] {
-            assert_eq!(in_schemas(version, "skmtc-one-sided-property-redeclared-in-allof"), ["DeclaredAgain/allOf"], "{version}");
+            assert_eq!(in_schemas(version, "skmtc-one-sided-property-redeclared-in-allof"), ["DeclaredAgain/allOf", "RequiredAndDeclaredAgain/allOf"], "{version}");
         }
         assert_eq!(
             message("components/schemas/DeclaredAgain/allOf"),
-            "One member of this \"allOf\" has the property \"id\" as \"readOnly\", and another member has \"id\" too, without the keyword. Each member is for the same object, so it is one property, and it is \"readOnly\". Skmtc leaves the property out of each member in the model of a request. Write the keyword in each member that has the property, or write the property in one member only."
+            "One member of this \"allOf\" has the property \"id\" as \"readOnly\", and another member has \"id\" again, without the keyword. The document gives two signals about the property, so Skmtc does not leave it out: the model of a request keeps the property in each member, and keeps its name in \"required\". To leave the property out of a request, write the keyword in each member that has the property. To make it plain that a request has the property, remove the keyword."
         );
     }
 

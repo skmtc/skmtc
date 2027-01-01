@@ -635,7 +635,10 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   `allOf`, with each `$ref` followed. Also the schema with an `anyOf` or a
   `oneOf`, together with one member of it.
 - **No case:** a list and a property in one schema, which is the case of
-  `skmtc-read-only-required-in-request`.
+  `skmtc-read-only-required-in-request`. Also a property that a schema of
+  the object has again without the keyword. Skmtc keeps that property and
+  its name in `required`
+  (`skmtc-one-sided-property-redeclared-in-allof`).
 - **Skmtc:** takes the name out of each `required` list that applies to
   the object, in the model of that side.
 - **To change it:** no change is necessary.
@@ -643,16 +646,22 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
 
 ### skmtc-one-sided-property-redeclared-in-allof
 
-- **Severity:** `warn`.
-- **Document:** a property that one member of an `allOf` has as
-  `readOnly`, and that another member has without the keyword. A request
+- **Severity:** `info`.
+- **Document:** one member of an `allOf` has a property as `readOnly`.
+  Another member has the property again, without the keyword. A request
   reaches the object. The same applies to `writeOnly` and a response.
 - **The rules:** each member of an `allOf` applies to the same value. Thus
   it is one property, and it has the keyword.
-- **Skmtc:** follows the rules. It leaves the property out of each member
-  in the model of that side.
-- **To change it:** write the property in one member only. As an
-  alternative, write the keyword in each member that has the property.
+- **Practice:** the member that has the property again says what the
+  property is for this object. The side has the property.
+- **Skmtc:** follows practice. The model of that side keeps the property
+  in each member, and keeps its name in `required`.
+- **Why:** the document gives two signals about the property. When it
+  does, Skmtc keeps the property. The same applies to a discriminator
+  property.
+- **To change it:** to leave the property out, write the keyword in each
+  member that has the property. To make it plain that the side has the
+  property, remove the keyword.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-one-sided-discriminator

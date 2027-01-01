@@ -257,7 +257,7 @@
     },
     "/members": {
       "post": {
-        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "dog": { "$ref": "#/components/schemas/RequiredInOtherMember" }, "beside": { "$ref": "#/components/schemas/RequiredBesideAllOf" }, "union": { "$ref": "#/components/schemas/RequiredInUnionMember" }, "same": { "$ref": "#/components/schemas/RequiredInSameMember" }, "again": { "$ref": "#/components/schemas/DeclaredAgain" }, "both": { "$ref": "#/components/schemas/ReadOnlyInEachMember" }, "pet": { "$ref": "#/components/schemas/PetByReadOnlyKind" }, "plainPet": { "$ref": "#/components/schemas/PetByPlainKind" } } } } } },
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "dog": { "$ref": "#/components/schemas/RequiredInOtherMember" }, "beside": { "$ref": "#/components/schemas/RequiredBesideAllOf" }, "union": { "$ref": "#/components/schemas/RequiredInUnionMember" }, "same": { "$ref": "#/components/schemas/RequiredInSameMember" }, "again": { "$ref": "#/components/schemas/DeclaredAgain" }, "batch": { "$ref": "#/components/schemas/RequiredAndDeclaredAgain" }, "both": { "$ref": "#/components/schemas/ReadOnlyInEachMember" }, "pet": { "$ref": "#/components/schemas/PetByReadOnlyKind" }, "plainPet": { "$ref": "#/components/schemas/PetByPlainKind" } } } } } },
         "responses": {
           "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WriteOnlyRequiredInOtherMember" } } } }
         }
@@ -499,6 +499,12 @@
         "allOf": [
           { "$ref": "#/components/schemas/PlainBase" },
           { "type": "object", "properties": { "id": { "readOnly": true }, "bark": { "type": "string" } } }
+        ]
+      },
+      "RequiredAndDeclaredAgain": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }
         ]
       },
       "ReadOnlyInEachMember": {

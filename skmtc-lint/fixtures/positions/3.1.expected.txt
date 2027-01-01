@@ -33,7 +33,6 @@
 1 skmtc-required-of-one-sided-property-in-allof components/schemas/RequiredBesideAllOf/allOf
 1 skmtc-required-of-one-sided-property-in-allof components/schemas/RequiredInUnionMember/anyOf
 1 skmtc-required-of-one-sided-property-in-allof components/schemas/WriteOnlyRequiredInOtherMember/allOf
-1 skmtc-one-sided-property-redeclared-in-allof components/schemas/DeclaredAgain/allOf
 1 skmtc-one-sided-discriminator components/schemas/PetByReadOnlyKind/discriminator
 2 skmtc-read-only-in-request paths//records/get/parameters/0/schema/properties/id
 2 skmtc-read-only-in-request components/schemas/Record/properties/createdAt
@@ -71,3 +70,5 @@
 2 skmtc-one-sided-component-used-without-side components/schemas/Parked
 2 skmtc-one-sided-component-used-without-side components/schemas/Hooked
 2 skmtc-one-sided-component-used-without-side components/schemas/Called
+2 skmtc-one-sided-property-redeclared-in-allof components/schemas/DeclaredAgain/allOf
+2 skmtc-one-sided-property-redeclared-in-allof components/schemas/RequiredAndDeclaredAgain/allOf
