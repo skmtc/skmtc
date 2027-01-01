@@ -1027,7 +1027,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "a client should not send a readOnly property in a request. OpenAPI 3.0 says that required then has effect on the response only",
+    "rules": "in OpenAPI 3.0 a client should not send a readOnly property in a request, and required then has effect on the response only. In OpenAPI 3.1 and 3.2 readOnly is an annotation, and the specification leaves what to do with it to the tool",
     "practice": "the same: one schema for the request and the response, where the server gives the value of the property",
     "reading": "rules",
     "handling": {
@@ -1049,7 +1049,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "a client should not send a readOnly property in a request",
+    "rules": "in OpenAPI 3.0 a client should not send a readOnly property in a request. In OpenAPI 3.1 and 3.2 readOnly is an annotation, and the specification leaves what to do with it to the tool",
     "practice": "the same: one schema for the request and the response, where the server gives the value of the property",
     "reading": "rules",
     "handling": {
@@ -1071,7 +1071,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "a server should not send a writeOnly property in a response. OpenAPI 3.0 says that required then has effect on the request only",
+    "rules": "in OpenAPI 3.0 a server should not send a writeOnly property in a response, and required then has effect on the request only. In OpenAPI 3.1 and 3.2 writeOnly is an annotation, and the specification leaves what to do with it to the tool",
     "practice": "the same: one schema for the request and the response, where only the client gives the value of the property",
     "reading": "rules",
     "handling": {
@@ -1093,7 +1093,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "a server should not send a writeOnly property in a response",
+    "rules": "in OpenAPI 3.0 a server should not send a writeOnly property in a response. In OpenAPI 3.1 and 3.2 writeOnly is an annotation, and the specification leaves what to do with it to the tool",
     "practice": "the same: one schema for the request and the response, where only the client gives the value of the property",
     "reading": "rules",
     "handling": {
@@ -1115,7 +1115,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "the schema is two objects: a request does not have the readOnly properties, and a response does not have the writeOnly properties",
+    "rules": "the schema is two objects in OpenAPI 3.0: a request does not have the readOnly properties, and a response does not have the writeOnly properties. In OpenAPI 3.1 and 3.2 each keyword is an annotation, and the specification leaves what to do with it to the tool",
     "practice": "the same: one schema for the request and the response",
     "reading": "rules",
     "handling": {
