@@ -1421,6 +1421,25 @@ mod tests {
     }
 
     #[test]
+    fn a_message_names_the_keyword_of_its_own_result() {
+        let bounds = messages("3.0.3", r#"{"Low":{"type":"number","exclusiveMinimum":1},"High":{"type":"number","exclusiveMaximum":9}}"#);
+        let of = |found: &[(String, String, String)], name: &str| found.iter().find(|(_, path, _)| path.starts_with(&format!("{name}/"))).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of(&bounds, "Low").contains("Write the number as \"minimum\", with \"exclusiveMinimum: true\"."), "{}", of(&bounds, "Low"));
+        assert!(of(&bounds, "High").contains("Write the number as \"maximum\", with \"exclusiveMaximum: true\"."), "{}", of(&bounds, "High"));
+
+        let types = messages("3.1.0", r#"{"S":{"pattern":"a"},"N":{"multipleOf":2},"A":{"uniqueItems":true},"O":{"minProperties":1}}"#);
+        for (name, of_type) in [("S", "a string"), ("N", "a number"), ("A", "an array"), ("O", "an object")] {
+            assert!(of(&types, name).contains(&format!("says something about {of_type} only, and this schema has no \"type\"")), "{name}: {}", of(&types, name));
+        }
+
+        let keywords = messages("3.1.0", r#"{"X":{"type":"object","patternProperties":{"^a":{"type":"string"}},"propertyNames":{"type":"string"},"dependentRequired":{"a":["b"]}}}"#);
+        let texts: Vec<&str> = keywords.iter().filter(|(rule, _, _)| rule == "skmtc-keyword-not-read").map(|(_, _, message)| message.as_str()).collect();
+        assert!(texts.iter().any(|text| text.starts_with("\"patternProperties\" gives a schema to each property whose name matches a pattern. Skmtc has no form for that. Skmtc reads the schema without it.")), "{texts:?}");
+        assert!(texts.iter().any(|text| text.starts_with("\"propertyNames\" is a schema for the names of the properties.")), "{texts:?}");
+        assert!(texts.iter().any(|text| text.starts_with("\"dependentRequired\" makes properties required only when another property is there.")), "{texts:?}");
+    }
+
+    #[test]
     fn a_required_of_false_is_to_remove() {
         let schemas = r#"{"X":{"type":"object","properties":{"a":{"type":"string","required":true},"b":{"type":"string","required":false}}}}"#;
         let found = messages("3.1.0", schemas);
