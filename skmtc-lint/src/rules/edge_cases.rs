@@ -1464,7 +1464,7 @@ mod tests {
         let null_only = r#"{"type":"number","enum":[null],"nullable":true}"#;
         let text = r#"{"type":"string","nullable":true}"#;
         let schemas = format!(r#"{{"AtProperty":{{"allOf":[{{"type":"object","properties":{{"p":{null_only}}}}},{{"type":"object","properties":{{"p":{text}}}}}]}},"Members":{{"allOf":[{null_only},{text}]}},"Conflict":{{"allOf":[{{"type":"number","enum":[null,1]}},{{"type":"string"}}]}}}}"#);
-        for openapi in ["3.0.3", "3.1.0"] {
+        for openapi in ["3.0.3", "3.1.0", "3.2.0"] {
             let found = messages(openapi, &schemas);
             let places: Vec<&str> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-type-conflict").map(|(_, path, _)| path.as_str()).collect();
             assert_eq!(places, ["Conflict/allOf"], "{openapi}: {found:?}");
