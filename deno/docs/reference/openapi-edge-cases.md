@@ -38,6 +38,15 @@ real documents mean. The counts on this page are from 1,981 real documents
 
 ## Cases that remove a schema
 
+A rule of this section reports nothing in a part of the document that
+Skmtc does not read, because Skmtc removes nothing there. Examples: below
+`patternProperties`, `if` or `not`, in callbacks, and in
+`components.pathItems`.
+
+One place where a rule reports and Skmtc keeps the schema: a member of a
+`oneOf` or an `anyOf`. Where another member stays, Skmtc leaves that
+member out, with no issue.
+
 ### skmtc-empty-union
 
 - **Document:** a `oneOf` or an `anyOf` with no member.

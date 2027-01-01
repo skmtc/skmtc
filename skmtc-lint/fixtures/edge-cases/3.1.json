@@ -754,6 +754,49 @@
           "number"
         ],
         "minimum": 1
+      },
+      "NotBelowNotRead": {
+        "type": "object",
+        "patternProperties": {
+          "^a": {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        }
+      },
+      "NotInPropertyNamedContains": {
+        "type": "object",
+        "properties": {
+          "contains": {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        }
+      },
+      "NotBelowAdditionalItems": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "additionalItems": {
+          "type": "string",
+          "not": {
+            "type": "string",
+            "enum": [
+              "a"
+            ]
+          }
+        }
       }
     }
   }
