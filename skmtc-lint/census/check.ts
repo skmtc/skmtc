@@ -7,6 +7,8 @@ const parseOne = fromFileUrl(new URL('./parse-one.ts', import.meta.url))
 const coreConfig = fromFileUrl(new URL('../../deno/core/deno.json', import.meta.url))
 const ruleset = fromFileUrl(new URL('../fixtures/edge-cases/ruleset.yaml', import.meta.url))
 const LIMIT_MS = 120_000
+// deno-lint-ignore no-control-regex
+const ANSI = /\x1b\[[0-9;]*m/g
 
 type Finding = { code: string; path: string[]; severity: number }
 
@@ -15,11 +17,12 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 const parse = async (path: string) => {
   try {
     const { success, stdout, stderr } = await new Deno.Command(Deno.execPath(), {
-      args: ['run', '--no-check', '-A', '--config', coreConfig, '--v8-flags=--max-old-space-size=3072', parseOne, path],
+      args: ['run', '--no-check', '--no-lock', '-A', '--config', coreConfig, '--v8-flags=--max-old-space-size=3072', parseOne, path],
       signal: AbortSignal.timeout(LIMIT_MS)
     }).output()
 
-    return success ? JSON.parse(decode(stdout)) : { failed: decode(stderr).slice(-400) }
+    // The message of an error is at the start of what Deno prints, before the stack.
+    return success ? JSON.parse(decode(stdout)) : { failed: decode(stderr).replace(ANSI, '').slice(0, 400) }
   } catch (error) {
     return { failed: String(error) }
   }

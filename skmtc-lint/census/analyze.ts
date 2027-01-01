@@ -1,3 +1,5 @@
+import { TextLineStream } from 'jsr:@std/streams@^1.0.0'
+
 // Reads `results.jsonl`. Prints the groups of core's issues, with how many a
 // lint finding at the same place covers, and the documents for each lint rule.
 //
@@ -12,8 +14,11 @@ type Row = {
   lint: { findings?: Finding[]; failed?: string }
 }
 
-const all: (Row | { path: string; notRead: string | number })[] = (await Deno.readTextFile(new URL(`./${Deno.args[1] ?? 'results.jsonl'}`, import.meta.url))).split('\n').filter(Boolean).map(line => JSON.parse(line))
-const rows = all.filter((row): row is Row => 'core' in row)
+const file = await Deno.open(new URL(`./${Deno.args[1] ?? 'results.jsonl'}`, import.meta.url))
+// A results file can be larger than one string, so it is read a line at a time.
+const lines = file.readable.pipeThrough(new TextDecoderStream()).pipeThrough(new TextLineStream())
+const counts = { documents: 0, notRead: 0 }
+const failures: string[] = []
 
 /** The message with its names and numbers taken out, so that one cause is one group. */
 const toGroup = (message: string) =>
@@ -36,8 +41,18 @@ const versions = new Map<string, number>()
 const failed = { core: 0, lint: 0 }
 const clean = { noIssues: 0, noErrors: 0 }
 
-for (const row of rows) {
-  if (row.core.failed) failed.core++
+for await (const line of lines) {
+  if (line === '') continue
+  const row: Row = JSON.parse(line)
+  if (!('core' in row)) {
+    counts.notRead++
+    continue
+  }
+  counts.documents++
+  if (row.core.failed) {
+    failed.core++
+    if (failures.length < 12) failures.push(`${row.path.split('/').pop()} ${row.size} ${row.core.failed.replace(/\s+/g, ' ').slice(-160)}`)
+  }
   if (row.lint.failed) failed.lint++
   const findings = row.lint.findings ?? []
   const issues = row.core.issues ?? []
@@ -69,7 +84,7 @@ for (const row of rows) {
   }
 }
 
-console.log(`documents ${rows.length}, not read ${all.length - rows.length}, core failed ${failed.core}, lint failed ${failed.lint}`)
+console.log(`documents ${counts.documents}, not read ${counts.notRead}, core failed ${failed.core}, lint failed ${failed.lint}`)
 console.log(`no issues ${clean.noIssues}, no errors ${clean.noErrors}`)
 console.log('versions', Object.fromEntries(versions))
 console.log('\n# Core issue groups: documents | sites | covered by a lint finding | group | rules')
@@ -84,6 +99,4 @@ for (const [code, rule] of [...rules.entries()].sort((a, b) => b[1].documents.si
   console.log(`${rule.documents.size}\t${rule.sites}\t${code}`)
 }
 console.log('\n# Core failures')
-for (const row of rows.filter(row => row.core.failed).slice(0, 12)) {
-  console.log(row.path.split('/').pop(), row.size, row.core.failed?.replace(/\s+/g, ' ').slice(-160))
-}
+failures.forEach(failure => console.log(failure))

@@ -68,3 +68,30 @@ about 3 minutes.
 
 Most of these documents are from documentation sites. Large documents from
 one vendor, where `allOf` conflicts are common, are few.
+
+## The run of 2027-01-01 on skmtc-hub
+
+`report-hub-2027-01-01.txt` is the result for the latest revision of each of
+the 17,584 public APIs of skmtc-hub, with the same core and CLI. The run took
+about 75 minutes with 8 documents at a time.
+
+- 6,696 documents have no issue. 15,549 have no error.
+- 1,761 documents have an error. 276 more stop before the parse, most of
+  them in the step that converts the document to OpenAPI 3.
+
+The documents with an error, by the cause of the error. A document with two
+causes is in two rows.
+
+| Documents | Cause |
+| --- | --- |
+| 422 | An operation names a security scheme that is not defined, or that did not parse |
+| 366 | A `$ref` names nothing, or points outside the document |
+| 329 | An empty `allOf`, `anyOf` or `oneOf` |
+| 310 | A schema with `not` |
+| 231 | An `allOf` whose members do not merge |
+| 194 | A value that is not a schema where a schema belongs. Core reports the error of JavaScript |
+| 158 | A keyword with a value of the wrong type |
+| 66 | A `$ref` to the wrong kind of component |
+
+In this run, a document that did not parse has only the end of its error
+text, without the message. `check.ts` now keeps the start.

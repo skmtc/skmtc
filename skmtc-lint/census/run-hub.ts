@@ -4,13 +4,13 @@
 // only while it is checked.
 //
 // Sign in first with `skmtc login`. From this folder:
-// deno run -A run-hub.ts [the most APIs to check]
+// deno run -A run-hub.ts [the most APIs to check] [how many at a time]
 import { fromFileUrl } from 'jsr:@std/path@^1.0.0'
 import { checkDocument, toDone } from './check.ts'
 
 const ORIGIN = 'https://api.skmtc.dev'
 const PAGE = 500
-const JOBS = 4
+const JOBS = Number(Deno.args[1] ?? 4)
 const RETRIES = 3
 const RETRY_MS = 30_000
 /** The run stops after this many documents in a row that the hub did not give. */
