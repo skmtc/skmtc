@@ -65,7 +65,7 @@ const addChildRefs = (
 }
 
 /** Every `$ref` object anywhere inside a raw schema at `pointer`, with its pointer, added to `found` in document order. */
-const toSchemaRefs = (
+export const toSchemaRefs = (
   value: unknown,
   pointer: string,
   found: PlacedRef[] = [],

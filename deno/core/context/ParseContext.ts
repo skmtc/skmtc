@@ -53,6 +53,7 @@ import {
   type RefParts
 } from '@/helpers/refFns.ts'
 import { Reach } from '@/parse/Reach.ts'
+import { SchemaPositions } from '@/parse/SchemaPositions.ts'
 import { toRefKey } from '@/parse/toRefKey.ts'
 import type { ExtractedSchema } from '@/extract/extractInlineSchemas.ts'
 import { fromJsonPointer, toJsonPointer, toPointersAbove } from '@/types/JsonPointer.ts'
@@ -80,7 +81,7 @@ import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/do
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
-import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
+import { Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { emptyArray } from '@/helpers/empty.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { RefName } from '@/types/RefName.ts'
@@ -175,6 +176,15 @@ type ExtractSchemaArgs = {
   /** The schema at the position, as the document has it. */
   schema: RawSchema
   /** The trail of the position. */
+  stackTrail: StackTrail
+}
+
+type ToStringFormatArgs = {
+  /** The `format` of the string schema, as the document has it. */
+  format: string | undefined
+  /** The string schema, for the log. */
+  parent: unknown
+  /** The trail of the string schema. */
   stackTrail: StackTrail
 }
 
@@ -430,6 +440,8 @@ export class ParseContext {
   #refPointers: Set<string> | undefined
   /** Each `$ref` object of the document, once {@link keptRefs} or `#toExtractedRef` has asked for them. One walk gives both. */
   #documentRefs: readonly RawRef[] | undefined
+  /** {@link schemaPositions}, once a string with `format: binary` has asked for it. */
+  #schemaPositions: SchemaPositions | undefined
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
@@ -472,6 +484,60 @@ export class ParseContext {
     }
 
     return this.#keptRefs.value
+  }
+
+  /**
+   * @internal
+   * Which kinds of position reach each schema of the document, from one walk
+   * of the document as the host gave it.
+   */
+  get schemaPositions(): SchemaPositions {
+    this.#schemaPositions ??= new SchemaPositions(this.#input)
+
+    return this.#schemaPositions
+  }
+
+  /**
+   * The `format` of a string schema at `stackTrail`. It is the `format` of
+   * the document, with one exception: `binary` is left out where the value
+   * can only be text, such as a property of a JSON body or the schema of a
+   * query parameter. A string with `format: binary` is a file, and such a
+   * position cannot carry one. The string is then a plain string, with a
+   * `BINARY_IN_TEXT_POSITION` warning that names the position.
+   *
+   * A position that can carry bytes keeps the format: `multipart/form-data`,
+   * `application/octet-stream`, `*\/*`. A schema that a `$ref` points at is
+   * in each position that reaches it ({@link SchemaPositions}). When one of
+   * those can carry bytes, the string stays a file for all of them, and the
+   * warning names the first that cannot. A schema that no operation reaches
+   * is left as written.
+   */
+  toStringFormat({ format, parent, stackTrail }: ToStringFormatArgs): Maybe<string> {
+    if (format !== 'binary') {
+      return Maybe.fromUndefined(format)
+    }
+
+    const pointer = this.#toDocumentTrail(stackTrail).toJsonPointer()
+    const position = this.schemaPositions.around(pointer)
+
+    if (position?.text === undefined) {
+      return new Present(format)
+    }
+
+    const found = `A string with format "binary" is a file, and the value at '${position.text}' can only be text`
+    const result = position.bytes
+      ? 'It stays a file, because a position that can carry bytes uses the schema too.'
+      : 'It is read as a plain string.'
+
+    this.logIssueNoKey({
+      level: 'warning',
+      type: 'BINARY_IN_TEXT_POSITION',
+      message: `${found}. ${result}`,
+      parent,
+      stackTrail
+    })
+
+    return position.bytes ? new Present(format) : nothing
   }
 
   /**

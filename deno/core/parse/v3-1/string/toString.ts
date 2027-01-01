@@ -307,7 +307,7 @@ export const toParsedString = <Nullable extends boolean | undefined>({
           nullable,
           example: Maybe.fromUndefined(example),
           examples: Maybe.fromUndefined(examples),
-          format: Maybe.fromUndefined(format),
+          format: context.toStringFormat({ format, parent: value, stackTrail }),
           maxLength: Maybe.fromUndefined(maxLength),
           minLength: Maybe.fromUndefined(minLength),
           pattern: Maybe.fromUndefined(pattern),
