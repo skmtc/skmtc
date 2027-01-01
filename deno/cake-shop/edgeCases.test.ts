@@ -30,6 +30,15 @@ Deno.test('a case that core handles has the reading rules or practice', () => {
   assertEquals(wrong, [])
 })
 
+// The package has the page of the cases, so that a site can build its own
+// page from a release of the package. The page is written in the docs.
+Deno.test('edge-cases.md is a copy of docs/reference/openapi-edge-cases.md', async () => {
+  const copy = await Deno.readTextFile(new URL('./edge-cases.md', import.meta.url))
+  const page = await Deno.readTextFile(new URL('../docs/reference/openapi-edge-cases.md', import.meta.url))
+
+  assertEquals(copy, page, 'Copy the page: cp docs/reference/openapi-edge-cases.md cake-shop/edge-cases.md')
+})
+
 Deno.test('each rule has the prefix of the ruleset', () => {
   const rules = edgeCases.flatMap(({ rule }) => (rule === null ? [] : [rule]))
 

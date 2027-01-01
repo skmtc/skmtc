@@ -137,6 +137,10 @@ pub const SPECTRAL_OAS: &[Rule] = &[
     optional("tag-description", OAS, optional::tag_description),
 ];
 
+/// The page with an entry for each rule of `skmtc:edge-cases`. The entry of a
+/// rule has the anchor of its code.
+pub const EDGE_CASES_PAGE: &str = "https://docs.skmtc.dev/docs/openapi-edge-cases";
+
 const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format], run: fn(&Document) -> Vec<Finding>) -> Rule {
     unresolved(code, severity, formats, run)
 }

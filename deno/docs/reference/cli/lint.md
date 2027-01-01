@@ -185,7 +185,8 @@ result of `skmtc generate` can surprise you:
   rules say (`info`).
 - Skmtc reads the schema in another form than the document has (`info`).
 
-Each message says what Skmtc does at that place. [OpenAPI edge
+Each message says what Skmtc does at that place, and ends with the address
+of the entry for its rule. [OpenAPI edge
 cases](../openapi-edge-cases.md) has an entry for each rule, with the
 reason and with how to change the result.
 

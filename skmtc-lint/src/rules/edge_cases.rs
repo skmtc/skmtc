@@ -1085,6 +1085,18 @@ mod tests {
     }
 
     #[test]
+    fn a_message_ends_with_the_address_of_the_entry_for_its_rule() {
+        let source = std::fs::read_to_string(format!("{}/fixtures/edge-cases/3.0.json", env!("CARGO_MANIFEST_DIR"))).expect("a fixture");
+        let mut session = Session::new("", source).expect("a document");
+        session.set_ruleset("/ruleset.yaml", "extends: [spectral:oas, skmtc:edge-cases]\n".to_string());
+        let results = session.ready().lint();
+        let not = results.iter().find(|result| result.code == "skmtc-not").expect("a result of skmtc-not");
+        assert!(not.message.ends_with(" See https://docs.skmtc.dev/docs/openapi-edge-cases#skmtc-not"), "{}", not.message);
+        let of_spectral = results.iter().filter(|result| !result.code.starts_with("skmtc-"));
+        assert!(of_spectral.into_iter().all(|result| !result.message.contains("docs.skmtc.dev")));
+    }
+
+    #[test]
     fn runs_no_edge_case_rule_without_the_ruleset() {
         let source = std::fs::read_to_string(format!("{}/fixtures/edge-cases/3.0.json", env!("CARGO_MANIFEST_DIR"))).expect("a fixture");
         let doc = crate::doc::Document::parse(source).expect("a document");

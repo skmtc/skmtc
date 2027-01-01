@@ -371,44 +371,47 @@ Cake Shop Main, the document with only what Skmtc supports, with one
 schema or operation more for each case. Each of these has the key
 `x-skmtc-edge-case` with the name of its case.
 
-It is in the Skmtc repository, in `deno/cake-shop/full/`, in OpenAPI
-3.0, 3.1 and 3.2. Use it to see what a generator writes for each case.
+You can read it on Skmtc, as the API
+[Cake Shop Full](https://skmtc.dev/skmtc/apis/cake-shop-full). Its source is
+in the Skmtc repository, in `deno/cake-shop/full/`, in OpenAPI 3.0, 3.1 and
+3.2. Use it to see what a generator writes for each case.
 
-This table gives the place of each case in the document. A name that starts
-with `EdgeCase` is a component schema, but `EdgeCaseMutualTls` is a security
-scheme. A name that ends in `30` is only in the 3.0 document, and a name
-that ends in `31` is only in the 3.1 and 3.2 documents.
+This table gives the place of each case in the document. Each name is a
+link to that schema on Skmtc. A name that starts with `EdgeCase` is a
+component schema, but `EdgeCaseMutualTls` is a security scheme. A name that
+ends in `30` is only in the 3.0 document, and its link goes to the 3.0
+revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 
 | Rule | In Cake Shop Full |
 | --- | --- |
-| `skmtc-not` | `EdgeCaseNot` |
-| `skmtc-exclusive-bound-number` | `EdgeCaseNumericExclusiveMinimum30` |
-| `skmtc-allof-type-conflict` | `EdgeCaseAllofMembersOfTwoTypes` |
-| `skmtc-allof-enum-conflict` | `EdgeCaseAllofEnumsShareNoValue` |
-| `skmtc-keyword-not-read` | `EdgeCaseKeywordWithNoForm`, `EdgeCaseDiscriminatorWithoutUnion`, `EdgeCaseUnevaluatedPropertiesBesideAllof` |
-| `skmtc-keyword-without-type` | `EdgeCaseStringKeywordWithoutType`, `EdgeCaseRequiredWithoutType` |
-| `skmtc-required-boolean` | `EdgeCaseRequiredBoolean` |
-| `skmtc-default-type-mismatch` | `EdgeCaseDefaultStringOnNumber`, `EdgeCaseDefaultNullNotNullable` |
-| `skmtc-enum-type-mismatch` | `EdgeCaseIntegerEnumOfStrings` |
-| `skmtc-enum-null-without-nullable` | `EdgeCaseEnumNullWithoutNullable` |
-| `skmtc-nullable-beside-ref` | `EdgeCaseNullableBesideRef30` |
-| `skmtc-null-type-in-3-0` | `EdgeCaseNullTypeMember30` |
-| `skmtc-type-list-in-3-0` | `EdgeCaseTypeList30` |
-| `skmtc-const-in-3-0` | `EdgeCaseConst30` |
-| `skmtc-type-beside-single-ref` | `EdgeCaseTypeBesideSingleAllofSameType`, `EdgeCaseTypeBesideSingleAnyofSameType`, `EdgeCaseTypeBesideSingleAllofToNullable`, `EdgeCaseNarrowingTypeBesideSingleAllof` |
+| `skmtc-not` | [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
+| `skmtc-exclusive-bound-number` | [`EdgeCaseNumericExclusiveMinimum30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNumericExclusiveMinimum30) |
+| `skmtc-allof-type-conflict` | [`EdgeCaseAllofMembersOfTwoTypes`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMembersOfTwoTypes) |
+| `skmtc-allof-enum-conflict` | [`EdgeCaseAllofEnumsShareNoValue`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofEnumsShareNoValue) |
+| `skmtc-keyword-not-read` | [`EdgeCaseKeywordWithNoForm`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseKeywordWithNoForm), [`EdgeCaseDiscriminatorWithoutUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDiscriminatorWithoutUnion), [`EdgeCaseUnevaluatedPropertiesBesideAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnevaluatedPropertiesBesideAllof) |
+| `skmtc-keyword-without-type` | [`EdgeCaseStringKeywordWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseStringKeywordWithoutType), [`EdgeCaseRequiredWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredWithoutType) |
+| `skmtc-required-boolean` | [`EdgeCaseRequiredBoolean`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredBoolean) |
+| `skmtc-default-type-mismatch` | [`EdgeCaseDefaultStringOnNumber`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDefaultStringOnNumber), [`EdgeCaseDefaultNullNotNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDefaultNullNotNullable) |
+| `skmtc-enum-type-mismatch` | [`EdgeCaseIntegerEnumOfStrings`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseIntegerEnumOfStrings) |
+| `skmtc-enum-null-without-nullable` | [`EdgeCaseEnumNullWithoutNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseEnumNullWithoutNullable) |
+| `skmtc-nullable-beside-ref` | [`EdgeCaseNullableBesideRef30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNullableBesideRef30) |
+| `skmtc-null-type-in-3-0` | [`EdgeCaseNullTypeMember30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNullTypeMember30) |
+| `skmtc-type-list-in-3-0` | [`EdgeCaseTypeList30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseTypeList30) |
+| `skmtc-const-in-3-0` | [`EdgeCaseConst30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseConst30) |
+| `skmtc-type-beside-single-ref` | [`EdgeCaseTypeBesideSingleAllofSameType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAllofSameType), [`EdgeCaseTypeBesideSingleAnyofSameType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAnyofSameType), [`EdgeCaseTypeBesideSingleAllofToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAllofToNullable), [`EdgeCaseNarrowingTypeBesideSingleAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNarrowingTypeBesideSingleAllof) |
 | `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
 | `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
-| `skmtc-mutual-tls` | `EdgeCaseMutualTls` |
-| `skmtc-properties-without-type` | `EdgeCasePropertiesWithoutType30`, `EdgeCasePropertiesWithoutType31` |
-| `skmtc-items-without-type` | `EdgeCaseItemsWithoutType` |
-| `skmtc-nullable-enum-without-null` | `EdgeCaseNullableEnumWithoutNull` |
-| `skmtc-nullable-in-3-1` | `EdgeCaseNullableBesideRef31`, `EdgeCaseNullableBesideType31` |
-| `skmtc-nullable-beside-single-allof` | `EdgeCaseNullableBesideSingleAllof` |
-| `skmtc-additional-properties-beside-allof` | `EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`, `EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof` |
-| `skmtc-member-of-itself` | `EdgeCaseSchemaMemberOfItself` |
-| `skmtc-required-cycle` | `EdgeCaseRequiredCycle` |
-| `skmtc-allof-member-in-cycle` | `EdgeCaseAllofMemberLeadsBack` |
-| No rule | `EdgeCaseAllofOneMemberAllowsNull`, `EdgeCaseTypeBesideKeptRefToNullable`, `EdgeCaseRefToAnotherFile` |
+| `skmtc-mutual-tls` | [`EdgeCaseMutualTls`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/securitySchemes/EdgeCaseMutualTls) |
+| `skmtc-properties-without-type` | [`EdgeCasePropertiesWithoutType30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCasePropertiesWithoutType30), [`EdgeCasePropertiesWithoutType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCasePropertiesWithoutType31) |
+| `skmtc-items-without-type` | [`EdgeCaseItemsWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseItemsWithoutType) |
+| `skmtc-nullable-enum-without-null` | [`EdgeCaseNullableEnumWithoutNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableEnumWithoutNull) |
+| `skmtc-nullable-in-3-1` | [`EdgeCaseNullableBesideRef31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideRef31), [`EdgeCaseNullableBesideType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideType31) |
+| `skmtc-nullable-beside-single-allof` | [`EdgeCaseNullableBesideSingleAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideSingleAllof) |
+| `skmtc-additional-properties-beside-allof` | [`EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideMergingAllof), [`EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof) |
+| `skmtc-member-of-itself` | [`EdgeCaseSchemaMemberOfItself`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseSchemaMemberOfItself) |
+| `skmtc-required-cycle` | [`EdgeCaseRequiredCycle`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredCycle) |
+| `skmtc-allof-member-in-cycle` | [`EdgeCaseAllofMemberLeadsBack`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMemberLeadsBack) |
+| No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |
 
 ## See also
 

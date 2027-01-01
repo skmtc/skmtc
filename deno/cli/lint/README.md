@@ -5,8 +5,8 @@ It is a build of the crate in `skmtc-lint/` at the root of this repository,
 made with `skmtc-lint/build-wasm.sh`.
 
 - Rust: 1.100.0
-- Size: 2,038,344 bytes
-- SHA-256: `78c26850523adf512e6d80486335f73030b9ce8f3d88db87b83f22eb4450b827`
+- Size: 2,038,760 bytes
+- SHA-256: `1bd630ca921ccfadc9deae5afbe824c1b7d964f2a1fa9563ff023eaeb8d15ce2`
 
 The script builds in a container, because the bytes of a build depend on the
 machine and on the folder of the crate. The `skmtc-lint` workflow runs the

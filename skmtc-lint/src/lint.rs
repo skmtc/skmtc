@@ -90,7 +90,13 @@ fn to_result(doc: &Document, rule: &rules::Rule, finding: Finding) -> LintResult
         }
     };
     let (start, end) = location.map_or_else(Default::default, |location| doc.range(location));
-    LintResult { code: rule.code, file, path, message: finding.message, severity: rule.severity, start, end }
+    // A message of `skmtc:edge-cases` ends with the address of the entry for
+    // its rule, which has the reason and how to change the result.
+    let message = match rule.code.starts_with("skmtc-") {
+        true => format!("{} See {}#{}", finding.message, rules::EDGE_CASES_PAGE, rule.code),
+        false => finding.message,
+    };
+    LintResult { code: rule.code, file, path, message, severity: rule.severity, start, end }
 }
 
 /// Serialises results as Spectral's JSON formatter does. `sources` are the
