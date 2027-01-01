@@ -327,6 +327,17 @@ const toInvalidType = (refType: OasRefData['refType']): OasIssueType => {
  */
 const toRefGroupKey = ({ refType, $ref }: CheckedRef): string => `${refType}\n${$ref}`
 
+const SCHEMA_REF_PREFIX = '#/components/schemas/'
+
+/** The frames of a location that is in a component schema. */
+const SCHEMA_FRAMES = 'components:schemas:'
+
+/** A `$ref` to a component schema inside a message, up to the end of its key. */
+const FORM_REF = /#\/components\/schemas\/([^"'`\s/,)}\]]+)/g
+
+/** A location as the author wrote it, and the key of the component that the parser read it in, when that is a form or a component with forms. */
+type WrittenPlace = { location: string; formKey: string | undefined }
+
 /** Two issues with the same level, type, location and message are the same issue. */
 const toIssueIdentity = (issue: ParseIssue): string =>
   [issue.level, issue.type, issue.location, issue.message].join('\u0000')
@@ -408,6 +419,8 @@ export class ParseContext {
   #input: OpenAPIV3.Document
   /** What identifies each issue logged so far (`toIssueIdentity`). */
   #issueIdentities: Set<string> = new Set()
+  /** How many issues each form gave at each place, by the level, the type and the location, and then by the key of the form. */
+  #formIssueCounts: Map<string, Map<string, number>> = new Map()
   /**
    * Frames of the trail `parse()` was called with (`[traceId, spanId,
    * 'parse']` through `toArtifacts`). Every trail built during the walk
@@ -447,6 +460,8 @@ export class ParseContext {
   /** Each component schema that is the form of a component for one side, by its key ({@link splitSchemaForms}). */
   #forms: Record<string, SchemaForm> = {}
   #hasForms = false
+  /** The key of each component that has a form. */
+  #formSources: Set<string> = new Set()
   /** {@link schemaPositions}, once a string with `format: binary` has asked for it. */
   #schemaPositions: SchemaPositions | undefined
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
@@ -484,6 +499,7 @@ export class ParseContext {
     // A document that `extractInlineSchemas` wrote has the forms as components, with the marker.
     this.#forms = { ...toMarkedSchemaForms(document), ...forms }
     this.#hasForms = Object.keys(this.#forms).length > 0
+    this.#formSources = new Set(Object.values(this.#forms).map(({ source }) => source))
 
     if (document !== this.#input) {
       this.#input = document
@@ -500,17 +516,44 @@ export class ParseContext {
    * that the author wrote: an issue in `RecordRequest` is at `Record`.
    */
   #toWrittenLocation(location: string): string {
-    if (!this.#hasForms) {
-      return location
+    return this.#toWrittenPlace(location).location
+  }
+
+  /** `location` as the author wrote it ({@link #toWrittenLocation}), and the key of the form that it is in. */
+  #toWrittenPlace(location: string): WrittenPlace {
+    // Most issues are not in a component schema: their location is not read.
+    if (!this.#hasForms || !location.includes(SCHEMA_FRAMES)) {
+      return { location, formKey: undefined }
     }
 
     const frames = StackTrail.fromString(location).stackTrail
     const start = this.#toDocumentStart(frames)
-    const form = frames[start] === 'components' && frames[start + 1] === 'schemas' ? this.#toForm(frames[start + 2]) : undefined
+    const formKey = frames[start] === 'components' && frames[start + 1] === 'schemas' ? frames[start + 2] : undefined
+    const form = this.#toForm(formKey)
 
-    return form === undefined
-      ? location
-      : new StackTrail([...frames.slice(0, start + 2), form.source, ...frames.slice(start + 3)]).toString()
+    // A component that stays as written beside its forms has the faults of its forms too.
+    if (form === undefined) {
+      return { location, formKey: formKey !== undefined && this.#formSources.has(formKey) ? formKey : undefined }
+    }
+
+    return { location: new StackTrail([...frames.slice(0, start + 2), form.source, ...frames.slice(start + 3)]).toString(), formKey }
+  }
+
+  /**
+   * A message with each `$ref` to a form replaced by the `$ref` that the
+   * author wrote: a message can print a schema, and a schema in a form
+   * refers to other forms.
+   */
+  #toWrittenMessage(message: string): string {
+    if (!this.#hasForms || !message.includes(SCHEMA_REF_PREFIX)) {
+      return message
+    }
+
+    return message.replaceAll(FORM_REF, (written, key: string) => {
+      const form = this.#toForm(key)
+
+      return form === undefined ? written : `${SCHEMA_REF_PREFIX}${form.source}`
+    })
   }
 
   /** The form that the component schema `key` is, or `undefined`. */
@@ -520,10 +563,9 @@ export class ParseContext {
 
   /** A ref key with the key of a form replaced by the key of the component that the author wrote. */
   #toWrittenRefKey(refKey: string): string {
-    const prefix = '#/components/schemas/'
-    const form = refKey.startsWith(prefix) ? this.#toForm(refKey.slice(prefix.length)) : undefined
+    const form = refKey.startsWith(SCHEMA_REF_PREFIX) ? this.#toForm(refKey.slice(SCHEMA_REF_PREFIX.length)) : undefined
 
-    return form === undefined ? refKey : `${prefix}${form.source}`
+    return form === undefined ? refKey : `${SCHEMA_REF_PREFIX}${form.source}`
   }
 
   /** The document the parse fills. */
@@ -1326,12 +1368,34 @@ export class ParseContext {
     }
   }
 
+  /**
+   * True when another form of the same component, or the component as
+   * written, gave this issue already.
+   * The forms of a component have the faults of the component, and each is
+   * reported one time. The message does not count: it can print the schema,
+   * which differs between the forms. So the second issue of a level and a
+   * type at a place is a repeat when another form gave two.
+   */
+  #isFormRepeat({ level, type, location }: ParseIssue, formKey: string | undefined): boolean {
+    if (formKey === undefined) {
+      return false
+    }
+
+    const place = [level, type, location].join('\u0000')
+    const counts = this.#formIssueCounts.get(place) ?? new Map<string, number>()
+    const count = (counts.get(formKey) ?? 0) + 1
+
+    counts.set(formKey, count)
+    this.#formIssueCounts.set(place, counts)
+
+    return [...counts].some(([key, given]) => key !== formKey && given >= count)
+  }
+
   /** Keeps an issue, and says whether it was new (see {@link #inRefTarget}). */
-  #addIssue(issue: ParseIssue, isInForm: boolean): boolean {
+  #addIssue(issue: ParseIssue, formKey: string | undefined): boolean {
     const identity = toIssueIdentity(issue)
 
-    // The two forms of a component have the faults of the component: each is reported one time.
-    if ((this.#refTarget !== undefined || isInForm) && this.#issueIdentities.has(identity)) {
+    if ((this.#refTarget !== undefined && this.#issueIdentities.has(identity)) || this.#isFormRepeat(issue, formKey)) {
       return false
     }
 
@@ -1880,9 +1944,9 @@ export class ParseContext {
     }
 
     // An issue in a form names the place that the author wrote.
-    const location = this.#toWrittenLocation(logged.location)
-    const issue = { ...logged, location }
-    const added = this.#addIssue(toParseIssue(issue), location !== logged.location)
+    const { location, formKey } = this.#toWrittenPlace(logged.location)
+    const issue = { ...logged, location, message: this.#toWrittenMessage(logged.message) }
+    const added = this.#addIssue(toParseIssue(issue), formKey)
 
     if (added && !this.silent) {
       const message = `${issue.type} at ${this.#toDocumentLocation(issue)}: ${issue.message}`

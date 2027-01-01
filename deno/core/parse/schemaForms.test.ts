@@ -180,6 +180,28 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     )
   })
 
+  Deno.test(`${openapi} an allOf that cannot merge in a split component is reported one time, and names no form`, () => {
+    const bad = { allOf: [toObject({ id: readOnlyText, other: ref('Other') }), text] }
+    const { issues } = parse({
+      document: toDocument(
+        openapi,
+        { Record: toObject({ id: readOnlyText, bad }), Other: toObject({ id: readOnlyText, name: text }) },
+        ref('Record'),
+        ref('Record')
+      )
+    })
+    const faults = issues.filter(({ type }) => type === 'INVALID_SCHEMA')
+
+    assertEquals(
+      faults.map(({ location }) => location),
+      ['TEST:components:schemas:Record:properties:bad']
+    )
+    assertEquals(
+      issues.filter(({ message }) => message.includes('Request') || message.includes('Response')),
+      []
+    )
+  })
+
   Deno.test(`${openapi} an error in a split component removes both forms and what uses them`, () => {
     const { issues, schemas, operations } = parse({
       document: toDocument(
@@ -247,3 +269,34 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertEquals(extractInlineSchemas({ document: step.document }).overlay, undefined)
   })
 }
+
+Deno.test('3.2.0 a media type of components.mediaTypes gives no forms a second time', () => {
+  const toMediaTypes = (withResponse: boolean) => {
+    const content = { 'application/json': { $ref: '#/components/mediaTypes/Json' } }
+
+    return {
+      openapi: '3.2.0',
+      info: { title: 't', version: '1' },
+      paths: {
+        '/records': {
+          post: { requestBody: { content }, responses: { '200': { description: 'ok', ...(withResponse ? { content } : {}) } } }
+        }
+      },
+      components: { mediaTypes: { Json: { schema: ref('Record') } }, schemas: { Record: record } }
+    }
+  }
+
+  // Both sides read the media type, so it stays as written, and `Record` with it.
+  const shared = extractInlineSchemas({ document: toDocumentObject(toMediaTypes(true), 'the test document') })
+
+  assertEquals(shared.forms, {})
+  assertEquals(shared.overlay, undefined)
+  assertEquals(Object.keys(parse({ document: toMediaTypes(true) }).schemas), ['Record'])
+
+  // One side reads it, so `Record` loses its `readOnly` properties where it is.
+  const single = extractInlineSchemas({ document: toDocumentObject(toMediaTypes(false), 'the test document') })
+
+  assertEquals(single.forms, {})
+  assertEquals(Object(single.document.components?.schemas), { Record: toObject({ name: text }, ['name']) })
+  assertEquals(extractInlineSchemas({ document: single.document }).overlay, undefined)
+})
