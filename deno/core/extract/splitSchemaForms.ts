@@ -117,11 +117,24 @@ const EMPTY_GROUP: Group = { marked: NO_NAMES, kept: NO_NAMES }
 
 const NO_GROUP_NAMES: GroupNames = { declared: new Set(), required: new Set() }
 
-/** The steps from the document to the schema of a position: a response header with `content` is the deepest, at ten. */
-const POSITION_DEPTH = 10
+/** The places that a side reads, as a tree of the steps of their pointers. */
+type ReadPlace = { isRead: boolean; below: Map<string, ReadPlace> }
 
-/** A value of the document, its pointer and the number of its steps, and the pointers that the read stops at. */
-type PlacedValue = { value: unknown; pointer: string; depth: number; read: ReadonlySet<string> }
+/** Adds the place at `segments` to `place`. */
+const addReadPlace = (place: ReadPlace, segments: readonly string[]): void => {
+  const end = segments.reduce((above, segment) => {
+    const known = above.below.get(segment)
+    const below = known ?? { isRead: false, below: new Map() }
+
+    if (known === undefined) {
+      above.below.set(segment, below)
+    }
+
+    return below
+  }, place)
+
+  end.isRead = true
+}
 
 const UNIONS = ['anyOf', 'oneOf']
 
@@ -330,7 +343,6 @@ class FormSplit<T extends Record<string, unknown>> {
     this.#placeRefs = []
     this.#walked = new Set()
 
-    const hadKeptNames = this.#hasKeptNames
     const sided = [...roots.values()].flatMap((root): SidedRoot[] => {
       const [side, other] = [...root.sides]
 
@@ -341,23 +353,18 @@ class FormSplit<T extends Record<string, unknown>> {
 
     sided.forEach(({ scan, side }) => this.#reach(scan, side))
 
-    // The names that the discriminators keep were read in the middle of this read: it starts again with them.
-    if (!hadKeptNames && this.#hasKeptNames && this.#keptByRef.size > 0) {
-      return this.#read(roots, frozen)
-    }
-
     if (!sided.some(({ scan }) => scan.drops) && !SIDES.some(side => [...this.#scans[side].values()].some(({ drops }) => drops))) {
       return undefined
     }
 
     // A side reads these places. The document can give a new object on each read, so the pointer says which they are.
-    const read = new Set(sided.map(({ root }) => root.source))
+    const read: ReadPlace = { isRead: false, below: new Map() }
+    const sidedKeys = Object.keys(this.#schemas).filter(key => this.#toSides(key).length > 0)
 
-    Object.keys(this.#schemas)
-      .filter(key => this.#toSides(key).length > 0)
-      .forEach(key => read.add(toJsonPointer(['components', 'schemas', key])))
+    sided.forEach(({ root }) => addReadPlace(read, fromJsonPointer(root.source) ?? []))
+    sidedKeys.forEach(key => addReadPlace(read, ['components', 'schemas', key]))
 
-    this.#pinRefsAt({ value: this.#document, pointer: '#', depth: 0, read })
+    this.#pinRefsAt(this.#document, read)
     // The set grows while it is walked: a component that stays as written keeps what it refers to as written.
     this.#pinned.forEach(key => this.#pinRefsIn(this.#schemas[key]))
 
@@ -391,27 +398,26 @@ class FormSplit<T extends Record<string, unknown>> {
   }
 
   /**
-   * Reads every `$ref` inside the value at `pointer`, but not inside a
-   * place of `read`, which a side reads. A position is at most
-   * {@link POSITION_DEPTH} steps deep, so below that no pointer is built.
+   * Reads every `$ref` inside `value`, but not inside a place that a side
+   * reads. `place` has those places below `value`.
    */
-  #pinRefsAt({ value, pointer, depth, read }: PlacedValue): void {
-    if (typeof value !== 'object' || value === null || read.has(pointer) || this.#walked.has(value)) {
-      return
-    }
-
-    if (depth >= POSITION_DEPTH) {
-      this.#pinRefsIn(value)
-
+  #pinRefsAt(value: unknown, place: ReadPlace): void {
+    if (typeof value !== 'object' || value === null || place.isRead || this.#walked.has(value)) {
       return
     }
 
     this.#walked.add(value)
     this.#pinOwnRefs(value)
 
-    Object.entries(value).forEach(([key, child]) =>
-      this.#pinRefsAt({ value: child, pointer: `${pointer}/${escapeSegment(key)}`, depth: depth + 1, read })
-    )
+    Object.entries(value).forEach(([key, child]) => {
+      const below = place.below.get(key)
+
+      if (below === undefined) {
+        this.#pinRefsIn(child)
+      } else {
+        this.#pinRefsAt(child, below)
+      }
+    })
   }
 
   /**
@@ -464,7 +470,11 @@ class FormSplit<T extends Record<string, unknown>> {
 
     for (const key of pending) {
       if (!scans.has(key)) {
-        const reached = this.#toScan(this.#schemas[key], side, this.#toComponentAround(key))
+        const hadKeptNames = this.#hasKeptNames
+        const first = this.#toScan(this.#schemas[key], side, this.#toComponentAround(key))
+        // The names that the discriminators keep were read in the middle of this scan: it is made again with them.
+        const isStale = !hadKeptNames && this.#hasKeptNames && this.#keptByRef.size > 0
+        const reached = isStale ? this.#toScan(this.#schemas[key], side, this.#toComponentAround(key)) : first
 
         scans.set(key, reached)
         reached.refs.forEach(ref => pending.push(ref))
