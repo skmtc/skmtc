@@ -43,12 +43,20 @@ Skmtc does not read, because Skmtc removes nothing there. Examples: below
 `patternProperties`, `if` or `not`, in callbacks, and in
 `components.pathItems`.
 
-A member of a `oneOf` or an `anyOf` is a special place. Skmtc leaves out
-a member that it cannot read, and gives no issue for that. It removes the
-schema only when the union has no member left. The message of
-`skmtc-not`, `skmtc-allof-type-conflict` and `skmtc-allof-enum-conflict`
-says so for a schema in such a member. The rule does not say which of the
-two occurs.
+A member of a `oneOf` or an `anyOf` is a special place for a `not` and
+for an `allOf` conflict. Skmtc leaves such a member out of the union, and
+gives no issue for that. It removes the schema when the union has no
+member left. The message of `skmtc-not`, `skmtc-allof-type-conflict` and
+`skmtc-allof-enum-conflict` says so for a schema in such a member. The
+rule does not say which of the two occurs.
+
+This is for the member itself, and for the members of its `allOf`. A
+`not` or a conflict in a property or in the `items` of a member removes
+the schema. So does the case of `skmtc-exclusive-bound-number` in a
+member.
+
+In OpenAPI 3.0 the keywords beside a `$ref` have no effect. These four
+rules report nothing for a schema with a `$ref` in that version.
 
 One question has no answer yet: must Skmtc give an issue for a member
 that it leaves out? See

@@ -324,13 +324,20 @@ fn in_removed_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Findi
 }
 
 /// The message of a finding in a member of a union, from the message for a
-/// schema that is no member. It has the cause, and not the sentence on the
-/// parse setting, which is about a schema that Skmtc removes.
+/// schema that is no member: the cause, what Skmtc does with such a member,
+/// and the sentence on the parse setting. With the setting Skmtc keeps the
+/// member, as it keeps a schema that is no member.
 fn in_union_member(message: &str, key: &str) -> String {
     let cause = message.strip_prefix(REMOVES).unwrap_or(message);
-    let cause = cause.split_once(". With ").map_or(cause, |(cause, _)| cause).trim_end_matches('.').replacen("it has no form", "Skmtc has no form", 1);
-    format!("Skmtc cannot read the member of the \"{key}\" that has this: {cause}. It leaves such a member out of the union, and removes the schema when the union has no member left.")
+    // The sentence on the setting is the last one. A name from the document can be before it.
+    let (cause, setting) = cause.rfind(SETTING).map_or((cause, ""), |at| (&cause[..at], &cause[at + 1..]));
+    let cause = cause.strip_prefix("it has no form").map_or_else(|| cause.to_string(), |rest| format!("Skmtc has no form{rest}"));
+    let setting = setting.replacen("it keeps the schema", "it keeps the member", 1);
+    format!("Skmtc cannot read the member of the \"{key}\" that has this: {}. It leaves such a member out of the union, and removes the schema when the union has no member left.{setting}", cause.trim_end_matches('.'))
 }
+
+/// How the sentence on a parse setting starts, with the full stop before it.
+const SETTING: &str = ". With \"parse.";
 
 /// The findings of `check` for each schema that Skmtc reads.
 fn in_read_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> Vec<Finding> {
@@ -1356,6 +1363,79 @@ mod tests {
     // Each fixture has a schema for each edge case of its version, and
     // schemas that are near one and are none (`Plain`, `ExampleIsData`,
     // `DiscriminatorOnUnion`, `ExclusiveFlag`, `NullableEnumWithNull`).
+    /// The rule, the path and the message of each result for the schemas of a document.
+    fn messages(openapi: &str, schemas: &str) -> Vec<(String, String, String)> {
+        let source = format!(r#"{{"openapi":"{openapi}","info":{{"title":"t","version":"1"}},"paths":{{}},"components":{{"schemas":{schemas}}}}}"#);
+        let ruleset = std::fs::read_to_string(format!("{}/fixtures/edge-cases/ruleset.yaml", env!("CARGO_MANIFEST_DIR"))).expect("a ruleset");
+        let mut session = Session::new("", source).expect("a document");
+        session.set_ruleset("/ruleset.yaml", ruleset);
+        let in_schemas = |path: &[String]| path.get(2..).map(|rest| rest.join("/"));
+        session.ready().lint().iter().filter_map(|result| Some((result.code.to_string(), in_schemas(&result.path)?, result.message.to_string()))).collect()
+    }
+
+    const NOT: &str = r#"{"type":"string","not":{"type":"string","enum":["a"]}}"#;
+    const IN_MEMBER: &str = "Skmtc cannot read the member of the";
+    const NO_MEMBER: &str = "Skmtc removes this schema, and everything that refers to it: ";
+
+    #[test]
+    fn a_not_in_a_member_of_a_union_has_the_message_for_a_member() {
+        let found = messages("3.1.0", &format!(r#"{{"X":{{"oneOf":[{NOT},{{"type":"boolean"}}]}},"Y":{{"anyOf":[{NOT}]}}}}"#));
+        let [(rule, path, one_of), (_, _, any_of)] = found.as_slice() else { panic!("two results: {found:?}") };
+        assert_eq!((rule.as_str(), path.as_str()), ("skmtc-not", "X/oneOf/0/not"));
+        assert!(one_of.starts_with("Skmtc cannot read the member of the \"oneOf\" that has this: Skmtc has no form for \"not\". It leaves such a member out of the union, and removes the schema when the union has no member left. With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the member and reads \"not\" as any value."), "{one_of}");
+        assert!(any_of.starts_with("Skmtc cannot read the member of the \"anyOf\" that has this: "), "{any_of}");
+    }
+
+    #[test]
+    fn a_conflict_in_a_member_of_a_union_has_the_message_for_a_member() {
+        let types = r#"{"allOf":[{"type":"string"},{"type":"number"}]}"#;
+        let enums = r#"{"allOf":[{"type":"string","enum":["a"]},{"type":"string","enum":["b"]}]}"#;
+        let found = messages("3.1.0", &format!(r#"{{"X":{{"oneOf":[{types},{{"type":"boolean"}}]}},"Y":{{"oneOf":[{enums},{{"type":"boolean"}}]}}}}"#));
+        let [(type_rule, _, of_types), (enum_rule, _, of_enums)] = found.as_slice() else { panic!("two results: {found:?}") };
+        assert_eq!((type_rule.as_str(), enum_rule.as_str()), ("skmtc-allof-type-conflict", "skmtc-allof-enum-conflict"));
+        assert!(of_types.starts_with("Skmtc cannot read the member of the \"oneOf\" that has this: members of the \"allOf\" have the types \"string\" and \"number\", so no value is valid. It leaves such a member out of the union, and removes the schema when the union has no member left. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the member with the keywords of the later member."), "{of_types}");
+        assert!(of_enums.contains("so no value is valid. It leaves such a member out of the union") && of_enums.contains("it keeps the member with the \"enum\" of the later member."), "{of_enums}");
+    }
+
+    #[test]
+    fn a_member_is_a_member_through_all_of_members_only() {
+        let schemas = format!(
+            r#"{{"Through":{{"oneOf":[{{"allOf":[{{"allOf":[{NOT},{{"type":"string"}}]}},{{"type":"string"}}]}}]}},"InUnion":{{"oneOf":[{{"oneOf":[{NOT}]}}]}},"Property":{{"oneOf":[{{"type":"object","properties":{{"p":{NOT}}}}}]}},"Items":{{"oneOf":[{{"type":"array","items":{NOT}}}]}},"Named":{{"type":"object","properties":{{"oneOf":{NOT},"0":{NOT}}}}},"Plain":{NOT},"InAllOf":{{"allOf":[{NOT},{{"type":"string"}}]}}}}"#
+        );
+        let found = messages("3.1.0", &schemas);
+        let is_member = |name: &str| {
+            let results: Vec<_> = found.iter().filter(|(rule, path, _)| rule == "skmtc-not" && path.starts_with(&format!("{name}/"))).collect();
+            assert!(!results.is_empty(), "a result for {name}");
+            results.iter().all(|(_, _, message)| message.starts_with(IN_MEMBER))
+        };
+        assert!(is_member("Through") && is_member("InUnion"));
+        for name in ["Property", "Items", "Named", "Plain", "InAllOf"] {
+            assert!(!is_member(name), "{name} is no member of a union");
+            assert!(found.iter().any(|(_, path, message)| path.starts_with(&format!("{name}/")) && message.starts_with(NO_MEMBER)), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_name_from_the_document_does_not_cut_the_message() {
+        let schemas = r#"{"X":{"oneOf":[{"allOf":[{"type":"object","properties":{"a. With "parse.b":{"type":"string"}}},{"type":"object","properties":{"a. With "parse.b":{"type":"number"}}}]}]}}"#;
+        let found = messages("3.1.0", schemas);
+        let conflicts: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-type-conflict").collect();
+        assert_eq!(conflicts.len(), 1, "{found:?}");
+        for (_, _, message) in conflicts {
+            assert!(message.contains(", so no value is valid. It leaves such a member out") && message.contains("removes the schema when the union has no member left. With \"parse.allOf\": \"latestWins\""), "{message}");
+        }
+    }
+
+    #[test]
+    fn in_3_0_a_schema_with_a_ref_that_is_a_string_has_no_result() {
+        let schemas = |reference: &str| format!(r#"{{"Obj":{{"type":"object"}},"X":{{"$ref":{reference},"not":{{"type":"string"}}}}}}"#);
+        let count = |openapi: &str, reference: &str| messages(openapi, &schemas(reference)).iter().filter(|(rule, _, _)| rule == "skmtc-not").count();
+        assert_eq!(count("3.0.3", r##""#/components/schemas/Obj""##), 0);
+        assert_eq!(count("3.1.0", r##""#/components/schemas/Obj""##), 1);
+        // A `$ref` that is no string is no reference.
+        assert_eq!(count("3.0.3", "5"), 1);
+    }
+
     #[test]
     fn finds_each_edge_case_of_3_0() {
         assert_eq!(results("3.0"), expected("3.0"));
