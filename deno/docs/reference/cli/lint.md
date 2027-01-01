@@ -192,10 +192,14 @@ the address of the entry for its rule. [OpenAPI edge
 cases](../openapi-edge-cases.md) has an entry for each rule, with the
 reason and with how to change the result.
 
-A message can have a list, with a line for each item. The message of
-`skmtc-not` has a line for each value of the parse setting. The `stylish`
-and `text` formats write such a message on one line. The `json` and
-`github-actions` formats keep the lines.
+A message starts with the case in the document. Then it says what Skmtc
+does with the case, and what to change.
+
+A message can have a list, with a line for each item. Where a parse
+setting controls the case, the message has a line for each value of the
+setting. `skmtc-not` is an example. The `stylish` and `text` formats
+write such a message on one line. The `json` and `github-actions` formats
+keep the lines.
 
 `lint` runs these rules only when a ruleset asks for them. To run only
 these rules:
