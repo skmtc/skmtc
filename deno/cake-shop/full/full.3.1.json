@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Cake Shop",
+    "title": "Cake Shop Full",
     "version": "1.0.0",
-    "description": "The API of a cake shop: its cakes, its orders and its customers. It is the example document of Skmtc, and it uses each part of OpenAPI that Skmtc supports.",
+    "description": "The Cake Shop API with one more schema or operation for each OpenAPI edge case that Skmtc decides. An edge case is a place where the result of a run can surprise the author of a document. Each of these schemas and operations has the key `x-skmtc-edge-case` with the name of its case. Find what Skmtc does for each case at https://docs.skmtc.dev/docs/openapi-edge-cases.",
     "contact": {
       "name": "Skmtc",
       "url": "https://skmtc.dev"

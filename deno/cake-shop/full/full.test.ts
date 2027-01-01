@@ -57,7 +57,9 @@ for (const version of VERSIONS) {
   )
 
   // Full is Main and more. A site must not change a part of Main: a
-  // generator's output for Main is then a part of its output for Full.
+  // generator's output for Main is then a part of its output for Full. Full
+  // has its own title and description, so that a catalog with the two
+  // documents does not show one name twice.
   Deno.test(`Full ${version} has each part of Main ${version} as Main has it`, async () => {
     const main = await read('main', `main.${version}.json`)
     const full = await read('full', `full.${version}.json`)
@@ -76,6 +78,6 @@ for (const version of VERSIONS) {
       return JSON.stringify(from) === JSON.stringify(to) ? [] : [path]
     }
 
-    assertEquals(toChanged(main, full, ''), [])
+    assertEquals(toChanged(main, full, ''), ['/info/title', '/info/description'])
   })
 }
