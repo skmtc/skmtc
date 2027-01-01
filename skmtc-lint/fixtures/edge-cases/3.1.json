@@ -419,6 +419,93 @@
             ]
           }
         ]
+      },
+      "AllOfPropertyTypes": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AllOfItemEnums": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "c"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AllOfPropertyShared": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              }
+            }
+          }
+        ]
+      },
+      "AllOfBesideTypes": {
+        "type": "string",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "object"
+          }
+        ]
       }
     }
   }

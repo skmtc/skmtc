@@ -62,9 +62,14 @@ real documents mean. The counts on this page are from 1,981 real documents
 ### skmtc-allof-type-conflict
 
 - **Document:** an `allOf` whose members have different types, such as
-  `object` and `string`. The rule reads each member with its `$ref`
-  followed, and the members of an `allOf` in a member. `integer` and
-  `number` are no conflict, and a type of `null` is none.
+  `object` and `string`. `integer` and `number` are no conflict, and a type
+  of `null` is none.
+- **What the rule reads:** each member with its `$ref` followed, and the
+  members of an `allOf` in a member. It compares the members, each property
+  that two members have, and the items of two arrays. The keywords beside an
+  `allOf` of two members or more are one member more. The message names the
+  property that has the conflict. The rule does not read the `callbacks` of
+  an operation, because Skmtc does not read them.
 - **The rules:** a value must be valid against each member, so no value is
   valid.
 - **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.

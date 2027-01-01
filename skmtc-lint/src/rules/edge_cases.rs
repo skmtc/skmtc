@@ -10,7 +10,8 @@
 //! `$ref`: its target is read at its own place. The rules for an `allOf`
 //! whose members contradict are different: they read each member with its
 //! `$ref` followed (`participants`), because Skmtc merges those schemas into
-//! one. They compare the members, and do not merge them.
+//! one. They compare the members, the properties that two members share and
+//! the items of two arrays. They do not merge them.
 
 use super::Finding;
 use crate::doc::{Document, Kind};
@@ -530,22 +531,105 @@ fn share_a_type(first: &[String], second: &[String]) -> bool {
     first.iter().any(|name| second.contains(name) || (is_numeric(name) && second.iter().any(is_numeric)))
 }
 
-/// The first two of `lists` that `share` says have nothing in common.
-fn first_conflict<T>(lists: &[Vec<T>], share: impl Fn(&[T], &[T]) -> bool) -> Option<(&Vec<T>, &Vec<T>)> {
-    lists.iter().enumerate().find_map(|(index, first)| lists[index + 1..].iter().find(|second| !share(first, second)).map(|second| (first, second)))
+/// Two lists that have nothing in common, and where they are: the names of
+/// the properties that lead there, with `[]` for the items of an array.
+struct Conflict<T> {
+    first: Vec<T>,
+    second: Vec<T>,
+    place: Vec<String>,
+}
+
+impl<T> Conflict<T> {
+    /// Where the conflict is, for a message: nothing for the members
+    /// themselves, or the property in them.
+    fn place(&self) -> String {
+        match self.place.is_empty() {
+            true => String::new(),
+            false => format!(" at the property \"{}\"", self.place.join(".").replace(".[]", "[]")),
+        }
+    }
+}
+
+/// How deep the rules look into the properties that members share.
+const MAX_SHARED_DEPTH: usize = 8;
+
+/// The first conflict between the schemas that an `allOf` of `members`
+/// merges. `read` gives what a schema says, and `share` says whether two
+/// schemas can both hold. Skmtc merges a property that two members have, and
+/// the items of two arrays, so the rule compares those in the same way.
+fn first_conflict<T: Clone>(
+    doc: &Document,
+    members: &[u32],
+    read: &dyn Fn(&Document, u32) -> Option<Vec<T>>,
+    share: &dyn Fn(&[T], &[T]) -> bool,
+    place: &mut Vec<String>,
+) -> Option<Conflict<T>> {
+    let schemas = participants(doc, members);
+    let said: Vec<Vec<T>> = schemas.iter().filter_map(|&schema| read(doc, schema)).collect();
+    let direct = said.iter().enumerate().find_map(|(index, first)| said[index + 1..].iter().find(|second| !share(first, second)).map(|second| (first, second)));
+    if let Some((first, second)) = direct {
+        return Some(Conflict { first: first.clone(), second: second.clone(), place: place.clone() });
+    }
+    if place.len() >= MAX_SHARED_DEPTH {
+        return None;
+    }
+    let mut shared: Vec<(String, Vec<u32>)> = Vec::new();
+    for &schema in &schemas {
+        let properties = doc.get(schema, "properties").filter(|&properties| doc.node(properties).kind == Kind::Object);
+        for entry in properties.map(|properties| doc.object_entries(properties)).unwrap_or_default() {
+            let name = doc.key(entry).into_owned();
+            match shared.iter_mut().find(|(known, _)| *known == name) {
+                Some((_, values)) => values.push(entry.value),
+                None => shared.push((name, vec![entry.value])),
+            }
+        }
+    }
+    let items: Vec<u32> = schemas.iter().filter_map(|&schema| doc.get(schema, "items")).filter(|&items| doc.node(items).kind == Kind::Object).collect();
+    shared.push(("[]".to_string(), items));
+    shared.into_iter().filter(|(_, values)| values.len() > 1).find_map(|(name, values)| {
+        place.push(name);
+        let found = first_conflict(doc, &values, read, share, place);
+        place.pop();
+        found
+    })
+}
+
+/// The schemas that the `allOf` of a schema merges, for the rules of a
+/// conflict. `None` for a schema with no `allOf`, and for one that Skmtc does
+/// not read. Skmtc merges the keywords beside an `allOf` of two members or
+/// more as one member more. Beside an `allOf` of one member it reports no
+/// conflict (see `skmtc-type-beside-single-ref`).
+fn merged_members(schema: &Schema<'_>) -> Option<Vec<u32>> {
+    let members = schema.list("allOf").filter(|_| !is_in_callbacks(schema.path))?;
+    let beside = (members.len() > 1).then_some(schema.id);
+    Some(members.iter().copied().chain(beside).collect())
+}
+
+/// Whether a path is in the `callbacks` of an operation, or in
+/// `components.callbacks`. Skmtc does not read callbacks, so it removes
+/// nothing there.
+fn is_in_callbacks(path: &[String]) -> bool {
+    let at = |index: usize, name: &str| path.get(index).is_some_and(|segment| segment == name);
+    match path.first().map(String::as_str) {
+        Some("paths" | "webhooks") => at(3, "callbacks"),
+        Some("components") => at(1, "callbacks") || (at(1, "pathItems") && at(4, "callbacks")),
+        _ => false,
+    }
 }
 
 pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
-        let Some(members) = schema.list("allOf") else { return };
-        let types: Vec<Vec<String>> = participants(doc, members).into_iter().map(|member| named_types(doc, member)).filter(|names| !names.is_empty()).collect();
-        if let Some((first, second)) = first_conflict(&types, share_a_type) {
+        let Some(members) = merged_members(schema) else { return };
+        let members = members.as_slice();
+        let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
+        if let Some(conflict) = first_conflict(doc, members, &read, &share_a_type, &mut Vec::new()) {
             found.push(schema.finding(
                 &["allOf"],
                 format!(
-                    "Skmtc removes this schema, and everything that refers to it: members of the \"allOf\" have the types \"{}\" and \"{}\", so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the keywords of the later member.",
-                    first.join(", "),
-                    second.join(", ")
+                    "Skmtc removes this schema, and everything that refers to it: members of the \"allOf\" have the types \"{}\" and \"{}\"{}, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the keywords of the later member.",
+                    conflict.first.join(", "),
+                    conflict.second.join(", "),
+                    conflict.place()
                 ),
             ));
         }
@@ -573,13 +657,16 @@ fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
 
 pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
-        let Some(members) = schema.list("allOf") else { return };
-        let enums: Vec<Vec<(Kind, String)>> = participants(doc, members).into_iter().filter_map(|member| enum_values(doc, member)).collect();
+        let Some(members) = merged_members(schema) else { return };
+        let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
-        if first_conflict(&enums, share).is_some() {
+        if let Some(conflict) = first_conflict(doc, members, &enum_values, &share, &mut Vec::new()) {
             found.push(schema.finding(
                 &["allOf"],
-                "Skmtc removes this schema, and everything that refers to it: two members of the \"allOf\" have an \"enum\", and the two share no value, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the \"enum\" of the later member.",
+                format!(
+                    "Skmtc removes this schema, and everything that refers to it: two members of the \"allOf\" have an \"enum\"{}, and the two share no value, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the \"enum\" of the later member.",
+                    conflict.place()
+                ),
             ));
         }
     })
