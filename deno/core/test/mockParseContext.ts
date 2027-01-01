@@ -27,6 +27,12 @@ export const leaveAtPosition = ({ value }: { value: OasSchema | OasRef<'schema'>
 }
 
 /**
+ * `toStringFormat` of a mock context. A mock context has no document, so a
+ * string has no position: its format is as written.
+ */
+export const keepFormat = ({ format }: { format: string | undefined }): Maybe<string> => Maybe.fromUndefined(format)
+
+/**
  * Mock implementation of ParseContext for testing purposes.
  *
  * Provides simplified implementations of ParseContext methods that
@@ -74,10 +80,7 @@ export const mockParseContext = {
     return value.isRef() ? value : toSchemaRef(value)
   },
 
-  // A mock context has no document, so a string has no position: its format is as written.
-  toStringFormat({ format }: { format: string | undefined }): Maybe<string> {
-    return Maybe.fromUndefined(format)
-  },
+  toStringFormat: keepFormat,
 
   logIssueNoKey(): void {
     //do nothing
