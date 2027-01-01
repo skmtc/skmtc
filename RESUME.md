@@ -69,8 +69,8 @@ Two PRs are open. Neither is ready to merge.
 
 | PR | What | Head | State |
 | --- | --- | --- | --- |
-| skmtc/skmtc#830 | core 0.89.0: both tickets | `c24f76751`, pushed | CI green. First review (9 findings) answered. A second review was stopped early: read its comments |
-| skmtc/skmtc#832 | lint: 13 rules, list entries, Cake Shop Full sites | `19b4c1c5a`, pushed | CI green. Second review (10 findings) posted, fixes started and NOT pushed |
+| skmtc/skmtc#830 | core 0.89.0: both tickets | `c24f76751`, pushed | CI green. First review (9 findings) answered. A second review was stopped before it ran a probe: it posted nothing, and it is not a pass |
+| skmtc/skmtc#832 | lint: 13 rules, list entries, Cake Shop Full sites | `19b4c1c5a`, pushed | CI green. Second review (10 findings) posted. The fixes are in the local commit `2d94bb26b`, NOT pushed |
 
 - **Already released:** skmtc/skmtc#828, six lint rules, in `@skmtc/cli`
   0.28.6 and `@skmtc/cake-shop` 0.5.7. Their messages say what Skmtc
@@ -78,9 +78,10 @@ Two PRs are open. Neither is ready to merge.
 - **Worktrees**, all in `skmtc-root/skmtc-worktrees/`:
   - `schema-positions`, branch `core/schema-positions` (#830). Clean.
   - `lint-binary-readonly`, branch `lint/position-edge-cases-2` (#832).
-    It has a local commit that starts "WIP, not complete:" on top of
-    `19b4c1c5a`, or uncommitted files if that commit was not made. Read
-    `git log -3` and `git status` first.
+    It has the local commit `2d94bb26b` ("WIP, not complete:") on top of
+    the pushed `19b4c1c5a`. At that commit the crate compiles, clippy is
+    clean and `cargo test --release` passes (152 + 3 + 1). Nothing on the
+    Deno side was run.
 - **A merge is a release.** #830 releases core 0.89.0 with the cascade.
   Both PRs bump `@skmtc/cake-shop` to 0.5.8 and edit
   `deno/core/parse/positionEdgeCases.test.ts` and
@@ -129,17 +130,52 @@ descriptions later."
 
 ## Next
 
-1. **#832: finish the ten findings of the second review.**
-   `gh pr view 832 -R skmtc/skmtc --comments`, ids 8292905408 to
-   8292908205. Start from the WIP commit. Then the wasm through
-   `skmtc-lint/build-wasm.sh`, the checks, push, one reply for each
-   finding, and a short third review of the message texts only.
-2. **#830: read the comments of the second review** (after id
-   8292758491) and fix what they confirm. If there are none, run the
-   review again: its brief covered the nine first findings run again,
-   regressions on valid documents, the inlined `$ref` member of an
-   `allOf`, pointers in place of object identity (commit `43d2339d0`),
-   and the cost of the step.
+1. **#832: finish the ten findings of the second review**
+   (`gh pr view 832 -R skmtc/skmtc --comments`, ids 8292905408 to
+   8292908205). The rules, messages, fixtures and unit tests of all ten
+   are done in `2d94bb26b`. The redeclared rule is `info` there. Left:
+   - the docs entries in `deno/docs/reference/openapi-edge-cases.md`
+     (old "Why it is a case" texts, and `warn` for the redeclared rule)
+     and the copy `deno/cake-shop/edge-cases.md`;
+   - a "Limits" bullet for two schemas in each other's `allOf`;
+   - the Cake Shop Full check (no pointer with two results that
+     disagree), the cake-shop, core and CLI tests, `verify-docs`;
+   - the counts on the 119 documents and on Cloudflare;
+   - the wasm through `skmtc-lint/build-wasm.sh`, its size and sum in
+     `deno/cli/lint/README.md`, `version-check`;
+   - the pre-push hook, the push, the PR description (its message texts
+     are out of date) and one reply for each finding;
+   - then a short third review of the message texts only.
+2. **#830: run the second review.** Nothing of its brief was run: the
+   nine first findings again, regressions on valid documents, the
+   inlined `$ref` member of an `allOf`, pointers in place of object
+   identity (commit `43d2339d0`), escaped pointers, a second run of the
+   step, and the cost. The stopped review read the code and left
+   suspicions, none confirmed by a run. Run each on main and on the head
+   before you believe it (`RO` is a `readOnly` string, `S` a plain one):
+   - **Most likely real.** `components.requestBodies.B` holds a schema
+     with an `RO` `id`, and `POST /a` and a webhook both use
+     `$ref: '#/components/requestBodies/B'`: the webhook may lose `id`
+     (`#toFrozen`, line 383). Same for `components.responses` and
+     `components.mediaTypes`.
+   - **Most likely real.** `{ required: [id], properties: { id: S },
+     oneOf: [{ properties: { id: RO } }, { ... }] }` in a request: the
+     outer plain `id` and its `required` may go (`#readGroup`, lines
+     751 to 754).
+   - A union inside a union with an `RO` discriminator in each inner
+     member; a 3.1 `$ref` with siblings outside an `allOf`
+     (`{ $ref: Base, discriminator }`, `{ $ref: Base, properties }`); an
+     `allOf` member that refers to an ancestor and still requires `id`.
+   - `#isFormRepeat` in `ParseContext.ts` ignores the message: two
+     different faults of one component, one in each form, may be
+     reported as one.
+   - Component keys `a/b`, `a b`, `a%b` in a message; one object at two
+     places of the document (`#walked` uses identity); `#read` starts
+     again for each position that it keeps as written, which may be
+     quadratic; a discriminator with no `mapping`, where the tag is the
+     schema name and the form is `DogRequest`.
+   - The first review's probes (`lib.ts`, `b.ts`, `fuzz2.ts`) are in
+     `/private/tmp/claude-501/s/379218205751/scratchpad/review-830/`.
 3. **Ask the owner before #830 merges** (open, see below).
 4. **Merge** #832, then rebase and merge #830, each only on green and
    with its review answered.
