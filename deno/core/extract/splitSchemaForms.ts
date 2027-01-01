@@ -64,8 +64,8 @@ type FormKeys = Record<SchemaSide, string>
 type Ancestors = Set<object>
 
 /** True when `value`, or a value inside it, has `readOnly: true` or `writeOnly: true`. */
-const hasFormKeyword = (value: unknown, ancestors: Ancestors = new Set()): boolean => {
-  if (typeof value !== 'object' || value === null || ancestors.has(value)) {
+const hasFormKeyword = (value: object, ancestors: Ancestors = new Set()): boolean => {
+  if (ancestors.has(value)) {
     return false
   }
 
@@ -76,7 +76,7 @@ const hasFormKeyword = (value: unknown, ancestors: Ancestors = new Set()): boole
   ancestors.add(value)
 
   try {
-    return Object.values(value).some(child => hasFormKeyword(child, ancestors))
+    return Object.values(value).some(child => typeof child === 'object' && child !== null && hasFormKeyword(child, ancestors))
   } finally {
     ancestors.delete(value)
   }
