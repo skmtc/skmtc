@@ -1,3 +1,5 @@
+0 skmtc-empty-union components/schemas/EmptyOneOf/oneOf
+0 skmtc-empty-union components/schemas/EmptyAnyOfInProperty/properties/value/anyOf
 0 skmtc-not components/schemas/Not/not
 0 skmtc-allof-type-conflict components/schemas/AllOfTypes/allOf
 0 skmtc-allof-type-conflict components/schemas/AllOfTypesNested/allOf
@@ -14,6 +16,7 @@
 1 skmtc-keyword-not-read components/schemas/PrefixItems/prefixItems
 1 skmtc-keyword-not-read components/schemas/UnevaluatedBesideAllOf/unevaluatedProperties
 1 skmtc-keyword-not-read components/schemas/DependentRequired/dependentRequired
+1 skmtc-keyword-not-read components/schemas/PropertyNames/propertyNames
 1 skmtc-keyword-without-type paths//cakes/post/responses/200/headers/X-Rate/schema/maxItems
 1 skmtc-keyword-without-type components/schemas/MinLengthOnly/minLength
 1 skmtc-keyword-without-type components/schemas/RequiredOnly/required
@@ -36,6 +39,9 @@
 1 skmtc-required-cycle components/schemas/CycleRequired
 1 skmtc-callbacks paths//cakes/get/callbacks
 1 skmtc-mutual-tls components/securitySchemes/Tls/type
+2 skmtc-keyword-of-another-type components/schemas/MinimumOnString/minimum
+2 skmtc-keyword-of-another-type components/schemas/ItemsOnObject/items
+2 skmtc-keyword-of-another-type components/schemas/FormatOnBoolean/format
 2 skmtc-properties-without-type components/schemas/PropertiesOnly
 2 skmtc-items-without-type components/schemas/ItemsOnly
 2 skmtc-nullable-enum-without-null components/schemas/NullableEnum/enum

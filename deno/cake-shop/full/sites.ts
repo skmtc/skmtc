@@ -176,6 +176,14 @@ export const sites: Site[] = [
     schemas: () => ({ X: { type: 'integer', allOf: [ref('Num')] } })
   },
   {
+    id: 'empty-union',
+    schemas: () => ({ X: { oneOf: [] } })
+  },
+  {
+    id: 'keyword-of-another-type',
+    schemas: () => ({ X: { type: 'string', minimum: 1 } })
+  },
+  {
     id: 'not',
     schemas: () => ({ X: { type: 'string', not: { type: 'string', enum: ['a'] } } })
   },

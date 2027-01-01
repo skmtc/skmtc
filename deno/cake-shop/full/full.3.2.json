@@ -1862,6 +1862,15 @@
           }
         }
       },
+      "EdgeCaseEmptyUnion": {
+        "x-skmtc-edge-case": "empty-union",
+        "oneOf": []
+      },
+      "EdgeCaseKeywordOfAnotherType": {
+        "x-skmtc-edge-case": "keyword-of-another-type",
+        "type": "string",
+        "minimum": 1
+      },
       "EdgeCaseNot": {
         "x-skmtc-edge-case": "not",
         "type": "string",

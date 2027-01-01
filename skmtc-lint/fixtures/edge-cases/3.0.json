@@ -622,6 +622,47 @@
       "CycleKeptRefAlias": {
         "$ref": "#/components/schemas/CycleKeptRef"
       },
+      "EmptyOneOf": {
+        "oneOf": []
+      },
+      "EmptyAnyOfInProperty": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": []
+          }
+        }
+      },
+      "EmptyAllOf": {
+        "type": "object",
+        "allOf": []
+      },
+      "MinimumOnString": {
+        "type": "string",
+        "minimum": 1
+      },
+      "ItemsOnObject": {
+        "type": "object",
+        "items": {
+          "type": "string"
+        }
+      },
+      "FormatOnBoolean": {
+        "type": "boolean",
+        "format": "flag"
+      },
+      "MinimumOnInteger": {
+        "type": "integer",
+        "minimum": 1,
+        "format": "int32"
+      },
+      "PropertyNames": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^a"
+        }
+      },
       "CycleParent": {
         "type": "object",
         "properties": {

@@ -34,9 +34,22 @@ real documents mean. The counts on this page are from 1,981 real documents
 | --- | --- |
 | `error` | Skmtc removes the schema, and each schema and operation that refers to it |
 | `warn` | Skmtc leaves a keyword out, or the reading is not decided |
-| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form |
+| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form. Also a keyword that says nothing by the rules, where the document is probably wrong |
 
 ## Cases that remove a schema
+
+### skmtc-empty-union
+
+- **Document:** a `oneOf` or an `anyOf` with no member.
+- **The rules:** the document is not valid, because the list must have one
+  member or more. No value is valid for a list with none.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`. It also
+  removes each schema and operation that refers to it.
+- **To change it:** add the members, or remove the keyword.
+- **Note:** the rules of `spectral:oas` report this in OpenAPI 3.1, and do
+  not report it in OpenAPI 3.0. Skmtc reads an `allOf` with no member as a
+  schema with no `allOf`.
+- **Documents:** 262 of 17,584 APIs on Skmtc.
 
 ### skmtc-not
 
@@ -94,8 +107,8 @@ real documents mean. The counts on this page are from 1,981 real documents
 ### skmtc-keyword-not-read
 
 - **Document:** a schema with `patternProperties`, `prefixItems`, `if`,
-  `then`, `else`, `contains`, `dependentRequired`, `dependentSchemas` or
-  `xml`. Also a `discriminator` on a schema with no `oneOf` or `anyOf`.
+  `then`, `else`, `contains`, `dependentRequired`, `dependentSchemas`,
+  `propertyNames` or `xml`. Also a `discriminator` on a schema with no `oneOf` or `anyOf`.
   Also `unevaluatedProperties` beside an `allOf`, an `anyOf` or a `oneOf`.
 - **Skmtc:** reads the schema without the keyword, with the issue
   `UNEXPECTED_PROPERTY`.
@@ -238,6 +251,31 @@ real documents mean. The counts on this page are from 1,981 real documents
   It keeps the operations that name it.
 - **Why:** the connection carries the scheme, so generated code has
   nothing to send for it.
+
+### skmtc-keyword-of-another-type
+
+- **Severity:** `info`.
+- **Document:** a schema with one `type`, and a keyword of another type.
+  Examples: `minimum` in a string, `items` in an object, and `format` in a
+  boolean.
+- **The rules:** the keyword says nothing about a value of the type of the
+  schema.
+- **Skmtc:** follows the rules. It reads the schema without the keyword,
+  with the issue `UNEXPECTED_PROPERTY`.
+- **Why a rule:** the `type` is frequently wrong. An object with `items`
+  was probably meant as an array.
+- **To change it:** correct the `type`, or remove the keyword.
+
+The keywords of each type:
+
+| Type | Keywords |
+| --- | --- |
+| string | `minLength`, `maxLength`, `pattern` |
+| number and integer | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` |
+| array | `items`, `minItems`, `maxItems`, `uniqueItems` |
+| object | `properties`, `required`, `additionalProperties`, `minProperties`, `maxProperties` |
+
+Skmtc reads `format` in a string, a number and an integer.
 
 ## Cases where Skmtc follows practice
 
@@ -428,6 +466,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 
 | Rule | In Cake Shop Full |
 | --- | --- |
+| `skmtc-empty-union` | [`EdgeCaseEmptyUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseEmptyUnion) |
 | `skmtc-not` | [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
 | `skmtc-exclusive-bound-number` | [`EdgeCaseNumericExclusiveMinimum30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNumericExclusiveMinimum30) |
 | `skmtc-allof-type-conflict` | [`EdgeCaseAllofMembersOfTwoTypes`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMembersOfTwoTypes) |
@@ -446,6 +485,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
 | `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
 | `skmtc-mutual-tls` | [`EdgeCaseMutualTls`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/securitySchemes/EdgeCaseMutualTls) |
+| `skmtc-keyword-of-another-type` | [`EdgeCaseKeywordOfAnotherType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseKeywordOfAnotherType) |
 | `skmtc-properties-without-type` | [`EdgeCasePropertiesWithoutType30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCasePropertiesWithoutType30), [`EdgeCasePropertiesWithoutType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCasePropertiesWithoutType31) |
 | `skmtc-items-without-type` | [`EdgeCaseItemsWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseItemsWithoutType) |
 | `skmtc-nullable-enum-without-null` | [`EdgeCaseNullableEnumWithoutNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableEnumWithoutNull) |
