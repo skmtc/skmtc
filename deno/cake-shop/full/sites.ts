@@ -378,5 +378,29 @@ export const sites: Site[] = [
         }
       }
     })
+  },
+  {
+    id: 'request-and-response-forms',
+    document: () => ({
+      paths: {
+        '/edge-cases/request-and-response-forms': {
+          post: {
+            operationId: 'edgeCaseRequestAndResponseForms',
+            requestBody: json(ref('EdgeCaseRequestAndResponseForms')),
+            responses: {
+              '200': { description: 'ok', ...json(ref('EdgeCaseRequestAndResponseForms')) }
+            }
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseRequestAndResponseForms: {
+            [TAG]: 'request-and-response-forms',
+            ...oneSided('readOnly', 'id', false)
+          }
+        }
+      }
+    })
   }
 ]

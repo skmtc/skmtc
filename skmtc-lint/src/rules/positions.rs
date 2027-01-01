@@ -3,13 +3,16 @@
 //! `format: binary` where the value is text, and a `readOnly` or `writeOnly`
 //! property on the side that does not send it.
 //!
+//! A third kind of rule finds a component schema that is two objects, because
+//! requests and responses use it and it has such properties.
+//!
 //! A rule here finds a form of the document and names its case. It reads the
 //! positions of the document (the media types, the parameters, the requests
 //! and the responses) and follows each `$ref` from a position to the schemas
 //! that the position reaches. It does not calculate what the parser does
 //! with one schema.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::{Finding, Format};
 use crate::doc::{Document, Kind};
@@ -202,11 +205,13 @@ struct Reached<'d> {
     doc: &'d Document,
     is_3_0: bool,
     seen: HashSet<u32>,
+    /// Each step from a schema to a schema that it reaches directly.
+    steps: Vec<(u32, u32)>,
 }
 
 impl<'d> Reached<'d> {
     fn of(doc: &'d Document) -> Reached<'d> {
-        Reached { doc, is_3_0: is_3_0(doc), seen: HashSet::new() }
+        Reached { doc, is_3_0: is_3_0(doc), seen: HashSet::new(), steps: Vec::new() }
     }
 
     /// Calls `read` for each schema that the schema `id` reaches and that no
@@ -221,6 +226,7 @@ impl<'d> Reached<'d> {
                 continue;
             }
             if let Some((target, target_path)) = doc.ref_step(id) {
+                self.steps.push((id, target));
                 next.push((target, target_path.to_vec()));
             }
             if self.is_3_0 && has_ref(doc, id) {
@@ -230,17 +236,20 @@ impl<'d> Reached<'d> {
             let below = |keys: &[&str]| path.iter().cloned().chain(keys.iter().map(|key| key.to_string())).collect::<Vec<_>>();
             for key in PART_KEYS {
                 if let Some(value) = doc.get(id, key) {
+                    self.steps.push((id, value));
                     next.push((value, below(&[key])));
                 }
             }
             for key in MEMBER_KEYS.into_iter().chain(["items"]) {
                 let members = doc.get(id, key).map(|list| doc.array_items(list)).unwrap_or_default();
                 for (index, &member) in members.iter().enumerate() {
+                    self.steps.push((id, member));
                     next.push((member, below(&[key, &index.to_string()])));
                 }
             }
             let properties = doc.get(id, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
             for entry in properties {
+                self.steps.push((id, entry.value));
                 next.push((entry.value, below(&["properties", &doc.key(entry)])));
             }
         }
@@ -253,7 +262,59 @@ fn in_document_order(mut found: Vec<(u32, Finding)>) -> Vec<Finding> {
     found.into_iter().map(|(_, finding)| finding).collect()
 }
 
-const NOT_DECIDED: &str = "What Skmtc does with this case is not decided.";
+// The text of each message is in this part of the file. A message says what
+// Skmtc does with its case: skmtc/skmtc#806 for a string with
+// `format: binary`, and skmtc/skmtc#807 for `readOnly` and `writeOnly`.
+
+/// The message of `skmtc-binary-in-text-position`.
+fn binary_message(position: &Position) -> String {
+    let change = match position.part {
+        Part::Body => "For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
+        Part::Parameter => "For a file, send it in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
+        Part::Header => "Change the \"format\".",
+    };
+    format!(
+        "This string has \"format: binary\", which is the content of a file, and {} reaches it. The value there is text, and text cannot carry the bytes of a file. Skmtc reads the string as a plain string there, and reports a parse issue. {change}",
+        position.name
+    )
+}
+
+/// The message of the four rules for a property that one side does not send.
+fn one_sided_message(case: &OneSided, name: &str, position: &Position) -> String {
+    let keyword = case.keyword;
+    let (sender, side, other_side) = match case.side {
+        Side::Request => ("A client", "request", "response"),
+        Side::Response => ("A server", "response", "request"),
+    };
+    match case.required {
+        true => format!(
+            "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {sender} does not send a \"{keyword}\" property in a {side}, and OpenAPI applies \"required\" to the {other_side} only. Skmtc leaves the property out of the model that a {side} uses, and out of the \"required\" list of that model. No change is necessary.",
+            position.name
+        ),
+        false => format!(
+            "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {sender} does not send a \"{keyword}\" property in a {side}. Skmtc leaves the property out of the model that a {side} uses. No change is necessary.",
+            position.name
+        ),
+    }
+}
+
+/// The message of `skmtc-request-and-response-forms`, for the component
+/// `name`. `read_only` and `write_only`: the component has such a property,
+/// on it or on a schema that it reaches.
+fn forms_message(name: &str, read_only: bool, write_only: bool) -> String {
+    let keywords = match (read_only, write_only) {
+        (true, true) => "\"readOnly\" and \"writeOnly\" properties",
+        (true, false) => "\"readOnly\" properties",
+        _ => "\"writeOnly\" properties",
+    };
+    let one_model = match read_only {
+        true => "For one model, give the request its own schema without the \"readOnly\" properties.",
+        false => "For one model, give the response its own schema without the \"writeOnly\" properties.",
+    };
+    format!(
+        "Requests and responses use the schema \"{name}\", and it has {keywords}, on it or on a schema that it refers to. So it is two objects: one for a request and one for a response. Skmtc gives a generator two models, and no \"{name}\": \"{name}Request\" without the \"readOnly\" properties, and \"{name}Response\" without the \"writeOnly\" properties. The \"required\" list of each model leaves out the properties that the model leaves out. No change is necessary. {one_model}"
+    )
+}
 
 /// Whether a schema is a string with `format: binary`.
 fn is_binary_string(doc: &Document, id: u32) -> bool {
@@ -275,19 +336,9 @@ pub fn binary_in_text_position(doc: &Document) -> Vec<Finding> {
     let mut found = Vec::new();
     for position in positions(doc, true).iter().filter(|position| position.is_text) {
         reached.each(position.schema, &position.path, |id, path| {
-            if !is_binary_string(doc, id) {
-                return;
+            if is_binary_string(doc, id) {
+                found.push((doc.node(id).start, Finding { path: path.to_vec(), message: binary_message(position) }));
             }
-            let change = match position.part {
-                Part::Body => "Give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\", or change the \"format\".",
-                Part::Parameter => "Send the file in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\", or change the \"format\".",
-                Part::Header => "Change the \"format\".",
-            };
-            let message = format!(
-                "This string has \"format: binary\", which is the content of a file, and {} reaches it. The value there is text, and text cannot carry the bytes of a file. Skmtc gives a generator the same string with \"format: binary\" in each position, so a generator cannot tell a file from text. A stock model generator writes a string for it. {NOT_DECIDED} {change}",
-                position.name
-            );
-            found.push((doc.node(id).start, Finding { path: path.to_vec(), message }));
         });
     }
     in_document_order(found)
@@ -331,33 +382,16 @@ fn one_sided(doc: &Document, case: &OneSided) -> Vec<Finding> {
     let is_3_0 = is_3_0(doc);
     let mut reached = Reached::of(doc);
     let mut found = Vec::new();
-    let (sender, message_kind) = match case.side {
-        Side::Request => ("A client", "request"),
-        Side::Response => ("A server", "response"),
-    };
-    let other_kind = if case.side == Side::Request { "response" } else { "request" };
-    let keyword = case.keyword;
     for position in positions(doc, false).iter().filter(|position| position.side == case.side) {
         reached.each(position.schema, &position.path, |id, path| {
             let required = required_names(doc, id);
             let properties = doc.get(id, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
             for entry in properties {
                 let name = doc.key(entry).into_owned();
-                if required.contains(&name) != case.required || !has_flag(doc, is_3_0, entry.value, keyword) {
+                if required.contains(&name) != case.required || !has_flag(doc, is_3_0, entry.value, case.keyword) {
                     continue;
                 }
-                let one_model = format!("Skmtc gives a generator one model for a schema, with each property, for a request and for a response.");
-                let own_schema = format!("give the {message_kind} its own schema without the property");
-                let message = match case.required {
-                    true => format!(
-                        "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {sender} does not send a \"{keyword}\" property in a {message_kind}, so \"required\" is for a {other_kind} only. {one_model} Code that checks a {message_kind} with a generated schema refuses a {message_kind} without the property. {NOT_DECIDED} Remove the property from \"required\", or {own_schema}.",
-                        position.name
-                    ),
-                    false => format!(
-                        "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {sender} does not send a \"{keyword}\" property in a {message_kind}. {one_model} A generated type for the {message_kind} has the property too. {NOT_DECIDED} To leave it out, {own_schema}.",
-                        position.name
-                    ),
-                };
+                let message = one_sided_message(case, &name, position);
                 let path = path.iter().cloned().chain(["properties".to_string(), name]).collect();
                 found.push((doc.node(entry.value).start, Finding { path, message }));
             }
@@ -388,6 +422,78 @@ pub fn write_only_required_in_response(doc: &Document) -> Vec<Finding> {
 /// response reaches (`skmtc-write-only-in-response`).
 pub fn write_only_in_response(doc: &Document) -> Vec<Finding> {
     one_sided(doc, &OneSided { keyword: "writeOnly", side: Side::Response, required: false })
+}
+
+/// Whether a schema has a property with the keyword.
+fn has_flagged_property(doc: &Document, is_3_0: bool, id: u32, keyword: &str) -> bool {
+    let properties = doc.get(id, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
+    properties.iter().any(|entry| has_flag(doc, is_3_0, entry.value, keyword))
+}
+
+/// The schemas of `sources`, and each schema that leads to one of them
+/// along the steps of `steps` (from, to).
+fn leads_to(sources: HashSet<u32>, steps: &[(u32, u32)]) -> HashSet<u32> {
+    let mut back: HashMap<u32, Vec<u32>> = HashMap::new();
+    for &(from, to) in steps {
+        back.entry(to).or_default().push(from);
+    }
+    let mut next: Vec<u32> = sources.iter().copied().collect();
+    let mut found = sources;
+    while let Some(id) = next.pop() {
+        for &from in back.get(&id).map(Vec::as_slice).unwrap_or_default() {
+            if found.insert(from) {
+                next.push(from);
+            }
+        }
+    }
+    found
+}
+
+/// A component schema that a request and a response reach, with a
+/// `readOnly` or a `writeOnly` property on it or on a schema that it reaches
+/// (`skmtc-request-and-response-forms`). Such a schema is two objects. One
+/// result for each component. No result for a component that only one side
+/// reaches, or that has no such property.
+pub fn request_and_response_forms(doc: &Document) -> Vec<Finding> {
+    let is_3_0 = is_3_0(doc);
+    let positions = positions(doc, false);
+    let reached_by = |side: Side| {
+        let mut reached = Reached::of(doc);
+        for position in positions.iter().filter(|position| position.side == side) {
+            reached.each(position.schema, &position.path, |_, _| {});
+        }
+        reached.seen
+    };
+    let (by_requests, by_responses) = (reached_by(Side::Request), reached_by(Side::Response));
+
+    let schemas = doc.get(doc.root, "components").and_then(|components| doc.get(components, "schemas"));
+    let components: Vec<(String, u32)> = schemas.map(|schemas| doc.object_entries(schemas)).unwrap_or_default().iter().map(|entry| (doc.key(entry).into_owned(), entry.value)).collect();
+    let used_by_both: Vec<&(String, u32)> = components.iter().filter(|(_, id)| by_requests.contains(id) && by_responses.contains(id)).collect();
+
+    // The schemas below the components, with each step between two of them.
+    let mut below = Reached::of(doc);
+    let (mut with_read_only, mut with_write_only) = (HashSet::new(), HashSet::new());
+    for (_, id) in &used_by_both {
+        below.each(*id, &[], |schema, _| {
+            if has_flagged_property(doc, is_3_0, schema, "readOnly") {
+                with_read_only.insert(schema);
+            }
+            if has_flagged_property(doc, is_3_0, schema, "writeOnly") {
+                with_write_only.insert(schema);
+            }
+        });
+    }
+    let (with_read_only, with_write_only) = (leads_to(with_read_only, &below.steps), leads_to(with_write_only, &below.steps));
+
+    let mut found = Vec::new();
+    for (name, id) in used_by_both {
+        let (read_only, write_only) = (with_read_only.contains(id), with_write_only.contains(id));
+        if read_only || write_only {
+            let path = ["components", "schemas", name].map(str::to_string).to_vec();
+            found.push(Finding { path, message: forms_message(name, read_only, write_only) });
+        }
+    }
+    found
 }
 
 #[cfg(test)]
@@ -449,18 +555,18 @@ mod tests {
     fn a_string_that_a_position_for_bytes_reaches_too_has_the_text_position_in_its_message() {
         assert_eq!(
             message("components/schemas/Shared/properties/file"),
-            "This string has \"format: binary\", which is the content of a file, and the request body of the operation \"post /binary/both\" with the media type \"application/json\" reaches it. The value there is text, and text cannot carry the bytes of a file. Skmtc gives a generator the same string with \"format: binary\" in each position, so a generator cannot tell a file from text. A stock model generator writes a string for it. What Skmtc does with this case is not decided. Give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\", or change the \"format\"."
+            "This string has \"format: binary\", which is the content of a file, and the request body of the operation \"post /binary/both\" with the media type \"application/json\" reaches it. The value there is text, and text cannot carry the bytes of a file. Skmtc reads the string as a plain string there, and reports a parse issue. For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\"."
         );
     }
 
     #[test]
     fn the_message_for_a_parameter_and_for_a_header_says_what_to_change_there() {
         let of_parameter = message("paths//binary/form/post/parameters/0/schema");
-        assert!(of_parameter.contains("and the query parameter \"file\" of the operation \"post /binary/form\" reaches it.") && of_parameter.ends_with("Send the file in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\", or change the \"format\"."), "{of_parameter}");
+        assert!(of_parameter.contains("and the query parameter \"file\" of the operation \"post /binary/form\" reaches it.") && of_parameter.ends_with("For a file, send it in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\"."), "{of_parameter}");
         let of_path = message("paths//binary/form/parameters/0/schema");
         assert!(of_path.contains("and the header parameter \"trace\" of the path \"/binary/form\" reaches it."), "{of_path}");
         let of_header = message("paths//binary/json/post/responses/200/headers/X-File/schema");
-        assert!(of_header.contains("and the header \"X-File\" of the response \"200\" of the operation \"post /binary/json\" reaches it.") && of_header.ends_with("is not decided. Change the \"format\"."), "{of_header}");
+        assert!(of_header.contains("and the header \"X-File\" of the response \"200\" of the operation \"post /binary/json\" reaches it.") && of_header.ends_with("reports a parse issue. Change the \"format\"."), "{of_header}");
         let of_webhook = message("components/schemas/InWebhookOnly/properties/file");
         assert!(of_webhook.contains("and the request body of the operation \"post\" of the webhook \"recordMade\" with the media type \"application/json\" reaches it."), "{of_webhook}");
     }
@@ -469,11 +575,11 @@ mod tests {
     fn the_message_for_a_required_property_of_one_side() {
         assert_eq!(
             message("components/schemas/Record/properties/id"),
-            "The property \"id\" is \"readOnly\" and is in the \"required\" list of its object, and the request body of the operation \"post /records\" with the media type \"application/json\" reaches the object. A client does not send a \"readOnly\" property in a request, so \"required\" is for a response only. Skmtc gives a generator one model for a schema, with each property, for a request and for a response. Code that checks a request with a generated schema refuses a request without the property. What Skmtc does with this case is not decided. Remove the property from \"required\", or give the request its own schema without the property."
+            "The property \"id\" is \"readOnly\" and is in the \"required\" list of its object, and the request body of the operation \"post /records\" with the media type \"application/json\" reaches the object. A client does not send a \"readOnly\" property in a request, and OpenAPI applies \"required\" to the response only. Skmtc leaves the property out of the model that a request uses, and out of the \"required\" list of that model. No change is necessary."
         );
         assert_eq!(
             message("components/schemas/Record/properties/pin"),
-            "The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. A server does not send a \"writeOnly\" property in a response, so \"required\" is for a request only. Skmtc gives a generator one model for a schema, with each property, for a request and for a response. Code that checks a response with a generated schema refuses a response without the property. What Skmtc does with this case is not decided. Remove the property from \"required\", or give the response its own schema without the property."
+            "The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. A server does not send a \"writeOnly\" property in a response, and OpenAPI applies \"required\" to the request only. Skmtc leaves the property out of the model that a response uses, and out of the \"required\" list of that model. No change is necessary."
         );
     }
 
@@ -481,12 +587,35 @@ mod tests {
     fn the_message_for_a_property_of_one_side_that_is_not_required() {
         assert_eq!(
             message("components/schemas/Record/properties/createdAt"),
-            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. A client does not send a \"readOnly\" property in a request. Skmtc gives a generator one model for a schema, with each property, for a request and for a response. A generated type for the request has the property too. What Skmtc does with this case is not decided. To leave it out, give the request its own schema without the property."
+            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. A client does not send a \"readOnly\" property in a request. Skmtc leaves the property out of the model that a request uses. No change is necessary."
         );
         assert_eq!(
             message("components/schemas/Record/properties/secret"),
-            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. A server does not send a \"writeOnly\" property in a response. Skmtc gives a generator one model for a schema, with each property, for a request and for a response. A generated type for the response has the property too. What Skmtc does with this case is not decided. To leave it out, give the response its own schema without the property."
+            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. A server does not send a \"writeOnly\" property in a response. Skmtc leaves the property out of the model that a response uses. No change is necessary."
         );
+    }
+
+    #[test]
+    fn the_message_for_a_schema_with_two_forms_names_the_two_models() {
+        assert_eq!(
+            message("components/schemas/Order"),
+            "Requests and responses use the schema \"Order\", and it has \"readOnly\" properties, on it or on a schema that it refers to. So it is two objects: one for a request and one for a response. Skmtc gives a generator two models, and no \"Order\": \"OrderRequest\" without the \"readOnly\" properties, and \"OrderResponse\" without the \"writeOnly\" properties. The \"required\" list of each model leaves out the properties that the model leaves out. No change is necessary. For one model, give the request its own schema without the \"readOnly\" properties."
+        );
+        let of_both = message("components/schemas/Record");
+        assert!(of_both.contains("and it has \"readOnly\" and \"writeOnly\" properties, on it"), "{of_both}");
+        let of_write_only = message("components/schemas/Login");
+        assert!(of_write_only.contains("and it has \"writeOnly\" properties, on it") && of_write_only.ends_with("For one model, give the response its own schema without the \"writeOnly\" properties."), "{of_write_only}");
+    }
+
+    // `Order` has no such property of its own, and `Folder` and `FolderLink`
+    // lead to each other. `Line` and `Person` have no such property.
+    // `ResponseOnly`, `RequestOnly` and `Node` are on one side, and
+    // `NoOperation` is on none.
+    #[test]
+    fn a_schema_has_two_forms_when_each_side_reaches_it_and_it_has_a_property_of_one_side() {
+        let found = results("3.1");
+        let with_forms: Vec<&str> = found.lines().filter_map(|line| line.strip_prefix("2 skmtc-request-and-response-forms components/schemas/")).collect();
+        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login"]);
     }
 
     #[test]

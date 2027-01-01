@@ -10,9 +10,9 @@ Use it to see what core, `skmtc lint` and each generator do with each case.
 
 | File | OpenAPI | Sites |
 | --- | --- | --- |
-| `full.3.0.json` | 3.0 | 45 |
-| `full.3.1.json` | 3.1 | 42 |
-| `full.3.2.json` | 3.2 | 43 |
+| `full.3.0.json` | 3.0 | 46 |
+| `full.3.1.json` | 3.1 | 43 |
+| `full.3.2.json` | 3.2 | 44 |
 
 ```ts
 import full from '@skmtc/cake-shop/full/3.1' with { type: 'json' }
@@ -47,6 +47,7 @@ A site is the smallest part of a document that has one case. It has the key
 | `additional-operations` | The path `/edge-cases/additional-operations` |
 | `mutual-tls` | The security scheme `EdgeCaseMutualTls` |
 | A case of the family `meaning-by-position` | The operation with the path `/edge-cases/` and the id, such as `post /edge-cases/read-only-in-request` |
+| `request-and-response-forms` | The component schema `EdgeCaseRequestAndResponseForms`. The operation `post /edge-cases/request-and-response-forms` refers to it |
 
 Some sites refer to a second schema. The schemas `EdgeCaseObj`,
 `EdgeCaseOrNull` and `EdgeCaseNum` are for each site. A schema for one site

@@ -5,13 +5,12 @@
  * string with `format: binary` in a JSON body, and a `readOnly` property in
  * the schema of a request.
  *
- * Each of these cases has the reading `undecided`. A test here states what
- * core does today, so the case is not forgotten. It is no reason to keep the
- * result. The tickets are skmtc#806 and skmtc#807.
- *
- * Today core gives a generator one model for the schema of a position, with
- * each property and each keyword as the document has them. It reports no
- * issue.
+ * The design for these cases is agreed in skmtc#806 and skmtc#807, and the
+ * list has it. Core does not have the change yet. Until it does, a test here
+ * states what core does today: one model for the schema of a position, with
+ * each property and each keyword as the document has them, and no issue. It
+ * is no reason to keep the result. The change to core changes `expected` in
+ * each case here, and the issues of the list.
  *
  * The operation of each case is its site in `cake-shop/full/sites.ts`, which
  * Cake Shop Full is built from too.
@@ -51,22 +50,22 @@ const closed = (properties: Record<string, unknown>) => ({
 const cases: PositionCase[] = [
   {
     id: 'binary-in-text-position',
-    // The string stays a string with the format, in a JSON body.
+    // Today the string stays a string with the format, in a JSON body.
     expected: closed({ file: { type: 'string', format: 'binary' } })
   },
   {
     id: 'read-only-required-in-request',
-    // The model of the request has the property, and requires it.
+    // Today the model of the request has the property, and requires it.
     expected: { ...closed({ id: { type: 'string', readOnly: true }, label: text }), required: ['id'] }
   },
   {
     id: 'read-only-in-request',
-    // The model of the request has the property.
+    // Today the model of the request has the property.
     expected: closed({ id: { type: 'string', readOnly: true }, label: text })
   },
   {
     id: 'write-only-required-in-response',
-    // The model of the response has the property, and requires it.
+    // Today the model of the response has the property, and requires it.
     expected: {
       ...closed({ password: { type: 'string', writeOnly: true }, label: text }),
       required: ['password']
@@ -74,8 +73,13 @@ const cases: PositionCase[] = [
   },
   {
     id: 'write-only-in-response',
-    // The model of the response has the property.
+    // Today the model of the response has the property.
     expected: closed({ password: { type: 'string', writeOnly: true }, label: text })
+  },
+  {
+    id: 'request-and-response-forms',
+    // One model with the name of the component, for the request and the response.
+    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
   }
 ]
 

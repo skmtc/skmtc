@@ -137,6 +137,35 @@
         "responses": { "204": { "description": "ok" } }
       }
     },
+    "/orders": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": { "$ref": "#/components/schemas/Order" },
+                    "login": { "$ref": "#/components/schemas/Login" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" } } }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    },
     "/records/cycle": {
       "post": {
         "requestBody": {
@@ -255,6 +284,31 @@
         "type": "object",
         "required": ["id"],
         "properties": { "id": { "type": "string", "readOnly": true }, "file": { "type": "string", "format": "binary" } }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "customer": { "$ref": "#/components/schemas/Customer" },
+          "lines": { "type": "array", "items": { "$ref": "#/components/schemas/Line" } },
+          "folder": { "$ref": "#/components/schemas/Folder" }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } }
+      },
+      "Line": { "type": "object", "properties": { "sku": { "type": "string" } } },
+      "Folder": {
+        "type": "object",
+        "properties": { "parent": { "$ref": "#/components/schemas/FolderLink" }, "name": { "type": "string" } }
+      },
+      "FolderLink": {
+        "type": "object",
+        "properties": { "folder": { "$ref": "#/components/schemas/Folder" }, "owner": { "$ref": "#/components/schemas/Customer" } }
+      },
+      "Login": {
+        "type": "object",
+        "properties": { "password": { "type": "string", "writeOnly": true } }
       },
       "Node": {
         "type": "object",

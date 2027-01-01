@@ -33,7 +33,7 @@ real documents mean. The counts on this page are from 1,981 real documents
 | Severity | Meaning |
 | --- | --- |
 | `error` | Skmtc removes the schema, and each schema and operation that refers to it |
-| `warn` | Skmtc leaves a keyword out, or the reading is not decided |
+| `warn` | Skmtc leaves a keyword out, or the reading is not decided. Also a property in `required` that one side does not send, and a file where the value is text |
 | `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form. Also a keyword that says nothing by the rules, where the document is probably wrong |
 
 ## Cases that remove a schema
@@ -482,15 +482,92 @@ position. A position is the schema of a parameter, of a header, or of a
 media type of a request body or a response. The schema alone does not say
 which meaning applies.
 
-Skmtc gives a generator one model for a schema, and the model is the same
-in each position. Skmtc has no decided answer for these cases. Each
-rule here finds the form in the document. It follows each `$ref` from a
+Skmtc reads the position, so that a generator gets a model that is correct
+for its position. Each rule here finds the form in the document, and its
+message says what Skmtc does with it. A rule follows each `$ref` from a
 position to the schemas that the position reaches, through `properties`,
 `items`, `additionalProperties`, `allOf`, `anyOf` and `oneOf`. It reports a
 schema one time, with the first position that reaches it.
 
 The rules read the operations of `paths`. They do not read callbacks,
 because Skmtc does not read them.
+
+### A model for a request and a model for a response
+
+A schema with `readOnly` or `writeOnly` properties is two objects:
+
+| Keyword | In a request | In a response | Example |
+| --- | --- | --- | --- |
+| `readOnly` | Left out | Present | `id` |
+| `writeOnly` | Present | Left out | `password` |
+| Neither | Present | Present | `name` |
+
+Skmtc follows these rules:
+
+1. A model with no `readOnly` or `writeOnly` property, on it or below it,
+   is one model with its own name.
+2. A model that only requests use loses its `readOnly` properties and keeps
+   its name.
+3. A model that only responses use loses its `writeOnly` properties and
+   keeps its name.
+4. Skmtc splits a model only when requests and responses use it and its two
+   forms differ. Then a generator gets `<Name>Request` without the
+   `readOnly` properties and `<Name>Response` without the `writeOnly`
+   properties. It gets no `<Name>`.
+
+The `required` list of each form leaves out the properties that the form
+leaves out.
+
+"Below it" is a schema that the model refers to. If `Order` has a
+`Customer`, and `Customer` has a `readOnly` `id`, then `Order` has two
+forms too. `OrderRequest` refers to `CustomerRequest`.
+
+```yaml
+# In the document. POST /records uses it in the request, and
+# GET /records/{id} uses it in the response.
+Record:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: string, readOnly: true }
+    name: { type: string }
+
+# What a generator gets.
+RecordRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string }
+RecordResponse:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: string, readOnly: true }
+    name: { type: string }
+```
+
+### skmtc-request-and-response-forms
+
+- **Severity:** `info`.
+- **Document:** a schema of `components.schemas` that a request reaches
+  and a response reaches, with a `readOnly` or a `writeOnly` property. The
+  property is on the schema, or on a schema that it reaches.
+- **The rules:** the schema is two objects. A request does not have the
+  `readOnly` properties, and a response does not have the `writeOnly`
+  properties.
+- **Skmtc:** follows the rules. A generator gets two models,
+  `<Name>Request` and `<Name>Response`, and no `<Name>`.
+- **To change it:** no change is necessary. For one model, give the
+  request its own schema without the `readOnly` properties.
+- **Ticket:** skmtc/skmtc#807.
+
+The rule reports nothing for these schemas:
+
+- A schema that only requests reach, or that only responses reach.
+- A schema that no operation reaches.
+- A schema with no such property, on it or below it.
+
+Cake Shop Main has this case: requests and responses use its schema `Cake`.
 
 ### skmtc-binary-in-text-position
 
@@ -499,11 +576,11 @@ because Skmtc does not read them.
   reaches. The string is the content of a file.
 - **The rules:** the document is valid. OpenAPI does not say where such a
   string can be. But text cannot carry the bytes of a file.
-- **Skmtc:** not decided. Today a generator gets the same string with
-  `format: binary` in each position, and cannot tell a file from text. A
-  stock model generator writes a string for it.
-- **To change it:** give the position a media type that can carry bytes,
-  or change the `format`.
+- **Skmtc:** reads the string as a plain string in a text position, and
+  reports a parse issue. Thus a string with `format: binary` that a
+  generator gets is a file.
+- **To change it:** for a file, give the position a media type that can
+  carry bytes. For text, change the `format`.
 - **Ticket:** skmtc/skmtc#806.
 
 | Position | The value is |
@@ -530,11 +607,11 @@ position for bytes reaches the same string. It also reads the operations of
 - **The rules:** a client should not send a `readOnly` property in a
   request. OpenAPI 3.0 says that `required` then has effect on the response
   only.
-- **Skmtc:** not decided. Today the model has the property and requires
-  it. Code that checks a request with a generated schema refuses a request
-  without the property.
-- **To change it:** remove the property from `required`, or give the
-  request its own schema without the property.
+- **Skmtc:** follows the rules. It leaves the property out of the model
+  that a request uses. The `required` list of that model does not have it.
+- **To change it:** no change is necessary.
+- **Why a rule:** a tool with one model for the two sides requires the
+  property in a request. The rule shows where that occurs.
 - **Ticket:** skmtc/skmtc#807.
 
 `readOnly` can be on the property, or on the schema that the `$ref` of the
@@ -559,10 +636,9 @@ and `createdAt`.
   schema that a request reaches.
 - **The rules:** a client should not send a `readOnly` property in a
   request.
-- **Skmtc:** not decided. Today the model has the property, so a generated
-  type for the request has it too.
-- **To change it:** to leave the property out, give the request its own
-  schema without it.
+- **Skmtc:** follows the rules. It leaves the property out of the model
+  that a request uses.
+- **To change it:** no change is necessary.
 - **Ticket:** skmtc/skmtc#807.
 
 The rule reads the same forms as `skmtc-read-only-required-in-request`.
@@ -576,11 +652,9 @@ The rule reads the same forms as `skmtc-read-only-required-in-request`.
 - **The rules:** a server should not send a `writeOnly` property in a
   response. OpenAPI 3.0 says that `required` then has effect on the request
   only.
-- **Skmtc:** not decided. Today the model has the property and requires
-  it. Code that checks a response with a generated schema refuses a
-  response without the property.
-- **To change it:** remove the property from `required`, or give the
-  response its own schema without the property.
+- **Skmtc:** follows the rules. It leaves the property out of the model
+  that a response uses. The `required` list of that model does not have it.
+- **To change it:** no change is necessary.
 - **Ticket:** skmtc/skmtc#807.
 
 The rule reads `writeOnly` in the forms that
@@ -593,10 +667,9 @@ The rule reads `writeOnly` in the forms that
   schema that a response reaches.
 - **The rules:** a server should not send a `writeOnly` property in a
   response.
-- **Skmtc:** not decided. Today the model has the property, so a generated
-  type for the response has it too.
-- **To change it:** to leave the property out, give the response its own
-  schema without it.
+- **Skmtc:** follows the rules. It leaves the property out of the model
+  that a response uses.
+- **To change it:** no change is necessary.
 - **Ticket:** skmtc/skmtc#807.
 
 Cake Shop Main has this case: its schema `Cake` is in the responses of the
@@ -675,6 +748,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-read-only-in-request` | The operation `post /edge-cases/read-only-in-request` |
 | `skmtc-write-only-required-in-response` | The operation `get /edge-cases/write-only-required-in-response` |
 | `skmtc-write-only-in-response` | The operation `get /edge-cases/write-only-in-response` |
+| `skmtc-request-and-response-forms` | The schema of the operation `post /edge-cases/request-and-response-forms` |
 | No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |
 
 ## See also

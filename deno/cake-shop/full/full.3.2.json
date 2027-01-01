@@ -1055,6 +1055,32 @@
           }
         }
       }
+    },
+    "/edge-cases/request-and-response-forms": {
+      "post": {
+        "operationId": "edgeCaseRequestAndResponseForms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseRequestAndResponseForms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCaseRequestAndResponseForms"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -2083,6 +2109,19 @@
         "properties": {
           "cake": {
             "$ref": "./cakes.json#/components/schemas/Cake"
+          }
+        }
+      },
+      "EdgeCaseRequestAndResponseForms": {
+        "x-skmtc-edge-case": "request-and-response-forms",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "label": {
+            "type": "string"
           }
         }
       }

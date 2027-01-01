@@ -187,6 +187,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-allof-member-in-cycle", 2, OAS3, edge_cases::allof_member_in_cycle),
     edge_case("skmtc-read-only-in-request", 2, OAS3, positions::read_only_in_request),
     edge_case("skmtc-write-only-in-response", 2, OAS3, positions::write_only_in_response),
+    edge_case("skmtc-request-and-response-forms", 2, OAS3, positions::request_and_response_forms),
 ];
 
 /// How many rules there are, of every ruleset.

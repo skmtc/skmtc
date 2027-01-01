@@ -11,12 +11,13 @@ import { lintHeadless } from '@/lib/lint-headless.ts'
 const main = fromFileUrl(new URL('../../cake-shop/main', import.meta.url))
 
 // The schema `Cake` of Main is the body of `post /cakes` and of its response,
-// and it has `readOnly` and `writeOnly` properties. What Skmtc does with them
-// is not decided (skmtc#807), so Main has these cases until then.
+// and it has `readOnly` and `writeOnly` properties. Skmtc supports them
+// (skmtc#807), and each result says what Skmtc does there.
 const MAIN_RESULTS = [
   'skmtc-read-only-required-in-request components/schemas/Cake/properties/id',
   'skmtc-read-only-required-in-request components/schemas/Cake/properties/createdAt',
-  'skmtc-write-only-in-response components/schemas/Cake/properties/recipeNotes'
+  'skmtc-write-only-in-response components/schemas/Cake/properties/recipeNotes',
+  'skmtc-request-and-response-forms components/schemas/Cake'
 ]
 
 for (const version of ['3.0', '3.1', '3.2']) {

@@ -5,3 +5,4 @@ rules:
   skmtc-read-only-in-request: true
   skmtc-write-only-required-in-response: true
   skmtc-write-only-in-response: true
+  skmtc-request-and-response-forms: true

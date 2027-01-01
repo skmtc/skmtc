@@ -17,12 +17,13 @@ const TAG: &str = "x-skmtc-edge-case";
 
 /// The results for the part of Full that is Main. The schema `Cake` of Main
 /// is the body of `post /cakes` and of its response, and it has `readOnly`
-/// and `writeOnly` properties. What Skmtc does with them is not decided
-/// (skmtc#807), so Main has these cases until then.
-const MAIN_RESULTS: [&str; 3] = [
+/// and `writeOnly` properties. Skmtc supports them (skmtc#807), and each
+/// result says what Skmtc does there.
+const MAIN_RESULTS: [&str; 4] = [
     "skmtc-read-only-required-in-request components/schemas/Cake/properties/id",
     "skmtc-read-only-required-in-request components/schemas/Cake/properties/createdAt",
     "skmtc-write-only-in-response components/schemas/Cake/properties/recipeNotes",
+    "skmtc-request-and-response-forms components/schemas/Cake",
 ];
 
 fn read(path: &str) -> String {
