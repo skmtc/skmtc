@@ -40,6 +40,9 @@ type Reached = {
 /** The keys of a media type that hold a schema. `itemSchema` is OpenAPI 3.2. */
 const MEDIA_TYPE_SCHEMAS = ['schema', 'itemSchema']
 
+/** The keys of a path item that hold an operation. */
+const METHODS: ReadonlySet<string> = new Set(methodValues)
+
 const toChildPointer = (pointer: string, key: string | number): string => `${pointer}/${escapeSegment(String(key))}`
 
 /** The position of the schema at `pointer`, which `side` holds. */
@@ -139,7 +142,10 @@ export class SchemaPositions {
 
     this.#readParameters({ pointer: toChildPointer(pointer, 'parameters'), value: value.parameters })
 
-    methodValues.forEach(method => this.#readOperation({ pointer: toChildPointer(pointer, method), value: value[method] }))
+    // In the order of the document, so the first text position of a schema is the first one written.
+    Object.keys(value)
+      .filter(key => METHODS.has(key))
+      .forEach(method => this.#readOperation({ pointer: toChildPointer(pointer, method), value: value[method] }))
   }
 
   #readOperation({ pointer, value }: Placed): void {
