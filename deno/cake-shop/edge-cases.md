@@ -43,9 +43,24 @@ Skmtc does not read, because Skmtc removes nothing there. Examples: below
 `patternProperties`, `if` or `not`, in callbacks, and in
 `components.pathItems`.
 
-One place where a rule reports and Skmtc keeps the schema: a member of a
-`oneOf` or an `anyOf`. Where another member stays, Skmtc leaves that
-member out, with no issue.
+A member of a `oneOf` or an `anyOf` is a special place for a `not` and
+for an `allOf` conflict. Skmtc leaves such a member out of the union, and
+gives no issue for that. It removes the schema when the union has no
+member left. The message of `skmtc-not`, `skmtc-allof-type-conflict` and
+`skmtc-allof-enum-conflict` says so for a schema in such a member. The
+rule does not say which of the two occurs.
+
+This is for the member itself, and for the members of its `allOf`. A
+`not` or a conflict in a property or in the `items` of a member removes
+the schema. So does the case of `skmtc-exclusive-bound-number` in a
+member.
+
+In OpenAPI 3.0 the keywords beside a `$ref` have no effect. These four
+rules report nothing for a schema with a `$ref` in that version.
+
+One question has no answer yet: must Skmtc give an issue for a member
+that it leaves out? See
+[skmtc#821](https://github.com/skmtc/skmtc/issues/821).
 
 ### skmtc-empty-union
 
@@ -489,7 +504,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | Rule | In Cake Shop Full |
 | --- | --- |
 | `skmtc-empty-union` | [`EdgeCaseEmptyUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseEmptyUnion) |
-| `skmtc-not` | [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
+| `skmtc-not` | [`EdgeCaseUnionMemberLeftOut`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnionMemberLeftOut), [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
 | `skmtc-exclusive-bound-number` | [`EdgeCaseNumericExclusiveMinimum30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNumericExclusiveMinimum30) |
 | `skmtc-allof-type-conflict` | [`EdgeCaseAllofMembersOfTwoTypes`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMembersOfTwoTypes) |
 | `skmtc-allof-enum-conflict` | [`EdgeCaseAllofEnumsShareNoValue`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofEnumsShareNoValue) |

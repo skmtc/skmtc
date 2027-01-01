@@ -190,6 +190,11 @@ const cases: EdgeCase[] = [
     expected: undefined
   },
   {
+    id: 'union-member-left-out',
+    // The member with `not` is left out, with no issue. One member stays, so the union is that member.
+    expected: { type: 'boolean' }
+  },
+  {
     id: 'keyword-of-another-type',
     // The keyword is lost, with an issue.
     expected: { type: 'string' }

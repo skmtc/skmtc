@@ -735,6 +735,26 @@
     "test": "core/parse/openapiEdgeCases.test.ts"
   },
   {
+    "id": "union-member-left-out",
+    "family": "not-read",
+    "rule": "skmtc-not",
+    "withoutRule": null,
+    "title": "a not in a member of a oneOf or an anyOf",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the member has values of its own: each value that the schema in not does not accept",
+    "practice": "the same",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#821",
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
     "id": "keyword-of-another-type",
     "family": "not-read",
     "rule": "skmtc-keyword-of-another-type",

@@ -188,6 +188,181 @@
             ]
           }
         }
+      },
+      "NotInUnionMember": {
+        "oneOf": [
+          {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "NotInAllOfOfUnionMember": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "type": "string",
+                "not": {
+                  "type": "string",
+                  "enum": [
+                    "a"
+                  ]
+                }
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "TypeConflictInUnionMember": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "EnumConflictInUnionMember": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "a"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "b"
+                ]
+              }
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ]
+      },
+      "NotInOnlyUnionMember": {
+        "oneOf": [
+          {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        ]
+      },
+      "NotInUnionMemberBesideNull": {
+        "oneOf": [
+          {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "NotInUnionInUnion": {
+        "oneOf": [
+          {
+            "oneOf": [
+              {
+                "type": "string",
+                "not": {
+                  "type": "string",
+                  "enum": [
+                    "a"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "NotInUnionInOtherUnion": {
+        "oneOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "not": {
+                  "type": "string",
+                  "enum": [
+                    "a"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "NotInPropertyOfUnionMember": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string",
+                "not": {
+                  "type": "string",
+                  "enum": [
+                    "a"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "NotBesideRef": {
+        "$ref": "#/components/schemas/Obj",
+        "not": {
+          "type": "string"
+        }
       }
     }
   }

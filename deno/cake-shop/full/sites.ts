@@ -180,6 +180,12 @@ export const sites: Site[] = [
     schemas: () => ({ X: { oneOf: [] } })
   },
   {
+    id: 'union-member-left-out',
+    schemas: () => ({
+      X: { oneOf: [{ type: 'string', not: { type: 'string', enum: ['a'] } }, { type: 'boolean' }] }
+    })
+  },
+  {
     id: 'keyword-of-another-type',
     schemas: () => ({ X: { type: 'string', minimum: 1 } })
   },
