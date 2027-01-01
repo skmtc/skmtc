@@ -683,6 +683,77 @@
             }
           }
         ]
+      },
+      "EmptyUnionBesideOneRef": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ],
+        "oneOf": []
+      },
+      "EmptyUnionMember": {
+        "oneOf": [
+          {
+            "oneOf": []
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "EmptyUnionOnlyMember": {
+        "oneOf": [
+          {
+            "anyOf": []
+          }
+        ]
+      },
+      "EmptyUnionBelowNotRead": {
+        "type": "object",
+        "patternProperties": {
+          "^a": {
+            "oneOf": []
+          }
+        }
+      },
+      "EmptyUnionInPropertyNamedIf": {
+        "type": "object",
+        "properties": {
+          "if": {
+            "anyOf": []
+          }
+        }
+      },
+      "KeywordBesideOneRef": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ],
+        "minLength": 1
+      },
+      "UnknownTypeName": {
+        "type": "file",
+        "format": "binary"
+      },
+      "RequiredString": {
+        "type": "string",
+        "required": "a"
+      },
+      "TypeListKeyword": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "TypeListOwnKeyword": {
+        "type": [
+          "string",
+          "number"
+        ],
+        "minimum": 1
       }
     }
   }

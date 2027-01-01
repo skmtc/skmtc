@@ -323,8 +323,10 @@ pub fn not(doc: &Document) -> Vec<Finding> {
 
 pub fn exclusive_bound_number(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
+        // In a schema of another type, Skmtc leaves the keyword out and keeps the schema.
+        let is_number = schema.type_name().is_some_and(|name| name == "number" || name == "integer");
         for key in ["exclusiveMinimum", "exclusiveMaximum"] {
-            if schema.kind(key) == Some(Kind::Number) {
+            if schema.kind(key) == Some(Kind::Number) && is_number {
                 found.push(schema.finding(
                     &[key],
                     format!("Skmtc removes this schema, and everything that refers to it: in OpenAPI 3.0 \"{key}\" is true or false, beside \"{}\".", if key == "exclusiveMinimum" { "minimum" } else { "maximum" }),
@@ -363,41 +365,114 @@ pub fn keyword_without_type(doc: &Document) -> Vec<Finding> {
     })
 }
 
-/// A schema of one type with a keyword of another type, such as `minimum` in
+/// The type names that Skmtc has a form for. It reads a schema with another
+/// name, such as `file`, by its other keywords.
+const TYPE_NAMES: [&str; 6] = ["string", "number", "integer", "boolean", "array", "object"];
+
+/// A schema with a type and a keyword of another type, such as `minimum` in
 /// a string. By the rules the keyword says nothing about a value of the
 /// schema, and Skmtc leaves it out. The author frequently meant another type.
+///
+/// No case beside a `$ref` or an `allOf` of one `$ref`: Skmtc reads the
+/// keyword with the schema that the `$ref` names. No case for a keyword of
+/// one of the types, when `type` is a list.
 pub fn keyword_of_another_type(doc: &Document) -> Vec<Finding> {
+    let is_3_0 = is_3_0(doc);
     in_schemas(doc, |schema, found| {
-        let Some(name) = schema.type_name() else { return };
+        if schema.has("$ref") || schema.is_one_ref("allOf") {
+            return;
+        }
+        // In OpenAPI 3.0 a list is no `type`, and Skmtc reads the schema by its other keywords.
+        let list = || schema.type_list().filter(|_| !is_3_0);
+        let names: Vec<String> = schema.type_name().map(|name| vec![name]).or_else(list).unwrap_or_default();
+        let names: Vec<&str> = names.iter().map(String::as_str).filter(|name| *name != "null").collect();
+        if names.is_empty() || names.iter().any(|name| !TYPE_NAMES.contains(name)) {
+            return;
+        }
         // An integer is a number.
-        let own = if name == "integer" { "number" } else { name.as_str() };
+        let is_named = |of: &str| names.iter().any(|name| *name == of || (of == "number" && *name == "integer"));
+        let quoted: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
+        let has = format!("this schema has the type {}", quoted.join(" or "));
         for (of, keys) in KEYWORDS_OF_A_TYPE {
-            for key in keys.iter().filter(|_| of != own) {
-                // A `required` that is no list is the case of `skmtc-required-boolean`.
-                let is_other_case = *key == "required" && schema.kind("required") != Some(Kind::Array);
+            for key in keys.iter().filter(|_| !is_named(of)) {
+                // A `required` of true or false is the case of `skmtc-required-boolean`.
+                let is_other_case = *key == "required" && schema.kind("required") == Some(Kind::Bool);
                 if schema.has(key) && !is_other_case {
-                    found.push(schema.finding(&[key], format!("Skmtc does not read \"{key}\" here: it is a keyword of {} {of}, and this schema has the type \"{name}\". By the rules the keyword says nothing about a value of this type. Correct the \"type\", or remove the keyword.", if of == "string" || of == "number" { "a" } else { "an" })));
+                    let article = if of == "string" || of == "number" { "a" } else { "an" };
+                    found.push(schema.finding(&[key], format!("Skmtc does not read \"{key}\" here: it is a keyword of {article} {of}, and {has}. By the rules the keyword says nothing about a value of this type. Correct the \"type\", or remove the keyword.")));
                 }
             }
         }
-        if schema.has("format") && !["string", "number"].contains(&own) {
-            found.push(schema.finding(&["format"], format!("Skmtc does not read \"format\" here: it reads a format for a string, a number or an integer, and this schema has the type \"{name}\". Correct the \"type\", or remove the keyword.")));
+        if schema.has("format") && !is_named("string") && !is_named("number") {
+            found.push(schema.finding(&["format"], format!("Skmtc does not read \"format\" here: it reads a format for a string, a number or an integer, and {has}. Correct the \"type\", or remove the keyword.")));
         }
     })
+}
+
+fn is_3_0(doc: &Document) -> bool {
+    super::formats_of(doc).contains(&super::Format::Oas3_0)
+}
+
+/// Keywords whose schemas Skmtc does not read. What is below one of them
+/// removes nothing.
+const BELOW_NOT_READ: [&str; 11] = ["propertyNames", "patternProperties", "$defs", "definitions", "dependentSchemas", "if", "then", "else", "contains", "prefixItems", "not"];
+
+/// Whether a schema is in a part of the document that Skmtc does not read:
+/// callbacks, `additionalOperations`, `components.pathItems`, or below a
+/// keyword that it leaves out. In OpenAPI 3.0 `unevaluatedProperties` is
+/// such a keyword.
+fn is_not_read(path: &[String], is_3_0: bool) -> bool {
+    let at = |index: usize, name: &str| path.get(index).is_some_and(|segment| segment == name);
+    let in_components = at(0, "components");
+    let in_path_items = in_components && at(1, "pathItems");
+    let in_more_operations = !in_components && at(2, "additionalOperations");
+    is_in_callbacks(path) || in_path_items || in_more_operations || is_below_not_read(path, in_components, is_3_0)
+}
+
+/// Whether a keyword of `BELOW_NOT_READ` is in a path. A name of a property
+/// or of a component is no keyword.
+fn is_below_not_read(path: &[String], in_components: bool, is_3_0: bool) -> bool {
+    let mut is_name = false;
+    for (index, segment) in path.iter().enumerate() {
+        if is_name || (in_components && index == 2) {
+            is_name = false;
+        } else if BELOW_NOT_READ.contains(&segment.as_str()) || (is_3_0 && segment == "unevaluatedProperties") {
+            return true;
+        } else {
+            is_name = segment == "properties";
+        }
+    }
+    false
+}
+
+/// Whether no value is valid for a schema, because a `oneOf` or an `anyOf`
+/// of it has no member that Skmtc keeps. Skmtc leaves such a schema out of
+/// the `oneOf` or `anyOf` that it is a member of.
+fn first_empty_union(doc: &Document, id: u32) -> Option<&'static str> {
+    if doc.get(id, "$ref").is_some() {
+        return None;
+    }
+    let members = |key: &str| doc.get(id, key).filter(|&value| doc.node(value).kind == Kind::Array).map(|value| doc.array_items(value));
+    ["oneOf", "anyOf"].into_iter().find(|key| members(key).is_some_and(|members| members.iter().all(|&member| first_empty_union(doc, member).is_some())))
 }
 
 /// A `oneOf` or an `anyOf` with no member. No value is valid for it, and
 /// Skmtc removes the schema. Skmtc reads an `allOf` with no member as a
 /// schema with no `allOf`.
+///
+/// No case where Skmtc keeps the schema: beside a `$ref` or an `allOf` of
+/// one `$ref` it leaves the keyword out, and it leaves such a schema out of
+/// a `oneOf` or an `anyOf` that has another member.
 pub fn empty_union(doc: &Document) -> Vec<Finding> {
+    let is_3_0 = is_3_0(doc);
     in_schemas(doc, |schema, found| {
-        if is_in_callbacks(schema.path) {
+        let is_member = schema.path.len() > 1 && ["oneOf", "anyOf"].contains(&schema.path[schema.path.len() - 2].as_str());
+        if is_member || is_not_read(schema.path, is_3_0) || schema.is_one_ref("allOf") {
             return;
         }
-        for key in ["oneOf", "anyOf"] {
-            if schema.list(key).is_some_and(|members| members.is_empty()) {
-                found.push(schema.finding(&[key], format!("Skmtc removes this schema, and everything that refers to it: its \"{key}\" has no member, so no value is valid. Add the members, or remove the \"{key}\".")));
-            }
+        if let Some(key) = first_empty_union(doc, schema.id) {
+            let cause = if schema.list(key).is_some_and(|members| members.is_empty()) { "has no member" } else { "has no member that has a member itself" };
+            found.push(schema.finding(&[key], format!("Skmtc removes this schema, and everything that refers to it: its \"{key}\" {cause}, so no value is valid. Add the members, or remove the \"{key}\".")));
         }
     })
 }

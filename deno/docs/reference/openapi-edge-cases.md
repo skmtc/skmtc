@@ -49,7 +49,16 @@ real documents mean. The counts on this page are from 1,981 real documents
 - **Note:** the rules of `spectral:oas` report this in OpenAPI 3.1, and do
   not report it in OpenAPI 3.0. Skmtc reads an `allOf` with no member as a
   schema with no `allOf`.
-- **Documents:** 262 of 17,584 APIs on Skmtc.
+
+Skmtc keeps the schema in these places, and the rule reports nothing there:
+
+- Beside a `$ref`, or beside an `allOf` of one `$ref`. Skmtc leaves the
+  keyword out.
+- In a member of a `oneOf` or an `anyOf` that has another member. Skmtc
+  leaves that member out. If each member is such a schema, then Skmtc
+  removes the schema that holds them. The rule reports it there.
+- In a part of the document that Skmtc does not read. Examples: below
+  `patternProperties`, `if` or `not`, and in callbacks.
 
 ### skmtc-not
 
@@ -64,7 +73,8 @@ real documents mean. The counts on this page are from 1,981 real documents
 ### skmtc-exclusive-bound-number
 
 - **Versions:** 3.0.
-- **Document:** `exclusiveMinimum` or `exclusiveMaximum` with a number.
+- **Document:** `exclusiveMinimum` or `exclusiveMaximum` with a number, in
+  a schema with the type `number` or `integer`.
 - **The rules:** in 3.0 the keyword is `true` or `false`, beside `minimum`
   or `maximum`. The document is not valid.
 - **Skmtc:** follows the rules. It removes the schema, with the issue
@@ -255,9 +265,12 @@ real documents mean. The counts on this page are from 1,981 real documents
 ### skmtc-keyword-of-another-type
 
 - **Severity:** `info`.
-- **Document:** a schema with one `type`, and a keyword of another type.
+- **Document:** a schema with a `type`, and a keyword of another type.
   Examples: `minimum` in a string, `items` in an object, and `format` in a
-  boolean.
+  boolean. Where the `type` is a list, the keyword is of none of its types.
+- **No case:** a schema with a `$ref` or with an `allOf` of one `$ref`.
+  Skmtc reads the keyword with the schema that the `$ref` names.
+  Also a `type` that Skmtc has no form for, such as `file`.
 - **The rules:** the keyword says nothing about a value of the type of the
   schema.
 - **Skmtc:** follows the rules. It reads the schema without the keyword,
