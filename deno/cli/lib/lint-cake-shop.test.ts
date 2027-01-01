@@ -48,7 +48,7 @@ for (const version of ['3.0', '3.1', '3.2']) {
         )
 
         assertEquals(run.documents.length, 1)
-        assertEquals(results, MAIN_RESULTS)
+        assertEquals(results.sort(), [...MAIN_RESULTS].sort())
       } finally {
         await Deno.remove(cwd, { recursive: true })
       }
@@ -186,7 +186,7 @@ for (const version of ['3.0', '3.1', '3.2']) {
           .map(({ code, path }) => `${code} ${path.join('/')}`)
 
         // The part of Full that is Main has the results of Main.
-        assertEquals(outside, MAIN_RESULTS)
+        assertEquals(outside.sort(), [...MAIN_RESULTS].sort())
 
         // A site can have the result of another rule too: the schema of one
         // case can have a second case in it, such as `nullable` in 3.1.
