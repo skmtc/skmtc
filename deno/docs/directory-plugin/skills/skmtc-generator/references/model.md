@@ -137,12 +137,14 @@ not add a function that inspects the schema before the router does.
   `MyLibObjectProperties.visibility`, through `isReadOnly()` and
   `isWriteOnly()`. On a reference these read the reference's own
   keyword (`{ allOf: [{ $ref }], readOnly: true }`) and what it points
-  to. Default policy ignores them; if
-  the target needs them, annotate the value (e.g. `.readonly()`) or
-  emit request/response variants via `variant` threading — decide at
-  SLOT(visibility). Caller options are the third route: declare the
-  second type parameter of `toTsModelProjectionBase`, let the calling
-  generator pass `options` on the insert, and fold them into the name.
+  to. Default policy ignores them, and that is correct for request and
+  response types: the parser has left a `readOnly` property out of each
+  request model and a `writeOnly` property out of each response model,
+  and gives a schema that both sides use as `RecordRequest` and
+  `RecordResponse`. Do not filter properties by these flags, and do not
+  make request and response variants for them. If the target has a
+  modifier for the flag, annotate the value (e.g. `.readonly()`) at
+  SLOT(visibility).
 - **Unknown never throws.** Untyped schemas route to the unknown
   fallback, since one throw fails the whole run. `custom` values
   pass through untouched.

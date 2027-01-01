@@ -1,6 +1,6 @@
 {
   "@skmtc/core": {
-    "minor": "0.88",
+    "minor": "0.89",
     "deno": "2.9.10",
     "exports": {
       "AddPropertyArgs": "06fa1119bb386981",
@@ -226,7 +226,7 @@
       "OasInteger": "27f7978e9427316e",
       "OasIntegerData": "fe715ae76ee14321",
       "OasIntersection": "afa86bffc4c0b029",
-      "OasIssueType": "3f2f23d784176893",
+      "OasIssueType": "f4c46426c3410f90",
       "OasLicense": "e2e4c0ecad5c3aad",
       "OasLicenseData": "10fce47c16c703e0",
       "OasLink": "2495606f250eb2cf",
@@ -259,7 +259,7 @@
       "OasPasswordOAuth2Flow": "a1153fb0afeebbfc",
       "OasPathEnrichments": "64e8272c9e444c0f",
       "OasPathItem": "a7187d8f8ed75449",
-      "OasRef": "314fbe239e8f3d4c",
+      "OasRef": "d0674a86c7ab0c84",
       "OasRefData": "d99f4fda6c84562a",
       "OasRequestBody": "c130916c30782515",
       "OasRequestBodyRefData": "ece3028647ba949e",
@@ -297,7 +297,7 @@
       "ParamsProjectionConstructorArgs": "2ef44e0952c03819",
       "ParamsProjectionInstance": "7c54226f9acd59c8",
       "ParamsProjectionStatics": "6ab2059a31b4bdfa",
-      "ParseContext": "2ddef15d04b47ad7",
+      "ParseContext": "f626738e472a0f0b",
       "ParseContextType": "5cb968c87d696959",
       "ParseEnrichmentsArgs": "b6a7e5c3d63b534e",
       "ParseErrorInput": "5eda50158bf0054f",
@@ -687,7 +687,7 @@
     ]
   },
   "@skmtc/lang-typescript": {
-    "minor": "0.24",
+    "minor": "0.25",
     "deno": "2.9.10",
     "exports": {
       "CreateDeclarationArgs": "7d382ba1a9d79e9b",
