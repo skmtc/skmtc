@@ -801,25 +801,10 @@
           }
         }
       },
-      "NotInUnionMember": {
-        "oneOf": [
-          {
-            "type": "string",
-            "not": {
-              "type": "string",
-              "enum": [
-                "a"
-              ]
-            }
-          },
-          {
-            "type": "boolean"
-          }
-        ]
-      },
-      "NotInOnlyUnionMember": {
-        "oneOf": [
-          {
+      "NotInPropertyNamedContains": {
+        "type": "object",
+        "properties": {
+          "contains": {
             "type": "string",
             "not": {
               "type": "string",
@@ -828,47 +813,22 @@
               ]
             }
           }
-        ]
+        }
       },
-      "TypeConflictInUnionMember": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              }
+      "NotBelowAdditionalItems": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "additionalItems": {
+          "type": "string",
+          "not": {
+            "type": "string",
+            "enum": [
+              "a"
             ]
-          },
-          {
-            "type": "boolean"
           }
-        ]
-      },
-      "EnumConflictInUnionMember": {
-        "oneOf": [
-          {
-            "allOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "a"
-                ]
-              },
-              {
-                "type": "string",
-                "enum": [
-                  "b"
-                ]
-              }
-            ]
-          },
-          {
-            "type": "boolean"
-          }
-        ]
+        }
       }
     }
   }

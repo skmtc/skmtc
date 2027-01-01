@@ -38,16 +38,14 @@ real documents mean. The counts on this page are from 1,981 real documents
 
 ## Cases that remove a schema
 
-A rule of this section reports only where Skmtc removes the schema. It
-reports nothing in these places:
+A rule of this section reports nothing in a part of the document that
+Skmtc does not read, because Skmtc removes nothing there. Examples: below
+`patternProperties`, `if` or `not`, in callbacks, and in
+`components.pathItems`.
 
-- In a part of the document that Skmtc does not read. Examples: below
-  `patternProperties`, `if` or `not`, in callbacks, and in
-  `components.pathItems`.
-- In a member of a `oneOf` or an `anyOf` that has a member that stays.
-  Skmtc leaves the first member out, with no issue, and keeps the schema.
-  `skmtc-exclusive-bound-number` is the exception: Skmtc removes the
-  schema there too.
+One place where a rule reports and Skmtc keeps the schema: a member of a
+`oneOf` or an `anyOf`. Where another member stays, Skmtc leaves that
+member out, with no issue.
 
 ### skmtc-empty-union
 
