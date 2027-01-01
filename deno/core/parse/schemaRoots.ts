@@ -21,11 +21,12 @@ export type SchemaRoot = {
   /** True when a value at the position can only be text: a body with a media type of text, or the `schema` of a parameter or of a header. */
   isText: boolean
   /**
-   * False for the schema of a media type that is a `$ref` (OpenAPI 3.2):
-   * the document has the schema in `components.mediaTypes`, and the parser
-   * reads it at `pointer`.
+   * The pointer of the schema in the document. It is `pointer`, but for the
+   * schema of a media type that is a `$ref` (OpenAPI 3.2): the document has
+   * that schema in `components.mediaTypes`, and the parser reads it at
+   * `pointer`. So one `source` can have a root for each side.
    */
-  isAtPointer: boolean
+  source: string
 }
 
 /** A value of the document and its pointer. */
@@ -55,7 +56,7 @@ const readEntries = ({ pointer, value }: Placed, read: (entry: Placed) => void):
 class SchemaRootWalk {
   #document: unknown
   #onRoot: (root: SchemaRoot) => void
-  /** Each body, response, parameter and header that a `$ref` led to, by its side and pointer. */
+  /** Each `$ref` to a body, a response, a parameter or a header that was followed, by its side. */
   #read: Set<string> = new Set()
 
   constructor(document: unknown, onRoot: (root: SchemaRoot) => void) {
@@ -123,7 +124,9 @@ class SchemaRootWalk {
     const { schema } = holder.value
 
     if (isPlainObject(schema)) {
-      this.#onRoot({ pointer: toChildPointer(holder.pointer, 'schema'), schema, side, isText: true, isAtPointer: true })
+      const pointer = toChildPointer(holder.pointer, 'schema')
+
+      this.#onRoot({ pointer, schema, side, isText: true, source: pointer })
     }
 
     this.#readContent(holder, side)
@@ -139,7 +142,8 @@ class SchemaRootWalk {
 
     Object.entries(content).forEach(([mediaType, entry]) => {
       // OpenAPI 3.2: a `$ref` to `components.mediaTypes`. The parser reads the media type that it names at the position of the entry.
-      const item = isRef(entry) ? toRawRefTarget(this.#document, toRefParts({ $ref: entry.$ref })) : entry
+      const parts = isRef(entry) ? toRefParts({ $ref: entry.$ref }) : undefined
+      const item = parts === undefined ? entry : toRawRefTarget(this.#document, parts)
 
       if (!isPlainObject(item)) {
         return
@@ -147,12 +151,19 @@ class SchemaRootWalk {
 
       const isText = isTextMediaType(mediaType)
       const mediaTypePointer = toChildPointer(toChildPointer(pointer, 'content'), mediaType)
+      const sourcePointer = parts === undefined ? mediaTypePointer : toRefPointer(parts)
 
       MEDIA_TYPE_SCHEMAS.forEach(key => {
         const schema = item[key]
 
         if (isPlainObject(schema)) {
-          this.#onRoot({ pointer: toChildPointer(mediaTypePointer, key), schema, side, isText, isAtPointer: !isRef(entry) })
+          this.#onRoot({
+            pointer: toChildPointer(mediaTypePointer, key),
+            schema,
+            side,
+            isText,
+            source: toChildPointer(sourcePointer, key)
+          })
         }
       })
     })
@@ -172,9 +183,8 @@ class SchemaRootWalk {
       return { pointer, value }
     }
 
-    const parts = toRefParts({ $ref: value.$ref })
-    const target = toRefPointer(parts)
-    const key = `${side} ${target}`
+    // Many operations share a parameter or a response: the `$ref` decides, before its pointer is built.
+    const key = `${side} ${value.$ref}`
 
     if (this.#read.has(key)) {
       return undefined
@@ -182,7 +192,9 @@ class SchemaRootWalk {
 
     this.#read.add(key)
 
-    return this.#toHolder({ pointer: target, value: toRawRefTarget(this.#document, parts) }, side)
+    const parts = toRefParts({ $ref: value.$ref })
+
+    return this.#toHolder({ pointer: toRefPointer(parts), value: toRawRefTarget(this.#document, parts) }, side)
   }
 }
 

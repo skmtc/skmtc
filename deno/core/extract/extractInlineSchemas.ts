@@ -124,8 +124,8 @@ const toPointerPath = (document: unknown, pointer: string): string | undefined =
 /**
  * The actions that write the request forms and the response forms into the
  * document as given: each schema that changes where it is gets its new
- * value, each form is a new component, and a component with two forms that
- * nothing refers to is removed.
+ * value, each form is a new component, and a component with forms that no
+ * place without a side refers to is removed.
  */
 const toFormActions = ({ written, split, marked }: ToFormActionsArgs): ExtractionAction[] => [
   ...split.changed.flatMap(({ pointer, value }): ExtractionAction[] => {
