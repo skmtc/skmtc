@@ -245,7 +245,8 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
 - **Practice:** one of the types, as in 3.1.
 - **Skmtc:** not decided. Today it reads the schema as any value, with no
   issue.
-- **To change it:** write a `oneOf` with a schema for each type.
+- **To change it:** write a `oneOf` with a schema for each type. For null,
+  write `nullable: true`: 3.0 has no type `null`.
 - **Documents:** 20. Ticket: skmtc/skmtc#397.
 
 ### skmtc-const-in-3-0

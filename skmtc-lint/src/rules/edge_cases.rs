@@ -743,16 +743,18 @@ struct Conflict<T> {
 impl<T> Conflict<T> {
     /// Where the conflict is, for a message: nothing for the members
     /// themselves, or the property in them.
-    /// Where no value is valid: the schema, or only the property that `place` names.
-    fn where_no_value(&self) -> &'static str {
-        if self.place.is_empty() { "for the schema" } else { "for that property" }
-    }
-
     fn place(&self) -> String {
         match self.place.is_empty() {
             true => String::new(),
+            // The items of the schema itself have no property to name.
+            false if self.place.iter().all(|step| step == "[]") => " in the items".to_string(),
             false => format!(" at the property \"{}\"", self.place.join(".").replace(".[]", "[]")),
         }
+    }
+
+    /// Where no value is valid: the schema, or only the place that the message names.
+    fn where_no_value(&self) -> &'static str {
+        if self.place.is_empty() { "for the schema" } else { "there" }
     }
 }
 
@@ -1407,7 +1409,14 @@ mod tests {
         let schemas = r#"{"X":{"allOf":[{"type":"object","properties":{"id":{"type":"number"}}},{"type":"object","properties":{"id":{"type":"string"}}}]}}"#;
         let found = messages("3.1.0", schemas);
         let [(_, _, message)] = found.as_slice() else { panic!("one result: {found:?}") };
-        assert!(message.starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" at the property \"id\", so no value is valid for that property. The setting"), "{message}");
+        assert!(message.starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" at the property \"id\", so no value is valid there. The setting"), "{message}");
+
+        // A place in the items of an array is no property, and a value with no item is valid.
+        let in_items = r#"{"X":{"allOf":[{"type":"array","items":{"type":"number"}},{"type":"array","items":{"type":"string"}}]},"Y":{"allOf":[{"type":"object","properties":{"kinds":{"type":"array","items":{"type":"string","enum":["a"]}}}},{"type":"object","properties":{"kinds":{"type":"array","items":{"type":"string","enum":["b"]}}}}]}}"#;
+        let found = messages("3.1.0", in_items);
+        let of = |rule: &str| found.iter().find(|(code, _, _)| code == rule).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of("skmtc-allof-type-conflict").starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" in the items, so no value is valid there. The setting"), "{}", of("skmtc-allof-type-conflict"));
+        assert!(of("skmtc-allof-enum-conflict").starts_with("Two members of this \"allOf\" have an \"enum\" at the property \"kinds[]\", and the two share no value, so no value is valid there. The setting \"parse.allOf\""), "{}", of("skmtc-allof-enum-conflict"));
     }
 
     #[test]
@@ -1416,8 +1425,8 @@ mod tests {
         let found = messages("3.1.0", schemas);
         let cycle: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-member-in-cycle").collect();
         let [(_, _, message)] = cycle.as_slice() else { panic!("one result: {found:?}") };
-        assert!(message.contains("The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\"."), "{message}");
-        assert!(message.contains("\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\""), "{message}");
+        assert!(message.starts_with("The target of this \"$ref\" leads back to the schema that has this \"allOf\", so a merge of the two can need its own result. The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\". A generator gets an intersection of the \"$ref\" and the other members.\n"), "{message}");
+        assert!(message.contains("\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\", also where the target does not lead back. See https://"), "{message}");
     }
 
     #[test]
@@ -1437,6 +1446,12 @@ mod tests {
         assert!(texts.iter().any(|text| text.starts_with("\"patternProperties\" gives a schema to each property whose name matches a pattern. Skmtc has no form for that. Skmtc reads the schema without it.")), "{texts:?}");
         assert!(texts.iter().any(|text| text.starts_with("\"propertyNames\" is a schema for the names of the properties.")), "{texts:?}");
         assert!(texts.iter().any(|text| text.starts_with("\"dependentRequired\" makes properties required only when another property is there.")), "{texts:?}");
+
+        let others = messages("3.0.3", r##"{"Str":{"type":"string"},"D":{"type":"object","discriminator":{"propertyName":"kind"}},"T":{"type":"string","anyOf":[{"$ref":"#/components/schemas/Str"}]},"L":{"type":["string","null"]}}"##);
+        let text = |rule: &str| others.iter().find(|(code, _, _)| code == rule).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(text("skmtc-keyword-not-read").starts_with("This \"discriminator\" is in a schema with no \"oneOf\" and no \"anyOf\". Skmtc reads a \"discriminator\" only beside one of them, and reads this schema without it."), "{}", text("skmtc-keyword-not-read"));
+        assert!(text("skmtc-type-beside-single-ref").starts_with("This \"type\" is beside an \"anyOf\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it, and what it does is not the same for each form. Do not depend on it: write the \"type\" in the target."), "{}", text("skmtc-type-beside-single-ref"));
+        assert!(text("skmtc-type-list-in-3-0").contains("Write a \"oneOf\" with a schema for each type. For null, write \"nullable: true\"."), "{}", text("skmtc-type-list-in-3-0"));
     }
 
     #[test]
