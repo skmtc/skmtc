@@ -204,6 +204,34 @@ const cases: EdgeCase[] = [
   {
     id: 'default-null-not-nullable',
     expected: { type: 'integer' }
+  },
+  {
+    id: 'allof-members-of-two-types',
+    // The policy `parse.allOf: strict`. `allOfSystem.test.ts` has the other setting.
+    expected: undefined
+  },
+  {
+    id: 'allof-enums-share-no-value',
+    expected: undefined
+  },
+  {
+    id: 'schema-member-of-itself',
+    // Undecided: the ref stays, so X is made of X.
+    expected: { allOf: [ref('X'), closed({ a: text })] }
+  },
+  {
+    id: 'variant-extends-its-union',
+    // Undecided: each ref of the cycle stays, so X is made of a schema that is made of X.
+    expected: { allOf: [closed({ kind: text }), ref('Variant')] }
+  },
+  {
+    id: 'required-cycle',
+    expected: { ...closed({ next: ref('X') }), required: ['next'] }
+  },
+  {
+    id: 'allof-member-leads-back',
+    // The policy `parse.intersections: cycles`. `intersections.test.ts` has the other settings.
+    expected: { allOf: [ref('Holder'), closed({ b: text })] }
   }
 ]
 

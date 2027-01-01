@@ -337,6 +337,339 @@
       "NullableType": {
         "type": "string",
         "nullable": true
+      },
+      "AllOfTypes": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "AllOfTypesNested": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AllOfNumbers"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "AllOfNumbers": {
+        "allOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number",
+            "minimum": 0
+          }
+        ]
+      },
+      "AllOfEnums": {
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "AllOfEnumsShared": {
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "AllOfPropertyTypes": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AllOfItemEnums": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "c"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AllOfPropertyShared": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              }
+            }
+          }
+        ]
+      },
+      "AllOfBesideTypes": {
+        "type": "string",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      },
+      "CycleTree": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CycleTree"
+            }
+          }
+        }
+      },
+      "CycleRequired": {
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/CycleRequired"
+          }
+        }
+      },
+      "CycleHolder": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/CycleAllOfMember"
+          }
+        }
+      },
+      "CycleAllOfMember": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleHolder"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleSelf": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CycleSelf"
+          }
+        ]
+      },
+      "CycleSelfAllOf": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleSelfAllOf"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleMutual": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleMutualTwo"
+          }
+        ]
+      },
+      "CycleMutualTwo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleMutual"
+          }
+        ]
+      },
+      "CycleNullable": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/CycleNullable"
+          }
+        }
+      },
+      "CycleOneMemberAllOf": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "description": "The parent.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CycleOneMemberAllOf"
+              }
+            ]
+          }
+        }
+      },
+      "CycleKeptRef": {
+        "allOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/CycleKeptRefHolder"
+          }
+        ]
+      },
+      "CycleKeptRefHolder": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "$ref": "#/components/schemas/CycleKeptRefAlias"
+          }
+        }
+      },
+      "CycleKeptRefAlias": {
+        "$ref": "#/components/schemas/CycleKeptRef"
+      },
+      "CycleParent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CycleVariant"
+          },
+          {
+            "$ref": "#/components/schemas/Plain"
+          },
+          {
+            "$ref": "#/components/schemas/CycleVariantTwo"
+          }
+        ]
+      },
+      "CycleVariant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleParent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleVariantTwo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleParent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "c": {
+                "type": "string"
+              }
+            }
+          }
+        ]
       }
     }
   }

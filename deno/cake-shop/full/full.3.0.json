@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Cake Shop",
+    "title": "Cake Shop Full",
     "version": "1.0.0",
-    "description": "The API of a cake shop: its cakes, its orders and its customers. It is the example document of Skmtc, and it uses each part of OpenAPI that Skmtc supports.",
+    "description": "The Cake Shop API with one more schema or operation for each OpenAPI edge case that Skmtc decides. An edge case is a place where the result of a run can surprise the author of a document. Each of these schemas and operations has the key `x-skmtc-edge-case` with the name of its case. Find what Skmtc does for each case at https://docs.skmtc.dev/docs/openapi-edge-cases.",
     "contact": {
       "name": "Skmtc",
       "url": "https://skmtc.dev"
@@ -1590,6 +1590,115 @@
             "$ref": "#/components/schemas/EdgeCaseNum"
           }
         ]
+      },
+      "EdgeCaseAllofMembersOfTwoTypes": {
+        "x-skmtc-edge-case": "allof-members-of-two-types",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseObj"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "EdgeCaseAllofEnumsShareNoValue": {
+        "x-skmtc-edge-case": "allof-enums-share-no-value",
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "EdgeCaseSchemaMemberOfItself": {
+        "x-skmtc-edge-case": "schema-member-of-itself",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItself"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseVariantExtendsItsUnion": {
+        "x-skmtc-edge-case": "variant-extends-its-union",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseVariantExtendsItsUnionVariant"
+          }
+        ]
+      },
+      "EdgeCaseVariantExtendsItsUnionVariant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseVariantExtendsItsUnion"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseRequiredCycle": {
+        "x-skmtc-edge-case": "required-cycle",
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/EdgeCaseRequiredCycle"
+          }
+        }
+      },
+      "EdgeCaseAllofMemberLeadsBack": {
+        "x-skmtc-edge-case": "allof-member-leads-back",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseAllofMemberLeadsBackHolder"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseAllofMemberLeadsBackHolder": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/EdgeCaseAllofMemberLeadsBack"
+          }
+        }
       },
       "EdgeCaseNot": {
         "x-skmtc-edge-case": "not",

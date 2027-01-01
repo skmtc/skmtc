@@ -1,0 +1,464 @@
+# OpenAPI edge cases
+
+> What Skmtc does where an OpenAPI document is not plain. One entry for
+> each case, with the reason.
+
+An edge case is a place in a document where the result of a run can
+surprise its author. This page is the standard answer for each one. Use it
+before you examine a case as a new problem. For the plain parts of OpenAPI
+that Skmtc reads with no loss, see
+[What Skmtc supports of OpenAPI](./openapi-support.md).
+
+Each entry is also a rule of the `skmtc:edge-cases` ruleset of
+[`skmtc lint`](./cli/lint.md#the-skmtcedge-cases-ruleset). The name of the
+rule is the heading of the entry. Run the ruleset to find the edge cases of
+a document before you run a generator on it.
+
+## How Skmtc chooses a reading
+
+1. When the rules and practice accept the same values, Skmtc parses to the
+   simplest schema.
+2. When they differ, Skmtc follows the rules.
+3. Skmtc follows practice only when the meaning is clear and the case is
+   common in real documents.
+
+"The rules" are the OpenAPI specification of the version of the document,
+and the JSON Schema dialect that it uses. "Practice" is what the authors of
+real documents mean. The counts on this page are from 1,981 real documents
+(2026-11-25). A count "of 17,607 APIs" is from the public APIs on Skmtc
+(2027-01-01).
+
+## Severities
+
+| Severity | Meaning |
+| --- | --- |
+| `error` | Skmtc removes the schema, and each schema and operation that refers to it |
+| `warn` | Skmtc leaves a keyword out, or the reading is not decided |
+| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form |
+
+## Cases that remove a schema
+
+### skmtc-not
+
+- **Document:** a schema with `not`.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **Why:** most output languages have no type for "each value but these".
+  A wrong type is worse than no type.
+- **To change it:** set `"parse": { "not": "unknown" }` in the settings of
+  `skmtc.config.json`. Skmtc then keeps the schema and reads `not` as any
+  value.
+
+### skmtc-exclusive-bound-number
+
+- **Versions:** 3.0.
+- **Document:** `exclusiveMinimum` or `exclusiveMaximum` with a number.
+- **The rules:** in 3.0 the keyword is `true` or `false`, beside `minimum`
+  or `maximum`. The document is not valid.
+- **Skmtc:** follows the rules. It removes the schema, with the issue
+  `INVALID_SCHEMA`.
+- **To change it:** write `minimum: 1` with `exclusiveMinimum: true`, or
+  change the document to 3.1.
+- **Documents:** 5.
+
+### skmtc-allof-type-conflict
+
+- **Document:** an `allOf` whose members have different types, such as
+  `object` and `string`. `integer` and `number` are no conflict, and a type
+  of `null` is none.
+- **What the rule reads:** each member with its `$ref` followed, and the
+  members of an `allOf` in a member. It compares the members, each property
+  that two members have, and the items of two arrays. The keywords beside an
+  `allOf` of two members or more are one member more. The message names the
+  property that has the conflict. The rule does not read the `callbacks` of
+  an operation, because Skmtc does not read them.
+- **The rules:** a value must be valid against each member, so no value is
+  valid.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **To change it:** set `"parse": { "allOf": "latestWins" }` in the
+  settings of `skmtc.config.json`. Skmtc then keeps the schema with the
+  keywords of the later member, and gives a warning.
+
+### skmtc-allof-enum-conflict
+
+- **Document:** an `allOf` with two members that have an `enum`, where the
+  two lists share no value. A `const` is an `enum` of one value. The rule
+  reads the members as `skmtc-allof-type-conflict` does.
+- **The rules:** a value must be in each list, so no value is valid.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **To change it:** set `"parse": { "allOf": "latestWins" }`, as for
+  `skmtc-allof-type-conflict`. Skmtc then keeps the `enum` of the later
+  member.
+
+## Cases that lose a keyword
+
+### skmtc-keyword-not-read
+
+- **Document:** a schema with `patternProperties`, `prefixItems`, `if`,
+  `then`, `else`, `contains`, `dependentRequired`, `dependentSchemas` or
+  `xml`. Also a `discriminator` on a schema with no `oneOf` or `anyOf`.
+  Also `unevaluatedProperties` beside an `allOf`, an `anyOf` or a `oneOf`.
+- **Skmtc:** reads the schema without the keyword, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **Why:** Skmtc has no form for these keywords. Conditional schemas and
+  `patternProperties` are a deliberate limit.
+
+### skmtc-keyword-without-type
+
+- **Document:** a schema with no `type`, and a keyword for one type only.
+  Examples: `minLength`, `minimum`, `maxItems` and `required`.
+- **The rules:** a value of that type must match, and each other value is
+  valid.
+- **Practice:** a value of that type that matches.
+- **Skmtc:** follows neither. It reads the schema as any value and leaves
+  the keyword out, with the issue `UNEXPECTED_PROPERTY`.
+- **Why:** the case is rare, Skmtc reports it, and each reading takes more
+  code than it is worth.
+- **To change it:** add the `type`.
+- **Documents:** 27 for a string keyword, 20 for `required`.
+
+### skmtc-required-boolean
+
+- **Document:** `required: true` or `required: false` in the schema of a
+  property.
+- **The rules:** `required` is a list of names, on the object that has the
+  properties.
+- **Skmtc:** follows the rules. It leaves the keyword out, with the issue
+  `UNEXPECTED_PROPERTY`. The property is optional.
+- **Documents:** 22.
+
+### skmtc-default-type-mismatch
+
+- **Document:** a `default` whose value does not have the `type` of the
+  schema, such as `default: '1'` on an integer. Also `default: null` on a
+  schema that is not nullable.
+- **The rules:** a default must match the type (3.0), or should (3.1 and
+  later).
+- **Skmtc:** follows the rules. It removes the default, with the issue
+  `INVALID_DEFAULT`.
+- **Documents:** 148.
+
+### skmtc-enum-type-mismatch
+
+- **Document:** an `enum` with a value of another type than the schema.
+  Example: `enum: ['1', '2']` on an integer.
+- **The rules:** no value is valid.
+- **Practice:** the integers that the strings write.
+- **Skmtc:** follows neither. It removes the whole `enum`, with the issue
+  `INVALID_ENUM`, so each value of the type is valid.
+- **Documents:** 26.
+
+### skmtc-enum-null-without-nullable
+
+- **Document:** an `enum` that lists `null`, on a schema whose `type` does
+  not allow null.
+- **The rules:** null is not valid.
+- **Practice:** null is valid.
+- **Skmtc:** follows the rules. It removes `null` from the enum, with the
+  issue `INVALID_ENUM`.
+- **To change it:** say that the schema is nullable.
+- **Documents:** 33. Ticket: skmtc/skmtc#399.
+
+### skmtc-nullable-beside-ref
+
+- **Versions:** 3.0.
+- **Document:** `nullable` beside a `$ref`.
+- **The rules:** 3.0 ignores each keyword beside a `$ref`.
+- **Practice:** the target or null.
+- **Skmtc:** follows the rules. It leaves `nullable` out, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **To change it:** write `nullable: true` beside an `allOf` of the `$ref`.
+- **Documents:** 64.
+
+### skmtc-null-type-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a schema with `type: 'null'`.
+- **The rules:** 3.0 has no type `null`.
+- **Practice:** in a `oneOf` or an `anyOf`, the other members or null.
+- **Skmtc:** not decided. Today it leaves the member out of a `oneOf` or an
+  `anyOf` with no issue, so null is not valid. In other places it reads the
+  schema as any value.
+- **To change it:** write `nullable: true`.
+- **Documents:** 24. Ticket: skmtc/skmtc#398.
+
+### skmtc-type-list-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a `type` that is a list of names.
+- **The rules:** in 3.0 a `type` is one name.
+- **Practice:** one of the types, as in 3.1.
+- **Skmtc:** not decided. Today it reads the schema as any value, with no
+  issue.
+- **To change it:** write a `oneOf` with a schema for each type.
+- **Documents:** 20. Ticket: skmtc/skmtc#397.
+
+### skmtc-const-in-3-0
+
+- **Versions:** 3.0.
+- **Document:** a schema with `const`.
+- **The rules:** 3.0 has no `const`.
+- **Skmtc:** follows the rules. It leaves `const` out, with the issue
+  `UNEXPECTED_PROPERTY`.
+- **To change it:** write an `enum` of one value.
+- **Documents:** 12.
+
+### skmtc-type-beside-single-ref
+
+- **Document:** a `type` beside an `allOf`, an `anyOf` or a `oneOf` that
+  has one member, a `$ref`.
+- **The rules:** the values of the target that also have the type.
+- **Skmtc:** not decided. Today the result depends on the keyword. Beside
+  an `allOf` Skmtc reads the target alone. Thus the `type` does not narrow
+  the target, and does not exclude a null that the target allows. Beside an
+  `anyOf` the same schema can parse to another result.
+- **To change it:** do not depend on the `type`. Change the target.
+- **Ticket:** skmtc/skmtc#402.
+
+### skmtc-callbacks
+
+- **Document:** an operation with `callbacks`.
+- **Skmtc:** does not read them, with no issue. Generators get the
+  operation without them.
+- **Why:** a deliberate limit. No generator writes code for a request that
+  the API sends to its client.
+
+### skmtc-additional-operations
+
+- **Versions:** 3.2.
+- **Document:** a path with `additionalOperations`.
+- **Skmtc:** leaves out each of these operations, with the issue
+  `UNSUPPORTED_OPERATION_METHOD`.
+- **Why:** Skmtc reads the methods that have a field of their own, and
+  `query` in 3.2.
+
+### skmtc-mutual-tls
+
+- **Document:** a security scheme of the type `mutualTLS`.
+- **Skmtc:** removes the scheme, with the issue `INVALID_SECURITY_SCHEME`.
+  It keeps the operations that name it.
+- **Why:** the connection carries the scheme, so generated code has
+  nothing to send for it.
+
+## Cases where Skmtc follows practice
+
+### skmtc-properties-without-type
+
+- **Document:** a schema with `properties` and no `type`.
+- **The rules:** a value that is not an object is valid too.
+- **Skmtc:** reads an object. In 3.0 it adds the issue
+  `MISSING_OBJECT_TYPE`, at the level `debug`.
+- **Documents:** 197 in 3.0, 102 in 3.1 and later.
+
+### skmtc-items-without-type
+
+- **Document:** a schema with `items` and no `type`.
+- **The rules:** a value that is not an array is valid too.
+- **Skmtc:** reads an array, with the issue `MISSING_ARRAY_TYPE`.
+- **Documents:** 48.
+
+### skmtc-nullable-enum-without-null
+
+- **Document:** a nullable schema with an `enum` that does not list
+  `null`.
+- **The rules:** null is not valid: the enum does not list it.
+- **Skmtc:** reads null as valid, because the schema says that it is
+  nullable.
+- **Documents:** 356.
+
+### skmtc-nullable-in-3-1
+
+- **Versions:** 3.1 and later.
+- **Document:** `nullable: true`.
+- **The rules:** 3.1 has no `nullable`, so null is not valid.
+- **Skmtc:** reads null as valid, beside a `type` and beside a `$ref`.
+- **To change it:** write the type `null`.
+- **Documents:** 246 beside a `type`, 41 beside a `$ref`.
+
+### skmtc-nullable-beside-single-allof
+
+- **Document:** `nullable: true` beside an `allOf` of one `$ref`.
+- **The rules:** null is valid only when the target accepts it.
+- **Skmtc:** reads the target or null.
+- **Why:** this spelling is how authors of 3.0 documents write a nullable
+  reference.
+- **Documents:** 175.
+
+### skmtc-additional-properties-beside-allof
+
+- **Document:** `additionalProperties: false` beside an `allOf`.
+- **The rules:** the keyword sees only the properties beside it. Thus no
+  value with a property of a member is valid.
+- **Skmtc:** reads an object with the properties of each member and no
+  others. An `allOf` can keep a `$ref` (see `parse.intersections`). That
+  case has no decision: Skmtc closes only the member that the others
+  merge into.
+- **Documents:** 10. Ticket: skmtc/skmtc-generators#117.
+
+## Cycles
+
+A cycle is a schema that leads back to itself through `$ref`s. Skmtc
+reports no parse issue for a cycle, so these rules are the way to find one
+before a generator writes code for it. The rules look at the way back. It
+goes through the members of an `allOf`, an `anyOf` or a `oneOf`, or through
+a value. A value is a property or the items of an array.
+
+A schema that holds a value of its own type, such as a tree, is no edge
+case. Skmtc reads it with no loss, and Cake Shop Main has one. No rule
+reports it.
+
+`skmtc-member-of-itself`, `skmtc-variant-extends-union` and
+`skmtc-required-cycle` give one result for each cycle, at its first schema
+in the document.
+
+A schema can lead back to itself through the members of an `allOf`, an
+`anyOf` or a `oneOf` only, with no property between. Two rules find such a
+cycle. `skmtc-variant-extends-union` finds a cycle that goes through an
+`allOf` and through a union. `skmtc-member-of-itself` finds each other one.
+
+For most such cycles, Skmtc reports no issue, and the Zod and TypeScript
+generators write code that does not work. The TypeScript type refers to
+itself (`TS2456`), and the Zod schema calls itself without end. Thus,
+correct the document before a generator writes code for it.
+
+One form is different. When each schema of the cycle is only an `allOf` of
+one `$ref`, Skmtc reads a loop of `$ref`s. It removes those schemas and
+reports `DANGLING_REF`.
+
+### skmtc-member-of-itself
+
+- **Severity:** `warn`.
+- **Document:** a schema that has itself as a member, such as
+  `{ "properties": { … }, "oneOf": [{ "$ref": "#/components/schemas/X" }] }`
+  in the schema `X`. It is also two or more schemas that lead back
+  through one keyword, such as an `allOf` in each.
+- **The rules:** the schema has no meaning. To check a value, a validator
+  must check the same schema again, without end.
+- **Skmtc:** has no decided reading. For most forms it keeps each `$ref`
+  of the cycle. A generator then gets a type that contains itself as a
+  member. Most output languages cannot write that type.
+- **To change it:** remove the member that is the schema itself. When it
+  is the only member, remove the keyword that it is in. Skmtc removes a
+  schema whose `oneOf`, `anyOf` or `allOf` has no member. For two or
+  more schemas, remove one `$ref` of the cycle. When you cannot change the
+  document, use an overlay.
+- **Documents:** 5 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
+
+### skmtc-variant-extends-union
+
+- **Severity:** `warn`.
+- **Document:** a parent with a `oneOf` or an `anyOf` of its variants.
+  Each variant has the parent in its `allOf`. Some tools write a
+  tagged union in this form. The parent frequently has a `discriminator`.
+- **The rules:** the schema has no meaning. A variant must be valid for
+  the parent, and the parent must be valid for one variant, without end.
+- **In practice:** each variant has the keywords that the parent has
+  beside its union. The parent is one of its variants.
+- **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
+  a generator gets a type that contains itself as a member. Most output
+  languages cannot write that type.
+- **To change it:** move the `properties` and the `required` of the parent
+  to a new base schema. Keep the union and the `discriminator` in the
+  parent, because Skmtc reads a `discriminator` only beside a union. Then
+  let each variant have the base in its `allOf`, in place of the parent.
+  When the parent has no properties, remove the parent from the `allOf`
+  of each variant. When you cannot change the document, use an overlay.
+- **Documents:** 23 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
+
+### skmtc-required-cycle
+
+- **Severity:** `warn`.
+- **Document:** a cycle where each way back goes through a required
+  property. A schema on the way that allows `null`, or a type other than
+  `object`, ends the cycle. The rule does not report such a cycle.
+- **The rules:** a valid value has no end, so no value that an API can send
+  is valid.
+- **Skmtc:** follows the rules. It does not change the schema.
+- **To change it:** make one property of the cycle optional.
+
+### skmtc-allof-member-in-cycle
+
+- **Severity:** `info`.
+- **Document:** a `$ref` in an `allOf` of two or more members. The target
+  of the `$ref` leads back to the schema that has the `allOf`, through a
+  property. Skmtc reads an `allOf` of one member as that member, so the
+  rule does not report it.
+- **Skmtc:** keeps the `$ref` and does not merge its target. A generator
+  gets an intersection of the `$ref` and the other members. It does not get
+  one object with the properties of each member.
+- **To change it:** set `"parse": { "intersections": "merge" }` in the
+  settings of `skmtc.config.json`. Skmtc then merges the target where it
+  can. A merge that needs its own result removes the schema, with the issue
+  `INVALID_SCHEMA`.
+
+## Cases with no rule
+
+`skmtc lint` has no rule for these cases:
+
+- An `allOf` where only one member allows null. Skmtc reads null as valid.
+  By the rules it is not. 39 documents. The linter has no rule for it yet.
+  Such a rule must read the schema that each member refers to. The rules
+  for an `allOf` with a conflict do that.
+- A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
+  null. The linter has no rule for it yet, for the same reason.
+- A schema that is only a `$ref`, in a loop of such schemas. Skmtc removes
+  what holds the `$ref`, with the issue `DANGLING_REF`. Its message names
+  the loop.
+- A `$ref` to another file or to a URL. Skmtc removes what holds it, with
+  the issue `DANGLING_REF`. Bundle the files into one document first. The
+  linter has no rule for it yet. When the other file is not there, the
+  linter reports the reference as `invalid-ref`.
+
+## Cake Shop Full
+
+Cake Shop Full is one document that has each case of this page. It is
+Cake Shop Main, the document with only what Skmtc supports, with one
+schema or operation more for each case. Each of these has the key
+`x-skmtc-edge-case` with the name of its case.
+
+You can read it on Skmtc, as the API
+[Cake Shop Full](https://skmtc.dev/skmtc/apis/cake-shop-full). Its source is
+in the Skmtc repository, in `deno/cake-shop/full/`, in OpenAPI 3.0, 3.1 and
+3.2. Use it to see what a generator writes for each case.
+
+This table gives the place of each case in the document. Each name is a
+link to that schema on Skmtc. A name that starts with `EdgeCase` is a
+component schema, but `EdgeCaseMutualTls` is a security scheme. A name that
+ends in `30` is only in the 3.0 document, and its link goes to the 3.0
+revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
+
+| Rule | In Cake Shop Full |
+| --- | --- |
+| `skmtc-not` | [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
+| `skmtc-exclusive-bound-number` | [`EdgeCaseNumericExclusiveMinimum30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNumericExclusiveMinimum30) |
+| `skmtc-allof-type-conflict` | [`EdgeCaseAllofMembersOfTwoTypes`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMembersOfTwoTypes) |
+| `skmtc-allof-enum-conflict` | [`EdgeCaseAllofEnumsShareNoValue`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofEnumsShareNoValue) |
+| `skmtc-keyword-not-read` | [`EdgeCaseKeywordWithNoForm`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseKeywordWithNoForm), [`EdgeCaseDiscriminatorWithoutUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDiscriminatorWithoutUnion), [`EdgeCaseUnevaluatedPropertiesBesideAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnevaluatedPropertiesBesideAllof) |
+| `skmtc-keyword-without-type` | [`EdgeCaseStringKeywordWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseStringKeywordWithoutType), [`EdgeCaseRequiredWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredWithoutType) |
+| `skmtc-required-boolean` | [`EdgeCaseRequiredBoolean`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredBoolean) |
+| `skmtc-default-type-mismatch` | [`EdgeCaseDefaultStringOnNumber`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDefaultStringOnNumber), [`EdgeCaseDefaultNullNotNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseDefaultNullNotNullable) |
+| `skmtc-enum-type-mismatch` | [`EdgeCaseIntegerEnumOfStrings`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseIntegerEnumOfStrings) |
+| `skmtc-enum-null-without-nullable` | [`EdgeCaseEnumNullWithoutNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseEnumNullWithoutNullable) |
+| `skmtc-nullable-beside-ref` | [`EdgeCaseNullableBesideRef30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNullableBesideRef30) |
+| `skmtc-null-type-in-3-0` | [`EdgeCaseNullTypeMember30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNullTypeMember30) |
+| `skmtc-type-list-in-3-0` | [`EdgeCaseTypeList30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseTypeList30) |
+| `skmtc-const-in-3-0` | [`EdgeCaseConst30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseConst30) |
+| `skmtc-type-beside-single-ref` | [`EdgeCaseTypeBesideSingleAllofSameType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAllofSameType), [`EdgeCaseTypeBesideSingleAnyofSameType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAnyofSameType), [`EdgeCaseTypeBesideSingleAllofToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideSingleAllofToNullable), [`EdgeCaseNarrowingTypeBesideSingleAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNarrowingTypeBesideSingleAllof) |
+| `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
+| `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
+| `skmtc-mutual-tls` | [`EdgeCaseMutualTls`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/securitySchemes/EdgeCaseMutualTls) |
+| `skmtc-properties-without-type` | [`EdgeCasePropertiesWithoutType30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCasePropertiesWithoutType30), [`EdgeCasePropertiesWithoutType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCasePropertiesWithoutType31) |
+| `skmtc-items-without-type` | [`EdgeCaseItemsWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseItemsWithoutType) |
+| `skmtc-nullable-enum-without-null` | [`EdgeCaseNullableEnumWithoutNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableEnumWithoutNull) |
+| `skmtc-nullable-in-3-1` | [`EdgeCaseNullableBesideRef31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideRef31), [`EdgeCaseNullableBesideType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideType31) |
+| `skmtc-nullable-beside-single-allof` | [`EdgeCaseNullableBesideSingleAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideSingleAllof) |
+| `skmtc-additional-properties-beside-allof` | [`EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideMergingAllof), [`EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof) |
+| `skmtc-member-of-itself` | [`EdgeCaseSchemaMemberOfItself`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseSchemaMemberOfItself) |
+| `skmtc-variant-extends-union` | [`EdgeCaseVariantExtendsItsUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseVariantExtendsItsUnion) |
+| `skmtc-required-cycle` | [`EdgeCaseRequiredCycle`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredCycle) |
+| `skmtc-allof-member-in-cycle` | [`EdgeCaseAllofMemberLeadsBack`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMemberLeadsBack) |
+| No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |
+
+## See also
+
+- [`skmtc lint`](./cli/lint.md): the command that runs the rules.
+- [Error codes](./error-codes.md): the issues that a run reports.

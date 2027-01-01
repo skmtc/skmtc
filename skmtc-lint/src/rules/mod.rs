@@ -137,6 +137,10 @@ pub const SPECTRAL_OAS: &[Rule] = &[
     optional("tag-description", OAS, optional::tag_description),
 ];
 
+/// The page with an entry for each rule of `skmtc:edge-cases`. The entry of a
+/// rule has the anchor of its code.
+pub const EDGE_CASES_PAGE: &str = "https://docs.skmtc.dev/docs/openapi-edge-cases";
+
 const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format], run: fn(&Document) -> Vec<Finding>) -> Rule {
     unresolved(code, severity, formats, run)
 }
@@ -144,10 +148,13 @@ const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format],
 /// The rules of `skmtc:edge-cases`: what Skmtc does where a document is not
 /// plain. 0 (error): Skmtc removes the schema or the operation. 1 (warn):
 /// Skmtc leaves a keyword out, or its reading is not decided. 2 (info): Skmtc
-/// reads what the author means, which is not what the rules say.
+/// reads what the author means, which is not what the rules say, or reads
+/// the schema in another form.
 pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-not", 0, OAS3, edge_cases::not),
     edge_case("skmtc-exclusive-bound-number", 0, &[Format::Oas3_0], edge_cases::exclusive_bound_number),
+    edge_case("skmtc-allof-type-conflict", 0, OAS3, edge_cases::allof_type_conflict),
+    edge_case("skmtc-allof-enum-conflict", 0, OAS3, edge_cases::allof_enum_conflict),
     edge_case("skmtc-keyword-not-read", 1, OAS3, edge_cases::keyword_not_read),
     edge_case("skmtc-keyword-without-type", 1, OAS3, edge_cases::keyword_without_type),
     edge_case("skmtc-required-boolean", 1, OAS3, edge_cases::required_boolean),
@@ -159,6 +166,9 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-type-list-in-3-0", 1, &[Format::Oas3_0], edge_cases::type_list_in_3_0),
     edge_case("skmtc-const-in-3-0", 1, &[Format::Oas3_0], edge_cases::const_in_3_0),
     edge_case("skmtc-type-beside-single-ref", 1, OAS3, edge_cases::type_beside_single_ref),
+    edge_case("skmtc-member-of-itself", 1, OAS3, edge_cases::member_of_itself),
+    edge_case("skmtc-variant-extends-union", 1, OAS3, edge_cases::variant_extends_union),
+    edge_case("skmtc-required-cycle", 1, OAS3, edge_cases::required_cycle),
     edge_case("skmtc-callbacks", 1, OAS3, edge_cases::callbacks),
     edge_case("skmtc-additional-operations", 1, &[Format::Oas3_2], edge_cases::additional_operations),
     edge_case("skmtc-mutual-tls", 1, OAS3, edge_cases::mutual_tls),
@@ -168,6 +178,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-nullable-in-3-1", 2, OAS3_1_UP, edge_cases::nullable_in_3_1),
     edge_case("skmtc-nullable-beside-single-allof", 2, OAS3, edge_cases::nullable_beside_single_allof),
     edge_case("skmtc-additional-properties-beside-allof", 2, OAS3, edge_cases::additional_properties_beside_allof),
+    edge_case("skmtc-allof-member-in-cycle", 2, OAS3, edge_cases::allof_member_in_cycle),
 ];
 
 /// How many rules there are, of every ruleset.

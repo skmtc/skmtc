@@ -65,9 +65,25 @@ A parse setting can give another result for a case of the parser.
 Example: `intersections: all` for `allof-one-member-allows-null`. The route
 of the case stays `parser`, because the default is the answer.
 
+## Where to read the cases
+
+- [OpenAPI edge cases](https://docs.skmtc.dev/docs/openapi-edge-cases) has
+  an entry for each rule: what the document has, what Skmtc does, the
+  reason, and how to change the result. Each message of `skmtc lint` for a
+  rule of `skmtc:edge-cases` ends with the address of its entry.
+- [Cake Shop Full](https://skmtc.dev/skmtc/apis/cake-shop-full) is the
+  document with one site for each case, as an API on Skmtc. The page links
+  each case to its schema there.
+- `edge-cases.md` in this package is a copy of that page, from
+  `docs/reference/openapi-edge-cases.md`. A site builds its page from the
+  copy in a release of the package.
+
 ## What reads the list
 
 Each of these fails when it is not in step with the list:
+
+- `edgeCases.test.ts` fails when `edge-cases.md` is not a copy of the page
+  in the docs.
 
 - `core/parse/openapiEdgeCases.test.ts` takes the text and the issues of
   each case from the list, and its schema from `full/sites.ts`. It has

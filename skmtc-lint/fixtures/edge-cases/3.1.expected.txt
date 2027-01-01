@@ -1,4 +1,10 @@
 0 skmtc-not components/schemas/Not/not
+0 skmtc-allof-type-conflict components/schemas/AllOfTypes/allOf
+0 skmtc-allof-type-conflict components/schemas/AllOfTypesNested/allOf
+0 skmtc-allof-type-conflict components/schemas/AllOfPropertyTypes/allOf
+0 skmtc-allof-type-conflict components/schemas/AllOfBesideTypes/allOf
+0 skmtc-allof-enum-conflict components/schemas/AllOfEnums/allOf
+0 skmtc-allof-enum-conflict components/schemas/AllOfItemEnums/allOf
 1 skmtc-keyword-not-read components/schemas/PatternProperties/patternProperties
 1 skmtc-keyword-not-read components/schemas/Conditional/if
 1 skmtc-keyword-not-read components/schemas/Conditional/then
@@ -22,6 +28,12 @@
 1 skmtc-enum-null-without-nullable components/schemas/EnumNullInList/enum/1
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAllOf/type
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAnyOf/type
+1 skmtc-type-beside-single-ref components/schemas/CycleSelf/type
+1 skmtc-member-of-itself components/schemas/CycleSelf/oneOf
+1 skmtc-member-of-itself components/schemas/CycleSelfAllOf/allOf
+1 skmtc-member-of-itself components/schemas/CycleMutual/allOf
+1 skmtc-variant-extends-union components/schemas/CycleParent/oneOf
+1 skmtc-required-cycle components/schemas/CycleRequired
 1 skmtc-callbacks paths//cakes/get/callbacks
 1 skmtc-mutual-tls components/securitySchemes/Tls/type
 2 skmtc-properties-without-type components/schemas/PropertiesOnly
@@ -32,3 +44,4 @@
 2 skmtc-nullable-in-3-1 components/schemas/NullableType/nullable
 2 skmtc-nullable-beside-single-allof components/schemas/NullableAllOf/nullable
 2 skmtc-additional-properties-beside-allof components/schemas/ClosedAllOf/additionalProperties
+2 skmtc-allof-member-in-cycle components/schemas/CycleAllOfMember/allOf/0

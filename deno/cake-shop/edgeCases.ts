@@ -9,6 +9,8 @@ export const edgeCaseFamilies = [
   'value-of-another-type',
   'keyword-of-another-version',
   'closed-object-beside-allof',
+  'allof-contradiction',
+  'cycle',
   'not-read'
 ] as const
 

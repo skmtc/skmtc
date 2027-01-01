@@ -198,6 +198,45 @@ export const sites: Site[] = [
     schemas: () => ({ X: { type: 'integer', default: null } })
   },
   {
+    id: 'allof-members-of-two-types',
+    schemas: () => ({ X: { allOf: [ref('Obj'), { type: 'string' }] } })
+  },
+  {
+    id: 'allof-enums-share-no-value',
+    schemas: () => ({
+      X: {
+        allOf: [
+          { type: 'string', enum: ['a'] },
+          { type: 'string', enum: ['b'] }
+        ]
+      }
+    })
+  },
+  {
+    id: 'schema-member-of-itself',
+    schemas: () => ({
+      X: { allOf: [ref('X'), { type: 'object', properties: { a: text } }] }
+    })
+  },
+  {
+    id: 'variant-extends-its-union',
+    schemas: () => ({
+      X: { type: 'object', properties: { kind: text }, oneOf: [ref('Variant')] },
+      Variant: { allOf: [ref('X'), { type: 'object', properties: { b: text } }] }
+    })
+  },
+  {
+    id: 'required-cycle',
+    schemas: () => ({ X: { type: 'object', required: ['next'], properties: { next: ref('X') } } })
+  },
+  {
+    id: 'allof-member-leads-back',
+    schemas: () => ({
+      X: { allOf: [ref('Holder'), { type: 'object', properties: { b: text } }] },
+      Holder: { type: 'object', properties: { x: ref('X') } }
+    })
+  },
+  {
     id: 'ref-to-another-file',
     schemas: () => ({
       X: {

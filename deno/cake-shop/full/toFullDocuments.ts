@@ -67,6 +67,23 @@ const toSitePart = ({ id, schemas, document }: Site, version: SiteVersion): unkn
   return { components: { schemas: Object.fromEntries(renamed) } }
 }
 
+/** The page that has an entry for each case. */
+export const EDGE_CASES_PAGE = 'https://docs.skmtc.dev/docs/openapi-edge-cases'
+
+/**
+ * The title and the description of Full. Main has its own, and a catalog
+ * that lists the two documents must not show one name twice.
+ */
+const INFO = {
+  title: 'Cake Shop Full',
+  description: [
+    'The Cake Shop API with one more schema or operation for each OpenAPI edge case that Skmtc decides.',
+    'An edge case is a place where the result of a run can surprise the author of a document.',
+    'Each of these schemas and operations has the key `x-skmtc-edge-case` with the name of its case.',
+    `Find what Skmtc does for each case at ${EDGE_CASES_PAGE}.`
+  ].join(' ')
+}
+
 const toDocument = (main: unknown, version: SiteVersion): unknown => {
   const sharedNames = toSharedNames(version)
   const shared = Object.entries(toSharedSchemas(version)).map(([name, schema]) => [
@@ -79,7 +96,7 @@ const toDocument = (main: unknown, version: SiteVersion): unknown => {
     .flatMap(({ id }) => sites.filter(site => site.id === id))
     .map(site => toSitePart(site, version))
 
-  return parts.reduce(merge, merge(main, { components: { schemas: Object.fromEntries(shared) } }))
+  return parts.reduce(merge, merge(main, { info: INFO, components: { schemas: Object.fromEntries(shared) } }))
 }
 
 /**
