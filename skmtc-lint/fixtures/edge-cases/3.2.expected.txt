@@ -1,8 +1,10 @@
 0 skmtc-empty-union components/schemas/EmptyOneOf/oneOf
 0 skmtc-empty-union components/schemas/EmptyUnionOnlyMember/oneOf
 0 skmtc-empty-union components/schemas/EmptyUnionInPropertyNamedIf/properties/if/anyOf
+0 skmtc-not components/schemas/NotInOnlyUnionMember/oneOf/0/not
 1 skmtc-keyword-not-read components/schemas/PropertyNames/propertyNames
 1 skmtc-keyword-not-read components/schemas/EmptyUnionBelowNotRead/patternProperties
+1 skmtc-keyword-not-read components/schemas/NotBelowNotRead/patternProperties
 1 skmtc-additional-operations paths//cakes/additionalOperations/COPY
 2 skmtc-keyword-of-another-type components/schemas/MinimumOnString/minimum
 2 skmtc-keyword-of-another-type components/schemas/ItemsOnObject/items

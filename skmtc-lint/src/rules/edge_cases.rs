@@ -291,6 +291,37 @@ fn in_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) ->
     found
 }
 
+/// The findings of `check` for each schema that Skmtc removes because of
+/// them. No finding in a part of the document that Skmtc does not read.
+///
+/// With `members_left_out`, no finding for a member of a `oneOf` or an
+/// `anyOf` that has a member that stays: Skmtc leaves the first member out
+/// and keeps the schema. A member stays when `check` finds nothing in it, it
+/// has no `not`, and it is no union without members.
+fn in_removed_schemas(doc: &Document, members_left_out: bool, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> Vec<Finding> {
+    let is_3_0 = is_3_0(doc);
+    let places = places(doc);
+    let mut found: Vec<(&[String], Vec<Finding>)> = Vec::new();
+    let mut removed = Vec::new();
+    for (path, id) in places.schemas.iter().filter(|(path, _)| !is_not_read(path, is_3_0)) {
+        let mut here = Vec::new();
+        check(&Schema { doc, path, id: *id }, &mut here);
+        if !here.is_empty() {
+            removed.push(*id);
+            found.push((path.as_slice(), here));
+        }
+    }
+    removed.sort_unstable();
+    let stays = |member: u32| removed.binary_search(&member).is_err() && doc.get(member, "not").is_none() && first_empty_union(doc, member).is_none();
+    let is_left_out = |path: &[String]| {
+        let Some((key, holder)) = path.split_last().and_then(|(_, rest)| rest.split_last()) else { return false };
+        let is_union = key == "oneOf" || key == "anyOf";
+        let members = places.schemas.iter().find(|(other, _)| other.as_slice() == holder).and_then(|(_, id)| Schema { doc, path: holder, id: *id }.list(key).map(<[u32]>::to_vec));
+        is_union && members.is_some_and(|members| members.iter().any(|&member| stays(member)))
+    };
+    found.into_iter().filter(|(path, _)| !(members_left_out && is_left_out(path))).flat_map(|(_, here)| here).collect()
+}
+
 fn is_null(doc: &Document, id: u32) -> bool {
     doc.node(id).kind == Kind::Null
 }
@@ -311,7 +342,7 @@ fn has_type(doc: &Document, id: u32, name: &str) -> Option<bool> {
 }
 
 pub fn not(doc: &Document) -> Vec<Finding> {
-    in_schemas(doc, |schema, found| {
+    in_removed_schemas(doc, true, |schema, found| {
         if schema.has("not") {
             found.push(schema.finding(
                 &["not"],
@@ -322,7 +353,7 @@ pub fn not(doc: &Document) -> Vec<Finding> {
 }
 
 pub fn exclusive_bound_number(doc: &Document) -> Vec<Finding> {
-    in_schemas(doc, |schema, found| {
+    in_removed_schemas(doc, false, |schema, found| {
         // In a schema of another type, Skmtc leaves the keyword out and keeps the schema.
         let is_number = schema.type_name().is_some_and(|name| name == "number" || name == "integer");
         for key in ["exclusiveMinimum", "exclusiveMaximum"] {
@@ -746,7 +777,7 @@ fn is_in_callbacks(path: &[String]) -> bool {
 
 pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
     let kept = RefGraph::of(doc).kept_refs();
-    in_schemas(doc, |schema, found| {
+    in_removed_schemas(doc, true, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
@@ -790,7 +821,7 @@ fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
 
 pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
     let kept = RefGraph::of(doc).kept_refs();
-    in_schemas(doc, |schema, found| {
+    in_removed_schemas(doc, true, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
@@ -1334,7 +1365,8 @@ mod tests {
     fn a_ruleset_takes_one_edge_case_rule() {
         let (codes, problems) = with_ruleset("extends: [[spectral:oas, off], [skmtc:edge-cases, off]]\nrules: {skmtc-not: true}\n");
         assert_eq!(problems, Vec::<String>::new());
-        assert_eq!(codes, ["0 skmtc-not"]);
+        // The fixture has two schemas that the rule finds: `Not` and `NotInOnlyUnionMember`.
+        assert_eq!(codes, ["0 skmtc-not", "0 skmtc-not"]);
     }
 
     #[test]

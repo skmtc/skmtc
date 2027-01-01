@@ -786,6 +786,89 @@
       "ExclusiveBoundOnString": {
         "type": "string",
         "exclusiveMinimum": 1
+      },
+      "NotBelowNotRead": {
+        "type": "object",
+        "patternProperties": {
+          "^a": {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        }
+      },
+      "NotInUnionMember": {
+        "oneOf": [
+          {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "NotInOnlyUnionMember": {
+        "oneOf": [
+          {
+            "type": "string",
+            "not": {
+              "type": "string",
+              "enum": [
+                "a"
+              ]
+            }
+          }
+        ]
+      },
+      "TypeConflictInUnionMember": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "EnumConflictInUnionMember": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "a"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "b"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          }
+        ]
       }
     }
   }
