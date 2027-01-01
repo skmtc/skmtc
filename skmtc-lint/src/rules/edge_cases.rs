@@ -331,7 +331,6 @@ fn in_union_member(message: &str, key: &str) -> String {
     let cause = message.strip_prefix(REMOVES).unwrap_or(message);
     // The sentence on the setting is the last one. A name from the document can be before it.
     let (cause, setting) = cause.rfind(SETTING).map_or((cause, ""), |at| (&cause[..at], &cause[at + 1..]));
-    let cause = cause.strip_prefix("it has no form").map_or_else(|| cause.to_string(), |rest| format!("Skmtc has no form{rest}"));
     let setting = setting.replacen("it keeps the schema", "it keeps the member", 1);
     format!("Skmtc cannot read the member of the \"{key}\" that has this: {}. It leaves such a member out of the union, and removes the schema when the union has no member left.{setting}", cause.trim_end_matches('.'))
 }
@@ -371,14 +370,23 @@ fn has_type(doc: &Document, id: u32, name: &str) -> Option<bool> {
     }
 }
 
+/// Why a `not` is a case, for the message of `skmtc-not`. The case is the
+/// keyword, and not what Skmtc does with it: that is a parse setting.
+const NOT_IS_A_CASE: &str = "\"not\" says which values are not valid. Generated code has no type for \"each value but these\", and can do few useful checks with it.";
+
 pub fn not(doc: &Document) -> Vec<Finding> {
-    in_removed_schemas(doc, |schema, found| {
-        if schema.has("not") {
-            found.push(schema.finding(
-                &["not"],
-                concat!("Skmtc removes this schema, and everything that refers to it: ", "it has no form for \"not\". With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the schema and reads \"not\" as any value."),
-            ));
+    in_read_schemas(doc, |schema, found| {
+        if !schema.has("not") {
+            return;
         }
+        let (by_default, with_unknown) = match union_member(schema.path) {
+            Some((_, key)) => (format!("Skmtc leaves the member of the \"{key}\" that has this out of the union, and removes the schema when the union has no member left"), "it keeps the member"),
+            None => ("Skmtc removes this schema, and everything that refers to it".to_string(), "it keeps the schema"),
+        };
+        found.push(schema.finding(
+            &["not"],
+            format!("{NOT_IS_A_CASE} What Skmtc does with it is the setting \"parse.not\" in skmtc.config.json. By default (\"strict\"), {by_default}. With \"unknown\", {with_unknown} and reads \"not\" as any value."),
+        ));
     })
 }
 
@@ -1374,16 +1382,18 @@ mod tests {
     }
 
     const NOT: &str = r#"{"type":"string","not":{"type":"string","enum":["a"]}}"#;
-    const IN_MEMBER: &str = "Skmtc cannot read the member of the";
-    const NO_MEMBER: &str = "Skmtc removes this schema, and everything that refers to it: ";
+    const IN_MEMBER: &str = "Skmtc leaves the member of the";
+    const NO_MEMBER: &str = "Skmtc removes this schema, and everything that refers to it.";
 
     #[test]
-    fn a_not_in_a_member_of_a_union_has_the_message_for_a_member() {
-        let found = messages("3.1.0", &format!(r#"{{"X":{{"oneOf":[{NOT},{{"type":"boolean"}}]}},"Y":{{"anyOf":[{NOT}]}}}}"#));
-        let [(rule, path, one_of), (_, _, any_of)] = found.as_slice() else { panic!("two results: {found:?}") };
-        assert_eq!((rule.as_str(), path.as_str()), ("skmtc-not", "X/oneOf/0/not"));
-        assert!(one_of.starts_with("Skmtc cannot read the member of the \"oneOf\" that has this: Skmtc has no form for \"not\". It leaves such a member out of the union, and removes the schema when the union has no member left. With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the member and reads \"not\" as any value."), "{one_of}");
-        assert!(any_of.starts_with("Skmtc cannot read the member of the \"anyOf\" that has this: "), "{any_of}");
+    fn the_message_of_a_not_names_the_case_and_the_setting() {
+        let found = messages("3.1.0", &format!(r#"{{"Plain":{NOT},"X":{{"oneOf":[{NOT},{{"type":"boolean"}}]}},"Y":{{"anyOf":[{NOT}]}}}}"#));
+        let [(rule, path, plain), (_, in_one_of, one_of), (_, _, any_of)] = found.as_slice() else { panic!("three results: {found:?}") };
+        assert_eq!((rule.as_str(), path.as_str(), in_one_of.as_str()), ("skmtc-not", "Plain/not", "X/oneOf/0/not"));
+        let case = "\"not\" says which values are not valid. Generated code has no type for \"each value but these\", and can do few useful checks with it. What Skmtc does with it is the setting \"parse.not\" in skmtc.config.json. By default (\"strict\"), ";
+        assert!(plain.starts_with(&format!("{case}Skmtc removes this schema, and everything that refers to it. With \"unknown\", it keeps the schema and reads \"not\" as any value.")), "{plain}");
+        assert!(one_of.starts_with(&format!("{case}Skmtc leaves the member of the \"oneOf\" that has this out of the union, and removes the schema when the union has no member left. With \"unknown\", it keeps the member and reads \"not\" as any value.")), "{one_of}");
+        assert!(any_of.contains("leaves the member of the \"anyOf\" that has this out of the union"), "{any_of}");
     }
 
     #[test]
@@ -1406,12 +1416,12 @@ mod tests {
         let is_member = |name: &str| {
             let results: Vec<_> = found.iter().filter(|(rule, path, _)| rule == "skmtc-not" && path.starts_with(&format!("{name}/"))).collect();
             assert!(!results.is_empty(), "a result for {name}");
-            results.iter().all(|(_, _, message)| message.starts_with(IN_MEMBER))
+            results.iter().all(|(_, _, message)| message.contains(IN_MEMBER))
         };
         assert!(is_member("Through") && is_member("InUnion"));
         for name in ["Property", "Items", "Named", "Plain", "InAllOf"] {
             assert!(!is_member(name), "{name} is no member of a union");
-            assert!(found.iter().any(|(_, path, message)| path.starts_with(&format!("{name}/")) && message.starts_with(NO_MEMBER)), "{name}");
+            assert!(found.iter().any(|(_, path, message)| path.starts_with(&format!("{name}/")) && message.contains(NO_MEMBER)), "{name}");
         }
     }
 
