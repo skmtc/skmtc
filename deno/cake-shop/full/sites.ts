@@ -213,6 +213,24 @@ export const sites: Site[] = [
     })
   },
   {
+    id: 'schema-member-of-itself',
+    schemas: () => ({
+      X: { type: 'object', properties: { kind: text }, oneOf: [ref('Variant')] },
+      Variant: { allOf: [ref('X'), { type: 'object', properties: { b: text } }] }
+    })
+  },
+  {
+    id: 'required-cycle',
+    schemas: () => ({ X: { type: 'object', required: ['next'], properties: { next: ref('X') } } })
+  },
+  {
+    id: 'allof-member-leads-back',
+    schemas: () => ({
+      X: { allOf: [ref('Holder'), { type: 'object', properties: { b: text } }] },
+      Holder: { type: 'object', properties: { x: ref('X') } }
+    })
+  },
+  {
     id: 'ref-to-another-file',
     schemas: () => ({
       X: {

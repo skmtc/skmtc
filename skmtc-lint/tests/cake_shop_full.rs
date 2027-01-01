@@ -70,7 +70,9 @@ fn check(version: &str) {
             // A site can have the result of a second rule too: the schema of
             // one case can have another case in it, such as `nullable` in 3.1.
             Some(rule) => assert!(codes.contains(&rule.as_str()), "{version}: the site of {id} has no result of {rule}"),
-            None => assert!(!codes.iter().any(|code| code.starts_with("skmtc-")), "{version}: {id} has no rule, and its site has {codes:?}"),
+            // The site of a case about a kept `$ref` has one, so it has the
+            // result of the rule for a kept `$ref`, which is another case.
+            None => assert!(!codes.iter().any(|code| code.starts_with("skmtc-") && *code != "skmtc-allof-member-in-cycle"), "{version}: {id} has no rule, and its site has {codes:?}"),
         }
     }
 }

@@ -672,6 +672,312 @@ pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
     })
 }
 
+/// One step from a schema to a member of its `allOf`, `anyOf` or `oneOf`.
+struct Step {
+    keyword: &'static str,
+    /// The schema that the member is, with its `$ref` followed.
+    member: u32,
+    /// The name of the component that the member refers to, when it is a `$ref`.
+    name: Option<String>,
+}
+
+/// The members of the `allOf`, the `anyOf` and the `oneOf` of a schema.
+fn composition_steps(doc: &Document, id: u32) -> Vec<Step> {
+    let mut steps = Vec::new();
+    for keyword in ["allOf", "anyOf", "oneOf"] {
+        let members = doc.get(id, keyword).filter(|&list| doc.node(list).kind == Kind::Array).map(|list| doc.array_items(list)).unwrap_or_default();
+        for &member in members {
+            let name = doc.get(member, "$ref").and_then(|text| doc.str_value(text)).and_then(|text| text.rsplit('/').next().map(str::to_string));
+            steps.push(Step { keyword, member: doc.follow(member), name });
+        }
+    }
+    steps
+}
+
+/// The steps that lead from `current` back to `start` through members only,
+/// or `None`. `seen` has each schema that the search has read.
+fn steps_back(doc: &Document, start: u32, current: u32, seen: &mut Vec<u32>) -> Option<Vec<Step>> {
+    for step in composition_steps(doc, current) {
+        if step.member == start {
+            return Some(vec![step]);
+        }
+        if doc.node(step.member).kind != Kind::Object || seen.contains(&step.member) {
+            continue;
+        }
+        seen.push(step.member);
+        if let Some(mut rest) = steps_back(doc, start, step.member, seen) {
+            rest.insert(0, step);
+            return Some(rest);
+        }
+    }
+    None
+}
+
+/// A schema that is a member of itself: its `allOf`, `anyOf` or `oneOf`
+/// leads back to it through members only, with no property and no array
+/// between. A cycle through a property is a value that holds a value of its
+/// own type, such as a tree, and is no case. One result for each cycle, at
+/// its first schema in the document.
+pub fn member_of_itself(doc: &Document) -> Vec<Finding> {
+    let graph = RefGraph::of(doc);
+    let [members, _, _] = graph.all_cycles();
+    let mut found = Vec::new();
+    for (node, (id, path)) in graph.nodes.iter().enumerate() {
+        let is_first = members[node].is_some() && !members[..node].contains(&members[node]);
+        let Some(steps) = is_first.then(|| steps_back(doc, *id, *id, &mut vec![*id])).flatten() else { continue };
+        let first = steps[0].keyword;
+        let through: Vec<&str> = steps[..steps.len() - 1].iter().filter_map(|step| step.name.as_deref()).collect();
+        let route = match through.is_empty() {
+            true => String::new(),
+            false => format!(", through \"{}\"", through.join("\", \"")),
+        };
+        let has_all_of = steps.iter().any(|step| step.keyword == "allOf");
+        let has_union = steps.iter().any(|step| step.keyword != "allOf");
+        let advice = match has_all_of && has_union {
+            true => " To give each variant the properties of its parent, put those properties in a base schema with no \"oneOf\" or \"anyOf\", and let each variant extend the base.",
+            false => "",
+        };
+        found.push(Finding {
+            path: path.iter().cloned().chain([first.to_string()]).collect(),
+            message: format!("This schema is a member of itself: its \"{first}\" leads back to it{route}, with no property between. Skmtc keeps each \"$ref\" of the cycle, so a generator gets a type that contains itself as a member, and most output languages cannot write that type.{advice}"),
+        });
+    }
+    found
+}
+
+/// A `$ref` inside a schema that other schemas refer to, and the way from
+/// that schema down to it.
+struct RefEdge {
+    /// The schema that the `$ref` is in: a schema component, or another
+    /// target of a `$ref`. A number of `RefGraph::nodes`.
+    from: usize,
+    /// The schema that the `$ref` points at.
+    to: usize,
+    /// The path of the `$ref` in the document.
+    path: Vec<String>,
+    /// The way has a property, the items of an array or another keyword
+    /// that holds a value. Without one, the `$ref` is a member of the schema.
+    through_value: bool,
+    /// A value can leave the way out: it has a property that is not
+    /// required, an array, or an `anyOf` or a `oneOf`.
+    can_end: bool,
+    /// The `$ref` is a member of an `allOf`.
+    in_all_of: bool,
+}
+
+/// The schemas that `$ref`s point at, and the `$ref`s in each. Skmtc finds
+/// the `$ref`s of a cycle in the same graph (`core/parse/toCyclicRefs.ts`).
+struct RefGraph {
+    /// The schema and its path in the document.
+    nodes: Vec<(u32, Vec<String>)>,
+    edges: Vec<RefEdge>,
+}
+
+/// The way from a schema down to where the walk is.
+#[derive(Clone, Copy)]
+struct Way {
+    through_value: bool,
+    can_end: bool,
+    in_all_of: bool,
+}
+
+impl RefGraph {
+    fn of(doc: &Document) -> RefGraph {
+        let mut graph = RefGraph { nodes: Vec::new(), edges: Vec::new() };
+        let schemas = doc.get(doc.root, "components").and_then(|components| doc.get(components, "schemas"));
+        for entry in schemas.map(|schemas| doc.object_entries(schemas)).unwrap_or_default() {
+            graph.node(doc, entry.value, &["components".to_string(), "schemas".to_string(), doc.key(entry).into_owned()]);
+        }
+        // `nodes` grows while it is read: a schema can refer to one that no component is.
+        let mut next = 0;
+        while next < graph.nodes.len() {
+            let (id, mut path) = graph.nodes[next].clone();
+            graph.read(doc, next, id, Way { through_value: false, can_end: false, in_all_of: false }, &mut path);
+            next += 1;
+        }
+        graph
+    }
+
+    /// The number of the schema `id`, which is new when no `$ref` was read to it before.
+    fn node(&mut self, doc: &Document, id: u32, path: &[String]) -> Option<usize> {
+        if doc.node(id).kind != Kind::Object {
+            return None;
+        }
+        let known = self.nodes.iter().position(|(node, _)| *node == id);
+        Some(known.unwrap_or_else(|| {
+            self.nodes.push((id, path.to_vec()));
+            self.nodes.len() - 1
+        }))
+    }
+
+    /// Reads the `$ref`s in the schema `id`, which is in the schema `from`.
+    fn read(&mut self, doc: &Document, from: usize, id: u32, way: Way, path: &mut Vec<String>) {
+        if doc.node(id).kind != Kind::Object {
+            return;
+        }
+        if let Some((target, target_path)) = doc.ref_step(id) {
+            let target_path = target_path.to_vec();
+            if let Some(to) = self.node(doc, target, &target_path) {
+                self.edges.push(RefEdge { from, to, path: path.clone(), through_value: way.through_value, can_end: way.can_end, in_all_of: way.in_all_of });
+            }
+            return;
+        }
+        let required: Vec<String> = doc
+            .get(id, "required")
+            .filter(|&list| doc.node(list).kind == Kind::Array)
+            .map(|list| doc.array_items(list).iter().filter_map(|&name| doc.str_value(name)).map(|name| name.into_owned()).collect())
+            .unwrap_or_default();
+        for entry in doc.object_entries(id) {
+            let key = doc.key(entry).into_owned();
+            let value = entry.value;
+            let kind = doc.node(value).kind;
+            path.push(key.clone());
+            match key.as_str() {
+                "allOf" | "anyOf" | "oneOf" if kind == Kind::Array => {
+                    let inner = Way { through_value: way.through_value, can_end: way.can_end || key != "allOf", in_all_of: key == "allOf" };
+                    for (index, &member) in doc.array_items(value).iter().enumerate() {
+                        path.push(index.to_string());
+                        self.read(doc, from, member, inner, path);
+                        path.pop();
+                    }
+                }
+                "properties" if kind == Kind::Object => {
+                    for property in doc.object_entries(value) {
+                        let name = doc.key(property).into_owned();
+                        let inner = Way { through_value: true, can_end: way.can_end || !required.contains(&name), in_all_of: false };
+                        path.push(name);
+                        self.read(doc, from, property.value, inner, path);
+                        path.pop();
+                    }
+                }
+                _ if SCHEMA_MAP_KEYS.contains(&key.as_str()) && kind == Kind::Object => {
+                    for member in doc.object_entries(value) {
+                        path.push(doc.key(member).into_owned());
+                        self.read(doc, from, member.value, Way { through_value: true, can_end: true, in_all_of: false }, path);
+                        path.pop();
+                    }
+                }
+                _ if SCHEMA_LIST_KEYS.contains(&key.as_str()) && kind == Kind::Array => {
+                    for (index, &member) in doc.array_items(value).iter().enumerate() {
+                        path.push(index.to_string());
+                        self.read(doc, from, member, Way { through_value: true, can_end: true, in_all_of: false }, path);
+                        path.pop();
+                    }
+                }
+                _ if SCHEMA_KEYS.contains(&key.as_str()) && kind == Kind::Object => {
+                    self.read(doc, from, value, Way { through_value: true, can_end: true, in_all_of: false }, path);
+                }
+                _ => {}
+            }
+            path.pop();
+        }
+    }
+
+    /// For each schema, the number of its cycle among the edges that `take`
+    /// accepts, or `None` for a schema that is in no cycle. Two schemas have
+    /// one number when each leads to the other.
+    fn cycles(&self, take: impl Fn(&RefEdge) -> bool) -> Vec<Option<usize>> {
+        let count = self.nodes.len();
+        let mut forward: Vec<Vec<usize>> = vec![Vec::new(); count];
+        let mut backward: Vec<Vec<usize>> = vec![Vec::new(); count];
+        for edge in self.edges.iter().filter(|edge| take(edge)) {
+            forward[edge.from].push(edge.to);
+            backward[edge.to].push(edge.from);
+        }
+        // Kosaraju, with a list in place of the call stack: first the order in
+        // which the walks of the schemas end, then the sets from the last one.
+        let mut order: Vec<usize> = Vec::with_capacity(count);
+        let mut seen = vec![false; count];
+        for root in 0..count {
+            if seen[root] {
+                continue;
+            }
+            seen[root] = true;
+            let mut open: Vec<(usize, usize)> = vec![(root, 0)];
+            while let Some((node, next)) = open.pop() {
+                match forward[node].get(next) {
+                    Some(&to) => {
+                        open.push((node, next + 1));
+                        if !seen[to] {
+                            seen[to] = true;
+                            open.push((to, 0));
+                        }
+                    }
+                    None => order.push(node),
+                }
+            }
+        }
+        let mut set: Vec<Option<usize>> = vec![None; count];
+        let mut sizes: Vec<usize> = Vec::new();
+        for &root in order.iter().rev() {
+            if set[root].is_some() {
+                continue;
+            }
+            let number = sizes.len();
+            let mut size = 0;
+            let mut open = vec![root];
+            set[root] = Some(number);
+            while let Some(node) = open.pop() {
+                size += 1;
+                for &from in &backward[node] {
+                    if set[from].is_none() {
+                        set[from] = Some(number);
+                        open.push(from);
+                    }
+                }
+            }
+            sizes.push(size);
+        }
+        (0..count).map(|node| set[node].filter(|&number| sizes[number] > 1 || forward[node].contains(&node))).collect()
+    }
+
+    /// The cycles through members only, through required values only, and
+    /// through each `$ref`.
+    fn all_cycles(&self) -> [Vec<Option<usize>>; 3] {
+        [self.cycles(|edge| !edge.through_value), self.cycles(|edge| !edge.can_end), self.cycles(|_| true)]
+    }
+}
+
+/// A cycle where each way back goes through a required property, so a valid
+/// value has no end. A cycle through members only is another case
+/// (`skmtc-member-of-itself`). One result for each cycle, at its first schema
+/// in the document.
+pub fn required_cycle(doc: &Document) -> Vec<Finding> {
+    let graph = RefGraph::of(doc);
+    let [members, required, _] = graph.all_cycles();
+    let mut found = Vec::new();
+    for (node, (_, path)) in graph.nodes.iter().enumerate() {
+        let is_first = !required[..node].contains(&required[node]);
+        if required[node].is_some() && members[node].is_none() && is_first {
+            found.push(Finding {
+                path: path.clone(),
+                message: "No value with an end is valid for this schema: each way back to it goes through a required property. Skmtc reads the schema as it is written. Make one property of the cycle optional.".to_string(),
+            });
+        }
+    }
+    found
+}
+
+/// A `$ref` in an `allOf` whose target leads back to the schema that the
+/// `allOf` is in. Skmtc keeps such a `$ref` (`parse.intersections`, by
+/// default `cycles`).
+pub fn allof_member_in_cycle(doc: &Document) -> Vec<Finding> {
+    let graph = RefGraph::of(doc);
+    let [members, _, all] = graph.all_cycles();
+    let mut found = Vec::new();
+    for edge in &graph.edges {
+        let is_in_cycle = all[edge.from].is_some() && all[edge.from] == all[edge.to];
+        let is_member_of_itself = members[edge.from].is_some() && members[edge.from] == members[edge.to];
+        if edge.in_all_of && is_in_cycle && !is_member_of_itself {
+            found.push(Finding {
+                path: edge.path.clone(),
+                message: "Skmtc keeps this \"$ref\" and does not merge its target: the target leads back to the schema that has this \"allOf\". A generator gets an intersection of the \"$ref\" and the other members. With \"parse.intersections\": \"merge\" in skmtc.config.json, Skmtc merges the target where it can.".to_string(),
+            });
+        }
+    }
+    found
+}
+
 pub fn callbacks(doc: &Document) -> Vec<Finding> {
     let mut found = Vec::new();
     for (path, id) in places(doc).operations {

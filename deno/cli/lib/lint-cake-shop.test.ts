@@ -194,12 +194,15 @@ for (const version of ['3.0', '3.1', '3.2']) {
         )
 
         // A case with no rule has no result of the ruleset. `invalid-ref` is
-        // from the resolver of the linter, not from a rule.
+        // from the resolver of the linter, not from a rule. The site of a case
+        // about a kept `$ref` has one, so it has the result of the rule for a
+        // kept `$ref`, which is another case.
         const unexpected = sites
           .filter(site => cases.find(({ id }) => id === site.id)?.rule === null)
           .flatMap(site =>
             results
-              .filter(({ code, path }) => code.startsWith('skmtc-') && isInSite(site, path))
+              .filter(({ code }) => code.startsWith('skmtc-') && code !== 'skmtc-allof-member-in-cycle')
+              .filter(({ path }) => isInSite(site, path))
               .map(({ code }) => `${site.id}: ${code}`)
           )
 

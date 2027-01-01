@@ -33,7 +33,7 @@ real documents mean. The counts on this page are from 1,981 real documents
 | --- | --- |
 | `error` | Skmtc removes the schema, and each schema and operation that refers to it |
 | `warn` | Skmtc leaves a keyword out, or the reading is not decided |
-| `info` | Skmtc reads what the author means, which is not what the rules say |
+| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form |
 
 ## Cases that remove a schema
 
@@ -293,6 +293,59 @@ real documents mean. The counts on this page are from 1,981 real documents
   merge into.
 - **Documents:** 10. Ticket: skmtc/skmtc-generators#117.
 
+## Cycles
+
+A cycle is a schema that leads back to itself through `$ref`s. Skmtc
+reports no parse issue for a cycle, so these rules are the way to find one
+before a generator writes code for it. The rules look at the way back. It
+goes through the members of an `allOf`, an `anyOf` or a `oneOf`, or through
+a value. A value is a property or the items of an array.
+
+A schema that holds a value of its own type, such as a tree, is no edge
+case. Skmtc reads it with no loss, and Cake Shop Main has one. No rule
+reports it.
+
+`skmtc-member-of-itself` and `skmtc-required-cycle` give one result for
+each cycle, at its first schema in the document.
+
+### skmtc-member-of-itself
+
+- **Severity:** `warn`.
+- **Document:** a schema whose `allOf`, `anyOf` or `oneOf` leads back to
+  it through members only, with no property between. The most common form
+  is a parent with a `oneOf` of its variants. Each variant has the parent
+  in its `allOf`.
+- **The rules:** the schema has no meaning. To check a value, a validator
+  must check the same schema again, without end.
+- **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
+  a generator gets a type that contains itself as a member. Most output
+  languages cannot write that type.
+- **To change it:** put the properties of the parent in a base schema with
+  no `oneOf`. Then let each variant extend the base.
+
+### skmtc-required-cycle
+
+- **Severity:** `warn`.
+- **Document:** a cycle where each way back goes through a required
+  property.
+- **The rules:** a valid value has no end, so no value that an API can send
+  is valid.
+- **Skmtc:** follows the rules. It does not change the schema.
+- **To change it:** make one property of the cycle optional.
+
+### skmtc-allof-member-in-cycle
+
+- **Severity:** `info`.
+- **Document:** a `$ref` in an `allOf` whose target leads back to the
+  schema that has the `allOf`, through a property.
+- **Skmtc:** keeps the `$ref` and does not merge its target. A generator
+  gets an intersection of the `$ref` and the other members. It does not get
+  one object with the properties of each member.
+- **To change it:** set `"parse": { "intersections": "merge" }` in the
+  settings of `skmtc.config.json`. Skmtc then merges the target where it
+  can. A merge that needs its own result removes the schema, with the issue
+  `INVALID_SCHEMA`.
+
 ## Cases with no rule
 
 `skmtc lint` has no rule for these cases:
@@ -303,11 +356,9 @@ real documents mean. The counts on this page are from 1,981 real documents
   for an `allOf` with a conflict do that.
 - A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
   null. The linter has no rule for it yet, for the same reason.
-- An `allOf` that leads back to the schema it is in. By default, Skmtc
-  keeps the `$ref` that closes the cycle (`parse.intersections`). With
-  `merge`, the inner position refers to the schema that it is in. A merge
-  can also need its own result. Skmtc then removes the schema, with one
-  `INVALID_SCHEMA` issue. Its message says that the `allOf` is recursive.
+- A schema that is only a `$ref`, in a loop of such schemas. Skmtc removes
+  what holds the `$ref`, with the issue `DANGLING_REF`. Its message names
+  the loop.
 - A `$ref` to another file or to a URL. Skmtc removes what holds it, with
   the issue `DANGLING_REF`. Bundle the files into one document first. The
   linter has no rule for it yet. When the other file is not there, the
@@ -354,6 +405,9 @@ that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-nullable-in-3-1` | `EdgeCaseNullableBesideRef31`, `EdgeCaseNullableBesideType31` |
 | `skmtc-nullable-beside-single-allof` | `EdgeCaseNullableBesideSingleAllof` |
 | `skmtc-additional-properties-beside-allof` | `EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`, `EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof` |
+| `skmtc-member-of-itself` | `EdgeCaseSchemaMemberOfItself` |
+| `skmtc-required-cycle` | `EdgeCaseRequiredCycle` |
+| `skmtc-allof-member-in-cycle` | `EdgeCaseAllofMemberLeadsBack` |
 | No rule | `EdgeCaseAllofOneMemberAllowsNull`, `EdgeCaseTypeBesideKeptRefToNullable`, `EdgeCaseRefToAnotherFile` |
 
 ## See also

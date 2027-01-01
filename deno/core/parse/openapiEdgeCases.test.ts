@@ -213,6 +213,20 @@ const cases: EdgeCase[] = [
   {
     id: 'allof-enums-share-no-value',
     expected: undefined
+  },
+  {
+    id: 'schema-member-of-itself',
+    // Undecided: each ref of the cycle stays, so X is made of a schema that is made of X.
+    expected: { allOf: [closed({ kind: text }), ref('Variant')] }
+  },
+  {
+    id: 'required-cycle',
+    expected: { ...closed({ next: ref('X') }), required: ['next'] }
+  },
+  {
+    id: 'allof-member-leads-back',
+    // The policy `parse.intersections: cycles`. `intersections.test.ts` has the other settings.
+    expected: { allOf: [ref('Holder'), closed({ b: text })] }
   }
 ]
 

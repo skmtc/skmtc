@@ -623,6 +623,74 @@
     "test": "core/parse/openapiEdgeCases.test.ts"
   },
   {
+    "id": "schema-member-of-itself",
+    "family": "cycle",
+    "rule": "skmtc-member-of-itself",
+    "withoutRule": null,
+    "title": "a schema that is a member of its own allOf, anyOf or oneOf",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the schema has no meaning: to check a value, a validator must check the schema again, without end",
+    "practice": "for a parent with a oneOf of the schemas that extend it: each variant has the properties of the parent",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": null,
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "required-cycle",
+    "family": "cycle",
+    "rule": "skmtc-required-cycle",
+    "withoutRule": null,
+    "title": "a cycle where each property on the way is required",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "no value with an end is valid",
+    "practice": "one property of the cycle is optional",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": null,
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "allof-member-leads-back",
+    "family": "cycle",
+    "rule": "skmtc-allof-member-in-cycle",
+    "withoutRule": null,
+    "title": "an allOf member that leads back to the schema that has the allOf",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the properties of each member, as for each allOf",
+    "practice": "the same",
+    "reading": "rules",
+    "handling": {
+      "route": "setting",
+      "setting": {
+        "key": "intersections",
+        "value": "merge"
+      }
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": null,
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
     "id": "not",
     "family": "not-read",
     "rule": "skmtc-not",

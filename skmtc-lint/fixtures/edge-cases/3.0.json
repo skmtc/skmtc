@@ -488,6 +488,100 @@
             "type": "object"
           }
         ]
+      },
+      "CycleTree": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CycleTree"
+            }
+          }
+        }
+      },
+      "CycleRequired": {
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/CycleRequired"
+          }
+        }
+      },
+      "CycleHolder": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/CycleAllOfMember"
+          }
+        }
+      },
+      "CycleAllOfMember": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleHolder"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleParent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CycleVariant"
+          },
+          {
+            "$ref": "#/components/schemas/Plain"
+          },
+          {
+            "$ref": "#/components/schemas/CycleVariantTwo"
+          }
+        ]
+      },
+      "CycleVariant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleParent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleVariantTwo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleParent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "c": {
+                "type": "string"
+              }
+            }
+          }
+        ]
       }
     }
   }

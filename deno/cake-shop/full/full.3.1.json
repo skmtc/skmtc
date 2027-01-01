@@ -1649,6 +1649,71 @@
           }
         ]
       },
+      "EdgeCaseSchemaMemberOfItself": {
+        "x-skmtc-edge-case": "schema-member-of-itself",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItselfVariant"
+          }
+        ]
+      },
+      "EdgeCaseSchemaMemberOfItselfVariant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItself"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseRequiredCycle": {
+        "x-skmtc-edge-case": "required-cycle",
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/EdgeCaseRequiredCycle"
+          }
+        }
+      },
+      "EdgeCaseAllofMemberLeadsBack": {
+        "x-skmtc-edge-case": "allof-member-leads-back",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseAllofMemberLeadsBackHolder"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseAllofMemberLeadsBackHolder": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/EdgeCaseAllofMemberLeadsBack"
+          }
+        }
+      },
       "EdgeCaseNot": {
         "x-skmtc-edge-case": "not",
         "type": "string",

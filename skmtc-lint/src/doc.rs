@@ -935,6 +935,26 @@ impl Document {
         found
     }
 
+    /// The schema at the end of a chain of `$ref`s from `id`, also for a
+    /// `$ref` in a cycle, which the resolved document keeps as it is. `id`
+    /// when it has no `$ref` or its target is not there. Stops after
+    /// `MAX_REF_HOPS`, so a chain that is a loop ends.
+    pub fn follow(&self, id: u32) -> u32 {
+        let mut current = id;
+        for _ in 0..MAX_REF_HOPS {
+            let Some(target) = self.ref_use(current).and_then(|use_| self.refs.pointers[use_.pointer as usize].target) else { break };
+            current = target;
+        }
+        current
+    }
+
+    /// What the `$ref` of `id` points at in this file, and its path there,
+    /// also for a `$ref` in a cycle. `None` when nothing is there.
+    pub fn ref_step(&self, id: u32) -> Option<(u32, &[String])> {
+        let pointer = &self.refs.pointers[self.ref_use(id)?.pointer as usize];
+        pointer.target.filter(|_| pointer.file == 0).map(|target| (target, pointer.path.as_slice()))
+    }
+
     /// Whether an object with a `$ref` has an object or array beside it that
     /// `target` has under the same key.
     pub fn shares_members(&self, id: u32, target: u32) -> bool {
