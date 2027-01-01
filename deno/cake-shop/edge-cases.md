@@ -33,7 +33,7 @@ real documents mean. The counts on this page are from 1,981 real documents
 | Severity | Meaning |
 | --- | --- |
 | `error` | Skmtc removes the schema, and each schema and operation that refers to it |
-| `warn` | Skmtc leaves a keyword out, or the reading is not decided |
+| `warn` | Skmtc leaves a keyword out, or the reading is not decided. Also a property in `required` that one side does not send, and a file where the value is text |
 | `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form. Also a keyword that says nothing by the rules, where the document is probably wrong |
 
 ## Cases that remove a schema
@@ -475,6 +475,230 @@ reports `DANGLING_REF`.
   can. A merge that needs its own result removes the schema, with the issue
   `INVALID_SCHEMA`.
 
+## Cases where the position decides
+
+A schema can say one thing in one position and another thing in a second
+position. A position is the schema of a parameter, of a header, or of a
+media type of a request body or a response. For a media type of
+OpenAPI 3.2, the `itemSchema` is a position too. The schema alone does not
+say which meaning applies.
+
+A request does not have a `readOnly` property. Thus a request does not
+reach a schema that is only below such a property. In the same way, a
+response does not reach a schema that is only below a `writeOnly` property.
+
+Skmtc reads the position, so that a generator gets a model that is correct
+for its position. Each rule here finds the form in the document, and its
+message says what Skmtc does with it. A rule follows each `$ref` from a
+position to the schemas that the position reaches, through `properties`,
+`items`, `additionalProperties`, `allOf`, `anyOf` and `oneOf`. It reports a
+schema one time, with the first position that reaches it.
+
+The rules read the operations of `paths`. They do not read callbacks,
+because Skmtc does not read them.
+
+### A model for a request and a model for a response
+
+A schema with `readOnly` or `writeOnly` properties is two objects:
+
+| Keyword | In a request | In a response | Example |
+| --- | --- | --- | --- |
+| `readOnly` | Left out | Present | `id` |
+| `writeOnly` | Present | Left out | `password` |
+| Neither | Present | Present | `name` |
+
+Skmtc follows these rules:
+
+1. A model with no `readOnly` or `writeOnly` property, on it or below it,
+   is one model with its own name.
+2. A model that only requests use loses its `readOnly` properties and keeps
+   its name.
+3. A model that only responses use loses its `writeOnly` properties and
+   keeps its name.
+4. Skmtc splits a model only when requests and responses use it and its two
+   forms differ. Then a generator gets `<Name>Request` without the
+   `readOnly` properties and `<Name>Response` without the `writeOnly`
+   properties. It gets no `<Name>`.
+
+The `required` list of each form leaves out the properties that the form
+leaves out.
+
+"Below it" is a schema that the model refers to. If `Order` has a
+`Customer`, and `Customer` has a `readOnly` `id`, then `Order` has two
+forms too. `OrderRequest` refers to `CustomerRequest`.
+
+```yaml
+# In the document. POST /records uses it in the request, and
+# GET /records/{id} uses it in the response.
+Record:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: string, readOnly: true }
+    name: { type: string }
+
+# What a generator gets.
+RecordRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string }
+RecordResponse:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: string, readOnly: true }
+    name: { type: string }
+```
+
+### skmtc-request-and-response-forms
+
+- **Severity:** `info`.
+- **Document:** a schema of `components.schemas` that a request reaches
+  and a response reaches, with a `readOnly` or a `writeOnly` property. The
+  property is on the schema, or on a schema that it reaches.
+- **The rules:** in OpenAPI 3.0 the schema is two objects. A request does
+  not have the `readOnly` properties, and a response does not have the
+  `writeOnly` properties. In OpenAPI 3.1 and 3.2 the keywords are
+  annotations, and the specification lets the tool decide what to do.
+- **Skmtc:** does the same in each version. A generator gets two models,
+  `<Name>Request` and `<Name>Response`, and no `<Name>`.
+- **To change it:** no change is necessary. For one model, give the
+  request its own schema without the `readOnly` properties.
+- **Ticket:** skmtc/skmtc#807.
+
+The rule reports nothing for these schemas:
+
+- A schema that only requests reach, or that only responses reach. An
+  example is a schema that a request reaches only through a `readOnly`
+  property.
+- A schema that no operation reaches.
+- A schema with no such property, on it or below it.
+
+Cake Shop Main has this case: requests and responses use its schema `Cake`.
+
+### skmtc-binary-in-text-position
+
+- **Severity:** `warn`.
+- **Document:** a string with `format: binary` that a text position
+  reaches. The string is the content of a file.
+- **The rules:** the document is valid. OpenAPI does not say where such a
+  string can be. But text cannot carry the bytes of a file.
+- **Skmtc:** reports a parse issue that names the text position. What it
+  reads depends on the other positions of the string:
+  - Only text positions reach the string. Skmtc reads it as a plain string.
+  - A position for bytes reaches the string too. The string stays a file,
+    in the text position also, because one schema gives one model.
+- **To change it:** for a file, give the position a media type that can
+  carry bytes. For text, change the `format`. Where the two kinds of
+  position reach the string, give the text position its own schema.
+- **Ticket:** skmtc/skmtc#806.
+
+| Position | The value is |
+| --- | --- |
+| A parameter or a header, with a `schema` or a `content` | Text |
+| A body with a JSON media type: `application/json`, a type that ends in `+json`, and the types for lines of JSON such as `application/x-ndjson` | Text |
+| A body with `application/x-www-form-urlencoded` | Text |
+| A body with `text/*` | Text |
+| A body with an XML media type: `application/xml`, or a type that ends in `+xml` | Text |
+| A body with `multipart/*` or `application/octet-stream` | Bytes |
+| A body with another media type, such as `image/png` or `application/pdf` | Bytes |
+| A body with `*/*` | Bytes |
+
+The rule reports each string that a text position reaches. Its message
+says which of the two cases the string is. The rule also reads the
+operations of `webhooks`.
+
+### skmtc-read-only-required-in-request
+
+- **Severity:** `warn`.
+- **Document:** a `readOnly` property that is in the `required` list of
+  its object, in a schema that a request reaches. A request reaches the
+  schema of each of its parameters and of each media type of its body.
+- **The rules:** they depend on the version. In OpenAPI 3.0 a client
+  should not send a `readOnly` property in a request, and `required` has
+  effect on the response only. In OpenAPI 3.1 and 3.2 `readOnly` is an
+  annotation, and the specification lets the tool decide what to do.
+- **Skmtc:** does the same in each version. It leaves the property out of
+  the model that a request uses. The `required` list of that model does not
+  have it.
+- **To change it:** no change is necessary.
+- **Why a rule:** a tool with one model for the two sides requires the
+  property in a request. The rule shows where that occurs.
+- **Ticket:** skmtc/skmtc#807.
+
+A property is `readOnly` when one of these has the keyword:
+
+- The schema of the property.
+- The schema that the `$ref` of the property leads to.
+- A member of the `allOf` of the property, or the schema that such a member
+  refers to. A member can have an `allOf` too.
+
+A member of an `anyOf` or a `oneOf` is one choice only, so the rule does
+not read the keyword there. In OpenAPI 3.1 and 3.2 the keyword can also be
+beside the `$ref`. In OpenAPI 3.0 a keyword beside a `$ref` has no effect,
+so the rule does not read it there.
+
+The rule reads the `required` list of the object that has the property. It
+does not read a `required` list of another member of an `allOf`.
+
+The rule does not read the operations of `webhooks`, because there the API
+sends the request.
+
+Cake Shop Main has this case: its schema `Cake` is the body of
+`post /cakes`, and the `required` list has the `readOnly` properties `id`
+and `createdAt`.
+
+### skmtc-read-only-in-request
+
+- **Severity:** `info`.
+- **Document:** a `readOnly` property that is not in `required`, in a
+  schema that a request reaches.
+- **The rules:** in OpenAPI 3.0 a client should not send a `readOnly`
+  property in a request. In OpenAPI 3.1 and 3.2 `readOnly` is an
+  annotation, and the specification lets the tool decide what to do.
+- **Skmtc:** does the same in each version. It leaves the property out of
+  the model that a request uses.
+- **To change it:** no change is necessary.
+- **Ticket:** skmtc/skmtc#807.
+
+The rule reads the same forms as `skmtc-read-only-required-in-request`.
+
+### skmtc-write-only-required-in-response
+
+- **Severity:** `warn`.
+- **Document:** a `writeOnly` property that is in the `required` list of
+  its object, in a schema that a response reaches. A response reaches the
+  schema of each of its headers and of each of its media types.
+- **The rules:** they depend on the version. In OpenAPI 3.0 a server
+  should not send a `writeOnly` property in a response, and `required` has
+  effect on the request only. In OpenAPI 3.1 and 3.2 `writeOnly` is an
+  annotation, and the specification lets the tool decide what to do.
+- **Skmtc:** does the same in each version. It leaves the property out of
+  the model that a response uses. The `required` list of that model does
+  not have it.
+- **To change it:** no change is necessary.
+- **Ticket:** skmtc/skmtc#807.
+
+The rule reads `writeOnly` in the forms that
+`skmtc-read-only-required-in-request` reads `readOnly` in.
+
+### skmtc-write-only-in-response
+
+- **Severity:** `info`.
+- **Document:** a `writeOnly` property that is not in `required`, in a
+  schema that a response reaches.
+- **The rules:** in OpenAPI 3.0 a server should not send a `writeOnly`
+  property in a response. In OpenAPI 3.1 and 3.2 `writeOnly` is an
+  annotation, and the specification lets the tool decide what to do.
+- **Skmtc:** does the same in each version. It leaves the property out of
+  the model that a response uses.
+- **To change it:** no change is necessary.
+- **Ticket:** skmtc/skmtc#807.
+
+Cake Shop Main has this case: its schema `Cake` is in the responses of the
+cake operations, and it has the `writeOnly` property `recipeNotes`.
+
 ## Cases with no rule
 
 `skmtc lint` has no rule for these cases:
@@ -543,6 +767,12 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-variant-extends-union` | [`EdgeCaseVariantExtendsItsUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseVariantExtendsItsUnion) |
 | `skmtc-required-cycle` | [`EdgeCaseRequiredCycle`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredCycle) |
 | `skmtc-allof-member-in-cycle` | [`EdgeCaseAllofMemberLeadsBack`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMemberLeadsBack) |
+| `skmtc-binary-in-text-position` | The operation `post /edge-cases/binary-in-text-position` |
+| `skmtc-read-only-required-in-request` | The operation `post /edge-cases/read-only-required-in-request` |
+| `skmtc-read-only-in-request` | The operation `post /edge-cases/read-only-in-request` |
+| `skmtc-write-only-required-in-response` | The operation `get /edge-cases/write-only-required-in-response` |
+| `skmtc-write-only-in-response` | The operation `get /edge-cases/write-only-in-response` |
+| `skmtc-request-and-response-forms` | The schema of the operation `post /edge-cases/request-and-response-forms` |
 | No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |
 
 ## See also

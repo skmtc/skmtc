@@ -30,6 +30,16 @@ const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 const text = { type: 'string' }
 const responses = { '200': { description: 'ok' } }
 
+/** A JSON body or a JSON response with a schema. */
+const json = (schema: unknown) => ({ content: { 'application/json': { schema } } })
+
+/** An object with one property that one side does not send, and a property of each side. */
+const oneSided = (keyword: 'readOnly' | 'writeOnly', name: string, required: boolean) => ({
+  type: 'object',
+  ...(required ? { required: [name] } : {}),
+  properties: { [name]: { type: 'string', [keyword]: true }, label: text }
+})
+
 /** A schema of one type that allows `null`, as the version writes it. */
 const orNull = (version: SiteVersion, type: string) =>
   version === '3.0' ? { type, nullable: true } : { type: [type, 'null'] }
@@ -290,6 +300,106 @@ export const sites: Site[] = [
     document: () => ({
       components: {
         securitySchemes: { EdgeCaseMutualTls: { [TAG]: 'mutual-tls', type: 'mutualTLS' } }
+      }
+    })
+  },
+  {
+    id: 'binary-in-text-position',
+    document: () => ({
+      paths: {
+        '/edge-cases/binary-in-text-position': {
+          post: {
+            [TAG]: 'binary-in-text-position',
+            operationId: 'edgeCaseBinaryInTextPosition',
+            requestBody: json({
+              type: 'object',
+              properties: { file: { type: 'string', format: 'binary' } }
+            }),
+            responses
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'read-only-required-in-request',
+    document: () => ({
+      paths: {
+        '/edge-cases/read-only-required-in-request': {
+          post: {
+            [TAG]: 'read-only-required-in-request',
+            operationId: 'edgeCaseReadOnlyRequiredInRequest',
+            requestBody: json(oneSided('readOnly', 'id', true)),
+            responses
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'read-only-in-request',
+    document: () => ({
+      paths: {
+        '/edge-cases/read-only-in-request': {
+          post: {
+            [TAG]: 'read-only-in-request',
+            operationId: 'edgeCaseReadOnlyInRequest',
+            requestBody: json(oneSided('readOnly', 'id', false)),
+            responses
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'write-only-required-in-response',
+    document: () => ({
+      paths: {
+        '/edge-cases/write-only-required-in-response': {
+          get: {
+            [TAG]: 'write-only-required-in-response',
+            operationId: 'edgeCaseWriteOnlyRequiredInResponse',
+            responses: { '200': { description: 'ok', ...json(oneSided('writeOnly', 'password', true)) } }
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'write-only-in-response',
+    document: () => ({
+      paths: {
+        '/edge-cases/write-only-in-response': {
+          get: {
+            [TAG]: 'write-only-in-response',
+            operationId: 'edgeCaseWriteOnlyInResponse',
+            responses: { '200': { description: 'ok', ...json(oneSided('writeOnly', 'password', false)) } }
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'request-and-response-forms',
+    document: () => ({
+      paths: {
+        '/edge-cases/request-and-response-forms': {
+          post: {
+            operationId: 'edgeCaseRequestAndResponseForms',
+            requestBody: json(ref('EdgeCaseRequestAndResponseForms')),
+            responses: {
+              '200': { description: 'ok', ...json(ref('EdgeCaseRequestAndResponseForms')) }
+            }
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseRequestAndResponseForms: {
+            [TAG]: 'request-and-response-forms',
+            ...oneSided('readOnly', 'id', false)
+          }
+        }
       }
     })
   }

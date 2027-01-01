@@ -779,6 +779,176 @@
           }
         }
       }
+    },
+    "/edge-cases/binary-in-text-position": {
+      "post": {
+        "x-skmtc-edge-case": "binary-in-text-position",
+        "operationId": "edgeCaseBinaryInTextPosition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/read-only-required-in-request": {
+      "post": {
+        "x-skmtc-edge-case": "read-only-required-in-request",
+        "operationId": "edgeCaseReadOnlyRequiredInRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "readOnly": true
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/read-only-in-request": {
+      "post": {
+        "x-skmtc-edge-case": "read-only-in-request",
+        "operationId": "edgeCaseReadOnlyInRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "readOnly": true
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/write-only-required-in-response": {
+      "get": {
+        "x-skmtc-edge-case": "write-only-required-in-response",
+        "operationId": "edgeCaseWriteOnlyRequiredInResponse",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "password"
+                  ],
+                  "properties": {
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/edge-cases/write-only-in-response": {
+      "get": {
+        "x-skmtc-edge-case": "write-only-in-response",
+        "operationId": "edgeCaseWriteOnlyInResponse",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "password": {
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/edge-cases/request-and-response-forms": {
+      "post": {
+        "operationId": "edgeCaseRequestAndResponseForms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseRequestAndResponseForms"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeCaseRequestAndResponseForms"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1777,6 +1947,19 @@
         "properties": {
           "cake": {
             "$ref": "./cakes.json#/components/schemas/Cake"
+          }
+        }
+      },
+      "EdgeCaseRequestAndResponseForms": {
+        "x-skmtc-edge-case": "request-and-response-forms",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "label": {
+            "type": "string"
           }
         }
       }

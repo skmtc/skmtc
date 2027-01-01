@@ -176,11 +176,13 @@ API.
 ## The `skmtc:edge-cases` ruleset
 
 `skmtc:edge-cases` is a second built-in ruleset. Spectral does not have
-it. Its 30 rules find the places in an OpenAPI 3 document where the
+it. Its 36 rules find the places in an OpenAPI 3 document where the
 result of `skmtc generate` can surprise you:
 
 - Skmtc removes a schema or an operation (`error`).
 - Skmtc leaves a keyword out, or has no decided reading (`warn`).
+- The meaning of a schema depends on its position (`warn` or `info`).
+  Example: a `readOnly` property in the schema of a request.
 - Skmtc reads what the author means, which is not what the OpenAPI
   rules say (`info`).
 - Skmtc reads the schema in another form than the document has (`info`).
@@ -232,7 +234,7 @@ ruleset file that extends it is for `skmtc lint` only.
 
 ## Rulesets that lint refuses
 
-skmtc-lint has the 57 rules of `spectral:oas` and the 30 rules of
+skmtc-lint has the 57 rules of `spectral:oas` and the 36 rules of
 `skmtc:edge-cases`. It does not run code from a ruleset. When a ruleset has one of these, `lint` names each one
 with its file and line, and exits `2`:
 
