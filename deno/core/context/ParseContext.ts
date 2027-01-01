@@ -1920,7 +1920,7 @@ export class ParseContext {
   }
 
   logIssueNoKey({ parent, type, stackTrail, ...issue }: LogIssueNoKeyArgs): void {
-    const location = this.#toWrittenLocation(stackTrail.toString())
+    const location = stackTrail.toString()
     const protocol = this.protocol.type
 
     switch (issue.level) {
@@ -1931,7 +1931,7 @@ export class ParseContext {
         this.registerRefError(
           issue.cause ?? issue.message,
           this.#refTarget ?? this.#toDocumentTrail(stackTrail).toStackRef(),
-          location
+          this.#toWrittenLocation(location)
         )
         this.logIssueAt(
           {
