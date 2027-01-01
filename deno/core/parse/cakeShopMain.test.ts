@@ -103,12 +103,17 @@ Deno.test('the schemas that the three forms share parse to the same result', () 
   }
 })
 
-Deno.test('each component schema of the source is a schema of each form', () => {
+// A component that a request and a response share, with a `readOnly` or a
+// `writeOnly` property, is there as its request form and its response form.
+Deno.test('each component schema of the source is a schema of each form, or its two forms are', () => {
   const declared = Object.keys(main31.components.schemas)
 
   for (const { schemas } of Object.values(documents)) {
+    const split = declared.filter(name => !(name in schemas))
+
+    assertEquals(split, ['Cake'])
     assertEquals(
-      declared.filter(name => !(name in schemas)),
+      split.filter(name => !(`${name}Request` in schemas && `${name}Response` in schemas)),
       []
     )
   }

@@ -181,11 +181,14 @@ const OTHER_FORM: Record<string, (subject: Subject) => boolean> = {
   },
 
   // Core makes a component of an object schema in a body, and the body refers
-  // to it. The source does not have that component.
+  // to it. The source does not have that component. The request form of a
+  // component of the source is not such a schema.
   'inline-schema': ({ parsed, declared }) =>
     parsed.operations.some(operation => {
       return toJsonBodySchema(operation)
-        .map(schema => schema.resolve() instanceof OasObject && !declared.includes(schema.refName))
+        .map(
+          schema => schema.resolve() instanceof OasObject && !declared.includes(schema.refName) && schema.form.isNothing()
+        )
         .valueOr(false)
     }),
 

@@ -1,6 +1,6 @@
 import { setOwn } from '@/helpers/ownKeys.ts'
 import { toFreeKey } from '@/helpers/toFreeKey.ts'
-import { fromModelKey, toRawRefTarget, toRefParts, toRefPathSegments, toWrittenSchemaRef } from '@/helpers/refFns.ts'
+import { toRawRefTarget, toRefParts, toRefPathSegments, toWrittenSchemaRef } from '@/helpers/refFns.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { readSchemaRoots, type SchemaRoot, type SchemaSide } from '@/parse/schemaRoots.ts'
 import {
@@ -172,10 +172,9 @@ class FormSplit<T extends Record<string, unknown>> {
 
     roots.forEach(({ root, scan }) => {
       const value = this.#needsForm(scan) ? this.#toForm(root.schema, root.side) : root.schema
-      const parts = fromModelKey(root.pointer)
 
       // A media type that is a `$ref` has its schema at another place: that schema stays as written.
-      if (value !== root.schema && toRawRefTarget(this.#document, parts) === root.schema) {
+      if (value !== root.schema && root.isAtPointer) {
         rewrite.set(fromJsonPointer(root.pointer) ?? [], value)
         changed.push({ pointer: root.pointer, value })
       }

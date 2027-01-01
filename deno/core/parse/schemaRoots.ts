@@ -20,6 +20,12 @@ export type SchemaRoot = {
   side: SchemaSide
   /** True when a value at the position can only be text: a body with a media type of text, or the `schema` of a parameter or of a header. */
   isText: boolean
+  /**
+   * False for the schema of a media type that is a `$ref` (OpenAPI 3.2):
+   * the document has the schema in `components.mediaTypes`, and the parser
+   * reads it at `pointer`.
+   */
+  isAtPointer: boolean
 }
 
 /** A value of the document and its pointer. */
@@ -117,7 +123,7 @@ class SchemaRootWalk {
     const { schema } = holder.value
 
     if (isPlainObject(schema)) {
-      this.#onRoot({ pointer: toChildPointer(holder.pointer, 'schema'), schema, side, isText: true })
+      this.#onRoot({ pointer: toChildPointer(holder.pointer, 'schema'), schema, side, isText: true, isAtPointer: true })
     }
 
     this.#readContent(holder, side)
@@ -146,7 +152,7 @@ class SchemaRootWalk {
         const schema = item[key]
 
         if (isPlainObject(schema)) {
-          this.#onRoot({ pointer: toChildPointer(mediaTypePointer, key), schema, side, isText })
+          this.#onRoot({ pointer: toChildPointer(mediaTypePointer, key), schema, side, isText, isAtPointer: !isRef(entry) })
         }
       })
     })
