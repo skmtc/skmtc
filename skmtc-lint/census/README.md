@@ -18,11 +18,25 @@ deno run -A run.ts <folder>...
 deno run -A analyze.ts 500 > report-<date>.txt
 ```
 
-`run.ts` reads each `.json` file in the folders and writes one line for each
-document to `results.jsonl`. It skips a document that is already in that
-file. Delete the file to start again. Git does not track `results.jsonl`.
+`run.ts` reads each JSON or YAML file in the folders and writes one line for
+each document to `results.jsonl`. It skips a document that is already in
+that file. Delete the file to start again. Git does not track the results
+files.
 
-`analyze.ts` reads `results.jsonl` and prints three parts:
+For the APIs of skmtc-hub, sign in with `skmtc login` and run:
+
+```bash
+deno run -A run-hub.ts
+deno run -A analyze.ts 500 results-hub.jsonl > report-hub-<date>.txt
+```
+
+`run-hub.ts` reads the latest revision of each public API from
+`api.skmtc.dev`, four at a time, and writes to `results-hub.jsonl`. It keeps
+a document on disk only while it checks it. It waits and tries again after
+an answer of 429 or 5xx, and stops when 20 documents in a row are not read.
+A number as the first argument is the most APIs to check.
+
+`analyze.ts` reads a results file and prints three parts:
 
 1. The groups of the issues that core reports. A group is one level, one
    issue type and one message, with its names and numbers removed. Each

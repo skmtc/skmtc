@@ -1,7 +1,7 @@
 // Reads `results.jsonl`. Prints the groups of core's issues, with how many a
 // lint finding at the same place covers, and the documents for each lint rule.
 //
-// From this folder: deno run -A analyze.ts [groups to print]
+// From this folder: deno run -A analyze.ts [groups to print] [results file]
 
 type Issue = { level: string; type: string; location: string; message: string }
 type Finding = { code: string; path: string[]; severity: number }
@@ -12,7 +12,8 @@ type Row = {
   lint: { findings?: Finding[]; failed?: string }
 }
 
-const rows: Row[] = (await Deno.readTextFile(new URL('./results.jsonl', import.meta.url))).split('\n').filter(Boolean).map(line => JSON.parse(line))
+const all: (Row | { path: string; notRead: string | number })[] = (await Deno.readTextFile(new URL(`./${Deno.args[1] ?? 'results.jsonl'}`, import.meta.url))).split('\n').filter(Boolean).map(line => JSON.parse(line))
+const rows = all.filter((row): row is Row => 'core' in row)
 
 /** The message with its names and numbers taken out, so that one cause is one group. */
 const toGroup = (message: string) =>
@@ -68,7 +69,7 @@ for (const row of rows) {
   }
 }
 
-console.log(`documents ${rows.length}, core failed ${failed.core}, lint failed ${failed.lint}`)
+console.log(`documents ${rows.length}, not read ${all.length - rows.length}, core failed ${failed.core}, lint failed ${failed.lint}`)
 console.log(`no issues ${clean.noIssues}, no errors ${clean.noErrors}`)
 console.log('versions', Object.fromEntries(versions))
 console.log('\n# Core issue groups: documents | sites | covered by a lint finding | group | rules')

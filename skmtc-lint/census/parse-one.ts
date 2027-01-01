@@ -1,13 +1,15 @@
 // Parses one document with core, from the source of this checkout, and prints
-// its issues as JSON. `run.ts` starts it with the config of `deno/core`.
+// its issues as JSON. `check.ts` starts it with the config of `deno/core`.
 import * as log from 'jsr:@std/log@^0.224.0'
+import { parse as parseYaml } from 'jsr:@std/yaml@^1.0.0'
 import { ParseContext } from '../../deno/core/context/ParseContext.ts'
 import { StackTrail } from '../../deno/core/context/StackTrail.ts'
 import { toV3Document } from '../../deno/convert/mod.ts'
 
 const [path] = Deno.args
-const raw = JSON.parse(await Deno.readTextFile(path))
-const isSwagger = typeof raw.swagger === 'string'
+const text = await Deno.readTextFile(path)
+const raw = /\.ya?ml$/.test(path) ? parseYaml(text) : JSON.parse(text)
+const isSwagger = typeof Reflect.get(Object(raw), 'swagger') === 'string'
 const document = await toV3Document(raw)
 const version = String(Reflect.get(document, 'openapi') ?? '')
 
