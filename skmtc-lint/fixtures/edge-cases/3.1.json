@@ -552,6 +552,48 @@
           }
         ]
       },
+      "CycleSelf": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          }
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CycleSelf"
+          }
+        ]
+      },
+      "CycleSelfAllOf": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleSelfAllOf"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "CycleMutual": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleMutualTwo"
+          }
+        ]
+      },
+      "CycleMutualTwo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CycleMutual"
+          }
+        ]
+      },
       "CycleParent": {
         "type": "object",
         "properties": {

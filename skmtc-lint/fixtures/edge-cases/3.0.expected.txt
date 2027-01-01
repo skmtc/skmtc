@@ -29,7 +29,11 @@
 1 skmtc-const-in-3-0 components/schemas/Const/const
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAllOf/type
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAnyOf/type
-1 skmtc-member-of-itself components/schemas/CycleParent/oneOf
+1 skmtc-type-beside-single-ref components/schemas/CycleSelf/type
+1 skmtc-member-of-itself components/schemas/CycleSelf/oneOf
+1 skmtc-member-of-itself components/schemas/CycleSelfAllOf/allOf
+1 skmtc-member-of-itself components/schemas/CycleMutual/allOf
+1 skmtc-variant-extends-union components/schemas/CycleParent/oneOf
 1 skmtc-required-cycle components/schemas/CycleRequired
 1 skmtc-callbacks paths//cakes/get/callbacks
 1 skmtc-mutual-tls components/securitySchemes/Tls/type

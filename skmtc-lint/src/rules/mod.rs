@@ -167,6 +167,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-const-in-3-0", 1, &[Format::Oas3_0], edge_cases::const_in_3_0),
     edge_case("skmtc-type-beside-single-ref", 1, OAS3, edge_cases::type_beside_single_ref),
     edge_case("skmtc-member-of-itself", 1, OAS3, edge_cases::member_of_itself),
+    edge_case("skmtc-variant-extends-union", 1, OAS3, edge_cases::variant_extends_union),
     edge_case("skmtc-required-cycle", 1, OAS3, edge_cases::required_cycle),
     edge_case("skmtc-callbacks", 1, OAS3, edge_cases::callbacks),
     edge_case("skmtc-additional-operations", 1, &[Format::Oas3_2], edge_cases::additional_operations),

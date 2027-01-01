@@ -713,33 +713,95 @@ fn steps_back(doc: &Document, start: u32, current: u32, seen: &mut Vec<u32>) -> 
     None
 }
 
-/// A schema that is a member of itself: its `allOf`, `anyOf` or `oneOf`
-/// leads back to it through members only, with no property and no array
-/// between. A cycle through a property is a value that holds a value of its
-/// own type, such as a tree, and is no case. One result for each cycle, at
-/// its first schema in the document.
-pub fn member_of_itself(doc: &Document) -> Vec<Finding> {
+/// A cycle of members: a schema whose `allOf`, `anyOf` or `oneOf` leads back
+/// to it through members only, with no property and no array between.
+struct MemberCycle {
+    /// The path of the first schema of the cycle in the document.
+    path: Vec<String>,
+    /// The way from that schema back to it.
+    steps: Vec<Step>,
+}
+
+impl MemberCycle {
+    /// The cycle goes through an `allOf` and through a union: a schema with
+    /// an `anyOf` or a `oneOf` of schemas that have it in their `allOf`.
+    fn is_union_of_its_extensions(&self) -> bool {
+        self.steps.iter().any(|step| step.keyword == "allOf") && self.steps.iter().any(|step| step.keyword != "allOf")
+    }
+
+    /// The schemas of the cycle as a message names them, in the order of
+    /// the steps: the name in quotes, or words for a member that is written
+    /// in place.
+    fn names(&self) -> Vec<String> {
+        let quoted = |name: &String| format!("\"{name}\"");
+        let first = self.path.last().map(quoted).unwrap_or_default();
+        let later = self.steps[..self.steps.len() - 1].iter().map(|step| step.name.as_ref().map(quoted).unwrap_or_else(|| "a member with no name".to_string()));
+        std::iter::once(first).chain(later).collect()
+    }
+}
+
+/// One cycle of members for each such cycle of the document, at its first
+/// schema. A cycle through a property is a value that holds a value of its
+/// own type, such as a tree, and is not here.
+fn member_cycles(doc: &Document) -> Vec<MemberCycle> {
     let graph = RefGraph::of(doc);
     let [members, _, _] = graph.all_cycles();
-    let mut found = Vec::new();
+    let mut cycles = Vec::new();
     for (node, (id, path)) in graph.nodes.iter().enumerate() {
         let is_first = members[node].is_some() && !members[..node].contains(&members[node]);
         let Some(steps) = is_first.then(|| steps_back(doc, *id, *id, &mut vec![*id])).flatten() else { continue };
-        let first = steps[0].keyword;
-        let through: Vec<&str> = steps[..steps.len() - 1].iter().filter_map(|step| step.name.as_deref()).collect();
-        let route = match through.is_empty() {
-            true => String::new(),
-            false => format!(", through \"{}\"", through.join("\", \"")),
-        };
-        let has_all_of = steps.iter().any(|step| step.keyword == "allOf");
-        let has_union = steps.iter().any(|step| step.keyword != "allOf");
-        let advice = match has_all_of && has_union {
-            true => " To give each variant the properties of its parent, put those properties in a base schema with no \"oneOf\" or \"anyOf\", and let each variant extend the base.",
-            false => "",
+        cycles.push(MemberCycle { path: path.clone(), steps });
+    }
+    cycles
+}
+
+const MEMBER_CYCLE_RESULT: &str =
+    "Skmtc keeps each \"$ref\" of the cycle, so a generator gets a type that contains itself as a member, and most output languages cannot write that type.";
+const WITH_AN_OVERLAY: &str = "When you cannot change the document, make this change with an overlay.";
+
+/// A schema that is a member of itself (`skmtc-member-of-itself`): each step
+/// of the cycle is of one kind, such as a schema with itself in its `oneOf`.
+/// A union of the schemas that extend it is another case.
+pub fn member_of_itself(doc: &Document) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for cycle in member_cycles(doc).into_iter().filter(|cycle| !cycle.is_union_of_its_extensions()) {
+        let first = cycle.steps[0].keyword;
+        let names = cycle.names();
+        let (way, solution) = match cycle.steps.len() {
+            1 => (
+                format!("its \"{first}\" has a \"$ref\" to the schema itself"),
+                format!("Solution: remove that member from the \"{first}\". The other keywords of the schema say what a value is."),
+            ),
+            _ => (
+                format!("its \"{first}\" leads back to it through {}, with no property between", names[1..].join(", ")),
+                "Solution: remove one \"$ref\" of the cycle, so that no schema leads back to itself.".to_string(),
+            ),
         };
         found.push(Finding {
-            path: path.iter().cloned().chain([first.to_string()]).collect(),
-            message: format!("This schema is a member of itself: its \"{first}\" leads back to it{route}, with no property between. Skmtc keeps each \"$ref\" of the cycle, so a generator gets a type that contains itself as a member, and most output languages cannot write that type.{advice}"),
+            path: cycle.path.iter().cloned().chain([first.to_string()]).collect(),
+            message: format!("This schema is a member of itself: {way}. {MEMBER_CYCLE_RESULT} {solution} {WITH_AN_OVERLAY}"),
+        });
+    }
+    found
+}
+
+/// A union of the schemas that extend it (`skmtc-variant-extends-union`): a
+/// parent with an `anyOf` or a `oneOf` of variants, where each variant has
+/// the parent in its `allOf`. Some tools write a tagged union in this form.
+pub fn variant_extends_union(doc: &Document) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for cycle in member_cycles(doc).into_iter().filter(MemberCycle::is_union_of_its_extensions) {
+        let first = cycle.steps[0].keyword;
+        let names = cycle.names();
+        let at = cycle.steps.iter().position(|step| step.keyword != "allOf").unwrap_or_default();
+        let (parent, union) = (&names[at], cycle.steps[at].keyword);
+        let variants: Vec<&str> = names.iter().enumerate().filter(|(index, _)| *index != at).map(|(_, name)| name.as_str()).collect();
+        found.push(Finding {
+            path: cycle.path.iter().cloned().chain([first.to_string()]).collect(),
+            message: format!(
+                "{parent} is a union of schemas that extend it: its \"{union}\" has {}, which has {parent} in its \"allOf\". {MEMBER_CYCLE_RESULT} Solution: move the keywords that {parent} has beside its \"{union}\" to a new base schema. Then let each variant have the base in its \"allOf\", in place of {parent}. {WITH_AN_OVERLAY}",
+                variants.join(", ")
+            ),
         });
     }
     found

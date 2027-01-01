@@ -634,12 +634,32 @@
       "3.2"
     ],
     "rules": "the schema has no meaning: to check a value, a validator must check the schema again, without end",
-    "practice": "for a parent with a oneOf of the schemas that extend it: each variant has the properties of the parent",
+    "practice": "the member that is the schema itself adds nothing: the other keywords of the schema say what a value is",
     "reading": "undecided",
     "handling": null,
     "issues": [],
     "documents": null,
-    "ticket": null,
+    "ticket": "skmtc#815",
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "variant-extends-its-union",
+    "family": "cycle",
+    "rule": "skmtc-variant-extends-union",
+    "withoutRule": null,
+    "title": "a union of the schemas that extend it: a parent with a oneOf or anyOf of variants, where each variant has the parent in its allOf",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the schema has no meaning: to check a value, a validator must check the schema again, without end",
+    "practice": "a tagged union: each variant has the keywords that the parent has beside its union, and the parent is one of its variants",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#815",
     "test": "core/parse/openapiEdgeCases.test.ts"
   },
   {

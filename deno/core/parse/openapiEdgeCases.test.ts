@@ -216,6 +216,11 @@ const cases: EdgeCase[] = [
   },
   {
     id: 'schema-member-of-itself',
+    // Undecided: the ref stays, so X is made of X.
+    expected: { allOf: [ref('X'), closed({ a: text })] }
+  },
+  {
+    id: 'variant-extends-its-union',
     // Undecided: each ref of the cycle stays, so X is made of a schema that is made of X.
     expected: { allOf: [closed({ kind: text }), ref('Variant')] }
   },

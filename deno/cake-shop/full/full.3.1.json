@@ -1651,6 +1651,22 @@
       },
       "EdgeCaseSchemaMemberOfItself": {
         "x-skmtc-edge-case": "schema-member-of-itself",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItself"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseVariantExtendsItsUnion": {
+        "x-skmtc-edge-case": "variant-extends-its-union",
         "type": "object",
         "properties": {
           "kind": {
@@ -1659,14 +1675,14 @@
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItselfVariant"
+            "$ref": "#/components/schemas/EdgeCaseVariantExtendsItsUnionVariant"
           }
         ]
       },
-      "EdgeCaseSchemaMemberOfItselfVariant": {
+      "EdgeCaseVariantExtendsItsUnionVariant": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/EdgeCaseSchemaMemberOfItself"
+            "$ref": "#/components/schemas/EdgeCaseVariantExtendsItsUnion"
           },
           {
             "type": "object",

@@ -305,23 +305,56 @@ A schema that holds a value of its own type, such as a tree, is no edge
 case. Skmtc reads it with no loss, and Cake Shop Main has one. No rule
 reports it.
 
-`skmtc-member-of-itself` and `skmtc-required-cycle` give one result for
-each cycle, at its first schema in the document.
+`skmtc-member-of-itself`, `skmtc-variant-extends-union` and
+`skmtc-required-cycle` give one result for each cycle, at its first schema
+in the document.
+
+A schema can lead back to itself through the members of an `allOf`, an
+`anyOf` or a `oneOf` only, with no property between. Two rules find such a
+cycle. `skmtc-variant-extends-union` finds a cycle that goes through an
+`allOf` and through a union. `skmtc-member-of-itself` finds each other one.
+
+For the two, Skmtc reports no issue, and the Zod and TypeScript generators
+write code that does not work. The TypeScript type refers to itself
+(`TS2456`), and the Zod schema calls itself without end. Thus, correct the
+document before a generator writes code for it.
 
 ### skmtc-member-of-itself
 
 - **Severity:** `warn`.
-- **Document:** a schema whose `allOf`, `anyOf` or `oneOf` leads back to
-  it through members only, with no property between. The most common form
-  is a parent with a `oneOf` of its variants. Each variant has the parent
-  in its `allOf`.
+- **Document:** a schema that has itself as a member, such as
+  `{ "properties": { … }, "oneOf": [{ "$ref": "#/components/schemas/X" }] }`
+  in the schema `X`. It is also two or more schemas that lead back
+  through one keyword, such as an `allOf` in each.
 - **The rules:** the schema has no meaning. To check a value, a validator
   must check the same schema again, without end.
 - **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
   a generator gets a type that contains itself as a member. Most output
   languages cannot write that type.
-- **To change it:** put the properties of the parent in a base schema with
-  no `oneOf`. Then let each variant extend the base.
+- **To change it:** remove the member that is the schema itself. The other
+  keywords of the schema say what a value is. For two or more schemas,
+  remove one `$ref` of the cycle. When you cannot change the document, use
+  an overlay.
+- **Documents:** 5 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
+
+### skmtc-variant-extends-union
+
+- **Severity:** `warn`.
+- **Document:** a parent with a `oneOf` or an `anyOf` of its variants.
+  Each variant has the parent in its `allOf`. Some tools write a
+  tagged union in this form. The parent frequently has a `discriminator`.
+- **The rules:** the schema has no meaning. A variant must be valid for
+  the parent, and the parent must be valid for one variant, without end.
+- **In practice:** each variant has the keywords that the parent has
+  beside its union. The parent is one of its variants.
+- **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
+  a generator gets a type that contains itself as a member. Most output
+  languages cannot write that type.
+- **To change it:** move the keywords that the parent has beside its union
+  to a new base schema. Then let each variant have the base in its
+  `allOf`, in place of the parent. When you cannot change the document,
+  use an overlay.
+- **Documents:** 23 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
 
 ### skmtc-required-cycle
 
@@ -409,6 +442,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-nullable-beside-single-allof` | [`EdgeCaseNullableBesideSingleAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNullableBesideSingleAllof) |
 | `skmtc-additional-properties-beside-allof` | [`EdgeCaseAdditionalPropertiesFalseBesideMergingAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideMergingAllof), [`EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAdditionalPropertiesFalseBesideKeptRefAllof) |
 | `skmtc-member-of-itself` | [`EdgeCaseSchemaMemberOfItself`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseSchemaMemberOfItself) |
+| `skmtc-variant-extends-union` | [`EdgeCaseVariantExtendsItsUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseVariantExtendsItsUnion) |
 | `skmtc-required-cycle` | [`EdgeCaseRequiredCycle`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRequiredCycle) |
 | `skmtc-allof-member-in-cycle` | [`EdgeCaseAllofMemberLeadsBack`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMemberLeadsBack) |
 | No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |

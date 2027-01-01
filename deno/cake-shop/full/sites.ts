@@ -215,6 +215,12 @@ export const sites: Site[] = [
   {
     id: 'schema-member-of-itself',
     schemas: () => ({
+      X: { allOf: [ref('X'), { type: 'object', properties: { a: text } }] }
+    })
+  },
+  {
+    id: 'variant-extends-its-union',
+    schemas: () => ({
       X: { type: 'object', properties: { kind: text }, oneOf: [ref('Variant')] },
       Variant: { allOf: [ref('X'), { type: 'object', properties: { b: text } }] }
     })
