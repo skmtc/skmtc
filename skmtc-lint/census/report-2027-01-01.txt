@@ -1,0 +1,531 @@
+documents 1575, not read 0, core failed 0, lint failed 0
+no issues 395, no errors 1360
+versions { "3.0": 825, "3.1": 750 }
+
+# Core issue groups: documents | sites | covered by a lint finding | group | rules
+444	16545	2%	warning INVALID_EXAMPLE | Removed invalid example. Expected "…", got: …	skmtc-properties-without-type:330 skmtc-items-without-type:5
+265	4722	94%	warning INVALID_DEFAULT | Removed invalid default. Expected "…", got: …	skmtc-default-type-mismatch:4368 skmtc-properties-without-type:67
+231	7586	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'description' in 'ref'	skmtc-properties-without-type:151 skmtc-callbacks:10
+199	11853	12%	warning MISSING_STRING_TYPE | Object has a string "default" or "example" property, but is missing type="string" property	skmtc-type-list-in-3-0:1379 skmtc-properties-without-type:61
+186	4011	1%	debug INVALID_FORMAT | Invalid format: …	skmtc-properties-without-type:59
+166	3409	76%	debug MISSING_OBJECT_TYPE | Object has "properties" property, but is missing type="object" property	skmtc-properties-without-type:2484 skmtc-type-list-in-3-0:104
+127	127	0%	warning UNEXPECTED_PROPERTY | Unexpected property '_id' in 'document'	
+109	693	41%	warning INVALID_ENUM | Removed invalid enum. Expected "…", got: …	skmtc-enum-type-mismatch:259 skmtc-nullable-enum-without-null:18
+99	1988	12%	warning INVALID_SCHEMA | Array schema has no "…" — treating as an array of unknown values	skmtc-properties-without-type:238 skmtc-items-without-type:5
+92	907	0%	warning MISSING_RESPONSES | Operation has no responses; read as no documented responses	
+74	1714	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'type' in 'ref'	skmtc-properties-without-type:18
+68	4385	0%	warning WILDCARD_MEDIA_TYPE | Content has no JSON media type ("…"), so the body is read from "…" as JSON although the document does not say 	
+61	729	83%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'ref'	skmtc-nullable-beside-ref:593 skmtc-callbacks:5
+58	688	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'maximum' in 'schema:string'	skmtc-properties-without-type:5
+56	1115	5%	warning UNEXPECTED_PROPERTY | Unexpected property 'example' in 'ref'	skmtc-properties-without-type:61
+54	566	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'schema:string'	skmtc-properties-without-type:10
+51	755	29%	warning UNEXPECTED_PROPERTY | Unexpected property 'discriminator' in 'schema:object'	skmtc-keyword-not-read:161 skmtc-properties-without-type:57
+50	1385	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'propertyNames' in 'schema:object'	skmtc-keyword-without-type:5
+48	417	1%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…"), so no lookup without a media type reads its sch	skmtc-nullable-enum-without-null:3
+44	120	4%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:array'	skmtc-required-boolean:4 skmtc-properties-without-type:1
+43	808	5%	error INVALID_OPERATION | Requires security scheme '…', which is not defined in components.securitySchemes	skmtc-nullable-enum-without-null:13 skmtc-properties-without-type:8
+42	222	91%	warning MISSING_ARRAY_TYPE | Object has "items" property, but is missing type="array" property	skmtc-items-without-type:105 skmtc-type-list-in-3-0:77
+39	1020	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'title' in 'ref'	skmtc-properties-without-type:4
+36	1411	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'enum' in 'schema:unknown'	skmtc-properties-without-type:3
+36	157	13%	error INVALID_SCHEMA | "…" array is empty	skmtc-items-without-type:6 skmtc-not:5
+35	264	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:oneOf'	skmtc-properties-without-type:3 skmtc-items-without-type:1
+30	96	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:array'	skmtc-properties-without-type:3
+29	81	78%	warning INVALID_ENUM | Removed null from enum: the schema is not nullable	skmtc-enum-null-without-nullable:56 skmtc-properties-without-type:7
+27	208	28%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'ref'	skmtc-properties-without-type:58 skmtc-callbacks:1
+27	151	95%	warning UNEXPECTED_PROPERTY | Unexpected property 'prefixItems' in 'schema:array'	skmtc-keyword-not-read:143
+27	156	72%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:string'	skmtc-required-boolean:102 skmtc-properties-without-type:10
+27	72	10%	warning UNEXPECTED_PROPERTY | Unexpected property 'properties' in 'schema:array'	skmtc-properties-without-type:5 skmtc-items-without-type:1
+26	82	10%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:object'	skmtc-properties-without-type:5 skmtc-items-without-type:2
+25	96	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:string'	
+25	173	1%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': "…" array is empty	skmtc-properties-without-type:2
+25	106	8%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:array'	skmtc-properties-without-type:9
+23	409	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:integer'	skmtc-properties-without-type:2
+23	183	34%	error DANGLING_REF | Ref "…" points outside the document; bundle the files into one document first, so what holds it is removed. To	invalid-ref:62
+23	78	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'schema:unknown'	
+22	64	16%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'schema:unknown'	skmtc-default-type-mismatch:10
+22	22	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'info'	
+22	430	79%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:object'	skmtc-properties-without-type:300 skmtc-items-without-type:41
+21	310	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:string'	
+21	205	95%	error INVALID_SCHEMA | Schema uses unsupported "not" keyword	skmtc-not:193 skmtc-nullable-in-3-1:1
+20	105	42%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:array'	skmtc-items-without-type:40 skmtc-properties-without-type:4
+17	71	6%	warning UNEXPECTED_PROPERTY | Unexpected property 'deprecated' in 'ref'	skmtc-properties-without-type:4
+17	77	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:array'	
+17	303	99%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:object'	skmtc-keyword-not-read:299
+17	2437	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:unknown'	
+16	401	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'style' in 'header'	
+16	898	31%	error DANGLING_REF | Ref "…" names nothing in the document, so what holds it is removed. To keep it, list '…' in parse.danglingRefs	skmtc-properties-without-type:181 invalid-ref:100
+15	35	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'properties' in 'schema:string'	
+15	88	5%	warning UNEXPECTED_PROPERTY | Unexpected property 'if' in 'schema:object'	skmtc-keyword-not-read:4
+15	87	5%	warning UNEXPECTED_PROPERTY | Unexpected property 'then' in 'schema:object'	skmtc-keyword-not-read:4
+15	67	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'ref'	skmtc-properties-without-type:1 skmtc-required-boolean:1
+15	168	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'schema:oneOf'	
+15	66	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Schema uses unsupported "…" keyword	
+14	3254	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:string'	
+14	859	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:object'	
+13	66	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'minItems' in 'schema:string'	skmtc-properties-without-type:2
+13	140	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:integer'	
+13	372	99%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:string'	skmtc-keyword-not-read:368
+12	45	80%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:unknown'	skmtc-keyword-without-type:26 skmtc-properties-without-type:10
+12	70	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:boolean'	skmtc-properties-without-type:1
+11	1921	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:string'	skmtc-properties-without-type:1 skmtc-items-without-type:1
+11	474	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'deprecated' in 'schema:anyOf'	
+11	633	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:number'	skmtc-properties-without-type:3
+11	1863	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'externalDocs' in 'schema:string'	
+11	33	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'schema:array'	
+10	367	26%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'ref'	skmtc-properties-without-type:95
+10	205	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'N' in 'schema:unknown'	
+10	45	67%	warning UNEXPECTED_PROPERTY | Unexpected property 'patternProperties' in 'schema:object'	skmtc-keyword-not-read:30
+10	33	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minItems' in 'schema:object'	
+10	20	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maximum' in 'schema:array'	
+10	48	0%	error REF_TYPE_MISMATCH | Ref type mismatch for "…". Expected a ref into "…" but it names one in "…", so what holds it is removed.	
+10	25	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:object'	
+10	45	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot merge schemas: conflicting types '…' and '…', {"…"	
+9	29	7%	warning INVALID_EXAMPLE | Removed invalid examples. Expected an array of JSON values, got: …	skmtc-properties-without-type:2
+9	77	96%	warning UNEXPECTED_PROPERTY | Unexpected property 'unevaluatedProperties' in 'allOf'	skmtc-keyword-not-read:74
+9	108	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:integer'	
+9	190	66%	warning UNEXPECTED_PROPERTY | Unexpected property 'const' in 'schema:string'	skmtc-const-in-3-0:125
+9	22	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxItems' in 'schema:object'	
+9	21	14%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:object'	skmtc-properties-without-type:3
+9	37	95%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:array'	skmtc-keyword-not-read:35
+9	53	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'schema:integer'	
+8	71	0%	warning EXAMPLE_AND_EXAMPLES_DEFINED | Both example and examples are defined for application/json; using examples	
+8	25	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:array'	
+8	60	18%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'schema:unknown'	skmtc-keyword-without-type:11
+8	76	14%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Ref "…" names nothing in the document	skmtc-properties-without-type:11
+7	38	0%	warning INVALID_DEFAULT | Removed invalid default. Expected a JSON value that is not null, got: …	
+7	39	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxItems' in 'schema:string'	skmtc-properties-without-type:1
+7	68	28%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'schema:unknown'	skmtc-properties-without-type:18 skmtc-keyword-without-type:1
+7	98	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:object'	
+7	88	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'ref'	
+7	16	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'uniqueItems' in 'schema:string'	
+7	22	41%	warning MISSING_BOOLEAN_TYPE | Object has a boolean "default" or "example" property, but is missing type="boolean" property	skmtc-type-list-in-3-0:9
+7	62	13%	error INVALID_OPERATION | Requires security schemes '…', '…', which are not defined in components.securitySchemes	skmtc-properties-without-type:7 skmtc-default-type-mismatch:1
+6	32	6%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'schema:object'	skmtc-properties-without-type:2
+6	51	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:boolean'	
+6	78	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'ref'	skmtc-callbacks:2
+6	21	81%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:integer'	skmtc-required-boolean:9 skmtc-properties-without-type:8
+6	24	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'oneOf' in 'schema:siblings'	
+5	82	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'deprecated' in 'schema:oneOf'	
+5	8	88%	warning UNEXPECTED_PROPERTY | Unexpected property 'discriminator' in 'schema:array'	skmtc-keyword-not-read:7
+5	5	0%	warning INVALID_OPERATION | Root security requires security scheme '…', which is not defined in components.securitySchemes; root security 	
+5	9	44%	error INVALID_OPERATION | "…" array is empty	skmtc-not:2 skmtc-nullable-in-3-1:1
+5	39	13%	error INVALID_SCHEMA | Cannot merge schemas: enum values have no intersection. 	skmtc-properties-without-type:5
+5	181	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:boolean'	
+5	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'identifier' in 'license'	
+5	17	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'externalDocs' in 'schema:array'	
+5	39	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maximum' in 'schema:unknown'	
+5	9	11%	warning UNEXPECTED_PROPERTY | Unexpected property 'else' in 'schema:object'	skmtc-keyword-not-read:1
+5	114	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:string'	
+5	66	56%	error INVALID_SCHEMA | Merging schemas with "not" keyword is not supported	skmtc-not:37
+5	23	26%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:unknown'	skmtc-keyword-without-type:6
+5	84	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'schema:number'	
+5	340	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'explode' in 'header'	
+5	260	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'in' in 'ref'	
+4	20	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'ref'	
+4	20	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:siblings'	
+4	60	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:unknown'	
+4	7	0%	error INVALID_OPERATION | Cannot convert undefined or null to object	
+4	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'max' in 'schema:integer'	
+4	13	0%	warning MISSING_PARAMETER_SCHEMA | Parameter '…' in query has neither schema nor content; read as an empty schema {}	
+4	50	0%	error INVALID_SCHEMA | Cannot merge array constraints: no items found	
+4	81	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Ref "…" points outside the document; bundle the files int	
+4	91	0%	error INVALID_OPERATION | Inherits root security, which requires security scheme '…', which is not defined in components.securitySchemes	
+4	7	43%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'schema:unknown'	skmtc-properties-without-type:3
+4	61	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot merge schemas: enum values have no intersection. F	
+4	6	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'properties' in 'ref'	
+4	698	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:object'	
+4	88	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:number'	
+4	50	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:number'	
+4	10	30%	warning UNEXPECTED_PROPERTY | Unexpected property 'anyOf' in 'schema:siblings'	skmtc-properties-without-type:2 skmtc-keyword-without-type:1
+4	14	79%	error INVALID_RESPONSE | "…" array is empty	skmtc-not:11
+4	12	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'uniqueItems' in 'schema:object'	
+4	10	0%	warning INVALID_EXAMPLE | Removed invalid example. Expected a JSON value that is not null, got: …	
+4	6	33%	warning UNEXPECTED_PROPERTY | Unexpected property 'deprecated' in 'schema:unknown'	skmtc-properties-without-type:2
+4	397	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$id' in 'schema:object'	
+4	13	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:array'	
+4	32	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Merging schemas with "…" keyword is not supported	
+4	38	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:integer'	skmtc-keyword-not-read:38
+4	13	54%	error DANGLING_REF | Ref "…" names nothing in the document. Core resolves it while it parses, so what holds it is removed.	skmtc-properties-without-type:5 invalid-ref:2
+4	26	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'schema:object'	
+4	19	63%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:number'	skmtc-required-boolean:12
+4	8	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:unknown'	skmtc-keyword-without-type:7 skmtc-properties-without-type:1
+4	28	7%	warning UNEXPECTED_PROPERTY | Unexpected property 'enum' in 'ref'	skmtc-callbacks:2
+3	28	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'ref'	
+3	967	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:object'	
+3	8	75%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'ref'	skmtc-properties-without-type:6
+3	65	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'schema:object'	
+3	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'min' in 'schema:integer'	
+3	7	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'optional' in 'schema:array'	
+3	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'lte' in 'schema:integer'	
+3	20	5%	error INVALID_RESPONSE | Cannot merge schemas: conflicting types 'object' and 'array'	skmtc-properties-without-type:1
+3	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'ge' in 'schema:integer'	
+3	7	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'writeOnly' in 'schema:unknown'	
+3	81	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'content' in 'ref'	
+3	37	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$comment' in 'schema:string'	
+3	151	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:integer'	
+3	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalItems' in 'schema:array'	
+3	7	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'contentEncoding' in 'schema:string'	
+3	35	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'schema:anyOf'	
+3	42	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'ref'	
+3	28	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:boolean'	skmtc-keyword-not-read:28
+3	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:boolean'	
+3	42	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'contentMediaType' in 'schema:object'	skmtc-properties-without-type:1
+3	11	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minItems' in 'schema:integer'	
+3	8	0%	error INVALID_SCHEMA | Cannot merge schemas: conflicting types 'string' and 'object'	
+3	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'gte' in 'schema:integer'	
+3	313	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'N' in 'example'	
+3	6	0%	error INVALID_SCHEMA | Cannot merge schemas: conflicting types 'string' and 'integer'	
+3	67	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'ref'	skmtc-keyword-without-type:1
+3	18	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'pattern' in 'schema:array'	
+3	47	11%	error INVALID_SCHEMA | Invalid type: Expected boolean but received N	skmtc-exclusive-bound-number:4 skmtc-const-in-3-0:1
+3	8	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'ref'	
+3	19	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-stoplight' in 'ref'	
+3	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'callbacks' in 'components'	
+3	54	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'definitions' in 'schema:object'	
+3	6	33%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'schema:unknown'	skmtc-properties-without-type:2
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'components' in 'operation'	
+2	12	0%	error INVALID_OPERATION | Invalid type: Expected string but received null	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'scheme' in 'securityScheme:apiKey'	
+2	10	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:siblings'	
+2	33	36%	warning UNEXPECTED_PROPERTY | Unexpected property 'writeOnly' in 'ref'	skmtc-properties-without-type:12
+2	3	100%	error INVALID_OPERATION | Schema uses unsupported "not" keyword	skmtc-not:3
+2	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maximum' in 'schema:object'	
+2	157	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'ref'	
+2	8	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'optional' in 'schema:string'	
+2	3	33%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxProperties' in 'schema:unknown'	skmtc-properties-without-type:1
+2	5	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'discriminator' in 'schema:unknown'	skmtc-keyword-not-read:5
+2	303	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:array'	
+2	19	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'openapi' in 'schema:object'	
+2	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'optional' in 'schema:object'	
+2	7	14%	warning UNEXPECTED_PROPERTY | Unexpected property 'dependentRequired' in 'schema:object'	skmtc-keyword-not-read:1
+2	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'le' in 'schema:integer'	
+2	361	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'N' in 'schema:object'	
+2	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'include_in_schema' in 'schema:boolean'	
+2	38	0%	error INVALID_OPERATION | Requires security schemes '…', '…', '…', which are not defined in components.securitySchemes	
+2	56	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclude_unset' in 'schema:string'	
+2	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclude_unset' in 'schema:integer'	
+2	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclude_unset' in 'schema:number'	
+2	14	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'private' in 'schema:array'	
+2	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$id' in 'schema:string'	
+2	10	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$id' in 'schema:array'	
+2	188	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:siblings'	
+2	188	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$id' in 'schema:siblings'	
+2	3	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in false	skmtc-keyword-not-read:3
+2	8	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in false	
+2	29	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'unevaluatedProperties' in 'oneOf'	skmtc-keyword-not-read:29
+2	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'ge' in 'schema:number'	
+2	12	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:integer'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:integer'	
+2	48	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'ref'	
+2	7	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclude_none' in 'schema:array'	
+2	6	83%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:unknown'	skmtc-keyword-without-type:5
+2	5	20%	warning WILDCARD_MEDIA_TYPE | Content has no JSON media type ("…", "…"), so the body is read from "…" as JSON although the document does not	skmtc-keyword-not-read:1
+2	132	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'contentEncoding' in 'schema:number'	
+2	210	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'contentEncoding' in 'schema:integer'	
+2	2	50%	error INVALID_PARAMETER | Invalid type: Expected ("…" | "…" | "…" | "…") but received undefined	skmtc-properties-without-type:1
+2	10	90%	warning UNEXPECTED_PROPERTY | Unexpected property 'contains' in 'schema:array'	skmtc-keyword-not-read:9
+2	10	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minContains' in 'schema:array'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:number'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:boolean'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'jsonSchemaDialect' in 'document'	
+2	2	0%	error INVALID_SCHEMA | Cannot merge schemas: conflicting types 'object' and 'string'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:boolean'	
+2	2	100%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:boolean'	skmtc-properties-without-type:1 skmtc-required-boolean:1
+2	17	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclusiveMinimum' in 'schema:string'	
+2	2	0%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…", "…"), so no lookup without a media type reads it	
+2	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'schema:string'	
+2	5	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'schema:object'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:unknown'	
+2	4	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Invalid type: Expected boolean but received N	
+2	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'schema:string'	
+2	9	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'schema:object'	
+2	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'in' in 'schema:unknown'	
+2	556	12%	warning UNEXPECTED_PROPERTY | Unexpected property 'N' in 'response'	invalid-ref:65
+2	12	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'content' in 'schema:unknown'	
+2	28	14%	error INVALID_SCHEMA | Invalid type: Expected number but received "…"	skmtc-nullable-in-3-1:4
+2	9	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Invalid type: Expected number but received "…"	
+2	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'properties' in 'schema:integer'	
+2	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'decription' in 'schema:string'	
+2	7	0%	error INVALID_SCHEMA | Cannot merge schemas: conflicting types 'string' and 'array'	
+2	15	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:number'	
+1	2	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNcNb-N-N-bN-NebNaa	skmtc-properties-without-type:2
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NafdN-NcNf-NfN-N-daNfN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNcNab-NcN-N-bNc-deNfecNa	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNbNfNf-NdN-NeN-NfNb-NefNdNaN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNdN-eN-NeN-baN-NbNdcNa	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fNeNbN-NaNc-NeN-bebd-NeNcNffNf	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in ecNaN-NbeN-Nd-N-NcNaN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cdfNaNbN-Ne-NdN-N-NacNdNbf	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdfNbN-efaa-NedN-baN-NfbN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNbNd-aN-N-NecN-NbNfNda	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNccfN-N-NdN-bNef-NcNcNf	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNedaN-fN-N-bfNf-NcfbcdN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNb-Ndca-N-NbN-baNaNdabbN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNbNaNb-N-NaN-NfN-NeNcNfaNfN	skmtc-properties-without-type:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNdN-Neeb-NfN-Ncc-NeNdN	skmtc-properties-without-type:1
+1	38	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:string'	
+1	4	0%	warning EXAMPLE_AND_EXAMPLES_DEFINED | Both example and examples are defined for multipart/form-data; using examples	
+1	5	20%	warning UNEXPECTED_PROPERTY | Unexpected property 'exclusiveMaximum' in 'schema:string'	skmtc-properties-without-type:1
+1	9	100%	error INVALID_RESPONSE | Schema uses unsupported "not" keyword	skmtc-not:9
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minItems' in 'ref'	
+1	2	0%	error INVALID_RESPONSE | Cannot merge schemas: conflicting types 'number' and 'string'	
+1	1	0%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…", "…", "…", "…", "…", "…", "…"), so no lookup with	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in daNfN-Nfd-NccN-bbeN-cNcNbNea	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeN-Nb-N-bNaN-NbNf	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NababbN-N-NcN-Ne-NbfNbN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaN-eNfd-N-Ncd-NccNcNfcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeNafNb-NbN-NcN-bbeN-NcNfNfNa	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeeNbebN-NfcN-NfcN-NfN-dcdNaecNdcb	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNadN-ffN-Nc-N-daNffNcNbNe	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbfeN-dNdN-NacN-aebN-ebNcNbN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNfaNeNb-Ndea-Nad-bN-NcNbcNedN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbeNcN-N-NdN-bbNc-cfNfNb	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfNaNcNa-Nf-NeN-aNb-NbbNfNfNbffN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdcNaNe-NfbN-Nf-Nc-NeNddNde	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fNfdNcN-NdN-NdN-Nafe-fNcfNdNbc	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeNbN-NdNb-Nf-bN-bNaN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfcaNcN-NdN-NbN-bbNb-beNbbNaNfaN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNadN-ecad-N-Nd-eNccbeNcfNcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaeNfN-fcbN-Ne-NefN-NbN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNfbNf-NaNc-NcN-NdN-NbN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcdNda-NbN-NcN-Nb-NdNbaNdNde	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bfNdNc-Nfe-Nc-NadN-NcdNdN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in eNfbaN-NbN-N-N-bNcbNfNcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fNdNcN-Nfbc-Nea-NdN-NfaNcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeN-Nfa-Na-N-NbaaNdeN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNcfc-NcNb-N-N-eNeNfcNeN	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'schema:array'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'effective_start_date' in 'schema:unknown'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'effective_end_date' in 'schema:unknown'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'conditions' in 'schema:unknown'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'attributes' in 'schema:unknown'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'entity_type' in 'schema:unknown'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'ge' in 'schema:boolean'	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-default' in 'ref'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in faN-NdN-NaN-bNbc-NeN	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'multipart/form-data' in 'schema:unknown'	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'application/json' in 'schema:unknown'	
+1	1	0%	error INVALID_OPERATION | Cannot use '…' operator to search for '…' in NefcNeN-Nc-NbfN-bNc-NcNbdeNc	
+1	1	0%	error INVALID_OPERATION | Cannot use '…' operator to search for '…' in afNa-NcN-NfNb-Nd-NacN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NabN-bdNa-Nba-aNe-bbNdNaN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fbaNaeN-bN-NeNe-NfN-cNacNfNaeN	
+1	1	100%	error INVALID_OPERATION | Cannot merge array constraints: no items found	skmtc-default-type-mismatch:1
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot merge array constraints: no items found	
+1	4	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcfNa-eNd-NaN-NfNc-aNaNcNaN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNbeceN-NbN-N-NcbN-NaNbedNb	
+1	14	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcfNa-eNd-Na	
+1	4	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaNbeceN-NbN	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'audio' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'video' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'or document data.' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-sortable' in 'ref'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNe-NaN-N-N-fNdNeae	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaNe-NaN-N-N	
+1	8	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'path' in 'mediaType'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'path' in 'schema:unknown'	
+1	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'optional' in 'schema:boolean'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'in' in 'securityScheme:http'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'securityScheme:http'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fNcca-cN-NbN-bNcN-cNeNeNfNc	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNd-eNeN-NbN-NdN-NcNeNeN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in fNcca-cN-NbN	
+1	1	0%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…", "…", "…"), so no lookup without a media type rea	
+1	4	100%	error INVALID_OPERATION | Cannot merge schemas: conflicting patterns '^\d+$' and '^[N-N]\d*$'	skmtc-keyword-without-type:4
+1	2	100%	error INVALID_SCHEMA | Cannot merge schemas: conflicting patterns '^[\p{L}\p{M}\s'.-]+$' and '\p{L}'	skmtc-keyword-without-type:2
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot merge schemas: conflicting patterns '…'.-]+$'…'\p{	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'soft_required' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'soft_required' in 'schema:array'	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'is_image' in 'schema:string'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcbNeN-ccN-N-Nbdd-NfNafeNcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbN-Nab-NfN-abbN-bNdNfNebNfN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNdNf-N-NfN-NeN-NcfNafNeN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in dNcNaN-NeN-N-Nfbb-NbeNddeN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNbdd-Ncda-NaN-Nbcc-dNbNbNdNeaN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfNbNc-NbNe-N-Nbc-bNf	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNfN-N-N-NcNe-NcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNccNcad-N-NfN-Nda-NaNaN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfNdNcN-aNeN-NfN-abNa-NbNaNc	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcN-cNba-NeN-aNaN-cNfNdbNeN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNbfN-daN-Nfe-NaNc-NfbceNc	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeacN-bNdN-NaN-bdN-aNdNaNfNfN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNecNfN-NbfN-NeNe-afaN-acbbcNaNeN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fN-NfN-Ne-bN-ceNdNa	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNaN-Nd-Nf-N-NbNaNcNf	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbbNaN-bNeN-N-bN-cNdfafNbN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcbNeN-ccN-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbNdNf-N-NfN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NdNfN-N-N-Nc	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NdNecNfN-Nbf	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NdNaN-Nd-Nf-	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfecNfN-cN-NbdN-Na-fNfNdaaNbN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NfecNfN-cN-N	
+1	530	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'q' in 'schema:array'	
+1	522	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'q' in 'schema:string'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'q' in 'schema:integer'	
+1	21	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'q' in 'schema:boolean'	
+1	12	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'q' in 'schema:number'	
+1	1	0%	error INVALID_OPERATION | Cannot use '…' operator to search for '…' in bNdNbf-NfN-N-bN-NaNeN	
+1	2	0%	error INVALID_OPERATION | Cannot use '…' operator to search for '…' in eN-NbN-NfNd-NfN-cNeafN	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$comment' in 'schema:number'	
+1	3	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:anyOf'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in edfNeNcN-cN-NaNb-Ncdd-NaNeNbN	
+1	4	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in edfNeNcN-cN-	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:oneOf'	
+1	62	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-platforms' in 'ref'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'optional' in 'schema:integer'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNaNd-badN-N-NaN-cNfcfeNdN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in Nc-N-Nfe-bcbN-Nee	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbdcNd-NdN-N-bN-NfbNcN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNccNa-N-NbNb-aNfb-NbNadceNdN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in ecfNd-dNb-N-bfN-NdN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfdNfN-Nff-NaN-bcNd-cNfeaNceN	
+1	11	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbNaNd-badN-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in Nc-N-Nfe-bcb	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbdcNd-NdN-N	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in ecfNd-dNb-N-	
+1	5	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NfdNfN-Nff-N	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'error' in 'schema:array'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'limit' in 'schema:integer'	
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNd-NfN-NbN-Nfb-NeNfeNe	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNbN-NbN-Nb-Nd-cdaNdNeNeN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNdN-bbN-N-aecN-NceNeeebN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNacaN-bNd-NeN-bcNf-cNdNabN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in Nb-cNc-NdN-NfN-NeNbaNab	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbfN-N-NdN-NbN-fNaN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbN-NcbN-N-aNeN-NfbebNaNd	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNfa-Nf-N-NcN-NdNbbNdN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcaNfNd-Ne-Nad-Ne-eedNbNaN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfeNc-NdN-NdN-aNb-NedaNdNaN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfNeNcc-NfNe-NeN-bNc-NcecN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in eNeNd-Naf-NeN-Nce-NbcdNbfeN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeNdb-N-N-NbN-NcfadN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in fNbNbN-cdN-Nb-N-aaNbfNeNb	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNdN-NcNc-NfN-Ne-NdN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeNdN-aNfd-NeN-N-dNfNaceNeN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcN-eN-NdeN-aNcN-NeeaNefbN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NecNfN-NdN-NcN-aNbN-NaNefN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNbN-Nc-NdNb-bN-aNedcNbNcN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaceN-cNaN-Necf-N-cNdNb	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NfNeN-NcN-N-N-NcNcNdNcN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in eNbNdN-NffN-NfN-aN-NfNfN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in dcNcN-NbN-Nd-Nfcd-NbNcNfN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNfN-Nedd-NaN-NfN-NaNbabaNbN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNdNeN-dfNf-NeN-NbN-cbaNfdNdNe	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in dNbNbbNb-N-NcN-NfNc-NbadNaNbNf	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in adecNfNd-NccN-NdNe-N-NfNfNbcN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NaNcaN-Nbd-N-NfN-NfNbeNc	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNaN-N-NeN-NaN-aNbecNdbNdN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNcNa-N-Ndc-aN-NfNceN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNfNeN-faNb-NbN-NcaN-NbbNfeN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcffN-NdN-NaN-Nad-NfNaNffNaN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNaNfdN-NfN-NdeN-aNac-cdNbaafac	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NffNedN-bNfN-N-Ncec-adbbNcNdecN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in eNeNeb-NadN-NbN-aN-NaNefNdNcN	invalid-ref:1
+1	1	100%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in Nef-adN-NbN-afN-cNeNbNaNebc	invalid-ref:1
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbNd-NfN-NbN	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcNbN-NbN-Nb	
+1	8	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaNdN-bbN-N-	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaNacaN-bNd-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in Nb-cNc-NdN-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbfN-N-NdN-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbN-NcbN-N-a	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbNfa-Nf-N-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcaNfNd-Ne-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NfeNc-NdN-Nd	
+1	4	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NfNeNcc-NfNe	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in eNeNd-Naf-Ne	
+1	5	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NeNdb-N-N-Nb	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in fNbNbN-cdN-N	
+1	8	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcNdN-NcNc-N	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NeNdN-aNfd-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcN-eN-NdeN-	
+1	3	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NecNfN-NdN-N	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcNbN-Nc-NdN	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaceN-cNaN-N	
+1	4	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NfNeN-NcN-N-	
+1	9	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in eNbNdN-NffN-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in dcNcN-NbN-Nd	
+1	9	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbNfN-Nedd-N	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in cNdNeN-dfNf-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in dNbNbbNb-N-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in adecNfNd-Ncc	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NaNcaN-Nbd-N	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NdNaN-N-NeN-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NdNcNa-N-Ndc	
+1	9	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in bNfNeN-faNb-	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NcffN-NdN-Na	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in bNaNfdN-NfN-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NffNedN-bNfN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in eNeNeb-NadN-	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in Nef-adN-NbN-	
+1	10	0%	error INVALID_SCHEMA | Cannot merge schemas with type "undefined" with type "[object Object]"	
+1	20	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'allOf' in 'schema:unknown'	
+1	142	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'overlay' in 'schema:string'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'dscription' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'const' in 'schema:unknown'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeebNbN-N-Nec-bbbN-NaeeedbNaNa	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbfN-cNfN-NdaN-N-NdbN	
+1	1	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in NbfN-cNfN-Nd	
+1	57	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'chunkable' in 'schema:string'	
+1	57	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'index' in 'schema:string'	
+1	22	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'chunkable' in 'schema:array'	
+1	22	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'index' in 'schema:array'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'chunkable' in 'schema:integer'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'index' in 'schema:integer'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'chunkable' in 'schema:boolean'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'index' in 'schema:boolean'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'chunkable' in 'schema:object'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'index' in 'schema:object'	
+1	9	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-go-type-skip-optional-pointer' in 'ref'	
+1	11	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-omitempty' in 'ref'	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-oapi-codegen-extra-tags' in 'ref'	
+1	4	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'union_mode' in 'schema:string'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'revenue_partners' in 'schema:array'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'ErrorN' in 'schema:siblings'	
+1	1	0%	error INVALID_SCHEMA | Cannot merge schemas: conflicting types 'array' and 'object'	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in eNecN-NedN-NcfN-bN-NefNdN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in N-NbN-N-N-NcNaaacN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NffNdN-dNee-Nde-NbN-NeNaNfaa	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNeN-N-Ne-bNeb-NcNadNaNbN	
+1	1	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cafcNbNc-deNe-NfNf-NfN-cNaNaN	
+1	2	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in eNecN-NedN-N	
+1	3	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot use '…' operator to search for '…' in N-NbN-N-N-Nc	
+1	2	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:array'	
+1	1	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'ui' in 'schema:object'	
+1	1	0%	error INVALID_SCHEMA | Invalid type: Expected boolean but received Object	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NbNeNdb-dNfN-NdaN-aN-fNbNcNebN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcN-NeN-N-N-NcNcNfN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcbNd-deNb-NdN-aN-fNcaNc	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NcNcN-Nfa-N-N-NdcbNfN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in cNdNbNc-N-Na-bNd-NfacbNbNc	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NeNec-fN-Nfdb-bNb-bNeNdNcNbffN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NceNaN-Na-NaNb-aN-NbNaNbN	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in NdNcb-N-Nbeb-Nfe-NeNf	
+1	2	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in bNcbNe-dNcN-N-aNcN-NadfN	
+1	53	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'errorMessage' in 'schema:string'	
+(764 groups)
+
+# Lint rules: documents | sites | rule
+326	9047	skmtc-properties-without-type
+324	7157	skmtc-nullable-enum-without-null
+256	4517	skmtc-default-type-mismatch
+225	18767	skmtc-nullable-in-3-1
+157	3611	skmtc-nullable-beside-single-allof
+142	1298	skmtc-keyword-without-type
+129	1584	skmtc-type-beside-single-ref
+129	3620	skmtc-keyword-not-read
+76	356	skmtc-enum-type-mismatch
+61	617	skmtc-nullable-beside-ref
+46	212	skmtc-items-without-type
+43	524	skmtc-callbacks
+42	258	invalid-ref
+41	500	skmtc-not
+31	3416	skmtc-null-type-in-3-0
+29	77	skmtc-enum-null-without-nullable
+20	8800	skmtc-type-list-in-3-0
+18	158	skmtc-required-boolean
+14	142	skmtc-additional-properties-beside-allof
+11	292	skmtc-const-in-3-0
+3	49	skmtc-exclusive-bound-number
+
+# Core failures: the first 0 of 0
