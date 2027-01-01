@@ -382,7 +382,17 @@ class FormSplit<T extends Record<string, unknown>> {
     const users = new Map<string, string[]>()
 
     shared.forEach(key =>
-      toScans(key).forEach(scan => scan.refs.forEach(ref => users.set(ref, [...(users.get(ref) ?? []), key])))
+      toScans(key).forEach(scan =>
+        scan.refs.forEach(ref => {
+          const known = users.get(ref)
+
+          if (known === undefined) {
+            users.set(ref, [key])
+          } else {
+            known.push(key)
+          }
+        })
+      )
     )
 
     const split = new Set(shared.filter(key => toScans(key).some(scan => scan.drops)))
