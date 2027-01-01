@@ -343,6 +343,49 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   })
 }
 
+Deno.test('3.2.0 a media type that is a $ref has the position of the entry that refers to it', () => {
+  const context = new ParseContext({
+    input: {
+      type: 'oas',
+      value: JSON.parse(
+        JSON.stringify({
+          openapi: '3.2.0',
+          info: { title: 't', version: '1' },
+          paths: {
+            '/files': {
+              post: {
+                requestBody: {
+                  content: {
+                    'application/json': { $ref: '#/components/mediaTypes/Upload' },
+                    'multipart/form-data': { $ref: '#/components/mediaTypes/Upload' }
+                  }
+                },
+                responses: { '204': { description: 'ok' } }
+              }
+            }
+          },
+          components: { mediaTypes: { Upload: { schema: toObject({ data: ref('Data') }) } }, schemas: { Data: file } }
+        })
+      )
+    },
+    logger: new log.Logger('test', 'ERROR'),
+    silent: true
+  })
+
+  context.parse(new StackTrail(['TEST']))
+
+  assertEquals(context.schemaPositions.at('#/components/schemas/Data'), {
+    request: true,
+    response: false,
+    bytes: true,
+    text: `${BODY}/application~1json/schema`
+  })
+  assertEquals(
+    context.issues.filter(({ type }) => type === 'BINARY_IN_TEXT_POSITION').map(({ location, message }) => ({ location, message })),
+    [{ location: 'TEST:components:schemas:Data', message: toMessage(`${BODY}/application~1json/schema`, STAYS) }]
+  )
+})
+
 for (const openapi of ['3.1.0', '3.2.0']) {
   Deno.test(`${openapi} a component that only a webhook uses is left as written`, () => {
     const { read, issues } = parse({

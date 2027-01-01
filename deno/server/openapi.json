@@ -2843,6 +2843,9 @@
                               "const": "NO_JSON_MEDIA_TYPE"
                             },
                             {
+                              "const": "BINARY_IN_TEXT_POSITION"
+                            },
+                            {
                               "const": "ALLOF_CONTRADICTION"
                             },
                             {
@@ -3028,6 +3031,9 @@
                               "const": "NO_JSON_MEDIA_TYPE"
                             },
                             {
+                              "const": "BINARY_IN_TEXT_POSITION"
+                            },
+                            {
                               "const": "ALLOF_CONTRADICTION"
                             },
                             {
@@ -3171,6 +3177,9 @@
                             },
                             {
                               "const": "NO_JSON_MEDIA_TYPE"
+                            },
+                            {
+                              "const": "BINARY_IN_TEXT_POSITION"
                             },
                             {
                               "const": "ALLOF_CONTRADICTION"

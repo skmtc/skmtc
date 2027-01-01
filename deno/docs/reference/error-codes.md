@@ -700,6 +700,61 @@ parameters removed, are `application/json` or end in `+json`
 `application/problem+json`). `text/json`, `application/x-ndjson` and
 names without the suffix, such as `application/vnd.goa.error`, do not.
 
+### `BINARY_IN_TEXT_POSITION` — warning
+
+**When:** A string schema has `format: binary`, and it is in a position
+where the value can only be text. A string with `format: binary` is a
+file, and such a position cannot carry a file. Skmtc reads the string
+as a plain string: the parsed schema has no `format`. There is one
+issue for each string, at the string. The message gives the pointer of
+the text position.
+
+A text position is one of these, in an operation under `paths`:
+
+- The `schema` of a request body or of a response with a media type
+  of text:
+  - JSON: `application/json`, a name that ends in `+json`,
+    `application/x-ndjson`, `application/jsonl` and `text/json`.
+  - `application/x-www-form-urlencoded`.
+  - XML: `application/xml`, `text/xml` and a name that ends in `+xml`.
+  - `text/*`.
+- The `schema` of a query, path, header or cookie parameter, and of a
+  response header.
+- The `content` of a parameter or of a response header, with one of
+  the media types of text.
+
+Each other media type can carry bytes, and Skmtc keeps the format
+there: `multipart/form-data`, `application/octet-stream`, `image/png`,
+`application/pdf` and the range `*/*`. A string in a multipart body
+stays a file at any depth.
+
+A schema that a `$ref` points at, such as a component, is in each
+position that uses it, through any number of `$ref`s:
+
+| Positions that use the schema | Result | Issue |
+|---|---|---|
+| Only text positions | A plain string | Yes |
+| Only positions that can carry bytes | A file (`format: binary`) | No |
+| Both | A file (`format: binary`) | Yes. The message says that the string stays a file |
+| No operation: a webhook only, or nothing | As written | No |
+
+In OpenAPI 3.1 and 3.2, a string with
+`contentMediaType: application/octet-stream` and no `format` is the
+same file, and Skmtc reads it the same way.
+
+**Typical message:** `A string with format "binary" is a file, and the
+value at '#/paths/~1avatars/put/requestBody/content/application~1json/schema'
+can only be text. It is read as a plain string.`
+
+**Example location:**
+`paths:/avatars:put:requestBody:content:application/json:schema:properties:avatar`
+
+**Remediation:** When the API takes the file as base64 text, write
+`format: byte`. When it takes the bytes, give the body a media type
+that can carry them, such as `multipart/form-data` or
+`application/octet-stream`. When the value is text, remove the
+`format`.
+
 ### `ALLOF_CONTRADICTION` — warning
 
 **When:** The members of an `allOf` contradict, and `skmtc.config.json` sets

@@ -205,7 +205,10 @@ export class SchemaPositions {
       return
     }
 
-    Object.entries(content).forEach(([mediaType, item]) => {
+    Object.entries(content).forEach(([mediaType, entry]) => {
+      // OpenAPI 3.2: a `$ref` to `components.mediaTypes`. The parser reads the media type that it names at the position of the entry.
+      const item = isRef(entry) ? toRawRefTarget(this.#document, toRefParts({ $ref: entry.$ref })) : entry
+
       if (!isPlainObject(item)) {
         return
       }

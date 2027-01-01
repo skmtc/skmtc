@@ -194,6 +194,20 @@ implemented.
 | Security scheme `deprecated` / `oauth2MetadataUrl` | on the security scheme IR | ✅ done |
 | OAuth flow `deviceAuthorization` | `flows.deviceAuthorization` on `OasOAuth2SecurityScheme` | ✅ done |
 
+## Where a schema is used
+
+`SchemaPositions.ts` says which kinds of position reach each schema: a
+request, a response, a position that can carry bytes, and the first
+position where the value can only be text. It reads the document as
+written, in one walk of the operations under `paths`, because
+references are lazy while the document is parsed. All trees share it
+through `ParseContext.schemaPositions`, which builds it on first use.
+
+One rule reads it today. A string with `format: binary` is a file. Where
+the value can only be text, `ParseContext.toStringFormat` leaves out
+the `format` and records `BINARY_IN_TEXT_POSITION`. The string parser
+of each tree calls it, and no other parser checks a position.
+
 ## Diagnostic levels
 
 Parse issues carry one of three severities (`core/context/ParseIssue.ts`):

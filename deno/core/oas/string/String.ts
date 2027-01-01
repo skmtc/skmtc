@@ -58,7 +58,9 @@ export type StringFields<Nullable extends boolean | undefined> = {
  * enum is also one, with its values in `enums`.
  *
  * `format` can be any text, because the parser keeps what the document has.
- * `nullable` does not add `null` to `enums`.
+ * One format is left out: `binary`, where the value can only be text, such as
+ * a property of a JSON body. So a string with `format: 'binary'` is always a
+ * file. `nullable` does not add `null` to `enums`.
  *
  * A string can hold a value of its own, such as JSON in the `data` of a
  * server-sent event. `contentMediaType` says what the text is, and
