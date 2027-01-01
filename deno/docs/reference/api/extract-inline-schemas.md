@@ -125,10 +125,15 @@ The step writes that change too, before it moves the inline schemas:
 
 - Each form is a component: `RecordRequest` and `RecordResponse`.
 - Each `$ref` to `Record` points at the form of its side.
-- The step removes `Record`, unless a webhook or a component that no
-  operation uses refers to it.
-- A schema that one side uses loses its `readOnly` or its `writeOnly`
-  properties in its place.
+- The step removes `Record`, unless a place without a side refers to
+  it. A webhook, a callback and a component that no operation uses are
+  such places.
+- A component changes in its place only when every reference to it has
+  the same side. Then it loses its `readOnly` or its `writeOnly`
+  properties.
+- One side and a place without a side can use the same component. That
+  component stays as written, and gets one form: `RecordRequest` or
+  `RecordResponse`.
 
 Each form has the extension `x-skmtc-form`, with the key of the
 component that the author wrote and the side:
@@ -215,7 +220,7 @@ schemas:
    extension `x-skmtc-form`.
 3. For each component that the forms replace, a `remove`.
 
-An edit in the source document to a component with two forms makes
+An edit in the source document to a component with a form makes
 these actions wrong. Run the step again.
 
 The Overlay applies to the document that you gave to the step. If you

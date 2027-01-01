@@ -147,42 +147,154 @@ The rules:
 
 - A schema with no `readOnly` and no `writeOnly` property, in it or
   below it, does not change.
-- A schema that only requests reach loses its `readOnly` properties and
-  keeps its name. A schema that only responses reach loses its
-  `writeOnly` properties and keeps its name. This applies to a component
-  and to the inline schema of a body, a response, a parameter or a
-  header.
+- The request form of a schema does not have its `readOnly` properties.
+  The response form does not have its `writeOnly` properties.
+- The inline schema of a body, a response, a parameter or a header
+  becomes the form of its side.
+- A component changes in its place only when every reference to it has
+  the same side. Then it becomes the form of that side and keeps its
+  name.
 - A component that a request and a response reach becomes
   `<Name>Request` and `<Name>Response` when a form differs from the
-  component. A form differs when it leaves out a property, or refers to
-  a component that has two forms. So `Order` with a `Customer` that has
-  a `readOnly` `id` has two forms, and `OrderRequest` refers to
-  `CustomerRequest`.
-- `required` of an object leaves out the properties that the form
-  leaves out.
+  component. A form differs when it leaves out a property. It differs
+  too when it refers to a component that has a form of its own. So
+  `Order` with a `Customer` that has a `readOnly` `id` has two forms,
+  and `OrderRequest` refers to `CustomerRequest`.
+- One side can reach a component that a place without a side refers to.
+  That component stays as written under its name. The side gets one
+  form: `<Name>Request` or `<Name>Response`.
 - A name that the document has gets a counter: `RecordRequest2`.
 
-A side reaches a schema through each `$ref`, but not through a property
-that its form leaves out. A parameter is on the request side, and a
-response header on the response side. Only the operations under `paths`
-have a side. A component that no operation reaches stays as written.
-When a webhook, or a component that stays, refers to a component with
-two forms, that component stays too, beside its forms.
+#### Sides
 
-A property is `readOnly` when one of these is true:
+A parameter is on the request side, and a response header on the
+response side. A side reaches a schema through each `$ref`, but not
+through a property that its form leaves out.
 
-- Its schema has `readOnly: true`.
-- Its schema is a `$ref` to a schema that has `readOnly: true`.
-- A member of its `allOf` is one of the two.
+These places have no side:
 
-`readOnly` beside a `$ref` counts from OpenAPI 3.1. `readOnly` on a
-schema that is not a property leaves nothing out. `writeOnly` follows
-the same rules.
+- A webhook and a callback.
+- A component that no operation reaches.
+- A media type of `components.mediaTypes` that a request and a response
+  use (OpenAPI 3.2). A media type there that one side uses is a position
+  of that side.
+
+A place without a side stays as written, and so does each component that
+it refers to. So a webhook gets the same schema when an operation uses
+the component too. When that component has two forms, it stays beside
+its forms.
+
+#### A `$ref` to a place below a schema
+
+A `$ref` such as `#/components/schemas/Record/properties/id` is a use of
+`Record` by the side of the place that writes the `$ref`. When `Record`
+gets a form for that side, the `$ref` points at the same place in the
+form: `#/components/schemas/RecordResponse/properties/id`. When the form
+does not have the place, the `$ref` stays, and `Record` stays as written
+beside its forms.
+
+A `$ref` can point at the schema of a position by its path, such as
+`#/paths/~1records/post/requestBody/content/application~1json/schema`.
+That schema stays as written when the `$ref` comes from the other side
+or from a place without a side.
+
+#### Which properties a form leaves out
+
+A schema is `readOnly` when one of these is true:
+
+- It has `readOnly: true`.
+- It is a `$ref` to a schema that is `readOnly`.
+- A member of its `allOf` is `readOnly`.
+
+In OpenAPI 3.0 the parser reads a `$ref` alone: `readOnly` beside it
+does not count. The same rules decide for a property and for the target of a
+`$ref`. `readOnly` on a schema that is not a property leaves nothing
+out. `writeOnly` follows the same rules.
+
+When the document gives two signals about a property, each form keeps
+the property. A property that stays by mistake gives a loose type. A
+property that a form leaves out by mistake gives a request that a client
+cannot make. There are two such cases.
+
+The first case is a property that another member of the same `allOf` has
+again without `readOnly`. That member says what the property is for this
+object. The request form keeps the property in each member, and keeps
+its name in `required`:
+
+```yaml
+Policy:
+  type: object
+  properties:
+    id:   { type: string, readOnly: true }
+    name: { type: string }
+# An item of a batch patch. It sends `id` to say which policy it changes.
+PolicyPatch:
+  allOf:
+    - $ref: '#/components/schemas/Policy'
+    - type: object
+      required: [id]
+      properties:
+        id: { type: string }
+```
+
+The request form of `PolicyPatch` has `id`. The request form of `Policy`
+has no `id`, so the form of `PolicyPatch` has `Policy` in place of the
+`$ref`, with `id`. The order of the members does not count. The target
+of a `$ref` member counts, and so does an `allOf` inside the `allOf`. A
+member of an `anyOf` or a `oneOf` that has the property again does not
+count.
+
+The second case is the property that a discriminator names. A `readOnly`
+on it has no effect, because a request needs the property to say which
+schema it sends:
+
+```yaml
+Dog:
+  type: object
+  required: [kind]
+  properties:
+    kind: { type: string, enum: [dog], readOnly: true }
+    bark: { type: string }
+Pet:
+  oneOf:
+    - $ref: '#/components/schemas/Dog'
+    - $ref: '#/components/schemas/Cat'
+  discriminator: { propertyName: kind }
+```
+
+The request form of `Dog` keeps `kind`, keeps it in `required`, and
+`Pet` keeps its discriminator. This applies to the schema that has the
+discriminator and to each schema that the union can be.
+
+#### `required`
+
+A form takes the name of a property that it leaves out from each
+`required` of the same object:
+
+- The `required` of the schema that has the property.
+- The `required` of each member of the `allOf` that the schema is in or
+  has. For a member that is a `$ref`, the form of the target does this.
+  The form of the target can keep the name. Then the form has the
+  target in place of the `$ref`, without the name.
+- The `required` of each member of an `anyOf` or a `oneOf` of the
+  schema. This does not apply to a member that is a `$ref`.
+- The `required` beside an `anyOf` or a `oneOf`. This applies when a
+  member marks the property and no member has it without the mark.
+
+The form has no `required` when it loses each of its names. A form
+keeps these as written:
+
+- The `required` of a union member that is a `$ref`, when the schema
+  around the union marks the property.
+- A `required` below `not`, `if`, `then` or `else`, and the names in
+  `dependentRequired`.
+
+#### Parse issues
 
 A parse issue in a form has the location of the component that the
-author wrote. A fault that both forms have is one issue. The `form`
-of a ref says which component a form comes from. See
-[`OasRef`](../reference/api/oas-ref.md#form).
+author wrote, and its message names that component. A fault that both
+forms have is one issue. The `form` of a ref says which component a
+form comes from. See [`OasRef`](../reference/api/oas-ref.md#form).
 
 ### Mechanism
 
