@@ -716,9 +716,14 @@ fn participants(doc: &Document, members: &[u32], kept: &[u32]) -> Vec<u32> {
 }
 
 /// The types that a schema names, without `null`: null is valid when one
-/// member of an `allOf` allows it, so it is no conflict.
+/// member of an `allOf` allows it, so it is no conflict. A schema whose
+/// `enum` has only null names no type: null is its one value.
 fn named_types(doc: &Document, id: u32) -> Vec<String> {
     let Some(value) = doc.get(id, "type") else { return Vec::new() };
+    let is_null_only = enum_values(doc, id).is_some_and(|values| !values.is_empty() && values.iter().all(|(kind, _)| *kind == Kind::Null));
+    if is_null_only {
+        return Vec::new();
+    }
     let names: Vec<String> = match doc.node(value).kind {
         Kind::Array => doc.array_items(value).iter().filter_map(|&item| doc.str_value(item)).map(|name| name.into_owned()).collect(),
         _ => doc.str_value(value).map(|name| name.into_owned()).into_iter().collect(),
@@ -1452,6 +1457,18 @@ mod tests {
         assert!(text("skmtc-keyword-not-read").starts_with("This \"discriminator\" is in a schema with no \"oneOf\" and no \"anyOf\". Skmtc reads a \"discriminator\" only beside one of them, and reads this schema without it."), "{}", text("skmtc-keyword-not-read"));
         assert!(text("skmtc-type-beside-single-ref").starts_with("This \"type\" is beside an \"anyOf\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it, and what it does is not the same for each form. Do not depend on it: write the \"type\" in the target."), "{}", text("skmtc-type-beside-single-ref"));
         assert!(text("skmtc-type-list-in-3-0").contains("Write a \"oneOf\" with a schema for each type. For null, write \"nullable: true\"."), "{}", text("skmtc-type-list-in-3-0"));
+    }
+
+    #[test]
+    fn a_member_with_an_enum_of_only_null_names_no_type() {
+        let null_only = r#"{"type":"number","enum":[null],"nullable":true}"#;
+        let text = r#"{"type":"string","nullable":true}"#;
+        let schemas = format!(r#"{{"AtProperty":{{"allOf":[{{"type":"object","properties":{{"p":{null_only}}}}},{{"type":"object","properties":{{"p":{text}}}}}]}},"Members":{{"allOf":[{null_only},{text}]}},"Conflict":{{"allOf":[{{"type":"number","enum":[null,1]}},{{"type":"string"}}]}}}}"#);
+        for openapi in ["3.0.3", "3.1.0"] {
+            let found = messages(openapi, &schemas);
+            let places: Vec<&str> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-type-conflict").map(|(_, path, _)| path.as_str()).collect();
+            assert_eq!(places, ["Conflict/allOf"], "{openapi}: {found:?}");
+        }
     }
 
     #[test]
