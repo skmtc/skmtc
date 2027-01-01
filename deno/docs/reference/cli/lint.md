@@ -187,10 +187,15 @@ result of `skmtc generate` can surprise you:
 - A keyword says nothing by the OpenAPI rules, and the document is
   probably wrong (`info`).
 
-Each message says what Skmtc does at that place, and ends with the address
-of the entry for its rule. [OpenAPI edge
+Each message names the case and says what Skmtc does with it. It ends with
+the address of the entry for its rule. [OpenAPI edge
 cases](../openapi-edge-cases.md) has an entry for each rule, with the
 reason and with how to change the result.
+
+A message can have a list, with a line for each item. The message of
+`skmtc-not` has a line for each value of the parse setting. The `stylish`
+and `text` formats write such a message on one line. The `json` and
+`github-actions` formats keep the lines.
 
 `lint` runs these rules only when a ruleset asks for them. To run only
 these rules:
