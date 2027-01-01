@@ -972,6 +972,69 @@
         "not": {
           "type": "string"
         }
+      },
+      "TypeBesideUnionExcludesMember": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TypeBesideUnionNumber": {
+        "type": "number"
+      },
+      "TypeBesideUnionExcludesRefMember": {
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/TypeBesideUnionNumber"
+          },
+          {
+            "$ref": "#/components/schemas/Obj"
+          }
+        ]
+      },
+      "TypeBesideUnionOfThatType": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "NumberBesideUnionOfIntegers": {
+        "type": "number",
+        "oneOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "integer",
+            "maximum": -1
+          }
+        ]
       }
     }
   }

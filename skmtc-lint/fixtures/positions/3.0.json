@@ -192,6 +192,52 @@
         }
       }
     },
+    "/refs": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RefHolder" } } } },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "below": { "$ref": "#/components/schemas/RefHolder/properties/id" },
+                    "belowPlain": { "$ref": "#/components/schemas/Person/properties/name" },
+                    "inPosition": { "$ref": "#/paths/~1records/get/parameters/0/schema" },
+                    "whole": { "$ref": "#/components/schemas/RefHolder" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/without-side": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" } } } } } },
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }
+        },
+        "callbacks": {
+          "onCalled": {
+            "{$request.body#/url}": {
+              "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }, "responses": { "200": { "description": "ok" } } }
+            }
+          }
+        }
+      }
+    },
+    "/members": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "dog": { "$ref": "#/components/schemas/RequiredInOtherMember" }, "beside": { "$ref": "#/components/schemas/RequiredBesideAllOf" }, "union": { "$ref": "#/components/schemas/RequiredInUnionMember" }, "same": { "$ref": "#/components/schemas/RequiredInSameMember" }, "again": { "$ref": "#/components/schemas/DeclaredAgain" }, "both": { "$ref": "#/components/schemas/ReadOnlyInEachMember" }, "pet": { "$ref": "#/components/schemas/PetByReadOnlyKind" }, "plainPet": { "$ref": "#/components/schemas/PetByPlainKind" } } } } } },
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WriteOnlyRequiredInOtherMember" } } } }
+        }
+      }
+    },
     "/records/cycle": {
       "post": {
         "requestBody": {
@@ -359,6 +405,83 @@
         }
       },
       "LoopOfAllOf": { "allOf": [{ "$ref": "#/components/schemas/LoopOfAllOf" }] },
+      "RefHolder": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } }
+      },
+      "Parked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "PlainParked": { "type": "object", "properties": { "n": { "type": "string" } } },
+      "Garage": {
+        "type": "object",
+        "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "plain": { "$ref": "#/components/schemas/PlainParked" } }
+      },
+      "Hooked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "Called": { "type": "object", "properties": { "password": { "type": "string", "writeOnly": true } } },
+      "MemberBase": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } }
+      },
+      "RequiredInOtherMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "required": ["id", "bark"], "properties": { "bark": { "type": "string" } } }
+        ]
+      },
+      "RequiredBesideAllOf": {
+        "required": ["id"],
+        "allOf": [{ "$ref": "#/components/schemas/MemberBase" }]
+      },
+      "RequiredInUnionMember": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } },
+        "anyOf": [{ "required": ["id"] }, { "required": ["name"] }]
+      },
+      "RequiredInSameMember": {
+        "allOf": [
+          { "type": "object", "required": ["id"], "properties": { "id": { "type": "string", "readOnly": true } } },
+          { "type": "object", "properties": { "bark": { "type": "string" } } }
+        ]
+      },
+      "WriteOnlyRequiredInOtherMember": {
+        "allOf": [
+          { "type": "object", "properties": { "pin": { "type": "string", "writeOnly": true } } },
+          { "type": "object", "required": ["pin"] }
+        ]
+      },
+      "PlainBase": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+      "DeclaredAgain": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PlainBase" },
+          { "type": "object", "properties": { "id": { "readOnly": true }, "bark": { "type": "string" } } }
+        ]
+      },
+      "ReadOnlyInEachMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } }
+        ]
+      },
+      "PetByReadOnlyKind": {
+        "oneOf": [{ "$ref": "#/components/schemas/KindDog" }, { "$ref": "#/components/schemas/KindCat" }],
+        "discriminator": { "propertyName": "kind" }
+      },
+      "KindDog": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "enum": ["dog"], "readOnly": true }, "bark": { "type": "string" } }
+      },
+      "KindCat": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "enum": ["cat"], "readOnly": true }, "purr": { "type": "string" } }
+      },
+      "PetByPlainKind": {
+        "oneOf": [{ "$ref": "#/components/schemas/TypeDog" }, { "$ref": "#/components/schemas/TypeCat" }],
+        "discriminator": { "propertyName": "type" }
+      },
+      "TypeDog": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["dog"] } } },
+      "TypeCat": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["cat"] } } },
       "Node": {
         "type": "object",
         "required": ["id", "next"],
