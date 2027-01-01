@@ -291,9 +291,143 @@ fn in_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) ->
     found
 }
 
+/// How each message of a rule that says that Skmtc removes a schema starts.
+const REMOVES: &str = "Skmtc removes this schema, and everything that refers to it: ";
+
+/// The findings of a rule that says that Skmtc removes the schema.
+#[derive(Default)]
+struct ByUnion {
+    /// Where Skmtc removes the schema.
+    removed: Vec<Finding>,
+    /// Where Skmtc leaves a member out of a union and keeps the schema, with
+    /// the keyword of the union.
+    left_out: Vec<(Finding, String)>,
+}
+
 /// The findings of `check` for each schema, for a rule that says that Skmtc
 /// removes the schema. No finding in a part of the document that Skmtc does
 /// not read, because it removes nothing there.
+///
+/// Skmtc merges each member of a `oneOf` or an `anyOf` with what is beside
+/// the union, and leaves out a member that does not merge. So a finding in
+/// such a member removes the schema only when no member of the union stays.
+fn by_union(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> ByUnion {
+    let is_3_0 = is_3_0(doc);
+    let places = places(doc);
+    let mut found = Vec::new();
+    // In OpenAPI 3.0, Skmtc does not read what is beside a `$ref`.
+    let is_read = |path: &[String], id: u32| !is_not_read(path, is_3_0) && !(is_3_0 && doc.get(id, "$ref").is_some());
+    for (path, id) in places.schemas.iter().filter(|(path, id)| is_read(path, *id)) {
+        let mut here = Vec::new();
+        check(&Schema { doc, path, id: *id }, &mut here);
+        if !here.is_empty() {
+            found.push((path.as_slice(), here));
+        }
+    }
+    if found.iter().all(|(path, _)| union_member(path).is_none()) {
+        return ByUnion { removed: found.into_iter().flat_map(|(_, here)| here).collect(), left_out: Vec::new() };
+    }
+    let unions = Unions {
+        doc,
+        is_3_0,
+        ids: places.schemas.iter().map(|(path, id)| (path.as_slice(), *id)).collect(),
+        found: found.iter().filter_map(|(path, _)| union_member(path).map(|(member, _)| member)).collect(),
+    };
+    let mut result = ByUnion::default();
+    for (path, here) in found {
+        match unions.keyword_of_kept_union(path) {
+            Some(key) => result.left_out.extend(here.into_iter().map(|finding| (finding, key.to_string()))),
+            None => result.removed.extend(here),
+        }
+    }
+    result
+}
+
+/// The member of a `oneOf` or an `anyOf` that a schema is, or is in through
+/// `allOf` members only, with the keyword of the union. Skmtc merges an
+/// `allOf` of a member into the member.
+fn union_member(path: &[String]) -> Option<(&[String], &str)> {
+    let is_member_of = |path: &[String], keys: &[&str]| path.len() > 1 && keys.contains(&path[path.len() - 2].as_str()) && path[path.len() - 1].parse::<usize>().is_ok();
+    let mut member = path;
+    while is_member_of(member, &["allOf"]) {
+        member = &member[..member.len() - 2];
+    }
+    is_member_of(member, &["oneOf", "anyOf"]).then(|| (member, member[member.len() - 2].as_str()))
+}
+
+/// Keywords that Skmtc keeps on a union and does not merge into a member.
+const UNION_LEVEL: [&str; 10] = ["discriminator", "default", "description", "title", "nullable", "example", "examples", "readOnly", "writeOnly", "deprecated"];
+
+struct Unions<'d> {
+    doc: &'d Document,
+    is_3_0: bool,
+    ids: std::collections::HashMap<&'d [String], u32>,
+    /// The union members that have a finding of the rule.
+    found: std::collections::HashSet<&'d [String]>,
+}
+
+impl Unions<'_> {
+    /// The keyword of the union that a finding at `path` takes a member out
+    /// of, when Skmtc keeps the schema: a member of the union stays.
+    fn keyword_of_kept_union<'p>(&self, path: &'p [String]) -> Option<&'p str> {
+        let (member, key) = union_member(path)?;
+        // Skmtc does not merge a member that is a `$ref`, so it does not leave it out.
+        let has_ref = (member.len()..=path.len()).step_by(2).any(|end| self.ids.get(&path[..end]).is_some_and(|&id| self.doc.get(id, "$ref").is_some()));
+        let mut holder = &member[..member.len() - 2];
+        // An `anyOf` of Stripe with `x-expansionResources` is not merged.
+        let is_not_merged = key == "anyOf" && self.ids.get(holder).is_some_and(|&id| self.doc.get(id, "x-expansionResources").is_some());
+        if has_ref || is_not_merged {
+            return None;
+        }
+        // A union that is a member of a union with the same keyword is part of that union.
+        let mut inner = member;
+        while union_member(holder).is_some_and(|(outer, outer_key)| outer.len() == holder.len() && outer_key == key) {
+            inner = holder;
+            holder = &holder[..holder.len() - 2];
+        }
+        if self.has_member_that_stays(holder, key, inner) {
+            return Some(key);
+        }
+        // No member stays, so the union does not merge. In an `allOf` of a
+        // member of another union, that takes the member out of that union.
+        let is_in_all_of = holder.len() > 1 && holder[holder.len() - 2] == "allOf";
+        if is_in_all_of { self.keyword_of_kept_union(holder) } else { None }
+    }
+
+    /// Whether a member of the union stays. `left_out` is a member that does
+    /// not stay, for a cause that `found` does not have.
+    fn has_member_that_stays(&self, holder: &[String], key: &str, left_out: &[String]) -> bool {
+        let Some(members) = self.ids.get(holder).and_then(|&id| Schema { doc: self.doc, path: holder, id }.list(key).map(<[u32]>::to_vec)) else { return false };
+        members.iter().enumerate().any(|(index, &member)| {
+            let path: Vec<String> = holder.iter().cloned().chain([key.to_string(), index.to_string()]).collect();
+            let has = |keyword: &str| self.doc.get(member, keyword).is_some();
+            if path == left_out || self.found.contains(path.as_slice()) || has("not") || self.is_null_only(member) {
+                return false;
+            }
+            if has("$ref") {
+                return true;
+            }
+            let is_same_union = self.doc.get(member, key).is_some_and(|value| self.doc.node(value).kind == Kind::Array);
+            if is_same_union { self.has_member_that_stays(&path, key, left_out) } else { first_empty_union(self.doc, member).is_none() }
+        })
+    }
+
+    /// Whether a member says null and nothing more. Skmtc reads it as
+    /// `nullable` of the union, and not as a member.
+    fn is_null_only(&self, member: u32) -> bool {
+        if self.doc.node(member).kind != Kind::Object {
+            return false;
+        }
+        let schema = Schema { doc: self.doc, path: &[], id: member };
+        let is_null_type = schema.type_name().is_some_and(|name| name == "null") || schema.type_list().is_some_and(|names| !names.is_empty() && names.iter().all(|name| name == "null"));
+        let keys: Vec<String> = self.doc.object_entries(member).iter().map(|entry| self.doc.key_in(member, entry).into_owned()).collect();
+        let says_no_more = keys.iter().all(|key| key == "type" || key.starts_with("x-") || UNION_LEVEL.contains(&key.as_str()));
+        // In OpenAPI 3.0, a schema with `nullable` and no type is any value.
+        says_no_more && (is_null_type || (!self.is_3_0 && !schema.has("type") && schema.is_bool("nullable", true)))
+    }
+}
+
+/// The findings of `check` for each schema that Skmtc reads.
 fn in_read_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> Vec<Finding> {
     let is_3_0 = is_3_0(doc);
     let places = places(doc);
@@ -324,11 +458,15 @@ fn has_type(doc: &Document, id: u32, name: &str) -> Option<bool> {
 }
 
 pub fn not(doc: &Document) -> Vec<Finding> {
-    in_read_schemas(doc, |schema, found| {
+    not_by_union(doc).removed
+}
+
+fn not_by_union(doc: &Document) -> ByUnion {
+    by_union(doc, |schema, found| {
         if schema.has("not") {
             found.push(schema.finding(
                 &["not"],
-                "Skmtc removes this schema, and everything that refers to it: it has no form for \"not\". With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the schema and reads \"not\" as any value.",
+                concat!("Skmtc removes this schema, and everything that refers to it: ", "it has no form for \"not\". With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the schema and reads \"not\" as any value."),
             ));
         }
     })
@@ -764,8 +902,12 @@ fn is_in_callbacks(path: &[String]) -> bool {
 }
 
 pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
+    type_conflict_by_union(doc).removed
+}
+
+fn type_conflict_by_union(doc: &Document) -> ByUnion {
     let kept = RefGraph::of(doc).kept_refs();
-    in_read_schemas(doc, |schema, found| {
+    by_union(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
@@ -808,8 +950,31 @@ fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
 }
 
 pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
+    enum_conflict_by_union(doc).removed
+}
+
+/// A schema with a `not`, or with an `allOf` whose members share no type or
+/// no `enum` value, in a member of a `oneOf` or an `anyOf` that has another
+/// member that stays. Skmtc leaves the member out of the union and keeps the
+/// schema. It gives no issue for that, so nothing else says that the union
+/// lost a member.
+pub fn member_left_out(doc: &Document) -> Vec<Finding> {
+    let left_out = [not_by_union(doc), type_conflict_by_union(doc), enum_conflict_by_union(doc)].into_iter().flat_map(|by_union| by_union.left_out);
+    left_out
+        .map(|(finding, key)| {
+            // The cause, without the sentence on the parse setting: what the setting does in a union is not the same.
+            let cause = finding.message.strip_prefix(REMOVES).unwrap_or(&finding.message);
+            let cause = cause.split_once(". With ").map_or(cause, |(cause, _)| cause).trim_end_matches('.');
+            let cause = cause.replacen("it has no form", "Skmtc has no form", 1);
+            let message = format!("Skmtc leaves the member of the \"{key}\" that has this out of the union, and gives no issue for it: {cause}. Correct the member, or remove it.");
+            Finding { path: finding.path, message }
+        })
+        .collect()
+}
+
+fn enum_conflict_by_union(doc: &Document) -> ByUnion {
     let kept = RefGraph::of(doc).kept_refs();
-    in_read_schemas(doc, |schema, found| {
+    by_union(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));

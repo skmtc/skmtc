@@ -43,9 +43,9 @@ Skmtc does not read, because Skmtc removes nothing there. Examples: below
 `patternProperties`, `if` or `not`, in callbacks, and in
 `components.pathItems`.
 
-One place where a rule reports and Skmtc keeps the schema: a member of a
-`oneOf` or an `anyOf`. Where another member stays, Skmtc leaves that
-member out, with no issue.
+A member of a `oneOf` or an `anyOf` is a special place. A `not` or an
+`allOf` conflict there removes the schema only when no member of the
+union stays. Where a member stays, `skmtc-member-left-out` reports it.
 
 ### skmtc-empty-union
 
@@ -122,6 +122,29 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
   member.
 
 ## Cases that lose a keyword
+
+### skmtc-member-left-out
+
+- **Document:** a member of a `oneOf` or an `anyOf` that has a `not`.
+  Also a member with an `allOf` whose members share no type or no `enum`
+  value. Another member of the union stays.
+- **Skmtc:** leaves the member out of the union and keeps the schema. It
+  gives no issue. The union has one variant less, and nothing else says
+  so.
+- **Why:** Skmtc merges each member with the keywords beside the union.
+  It leaves out a member that does not merge.
+- **To change it:** correct the member, or remove it.
+- **Not decided:** if Skmtc must give an issue here. See
+  [skmtc#821](https://github.com/skmtc/skmtc/issues/821).
+
+The rule reads the member as Skmtc does:
+
+- An `allOf` in the member is part of the member.
+- A union in a union with the same keyword is one union.
+- A member that says only null is no member that stays. Skmtc reads it as
+  `nullable` of the union.
+- Where no member stays, Skmtc removes the schema. `skmtc-not`,
+  `skmtc-allof-type-conflict` or `skmtc-allof-enum-conflict` reports it.
 
 ### skmtc-keyword-not-read
 
@@ -507,6 +530,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
 | `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
 | `skmtc-mutual-tls` | [`EdgeCaseMutualTls`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/securitySchemes/EdgeCaseMutualTls) |
+| `skmtc-member-left-out` | [`EdgeCaseUnionMemberLeftOut`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnionMemberLeftOut) |
 | `skmtc-keyword-of-another-type` | [`EdgeCaseKeywordOfAnotherType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseKeywordOfAnotherType) |
 | `skmtc-properties-without-type` | [`EdgeCasePropertiesWithoutType30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCasePropertiesWithoutType30), [`EdgeCasePropertiesWithoutType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCasePropertiesWithoutType31) |
 | `skmtc-items-without-type` | [`EdgeCaseItemsWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseItemsWithoutType) |

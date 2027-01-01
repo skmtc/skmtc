@@ -735,6 +735,26 @@
     "test": "core/parse/openapiEdgeCases.test.ts"
   },
   {
+    "id": "union-member-left-out",
+    "family": "not-read",
+    "rule": "skmtc-member-left-out",
+    "withoutRule": null,
+    "title": "a member of a oneOf or an anyOf that has a not, or an allOf whose members share no type or no enum value",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a member that no value is valid for adds nothing to the union. A member with a not has values of its own",
+    "practice": "an error in the member: the author wanted a variant there",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#821",
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
     "id": "keyword-of-another-type",
     "family": "not-read",
     "rule": "skmtc-keyword-of-another-type",
