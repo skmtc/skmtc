@@ -176,7 +176,7 @@ API.
 ## The `skmtc:edge-cases` ruleset
 
 `skmtc:edge-cases` is a second built-in ruleset. Spectral does not have
-it. Its 22 rules find the places in an OpenAPI 3 document where the
+it. Its 24 rules find the places in an OpenAPI 3 document where the
 result of `skmtc generate` can surprise you:
 
 - Skmtc removes a schema or an operation (`error`).
@@ -218,7 +218,7 @@ ruleset file that extends it is for `skmtc lint` only.
 
 ## Rulesets that lint refuses
 
-skmtc-lint has the 57 rules of `spectral:oas` and the 22 rules of
+skmtc-lint has the 57 rules of `spectral:oas` and the 24 rules of
 `skmtc:edge-cases`. It does not run code from a ruleset. When a ruleset has one of these, `lint` names each one
 with its file and line, and exits `2`:
 

@@ -7,7 +7,10 @@
 //! `deno/docs/reference/openapi-edge-cases.md` explains each one.
 //!
 //! The rules read the document as it is written. They do not follow a
-//! `$ref`: its target is read at its own place.
+//! `$ref`: its target is read at its own place. The rules for an `allOf`
+//! whose members contradict are different: they read each member with its
+//! `$ref` followed (`participants`), because Skmtc merges those schemas into
+//! one. They compare the members, and do not merge them.
 
 use super::Finding;
 use crate::doc::{Document, Kind};
@@ -487,6 +490,97 @@ pub fn additional_properties_beside_allof(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.is_bool("additionalProperties", false) && schema.list("allOf").is_some_and(|members| !members.is_empty()) {
             found.push(schema.finding(&["additionalProperties"], "Skmtc reads this as an object with the properties of each \"allOf\" member and no others. By the rules the keyword sees only the properties beside it, so no value with a property of a member is valid."));
+        }
+    })
+}
+
+/// The schemas that an `allOf` merges into one: each member with its `$ref`
+/// followed, and the members of an `allOf` that a member has. Each schema is
+/// there once, so a member that leads back to itself ends.
+fn participants(doc: &Document, members: &[u32]) -> Vec<u32> {
+    let mut found: Vec<u32> = Vec::new();
+    let mut next: Vec<u32> = members.iter().rev().copied().collect();
+    while let Some(member) = next.pop() {
+        let schema = doc.deref(member);
+        if doc.node(schema).kind != Kind::Object || found.contains(&schema) {
+            continue;
+        }
+        found.push(schema);
+        if let Some(inner) = doc.get(schema, "allOf").filter(|&inner| doc.node(inner).kind == Kind::Array) {
+            next.extend(doc.array_items(inner).iter().rev());
+        }
+    }
+    found
+}
+
+/// The types that a schema names, without `null`: null is valid when one
+/// member of an `allOf` allows it, so it is no conflict.
+fn named_types(doc: &Document, id: u32) -> Vec<String> {
+    let Some(value) = doc.get(id, "type") else { return Vec::new() };
+    let names: Vec<String> = match doc.node(value).kind {
+        Kind::Array => doc.array_items(value).iter().filter_map(|&item| doc.str_value(item)).map(|name| name.into_owned()).collect(),
+        _ => doc.str_value(value).map(|name| name.into_owned()).into_iter().collect(),
+    };
+    names.into_iter().filter(|name| name != "null").collect()
+}
+
+/// Whether a value can have a type of each list. Each integer is a number.
+fn share_a_type(first: &[String], second: &[String]) -> bool {
+    let is_numeric = |name: &String| name == "integer" || name == "number";
+    first.iter().any(|name| second.contains(name) || (is_numeric(name) && second.iter().any(is_numeric)))
+}
+
+/// The first two of `lists` that `share` says have nothing in common.
+fn first_conflict<T>(lists: &[Vec<T>], share: impl Fn(&[T], &[T]) -> bool) -> Option<(&Vec<T>, &Vec<T>)> {
+    lists.iter().enumerate().find_map(|(index, first)| lists[index + 1..].iter().find(|second| !share(first, second)).map(|second| (first, second)))
+}
+
+pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
+    in_schemas(doc, |schema, found| {
+        let Some(members) = schema.list("allOf") else { return };
+        let types: Vec<Vec<String>> = participants(doc, members).into_iter().map(|member| named_types(doc, member)).filter(|names| !names.is_empty()).collect();
+        if let Some((first, second)) = first_conflict(&types, share_a_type) {
+            found.push(schema.finding(
+                &["allOf"],
+                format!(
+                    "Skmtc removes this schema, and everything that refers to it: members of the \"allOf\" have the types \"{}\" and \"{}\", so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the keywords of the later member.",
+                    first.join(", "),
+                    second.join(", ")
+                ),
+            ));
+        }
+    })
+}
+
+/// The values of an `enum`, each as its kind and its text. `None` for an
+/// `enum` with an object or an array, which the rules here do not compare.
+fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
+    let list = doc.get(id, "enum").filter(|&list| doc.node(list).kind == Kind::Array)?;
+    doc.array_items(list)
+        .iter()
+        .map(|&item| {
+            let node = doc.node(item);
+            let text = &doc.source[node.start as usize..node.end as usize];
+            match node.kind {
+                Kind::Object | Kind::Array => None,
+                Kind::String => doc.str_value(item).map(|value| (Kind::String, value.into_owned())),
+                Kind::Number => Some((Kind::Number, text.parse::<f64>().map_or_else(|_| text.to_string(), |number| number.to_string()))),
+                kind => Some((kind, text.to_string())),
+            }
+        })
+        .collect()
+}
+
+pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
+    in_schemas(doc, |schema, found| {
+        let Some(members) = schema.list("allOf") else { return };
+        let enums: Vec<Vec<(Kind, String)>> = participants(doc, members).into_iter().filter_map(|member| enum_values(doc, member)).collect();
+        let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
+        if first_conflict(&enums, share).is_some() {
+            found.push(schema.finding(
+                &["allOf"],
+                "Skmtc removes this schema, and everything that refers to it: two members of the \"allOf\" have an \"enum\", and the two share no value, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the \"enum\" of the later member.",
+            ));
         }
     })
 }

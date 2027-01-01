@@ -148,6 +148,8 @@ const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format],
 pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-not", 0, OAS3, edge_cases::not),
     edge_case("skmtc-exclusive-bound-number", 0, &[Format::Oas3_0], edge_cases::exclusive_bound_number),
+    edge_case("skmtc-allof-type-conflict", 0, OAS3, edge_cases::allof_type_conflict),
+    edge_case("skmtc-allof-enum-conflict", 0, OAS3, edge_cases::allof_enum_conflict),
     edge_case("skmtc-keyword-not-read", 1, OAS3, edge_cases::keyword_not_read),
     edge_case("skmtc-keyword-without-type", 1, OAS3, edge_cases::keyword_without_type),
     edge_case("skmtc-required-boolean", 1, OAS3, edge_cases::required_boolean),

@@ -1,5 +1,8 @@
 0 skmtc-not components/schemas/Not/not
 0 skmtc-exclusive-bound-number components/schemas/ExclusiveBound/exclusiveMinimum
+0 skmtc-allof-type-conflict components/schemas/AllOfTypes/allOf
+0 skmtc-allof-type-conflict components/schemas/AllOfTypesNested/allOf
+0 skmtc-allof-enum-conflict components/schemas/AllOfEnums/allOf
 1 skmtc-keyword-not-read components/schemas/PatternProperties/patternProperties
 1 skmtc-keyword-not-read components/schemas/Conditional/if
 1 skmtc-keyword-not-read components/schemas/Conditional/then

@@ -355,6 +355,70 @@
             "b"
           ]
         }
+      },
+      "AllOfTypes": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Obj"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "AllOfTypesNested": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AllOfNumbers"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "AllOfNumbers": {
+        "allOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number",
+            "minimum": 0
+          }
+        ]
+      },
+      "AllOfEnums": {
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "AllOfEnumsShared": {
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
       }
     }
   }

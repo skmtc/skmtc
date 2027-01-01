@@ -59,6 +59,30 @@ real documents mean. The counts on this page are from 1,981 real documents
   change the document to 3.1.
 - **Documents:** 5.
 
+### skmtc-allof-type-conflict
+
+- **Document:** an `allOf` whose members have different types, such as
+  `object` and `string`. The rule reads each member with its `$ref`
+  followed, and the members of an `allOf` in a member. `integer` and
+  `number` are no conflict, and a type of `null` is none.
+- **The rules:** a value must be valid against each member, so no value is
+  valid.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **To change it:** set `"parse": { "allOf": "latestWins" }` in the
+  settings of `skmtc.config.json`. Skmtc then keeps the schema with the
+  keywords of the later member, and gives a warning.
+
+### skmtc-allof-enum-conflict
+
+- **Document:** an `allOf` with two members that have an `enum`, where the
+  two lists share no value. The rule reads the members as
+  `skmtc-allof-type-conflict` does.
+- **The rules:** a value must be in each list, so no value is valid.
+- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
+- **To change it:** set `"parse": { "allOf": "latestWins" }`, as for
+  `skmtc-allof-type-conflict`. Skmtc then keeps the `enum` of the later
+  member.
+
 ## Cases that lose a keyword
 
 ### skmtc-keyword-not-read
@@ -269,11 +293,11 @@ real documents mean. The counts on this page are from 1,981 real documents
 `skmtc lint` has no rule for these cases:
 
 - An `allOf` where only one member allows null. Skmtc reads null as valid.
-  By the rules it is not. 39 documents. A rule reads one schema, and does
-  not read the target of a `$ref`. This case shows only in the schema that
-  a member refers to.
+  By the rules it is not. 39 documents. The linter has no rule for it yet.
+  Such a rule must read the schema that each member refers to. The rules
+  for an `allOf` with a conflict do that.
 - A `type` beside an `allOf` that keeps a `$ref` to a schema that allows
-  null. It has no rule for the same reason.
+  null. The linter has no rule for it yet, for the same reason.
 - An `allOf` that leads back to the schema it is in. By default, Skmtc
   keeps the `$ref` that closes the cycle (`parse.intersections`). With
   `merge`, the inner position refers to the schema that it is in. A merge
@@ -303,6 +327,8 @@ that ends in `31` is only in the 3.1 and 3.2 documents.
 | --- | --- |
 | `skmtc-not` | `EdgeCaseNot` |
 | `skmtc-exclusive-bound-number` | `EdgeCaseNumericExclusiveMinimum30` |
+| `skmtc-allof-type-conflict` | `EdgeCaseAllofMembersOfTwoTypes` |
+| `skmtc-allof-enum-conflict` | `EdgeCaseAllofEnumsShareNoValue` |
 | `skmtc-keyword-not-read` | `EdgeCaseKeywordWithNoForm`, `EdgeCaseDiscriminatorWithoutUnion`, `EdgeCaseUnevaluatedPropertiesBesideAllof` |
 | `skmtc-keyword-without-type` | `EdgeCaseStringKeywordWithoutType`, `EdgeCaseRequiredWithoutType` |
 | `skmtc-required-boolean` | `EdgeCaseRequiredBoolean` |

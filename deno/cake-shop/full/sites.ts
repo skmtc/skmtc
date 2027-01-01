@@ -198,6 +198,21 @@ export const sites: Site[] = [
     schemas: () => ({ X: { type: 'integer', default: null } })
   },
   {
+    id: 'allof-members-of-two-types',
+    schemas: () => ({ X: { allOf: [ref('Obj'), { type: 'string' }] } })
+  },
+  {
+    id: 'allof-enums-share-no-value',
+    schemas: () => ({
+      X: {
+        allOf: [
+          { type: 'string', enum: ['a'] },
+          { type: 'string', enum: ['b'] }
+        ]
+      }
+    })
+  },
+  {
     id: 'ref-to-another-file',
     schemas: () => ({
       X: {

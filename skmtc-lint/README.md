@@ -16,10 +16,12 @@ Spectral's results match exactly, with paths, messages and ranges, and no
 extra results. `lint` on that spec takes ~0.4 s (Spectral: 28.9 s);
 `SKMTC_LINT_TIMINGS=1` prints each rule's time.
 
-A second ruleset, `skmtc:edge-cases`, is not Spectral's. Its 22 rules
+A second ruleset, `skmtc:edge-cases`, is not Spectral's. Its 24 rules
 (`rules::SKMTC_EDGE_CASES`) find the places in an OpenAPI 3 document that
 Skmtc reads in another way than the rules say, reads with a loss, or
-removes. A ruleset file turns it on with `extends: skmtc:edge-cases`.
+removes. Most of them read one schema as it is written. The rules for an
+`allOf` with a conflict read each member with its `$ref` followed, and
+compare the members. They do not merge them. A ruleset file turns it on with `extends: skmtc:edge-cases`.
 `fixtures/edge-cases/` has a document for each version with the results
 that the rules give for it. It has the forms that are near a case and are
 none, and each keyword of a rule that reads many. `tests/cake_shop_full.rs`

@@ -1591,6 +1591,34 @@
           }
         ]
       },
+      "EdgeCaseAllofMembersOfTwoTypes": {
+        "x-skmtc-edge-case": "allof-members-of-two-types",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EdgeCaseObj"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "EdgeCaseAllofEnumsShareNoValue": {
+        "x-skmtc-edge-case": "allof-enums-share-no-value",
+        "allOf": [
+          {
+            "type": "string",
+            "enum": [
+              "a"
+            ]
+          },
+          {
+            "type": "string",
+            "enum": [
+              "b"
+            ]
+          }
+        ]
+      },
       "EdgeCaseNot": {
         "x-skmtc-edge-case": "not",
         "type": "string",

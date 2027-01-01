@@ -204,6 +204,15 @@ const cases: EdgeCase[] = [
   {
     id: 'default-null-not-nullable',
     expected: { type: 'integer' }
+  },
+  {
+    id: 'allof-members-of-two-types',
+    // The policy `parse.allOf: strict`. `allOfSystem.test.ts` has the other setting.
+    expected: undefined
+  },
+  {
+    id: 'allof-enums-share-no-value',
+    expected: undefined
   }
 ]
 
