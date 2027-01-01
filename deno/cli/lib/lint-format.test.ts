@@ -37,6 +37,27 @@ Deno.test('every format writes 200,000 results, and in seconds', () => {
   assert(performance.now() - started < 30_000)
 })
 
+Deno.test('a message with a line for each item is one line in a format with one line for a result', () => {
+  const listed: LintResult[] = [
+    {
+      code: 'skmtc-not',
+      path: ['components', 'schemas', 'X', 'not'],
+      message: 'The setting controls it:\n- "strict": removes the schema.\n- "unknown": keeps the schema.',
+      severity: 0,
+      range: { start: { line: 3, character: 2 }, end: { line: 3, character: 5 } },
+      source: '/api.yaml'
+    }
+  ]
+  const oneLine = 'The setting controls it: - "strict": removes the schema. - "unknown": keeps the schema.'
+  const write = (format: (typeof LINT_FORMATS)[number]) => formatLintResults(format, { results: listed, color: false, cwd: '/' })
+
+  assertStringIncludes(write('stylish'), oneLine)
+  assertStringIncludes(write('text'), `skmtc-not "${oneLine}"`)
+  // The other formats have the lines: JSON as `\n`, and GitHub as `%0A`.
+  assertStringIncludes(write('json'), 'controls it:\\n- \\"strict\\"')
+  assertStringIncludes(write('github-actions'), 'controls it:%0A- "strict"')
+})
+
 Deno.test('the --json report of 200,000 results is made in seconds', () => {
   const started = performance.now()
   const report = toLintDocumentReport({ source: '/api.yaml', files: ['/api.yaml'], results })

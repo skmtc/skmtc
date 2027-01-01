@@ -127,6 +127,9 @@ const toTable = (rows: string[][]): string => {
     .join('\n')
 }
 
+/** A message as one line, for a format that has one line for each result. A message can have a line for each item of a list. */
+const toOneLine = (message: string): string => message.replace(/\s*\n\s*/gu, ' ')
+
 const stylish = ({ results, color }: FormatArgs): string => {
   const summary = toSummary(results)
 
@@ -139,7 +142,7 @@ const stylish = ({ results, color }: FormatArgs): string => {
       ` ${result.range.start.line + 1}:${result.range.start.character + 1}`,
       paint(SEVERITY_NAMES[result.severity], SEVERITY_COLORS[result.severity], 39, color),
       result.code,
-      result.message,
+      toOneLine(result.message),
       toDotPath(result.path),
       ''
     ])
@@ -187,7 +190,7 @@ const text = ({ results }: FormatArgs): string =>
       sourceResults
         .map(
           ({ source, range, severity, code, message }) =>
-            `${source}:${range.start.line + 1}:${range.start.character + 1} ${SEVERITY_NAMES[severity]} ${code} "${message}"`
+            `${source}:${range.start.line + 1}:${range.start.character + 1} ${SEVERITY_NAMES[severity]} ${code} "${toOneLine(message)}"`
         )
         .join('\n')
     )

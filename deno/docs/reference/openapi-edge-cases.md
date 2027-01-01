@@ -87,12 +87,21 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
 ### skmtc-not
 
 - **Document:** a schema with `not`.
-- **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
-- **Why:** most output languages have no type for "each value but these".
-  A wrong type is worse than no type.
-- **To change it:** set `"parse": { "not": "unknown" }` in the settings of
-  `skmtc.config.json`. Skmtc then keeps the schema and reads `not` as any
-  value.
+- **Why it is a case:** `not` says which values are not valid. It does not
+  say what a valid value is. Most output languages have no type for "each
+  value but these". Generated code can do few useful checks with it.
+  Speakeasy gives the same reason: a generator must make code for each
+  possible schema but one. See
+  [How to define union types in OpenAPI](https://www.speakeasy.com/blog/openapi-tips-oneof-allof-anyof).
+- **Skmtc:** the parse setting `not` in `skmtc.config.json` controls it.
+
+| `"parse": { "not": … }` | Skmtc |
+| --- | --- |
+| `"strict"` (the default) | Removes the schema, with the issue `INVALID_SCHEMA`. A wrong type is worse than no type |
+| `"unknown"` | Keeps the schema with its other keywords, and reads `not` as any value |
+
+- **In the document:** where you can, write the values that are valid. Use
+  an `enum`, a `oneOf` or a `pattern` in place of the `not`.
 
 ### skmtc-exclusive-bound-number
 
@@ -236,7 +245,8 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
 - **Practice:** one of the types, as in 3.1.
 - **Skmtc:** not decided. Today it reads the schema as any value, with no
   issue.
-- **To change it:** write a `oneOf` with a schema for each type.
+- **To change it:** write a `oneOf` with a schema for each type. For null,
+  write `nullable: true`: 3.0 has no type `null`.
 - **Documents:** 20. Ticket: skmtc/skmtc#397.
 
 ### skmtc-const-in-3-0

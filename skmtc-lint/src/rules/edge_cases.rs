@@ -291,9 +291,6 @@ fn in_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) ->
     found
 }
 
-/// How the message of a rule for a schema that Skmtc cannot read starts.
-const REMOVES: &str = "Skmtc removes this schema, and everything that refers to it: ";
-
 /// The member of a `oneOf` or an `anyOf` that a schema is, or is in through
 /// `allOf` members only, with the keyword of the union. Skmtc merges an
 /// `allOf` of a member into the member.
@@ -306,38 +303,21 @@ fn union_member(path: &[String]) -> Option<(&[String], &str)> {
     is_member_of(member, &["oneOf", "anyOf"]).then(|| (member, member[member.len() - 2].as_str()))
 }
 
-/// The findings of `check` for each schema that Skmtc reads, for a rule for
-/// a schema that Skmtc cannot read. Skmtc removes such a schema. In a member
-/// of a `oneOf` or an `anyOf` the message says what Skmtc does with a union:
-/// it leaves the member out, and removes the schema when no member is left.
-/// The rule does not work out which of the two occurs.
-fn in_removed_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> Vec<Finding> {
-    in_read_schemas(doc, |schema, found| {
-        let mut here = Vec::new();
-        check(schema, &mut here);
-        let union = union_member(schema.path).map(|(_, key)| key);
-        found.extend(here.into_iter().map(|finding| match union {
-            Some(key) => Finding { path: finding.path, message: in_union_member(&finding.message, key) },
-            None => finding,
-        }));
-    })
+/// The message for a case that a parse setting controls: the case, then a
+/// line for each value of the setting. A format with one line for a result
+/// writes the lines as one line.
+///
+/// By default Skmtc removes the schema. In a member of a `oneOf` or an
+/// `anyOf` it leaves the member out, and removes the schema when no member
+/// is left. The message says so by the position of the schema. It does not
+/// work out which of the two occurs.
+fn by_setting(schema: &Schema<'_>, case: &str, setting: &str, value: &str, then: &str) -> String {
+    let (strict, kept) = match union_member(schema.path) {
+        Some((_, key)) => (format!("Skmtc leaves the member of the \"{key}\" that has this out of the union, and removes the schema when the union has no member left"), "the member"),
+        None => ("Skmtc removes this schema, and everything that refers to it".to_string(), "the schema"),
+    };
+    format!("{case} The setting \"parse.{setting}\" in skmtc.config.json controls what Skmtc does with it:\n- \"strict\" (the default): {strict}.\n- \"{value}\": Skmtc keeps {kept} {then}.")
 }
-
-/// The message of a finding in a member of a union, from the message for a
-/// schema that is no member: the cause, what Skmtc does with such a member,
-/// and the sentence on the parse setting. With the setting Skmtc keeps the
-/// member, as it keeps a schema that is no member.
-fn in_union_member(message: &str, key: &str) -> String {
-    let cause = message.strip_prefix(REMOVES).unwrap_or(message);
-    // The sentence on the setting is the last one. A name from the document can be before it.
-    let (cause, setting) = cause.rfind(SETTING).map_or((cause, ""), |at| (&cause[..at], &cause[at + 1..]));
-    let cause = cause.strip_prefix("it has no form").map_or_else(|| cause.to_string(), |rest| format!("Skmtc has no form{rest}"));
-    let setting = setting.replacen("it keeps the schema", "it keeps the member", 1);
-    format!("Skmtc cannot read the member of the \"{key}\" that has this: {}. It leaves such a member out of the union, and removes the schema when the union has no member left.{setting}", cause.trim_end_matches('.'))
-}
-
-/// How the sentence on a parse setting starts, with the full stop before it.
-const SETTING: &str = ". With \"parse.";
 
 /// The findings of `check` for each schema that Skmtc reads.
 fn in_read_schemas(doc: &Document, check: impl Fn(&Schema<'_>, &mut Vec<Finding>)) -> Vec<Finding> {
@@ -371,13 +351,14 @@ fn has_type(doc: &Document, id: u32, name: &str) -> Option<bool> {
     }
 }
 
+/// Why a `not` is a case, for the message of `skmtc-not`. The case is the
+/// keyword, and not what Skmtc does with it: that is a parse setting.
+const NOT_IS_A_CASE: &str = "\"not\" says which values are not valid. Generated code has no type for \"each value but these\", and can do few useful checks with it.";
+
 pub fn not(doc: &Document) -> Vec<Finding> {
-    in_removed_schemas(doc, |schema, found| {
+    in_read_schemas(doc, |schema, found| {
         if schema.has("not") {
-            found.push(schema.finding(
-                &["not"],
-                concat!("Skmtc removes this schema, and everything that refers to it: ", "it has no form for \"not\". With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the schema and reads \"not\" as any value."),
-            ));
+            found.push(schema.finding(&["not"], by_setting(schema, NOT_IS_A_CASE, "not", "unknown", "and reads \"not\" as any value")));
         }
     })
 }
@@ -386,29 +367,55 @@ pub fn exclusive_bound_number(doc: &Document) -> Vec<Finding> {
     in_read_schemas(doc, |schema, found| {
         // In a schema of another type, Skmtc leaves the keyword out and keeps the schema.
         let is_number = schema.type_name().is_some_and(|name| name == "number" || name == "integer");
-        for key in ["exclusiveMinimum", "exclusiveMaximum"] {
+        for (key, bound) in [("exclusiveMinimum", "minimum"), ("exclusiveMaximum", "maximum")] {
             if schema.kind(key) == Some(Kind::Number) && is_number {
                 found.push(schema.finding(
                     &[key],
-                    format!("Skmtc removes this schema, and everything that refers to it: in OpenAPI 3.0 \"{key}\" is true or false, beside \"{}\".", if key == "exclusiveMinimum" { "minimum" } else { "maximum" }),
+                    format!("In OpenAPI 3.0 \"{key}\" is true or false, beside \"{bound}\". Here it is a number, which is the form of OpenAPI 3.1. Skmtc removes this schema, and everything that refers to it. Write the number as \"{bound}\", with \"{key}: true\"."),
                 ));
             }
         }
     })
 }
 
+/// What a keyword of `NOT_READ` says. Skmtc has no form for it.
+fn why_not_read(key: &str) -> String {
+    let no_type = "Skmtc has no form for that.";
+    match key {
+        "patternProperties" => format!("\"{key}\" gives a schema to each property whose name matches a pattern. {no_type}"),
+        "prefixItems" => format!("\"{key}\" gives a schema to each position of an array. Skmtc has no form for that."),
+        "if" | "then" | "else" => format!("\"{key}\" is part of a condition: what is valid depends on the value itself. {no_type}"),
+        "contains" => format!("\"{key}\" says that one item or more of an array matches a schema. {no_type}"),
+        "dependentRequired" => format!("\"{key}\" makes properties required only when another property is there. {no_type}"),
+        "dependentSchemas" => format!("\"{key}\" adds a schema only when a property is there. {no_type}"),
+        "propertyNames" => format!("\"{key}\" is a schema for the names of the properties. {no_type}"),
+        "xml" => format!("\"{key}\" says how the value is written as XML. Skmtc has no form for that."),
+        _ => format!("Skmtc has no form for \"{key}\"."),
+    }
+}
+
+/// The type that a keyword is about, with its article.
+fn type_of_keyword(key: &str) -> &'static str {
+    match KEYWORDS_OF_A_TYPE.iter().find(|(_, keys)| keys.contains(&key)).map(|(of, _)| *of) {
+        Some("string") => "a string",
+        Some("number") => "a number",
+        Some("array") => "an array",
+        _ => "an object",
+    }
+}
+
 pub fn keyword_not_read(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         for key in NOT_READ {
             if schema.has(key) {
-                found.push(schema.finding(&[key], format!("Skmtc does not read \"{key}\". It reads the schema without it.")));
+                found.push(schema.finding(&[key], format!("{} Skmtc reads the schema without it.", why_not_read(key))));
             }
         }
         if schema.has("discriminator") && !schema.has_any(&["oneOf", "anyOf"]) {
-            found.push(schema.finding(&["discriminator"], "Skmtc reads a \"discriminator\" only beside a \"oneOf\" or an \"anyOf\". It reads this schema without it."));
+            found.push(schema.finding(&["discriminator"], "This \"discriminator\" is in a schema with no \"oneOf\" and no \"anyOf\". Skmtc reads a \"discriminator\" only beside one of them, and reads this schema without it."));
         }
         if schema.has("unevaluatedProperties") && schema.is_composed() {
-            found.push(schema.finding(&["unevaluatedProperties"], "Skmtc does not read \"unevaluatedProperties\" beside an \"allOf\", an \"anyOf\" or a \"oneOf\". It reads the schema without it."));
+            found.push(schema.finding(&["unevaluatedProperties"], "Beside an \"allOf\", an \"anyOf\" or a \"oneOf\", \"unevaluatedProperties\" is about the properties of each member too. Skmtc has no form for that, and reads the schema without it."));
         }
     })
 }
@@ -420,7 +427,7 @@ pub fn keyword_without_type(doc: &Document) -> Vec<Finding> {
         }
         for key in NEED_A_TYPE {
             if schema.has(key) {
-                found.push(schema.finding(&[key], format!("Skmtc reads this schema as any value, and does not read \"{key}\": the schema has no \"type\". Add the \"type\".")));
+                found.push(schema.finding(&[key], format!("\"{key}\" says something about {} only, and this schema has no \"type\". Skmtc reads the schema as any value, without the keyword. Add the \"type\".", type_of_keyword(key))));
             }
         }
     })
@@ -460,12 +467,12 @@ pub fn keyword_of_another_type(doc: &Document) -> Vec<Finding> {
                 let is_other_case = *key == "required" && schema.kind("required") == Some(Kind::Bool);
                 if schema.has(key) && !is_other_case {
                     let article = if of == "string" || of == "number" { "a" } else { "an" };
-                    found.push(schema.finding(&[key], format!("Skmtc does not read \"{key}\" here: it is a keyword of {article} {of}, and {has}. By the rules the keyword says nothing about a value of this type. Correct the \"type\", or remove the keyword.")));
+                    found.push(schema.finding(&[key], format!("\"{key}\" is a keyword of {article} {of}, and {has}. By the rules it says nothing about a value of this type. Skmtc reads the schema without it. Correct the \"type\", or remove the keyword.")));
                 }
             }
         }
         if schema.has("format") && !is_named("string") && !is_named("number") {
-            found.push(schema.finding(&["format"], format!("Skmtc does not read \"format\" here: it reads a format for a string, a number or an integer, and {has}. Correct the \"type\", or remove the keyword.")));
+            found.push(schema.finding(&["format"], format!("A \"format\" has a meaning for a string, a number or an integer, and {has}. Skmtc reads the schema without it. Correct the \"type\", or remove the keyword.")));
         }
     })
 }
@@ -539,7 +546,7 @@ pub fn empty_union(doc: &Document) -> Vec<Finding> {
         }
         if let Some(key) = first_empty_union(doc, schema.id) {
             let cause = if schema.list(key).is_some_and(|members| members.is_empty()) { "has no member" } else { "has no member that has a member itself" };
-            found.push(schema.finding(&[key], format!("Skmtc removes this schema, and everything that refers to it: its \"{key}\" {cause}, so no value is valid. Add the members, or remove the \"{key}\".")));
+            found.push(schema.finding(&[key], format!("This \"{key}\" {cause}, so no value is valid for the schema. Skmtc removes the schema, and everything that refers to it. Add the members, or remove the \"{key}\".")));
         }
     })
 }
@@ -547,7 +554,7 @@ pub fn empty_union(doc: &Document) -> Vec<Finding> {
 pub fn properties_without_type(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("properties") == Some(Kind::Object) && !schema.has_any(&["type", "$ref"]) && !schema.is_composed() {
-            found.push(schema.finding(&[], "Skmtc reads this schema as an object. By the rules, a value that is not an object is valid too, because the schema has no \"type\"."));
+            found.push(schema.finding(&[], "This schema has \"properties\" and no \"type\". By the rules a value that is not an object is valid too. Skmtc reads the schema as an object, which is what the author means. Add the type \"object\"."));
         }
     })
 }
@@ -555,7 +562,7 @@ pub fn properties_without_type(doc: &Document) -> Vec<Finding> {
 pub fn items_without_type(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("items") == Some(Kind::Object) && !schema.has_any(&["type", "$ref"]) && !schema.is_composed() {
-            found.push(schema.finding(&[], "Skmtc reads this schema as an array. By the rules, a value that is not an array is valid too, because the schema has no \"type\"."));
+            found.push(schema.finding(&[], "This schema has \"items\" and no \"type\". By the rules a value that is not an array is valid too. Skmtc reads the schema as an array, which is what the author means. Add the type \"array\"."));
         }
     })
 }
@@ -563,7 +570,8 @@ pub fn items_without_type(doc: &Document) -> Vec<Finding> {
 pub fn required_boolean(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("required") == Some(Kind::Bool) {
-            found.push(schema.finding(&["required"], "Skmtc does not read this \"required\": in a schema it is a list of property names, on the object that has the properties."));
+            let change = if schema.is_bool("required", true) { "Put the name of this property in the \"required\" list of its object." } else { "Remove it: a property is optional when its name is not in that list." };
+            found.push(schema.finding(&["required"], format!("In a schema, \"required\" is a list of property names, on the object that has the properties. Here it is true or false. Skmtc reads the schema without it. {change}")));
         }
     })
 }
@@ -576,7 +584,7 @@ pub fn default_type_mismatch(doc: &Document) -> Vec<Finding> {
             false => has_type(doc, default, &name) == Some(false),
         };
         if is_other {
-            found.push(schema.finding(&["default"], format!("Skmtc removes this \"default\": its value is not of the type \"{name}\".")));
+            found.push(schema.finding(&["default"], format!("The value of this \"default\" is not of the type \"{name}\". Skmtc reads the schema without the \"default\". Correct the value, or the \"type\".")));
         }
     })
 }
@@ -589,7 +597,7 @@ pub fn enum_type_mismatch(doc: &Document) -> Vec<Finding> {
         }
         let other = members.iter().position(|&member| !is_null(doc, member) && has_type(doc, member, &name) == Some(false));
         if let Some(index) = other {
-            found.push(schema.finding(&["enum", &index.to_string()], format!("Skmtc removes this \"enum\", so any value of the type \"{name}\" is valid: this value is not of that type.")));
+            found.push(schema.finding(&["enum", &index.to_string()], format!("This value of the \"enum\" is not of the type \"{name}\". Skmtc reads the schema without the \"enum\", so any value of that type is valid. Correct the value, or the \"type\".")));
         }
     })
 }
@@ -605,7 +613,7 @@ pub fn enum_null_without_nullable(doc: &Document) -> Vec<Finding> {
         let is_typed = schema.type_name().is_some_and(|name| name != "null") || schema.type_list().is_some();
         let null = members.iter().position(|&member| is_null(doc, member));
         if let Some(index) = null.filter(|_| is_typed && !allows_null(schema) && !schema.is_bool("nullable", true)) {
-            found.push(schema.finding(&["enum", &index.to_string()], "Skmtc removes null from this \"enum\", so null is not valid: the \"type\" does not allow it. Say that the schema is nullable."));
+            found.push(schema.finding(&["enum", &index.to_string()], "This \"enum\" has null, and the \"type\" does not allow null. Skmtc takes null out of the \"enum\", so null is not valid. Say that the schema is nullable."));
         }
     })
 }
@@ -614,7 +622,7 @@ pub fn nullable_enum_without_null(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         let Some(members) = schema.list("enum") else { return };
         if allows_null(schema) && !members.is_empty() && !members.iter().any(|&member| is_null(doc, member)) {
-            found.push(schema.finding(&["enum"], "Skmtc reads null as valid here, because the schema is nullable. By the rules null is not valid: the \"enum\" does not list it."));
+            found.push(schema.finding(&["enum"], "This schema is nullable, and its \"enum\" does not list null. By the rules null is not valid. Skmtc reads null as valid, which is what the author means. Add null to the \"enum\"."));
         }
     })
 }
@@ -622,7 +630,7 @@ pub fn nullable_enum_without_null(doc: &Document) -> Vec<Finding> {
 pub fn nullable_beside_ref(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.has("$ref") && schema.has("nullable") {
-            found.push(schema.finding(&["nullable"], "Skmtc does not read this \"nullable\": OpenAPI 3.0 ignores each keyword beside a \"$ref\". For the target or null, write \"nullable: true\" beside an \"allOf\" of the \"$ref\"."));
+            found.push(schema.finding(&["nullable"], "In OpenAPI 3.0 a keyword beside a \"$ref\" has no effect, so this \"nullable\" says nothing. Skmtc reads the \"$ref\" without it. For the target or null, write \"nullable: true\" beside an \"allOf\" of the \"$ref\"."));
         }
     })
 }
@@ -630,7 +638,7 @@ pub fn nullable_beside_ref(doc: &Document) -> Vec<Finding> {
 pub fn nullable_in_3_1(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.is_bool("nullable", true) {
-            found.push(schema.finding(&["nullable"], "Skmtc reads null as valid here. By the rules it is not: OpenAPI 3.1 and later have no \"nullable\". Write the type \"null\" instead."));
+            found.push(schema.finding(&["nullable"], "OpenAPI 3.1 and later have no \"nullable\", so by the rules null is not valid here. Skmtc reads null as valid, which is what the author means. Write the type \"null\" instead."));
         }
     })
 }
@@ -646,7 +654,7 @@ pub fn null_type_in_3_0(doc: &Document) -> Vec<Finding> {
 pub fn type_list_in_3_0(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("type") == Some(Kind::Array) {
-            found.push(schema.finding(&["type"], "Skmtc reads this schema as any value: in OpenAPI 3.0 a \"type\" is one name. Write a \"oneOf\" with a schema for each type."));
+            found.push(schema.finding(&["type"], "In OpenAPI 3.0 a \"type\" is one name, and this one is a list. Skmtc reads the schema as any value. Write a \"oneOf\" with a schema for each type. For null, write \"nullable: true\"."));
         }
     })
 }
@@ -654,7 +662,7 @@ pub fn type_list_in_3_0(doc: &Document) -> Vec<Finding> {
 pub fn const_in_3_0(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.has("const") {
-            found.push(schema.finding(&["const"], "Skmtc does not read this \"const\": OpenAPI 3.0 has no such keyword. Write an \"enum\" of one value."));
+            found.push(schema.finding(&["const"], "OpenAPI 3.0 has no \"const\". Skmtc reads the schema without it. Write an \"enum\" of one value."));
         }
     })
 }
@@ -662,7 +670,7 @@ pub fn const_in_3_0(doc: &Document) -> Vec<Finding> {
 pub fn nullable_beside_single_allof(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.is_bool("nullable", true) && !schema.has("$ref") && schema.is_one_ref("allOf") {
-            found.push(schema.finding(&["nullable"], "Skmtc reads this schema as the target or null. By the rules null is valid only when the target accepts it."));
+            found.push(schema.finding(&["nullable"], "This \"nullable\" is beside an \"allOf\" of one \"$ref\". By the rules null is valid only when the target accepts it. Skmtc reads the schema as the target or null, which is what the author means."));
         }
     })
 }
@@ -671,7 +679,7 @@ pub fn type_beside_single_ref(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         let composed = ["allOf", "anyOf", "oneOf"].into_iter().find(|key| schema.is_one_ref(key));
         if let Some(key) = composed.filter(|_| schema.has("type") && !schema.has("$ref")) {
-            found.push(schema.finding(&["type"], format!("Skmtc has no decided reading for a \"type\" beside a \"{key}\" of one \"$ref\". Today the \"type\" does not narrow the target, and it can keep a null that the target allows. Do not depend on it.")));
+            found.push(schema.finding(&["type"], format!("This \"type\" is beside {} \"{key}\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it, and what it does is not the same for each form. Do not depend on it: write the \"type\" in the target.", if key == "oneOf" { "a" } else { "an" })));
         }
     })
 }
@@ -679,7 +687,7 @@ pub fn type_beside_single_ref(doc: &Document) -> Vec<Finding> {
 pub fn additional_properties_beside_allof(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.is_bool("additionalProperties", false) && schema.list("allOf").is_some_and(|members| !members.is_empty()) {
-            found.push(schema.finding(&["additionalProperties"], "Skmtc reads this as an object with the properties of each \"allOf\" member and no others. By the rules the keyword sees only the properties beside it, so no value with a property of a member is valid."));
+            found.push(schema.finding(&["additionalProperties"], "This \"additionalProperties\" is beside an \"allOf\". By the rules the keyword sees only the properties beside it, so no value with a property of a member is valid. Skmtc reads an object with the properties of each member and no others, which is what the author means."));
         }
     })
 }
@@ -738,8 +746,15 @@ impl<T> Conflict<T> {
     fn place(&self) -> String {
         match self.place.is_empty() {
             true => String::new(),
+            // The items of the schema itself have no property to name.
+            false if self.place.iter().all(|step| step == "[]") => " in the items".to_string(),
             false => format!(" at the property \"{}\"", self.place.join(".").replace(".[]", "[]")),
         }
+    }
+
+    /// Where no value is valid: the schema, or only the place that the message names.
+    fn where_no_value(&self) -> &'static str {
+        if self.place.is_empty() { "for the schema" } else { "there" }
     }
 }
 
@@ -813,20 +828,13 @@ fn is_in_callbacks(path: &[String]) -> bool {
 
 pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
     let kept = RefGraph::of(doc).kept_refs();
-    in_removed_schemas(doc, |schema, found| {
+    in_read_schemas(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
         if let Some(conflict) = first_conflict(doc, members, &read, &share_a_type, &kept, &mut Vec::new()) {
-            found.push(schema.finding(
-                &["allOf"],
-                format!(
-                    "Skmtc removes this schema, and everything that refers to it: members of the \"allOf\" have the types \"{}\" and \"{}\"{}, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the keywords of the later member.",
-                    conflict.first.join(", "),
-                    conflict.second.join(", "),
-                    conflict.place()
-                ),
-            ));
+            let case = format!("Members of this \"allOf\" have the types \"{}\" and \"{}\"{}, so no value is valid {}.", conflict.first.join(", "), conflict.second.join(", "), conflict.place(), conflict.where_no_value());
+            found.push(schema.finding(&["allOf"], by_setting(schema, &case, "allOf", "latestWins", "and the later member wins where the two contradict")));
         }
     })
 }
@@ -857,18 +865,13 @@ fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
 
 pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
     let kept = RefGraph::of(doc).kept_refs();
-    in_removed_schemas(doc, |schema, found| {
+    in_read_schemas(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
         if let Some(conflict) = first_conflict(doc, members, &enum_values, &share, &kept, &mut Vec::new()) {
-            found.push(schema.finding(
-                &["allOf"],
-                format!(
-                    "Skmtc removes this schema, and everything that refers to it: two members of the \"allOf\" have an \"enum\"{}, and the two share no value, so no value is valid. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the schema with the \"enum\" of the later member.",
-                    conflict.place()
-                ),
-            ));
+            let case = format!("Two members of this \"allOf\" have an \"enum\"{}, and the two share no value, so no value is valid {}.", conflict.place(), conflict.where_no_value());
+            found.push(schema.finding(&["allOf"], by_setting(schema, &case, "allOf", "latestWins", "with the \"enum\" of the later member")));
         }
     })
 }
@@ -977,8 +980,8 @@ fn member_cycles(doc: &Document) -> Vec<MemberCycle> {
 }
 
 const MEMBER_CYCLE_RESULT: &str =
-    "No type can say this. Skmtc reports no issue for most such cycles, and a generator then writes a type that contains itself as a member, which does not work.";
-const WITH_AN_OVERLAY: &str = "When you cannot change the document, make this change with an overlay.";
+    "No type can say this.\n- Result: Skmtc reports no issue for most such cycles. A generator then writes a type that contains itself as a member, which does not work.";
+const WITH_AN_OVERLAY: &str = "- When you cannot change the document, make this change with an overlay.";
 
 /// A schema that is a member of itself (`skmtc-member-of-itself`): each step
 /// of the cycle is of one kind, such as a schema with itself in its `oneOf`.
@@ -994,20 +997,20 @@ pub fn member_of_itself(doc: &Document) -> Vec<Finding> {
             // Without its one member, the keyword would have an empty list, and Skmtc removes such a schema.
             (1, 1) => (
                 format!("the one member of its \"{first}\" is a \"$ref\" to the schema itself"),
-                format!("Solution: remove the \"{first}\" from the schema. The other keywords of the schema say what a value is."),
+                format!("- Solution: remove the \"{first}\" from the schema. The other keywords of the schema say what a value is."),
             ),
             (1, _) => (
                 format!("its \"{first}\" has a \"$ref\" to the schema itself"),
-                format!("Solution: remove that member from the \"{first}\". The other members and keywords of the schema say what a value is."),
+                format!("- Solution: remove that member from the \"{first}\". The other members and keywords of the schema say what a value is."),
             ),
             _ => (
                 format!("its \"{first}\" leads back to it through {}, with no property between", quoted(&later)),
-                "Solution: remove one \"$ref\" of the cycle, so that no schema leads back to itself.".to_string(),
+                "- Solution: remove one \"$ref\" of the cycle, so that no schema leads back to itself.".to_string(),
             ),
         };
         found.push(Finding {
             path: cycle.path.iter().cloned().chain([first.to_string()]).collect(),
-            message: format!("This schema is a member of itself: {way}. {MEMBER_CYCLE_RESULT} {solution} {WITH_AN_OVERLAY}"),
+            message: format!("This schema is a member of itself: {way}. {MEMBER_CYCLE_RESULT}\n{solution}\n{WITH_AN_OVERLAY}"),
         });
     }
     found
@@ -1032,14 +1035,14 @@ pub fn variant_extends_union(doc: &Document) -> Vec<Finding> {
         // The `discriminator` stays with the union: Skmtc reads it only there.
         let solution = match has_own {
             true => format!(
-                "Solution: move the keywords of {parent} that say what each variant has, such as \"properties\" and \"required\", to a new base schema. Keep the \"{union}\" and the \"discriminator\" in {parent}. Then let each variant have the base in its \"allOf\", in place of {parent}."
+                "- Solution: move the keywords of {parent} that say what each variant has, such as \"properties\" and \"required\", to a new base schema. Keep the \"{union}\" and the \"discriminator\" in {parent}. Then let each variant have the base in its \"allOf\", in place of {parent}."
             ),
-            false => format!("Solution: remove {parent} from the \"allOf\" of each variant. {parent} has no properties of its own, so a variant gets nothing from it."),
+            false => format!("- Solution: remove {parent} from the \"allOf\" of each variant. {parent} has no properties of its own, so a variant gets nothing from it."),
         };
         found.push(Finding {
             path: cycle.path.iter().cloned().chain([first.to_string()]).collect(),
             message: format!(
-                "{parent} is a union of schemas that extend it: its \"{union}\" leads to {}, and an \"allOf\" there leads back to {parent}. {MEMBER_CYCLE_RESULT} {solution} {WITH_AN_OVERLAY}",
+                "{parent} is a union of schemas that extend it: its \"{union}\" leads to {}, and an \"allOf\" there leads back to {parent}. {MEMBER_CYCLE_RESULT}\n{solution}\n{WITH_AN_OVERLAY}",
                 quoted(&variants)
             ),
         });
@@ -1297,7 +1300,7 @@ pub fn allof_member_in_cycle(doc: &Document) -> Vec<Finding> {
         if edge.in_all_of && is_in_cycle && !is_member_of_itself {
             found.push(Finding {
                 path: edge.path.clone(),
-                message: "Skmtc keeps this \"$ref\" and does not merge its target: the target leads back to the schema that has this \"allOf\". A generator gets an intersection of the \"$ref\" and the other members. With \"parse.intersections\": \"merge\" in skmtc.config.json, Skmtc merges the target where it can.".to_string(),
+                message: "The target of this \"$ref\" leads back to the schema that has this \"allOf\", so a merge of the two can need its own result. The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\". A generator gets an intersection of the \"$ref\" and the other members.\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\", also where the target does not lead back.".to_string(),
             });
         }
     }
@@ -1309,7 +1312,7 @@ pub fn callbacks(doc: &Document) -> Vec<Finding> {
     for (path, id) in places(doc).operations {
         if doc.get(id, "callbacks").is_some() {
             let path = path.into_iter().chain(["callbacks".to_string()]).collect();
-            found.push(Finding { path, message: "Skmtc does not read \"callbacks\". Generators get the operation without them.".to_string() });
+            found.push(Finding { path, message: "\"callbacks\" are requests that the API sends to the client. Skmtc has no form for them: generators get the operation without its callbacks.".to_string() });
         }
     }
     found
@@ -1321,7 +1324,7 @@ pub fn additional_operations(doc: &Document) -> Vec<Finding> {
         let Some(operations) = doc.get(id, "additionalOperations") else { continue };
         for entry in doc.object_entries(operations) {
             let method = doc.key(entry).into_owned();
-            let message = format!("Skmtc leaves out this operation: it does not read the method \"{method}\" of \"additionalOperations\".");
+            let message = format!("\"additionalOperations\" has the operations with a method that OpenAPI has no field for, here \"{method}\". Skmtc has no form for such a method, and leaves this operation out.");
             found.push(Finding { path: path.iter().cloned().chain(["additionalOperations".to_string(), method]).collect(), message });
         }
     }
@@ -1335,7 +1338,7 @@ pub fn mutual_tls(doc: &Document) -> Vec<Finding> {
         let is_mutual_tls = doc.get(entry.value, "type").and_then(|value| doc.str_value(value)).is_some_and(|name| name == "mutualTLS");
         if is_mutual_tls {
             let path = ["components", "securitySchemes", &doc.key(entry), "type"].map(str::to_string).to_vec();
-            found.push(Finding { path, message: "Skmtc removes this security scheme: it has no form for \"mutualTLS\". It keeps the operations that name the scheme.".to_string() });
+            found.push(Finding { path, message: "With \"mutualTLS\" the client proves who it is with a certificate. Skmtc has no form for it: it removes this security scheme, and keeps the operations that name it.".to_string() });
         }
     }
     found
@@ -1374,27 +1377,90 @@ mod tests {
     }
 
     const NOT: &str = r#"{"type":"string","not":{"type":"string","enum":["a"]}}"#;
-    const IN_MEMBER: &str = "Skmtc cannot read the member of the";
-    const NO_MEMBER: &str = "Skmtc removes this schema, and everything that refers to it: ";
+    const IN_MEMBER: &str = "Skmtc leaves the member of the";
+    const NO_MEMBER: &str = "Skmtc removes this schema, and everything that refers to it.";
 
     #[test]
-    fn a_not_in_a_member_of_a_union_has_the_message_for_a_member() {
-        let found = messages("3.1.0", &format!(r#"{{"X":{{"oneOf":[{NOT},{{"type":"boolean"}}]}},"Y":{{"anyOf":[{NOT}]}}}}"#));
-        let [(rule, path, one_of), (_, _, any_of)] = found.as_slice() else { panic!("two results: {found:?}") };
-        assert_eq!((rule.as_str(), path.as_str()), ("skmtc-not", "X/oneOf/0/not"));
-        assert!(one_of.starts_with("Skmtc cannot read the member of the \"oneOf\" that has this: Skmtc has no form for \"not\". It leaves such a member out of the union, and removes the schema when the union has no member left. With \"parse.not\": \"unknown\" in skmtc.config.json, it keeps the member and reads \"not\" as any value."), "{one_of}");
-        assert!(any_of.starts_with("Skmtc cannot read the member of the \"anyOf\" that has this: "), "{any_of}");
+    fn the_message_of_a_not_names_the_case_and_the_setting() {
+        let found = messages("3.1.0", &format!(r#"{{"Plain":{NOT},"X":{{"oneOf":[{NOT},{{"type":"boolean"}}]}},"Y":{{"anyOf":[{NOT}]}}}}"#));
+        let [(rule, path, plain), (_, in_one_of, one_of), (_, _, any_of)] = found.as_slice() else { panic!("three results: {found:?}") };
+        assert_eq!((rule.as_str(), path.as_str(), in_one_of.as_str()), ("skmtc-not", "Plain/not", "X/oneOf/0/not"));
+        let case = "\"not\" says which values are not valid. Generated code has no type for \"each value but these\", and can do few useful checks with it. The setting \"parse.not\" in skmtc.config.json controls what Skmtc does with it:\n- \"strict\" (the default): ";
+        assert!(plain.starts_with(&format!("{case}Skmtc removes this schema, and everything that refers to it.\n- \"unknown\": Skmtc keeps the schema and reads \"not\" as any value. See https://")), "{plain}");
+        assert!(one_of.starts_with(&format!("{case}Skmtc leaves the member of the \"oneOf\" that has this out of the union, and removes the schema when the union has no member left.\n- \"unknown\": Skmtc keeps the member and reads \"not\" as any value. See https://")), "{one_of}");
+        assert!(any_of.contains("leaves the member of the \"anyOf\" that has this out of the union"), "{any_of}");
     }
 
     #[test]
-    fn a_conflict_in_a_member_of_a_union_has_the_message_for_a_member() {
+    fn the_message_of_a_conflict_names_the_case_and_the_setting() {
         let types = r#"{"allOf":[{"type":"string"},{"type":"number"}]}"#;
         let enums = r#"{"allOf":[{"type":"string","enum":["a"]},{"type":"string","enum":["b"]}]}"#;
-        let found = messages("3.1.0", &format!(r#"{{"X":{{"oneOf":[{types},{{"type":"boolean"}}]}},"Y":{{"oneOf":[{enums},{{"type":"boolean"}}]}}}}"#));
-        let [(type_rule, _, of_types), (enum_rule, _, of_enums)] = found.as_slice() else { panic!("two results: {found:?}") };
+        let found = messages("3.1.0", &format!(r#"{{"Plain":{types},"X":{{"oneOf":[{types},{{"type":"boolean"}}]}},"Y":{{"oneOf":[{enums},{{"type":"boolean"}}]}}}}"#));
+        let [(type_rule, _, plain), (_, _, of_types), (enum_rule, _, of_enums)] = found.as_slice() else { panic!("three results: {found:?}") };
         assert_eq!((type_rule.as_str(), enum_rule.as_str()), ("skmtc-allof-type-conflict", "skmtc-allof-enum-conflict"));
-        assert!(of_types.starts_with("Skmtc cannot read the member of the \"oneOf\" that has this: members of the \"allOf\" have the types \"string\" and \"number\", so no value is valid. It leaves such a member out of the union, and removes the schema when the union has no member left. With \"parse.allOf\": \"latestWins\" in skmtc.config.json, it keeps the member with the keywords of the later member."), "{of_types}");
-        assert!(of_enums.contains("so no value is valid. It leaves such a member out of the union") && of_enums.contains("it keeps the member with the \"enum\" of the later member."), "{of_enums}");
+        let case = "Members of this \"allOf\" have the types \"string\" and \"number\", so no value is valid for the schema. The setting \"parse.allOf\" in skmtc.config.json controls what Skmtc does with it:\n- \"strict\" (the default): ";
+        assert!(plain.starts_with(&format!("{case}Skmtc removes this schema, and everything that refers to it.\n- \"latestWins\": Skmtc keeps the schema and the later member wins where the two contradict. See https://")), "{plain}");
+        assert!(of_types.starts_with(&format!("{case}Skmtc leaves the member of the \"oneOf\" that has this out of the union, and removes the schema when the union has no member left.\n- \"latestWins\": Skmtc keeps the member and the later member wins where the two contradict. See https://")), "{of_types}");
+        assert!(of_enums.starts_with("Two members of this \"allOf\" have an \"enum\", and the two share no value, so no value is valid for the schema. The setting \"parse.allOf\" in skmtc.config.json controls") && of_enums.contains("\n- \"latestWins\": Skmtc keeps the member with the \"enum\" of the later member."), "{of_enums}");
+    }
+
+    #[test]
+    fn a_conflict_at_a_property_is_about_that_property() {
+        let schemas = r#"{"X":{"allOf":[{"type":"object","properties":{"id":{"type":"number"}}},{"type":"object","properties":{"id":{"type":"string"}}}]}}"#;
+        let found = messages("3.1.0", schemas);
+        let [(_, _, message)] = found.as_slice() else { panic!("one result: {found:?}") };
+        assert!(message.starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" at the property \"id\", so no value is valid there. The setting"), "{message}");
+
+        // A place in the items of an array is no property, and a value with no item is valid.
+        let in_items = r#"{"X":{"allOf":[{"type":"array","items":{"type":"number"}},{"type":"array","items":{"type":"string"}}]},"Y":{"allOf":[{"type":"object","properties":{"kinds":{"type":"array","items":{"type":"string","enum":["a"]}}}},{"type":"object","properties":{"kinds":{"type":"array","items":{"type":"string","enum":["b"]}}}}]}}"#;
+        let found = messages("3.1.0", in_items);
+        let of = |rule: &str| found.iter().find(|(code, _, _)| code == rule).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of("skmtc-allof-type-conflict").starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" in the items, so no value is valid there. The setting"), "{}", of("skmtc-allof-type-conflict"));
+        assert!(of("skmtc-allof-enum-conflict").starts_with("Two members of this \"allOf\" have an \"enum\" at the property \"kinds[]\", and the two share no value, so no value is valid there. The setting \"parse.allOf\""), "{}", of("skmtc-allof-enum-conflict"));
+    }
+
+    #[test]
+    fn the_message_of_an_all_of_member_in_a_cycle_has_each_value_of_the_setting() {
+        let schemas = r##"{"A":{"allOf":[{"$ref":"#/components/schemas/B"},{"type":"object"}]},"B":{"type":"object","properties":{"a":{"$ref":"#/components/schemas/A"}}}}"##;
+        let found = messages("3.1.0", schemas);
+        let cycle: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-member-in-cycle").collect();
+        let [(_, _, message)] = cycle.as_slice() else { panic!("one result: {found:?}") };
+        assert!(message.starts_with("The target of this \"$ref\" leads back to the schema that has this \"allOf\", so a merge of the two can need its own result. The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\". A generator gets an intersection of the \"$ref\" and the other members.\n"), "{message}");
+        assert!(message.contains("\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\", also where the target does not lead back. See https://"), "{message}");
+    }
+
+    #[test]
+    fn a_message_names_the_keyword_of_its_own_result() {
+        let bounds = messages("3.0.3", r#"{"Low":{"type":"number","exclusiveMinimum":1},"High":{"type":"number","exclusiveMaximum":9}}"#);
+        let of = |found: &[(String, String, String)], name: &str| found.iter().find(|(_, path, _)| path.starts_with(&format!("{name}/"))).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of(&bounds, "Low").contains("Write the number as \"minimum\", with \"exclusiveMinimum: true\"."), "{}", of(&bounds, "Low"));
+        assert!(of(&bounds, "High").contains("Write the number as \"maximum\", with \"exclusiveMaximum: true\"."), "{}", of(&bounds, "High"));
+
+        let types = messages("3.1.0", r#"{"S":{"pattern":"a"},"N":{"multipleOf":2},"A":{"uniqueItems":true},"O":{"minProperties":1}}"#);
+        for (name, of_type) in [("S", "a string"), ("N", "a number"), ("A", "an array"), ("O", "an object")] {
+            assert!(of(&types, name).contains(&format!("says something about {of_type} only, and this schema has no \"type\"")), "{name}: {}", of(&types, name));
+        }
+
+        let keywords = messages("3.1.0", r#"{"X":{"type":"object","patternProperties":{"^a":{"type":"string"}},"propertyNames":{"type":"string"},"dependentRequired":{"a":["b"]}}}"#);
+        let texts: Vec<&str> = keywords.iter().filter(|(rule, _, _)| rule == "skmtc-keyword-not-read").map(|(_, _, message)| message.as_str()).collect();
+        assert!(texts.iter().any(|text| text.starts_with("\"patternProperties\" gives a schema to each property whose name matches a pattern. Skmtc has no form for that. Skmtc reads the schema without it.")), "{texts:?}");
+        assert!(texts.iter().any(|text| text.starts_with("\"propertyNames\" is a schema for the names of the properties.")), "{texts:?}");
+        assert!(texts.iter().any(|text| text.starts_with("\"dependentRequired\" makes properties required only when another property is there.")), "{texts:?}");
+
+        let others = messages("3.0.3", r##"{"Str":{"type":"string"},"D":{"type":"object","discriminator":{"propertyName":"kind"}},"T":{"type":"string","anyOf":[{"$ref":"#/components/schemas/Str"}]},"L":{"type":["string","null"]}}"##);
+        let text = |rule: &str| others.iter().find(|(code, _, _)| code == rule).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(text("skmtc-keyword-not-read").starts_with("This \"discriminator\" is in a schema with no \"oneOf\" and no \"anyOf\". Skmtc reads a \"discriminator\" only beside one of them, and reads this schema without it."), "{}", text("skmtc-keyword-not-read"));
+        assert!(text("skmtc-type-beside-single-ref").starts_with("This \"type\" is beside an \"anyOf\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it, and what it does is not the same for each form. Do not depend on it: write the \"type\" in the target."), "{}", text("skmtc-type-beside-single-ref"));
+        assert!(text("skmtc-type-list-in-3-0").contains("Write a \"oneOf\" with a schema for each type. For null, write \"nullable: true\"."), "{}", text("skmtc-type-list-in-3-0"));
+    }
+
+    #[test]
+    fn a_required_of_false_is_to_remove() {
+        let schemas = r#"{"X":{"type":"object","properties":{"a":{"type":"string","required":true},"b":{"type":"string","required":false}}}}"#;
+        let found = messages("3.1.0", schemas);
+        let of = |name: &str| found.iter().find(|(rule, path, _)| rule == "skmtc-required-boolean" && path.contains(&format!("/{name}/"))).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of("a").contains("Put the name of this property in the \"required\" list of its object."), "{}", of("a"));
+        assert!(of("b").contains("Remove it: a property is optional when its name is not in that list."), "{}", of("b"));
     }
 
     #[test]
@@ -1406,23 +1472,12 @@ mod tests {
         let is_member = |name: &str| {
             let results: Vec<_> = found.iter().filter(|(rule, path, _)| rule == "skmtc-not" && path.starts_with(&format!("{name}/"))).collect();
             assert!(!results.is_empty(), "a result for {name}");
-            results.iter().all(|(_, _, message)| message.starts_with(IN_MEMBER))
+            results.iter().all(|(_, _, message)| message.contains(IN_MEMBER))
         };
         assert!(is_member("Through") && is_member("InUnion"));
         for name in ["Property", "Items", "Named", "Plain", "InAllOf"] {
             assert!(!is_member(name), "{name} is no member of a union");
-            assert!(found.iter().any(|(_, path, message)| path.starts_with(&format!("{name}/")) && message.starts_with(NO_MEMBER)), "{name}");
-        }
-    }
-
-    #[test]
-    fn a_name_from_the_document_does_not_cut_the_message() {
-        let schemas = r#"{"X":{"oneOf":[{"allOf":[{"type":"object","properties":{"a. With "parse.b":{"type":"string"}}},{"type":"object","properties":{"a. With "parse.b":{"type":"number"}}}]}]}}"#;
-        let found = messages("3.1.0", schemas);
-        let conflicts: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-type-conflict").collect();
-        assert_eq!(conflicts.len(), 1, "{found:?}");
-        for (_, _, message) in conflicts {
-            assert!(message.contains(", so no value is valid. It leaves such a member out") && message.contains("removes the schema when the union has no member left. With \"parse.allOf\": \"latestWins\""), "{message}");
+            assert!(found.iter().any(|(_, path, message)| path.starts_with(&format!("{name}/")) && message.contains(NO_MEMBER)), "{name}");
         }
     }
 
