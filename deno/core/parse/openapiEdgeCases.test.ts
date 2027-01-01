@@ -39,6 +39,8 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 import { type SiteVersion, sites, toSharedSchemas } from '@skmtc/cake-shop/full/sites'
 import { isRecord } from '@skmtc/cake-shop/merge'
 import { parseBounded } from '@/test/parseBounded.ts'
+import { parseSettings } from '@/types/Settings.ts'
+import * as v from 'valibot'
 
 type Version = '3.0.3' | '3.1.0' | '3.2.0'
 
@@ -206,6 +208,18 @@ const cases: EdgeCase[] = [
 ]
 
 const recorded = edgeCases.filter(({ test }) => test === RECORD)
+
+// A setting that core does not have would send a reader to a key that does nothing.
+Deno.test('each parse setting that the list names is a setting of core, with that value', () => {
+  const named = edgeCases.flatMap(({ handling }) => (handling?.route === 'setting' ? [handling.setting] : []))
+  const unknown = named.filter(({ key, value }) => {
+    const result = v.safeParse(parseSettings, { [key]: value })
+
+    return !result.success || !Object.hasOwn(result.output, key)
+  })
+
+  assertEquals(unknown, [])
+})
 
 Deno.test('each case here has a site with component schemas', () => {
   const withSite = sites.filter(({ schemas }) => schemas !== undefined).map(({ id }) => id)

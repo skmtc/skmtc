@@ -11,6 +11,25 @@ Deno.test('each id is there once, in lower case with hyphens', () => {
   assertEquals(ids.length, new Set(ids).size)
 })
 
+// A case with no reading has nowhere to be handled yet, and a decided case
+// without a place would be decided only in part.
+Deno.test('a case has a handling when its reading is decided, and only then', () => {
+  const wrong = edgeCases
+    .filter(({ reading, handling }) => (reading === 'undecided') !== (handling === null))
+    .map(({ id }) => id)
+
+  assertEquals(wrong, [])
+})
+
+// `neither` says that core follows neither reading, so core does not handle the case.
+Deno.test('a case that core handles has the reading rules or practice', () => {
+  const wrong = edgeCases
+    .filter(({ reading, handling }) => reading === 'neither' && handling?.route === 'parser')
+    .map(({ id }) => id)
+
+  assertEquals(wrong, [])
+})
+
 Deno.test('each rule has the prefix of the ruleset', () => {
   const rules = edgeCases.flatMap(({ rule }) => (rule === null ? [] : [rule]))
 
