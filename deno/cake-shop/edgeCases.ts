@@ -19,14 +19,14 @@ export type EdgeCaseFamily = (typeof edgeCaseFamilies)[number]
 export type EdgeCaseSetting = {
   /** The name of the setting, such as `not`. */
   key: string
-  /** The value that gives the other reading. */
+  /** The value that changes what core does for the case. */
   value: string
 }
 
 /**
  * Where a case is handled.
- * - `parser`: core gives the reading of the entry, with no setting.
- * - `setting`: core gives the reading of the entry, and the setting gives the other one.
+ * - `parser`: what core does by default is the answer. A user does nothing. A parse setting that gives another result does not change this route.
+ * - `setting`: what core does by default loses a part of the document. The setting changes what core does, so that the part stays.
  * - `overlay`: the document is changed before the parse. `overlay` is the path of an example overlay, from the folder `deno`.
  * - `generator`: a generator or an enrichment decides.
  * - `none`: decided to stay as it is. Core reports the case, or leaves the part out.
@@ -74,11 +74,14 @@ export type EdgeCase = {
 }
 
 const edgeCaseHandling: v.GenericSchema<EdgeCaseHandling> = v.variant('route', [
-  v.object({ route: v.literal('parser') }),
-  v.object({ route: v.literal('setting'), setting: v.object({ key: v.string(), value: v.string() }) }),
-  v.object({ route: v.literal('overlay'), overlay: v.string() }),
-  v.object({ route: v.literal('generator') }),
-  v.object({ route: v.literal('none') })
+  v.strictObject({ route: v.literal('parser') }),
+  v.strictObject({
+    route: v.literal('setting'),
+    setting: v.strictObject({ key: v.string(), value: v.string() })
+  }),
+  v.strictObject({ route: v.literal('overlay'), overlay: v.string() }),
+  v.strictObject({ route: v.literal('generator') }),
+  v.strictObject({ route: v.literal('none') })
 ])
 
 const edgeCase: v.GenericSchema<EdgeCase> = v.object({
