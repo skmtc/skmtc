@@ -49,6 +49,16 @@ Two cases can have one rule. Example: four cases of a `type` beside one
 | `generator` | A generator or an enrichment decides |
 | `none` | Decided to stay as it is. Core reports the case, or leaves the part out |
 
+When an OpenAPI document gives a result that you did not expect:
+
+1. Find the case in the list and in the rules of `skmtc lint`.
+2. If it is not there, add the entry and the rule. A rule finds a form of
+   the document and names its case. Its message says what Skmtc does with
+   the case in general. A rule does not calculate what the parser does
+   with one document.
+3. Then decide what the parser does with the case. Until that decision,
+   the entry has the reading `undecided` and a ticket.
+
 To choose a route for a new case:
 
 1. The parser gets a case where one reading is right for each document.

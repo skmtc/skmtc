@@ -737,16 +737,16 @@
   {
     "id": "union-member-left-out",
     "family": "not-read",
-    "rule": "skmtc-member-left-out",
+    "rule": "skmtc-not",
     "withoutRule": null,
-    "title": "a member of a oneOf or an anyOf that has a not, or an allOf whose members share no type or no enum value",
+    "title": "a not in a member of a oneOf or an anyOf",
     "versions": [
       "3.0",
       "3.1",
       "3.2"
     ],
-    "rules": "a member that no value is valid for adds nothing to the union. A member with a not has values of its own",
-    "practice": "an error in the member: the author wanted a variant there",
+    "rules": "the member has values of its own: each value that the schema in not does not accept",
+    "practice": "the same",
     "reading": "undecided",
     "handling": null,
     "issues": [],

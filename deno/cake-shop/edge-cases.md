@@ -43,9 +43,16 @@ Skmtc does not read, because Skmtc removes nothing there. Examples: below
 `patternProperties`, `if` or `not`, in callbacks, and in
 `components.pathItems`.
 
-A member of a `oneOf` or an `anyOf` is a special place. A `not` or an
-`allOf` conflict there removes the schema only when no member of the
-union stays. Where a member stays, `skmtc-member-left-out` reports it.
+A member of a `oneOf` or an `anyOf` is a special place. Skmtc leaves out
+a member that it cannot read, and gives no issue for that. It removes the
+schema only when the union has no member left. The message of
+`skmtc-not`, `skmtc-allof-type-conflict` and `skmtc-allof-enum-conflict`
+says so for a schema in such a member. The rule does not say which of the
+two occurs.
+
+One question has no answer yet: must Skmtc give an issue for a member
+that it leaves out? See
+[skmtc#821](https://github.com/skmtc/skmtc/issues/821).
 
 ### skmtc-empty-union
 
@@ -122,29 +129,6 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
   member.
 
 ## Cases that lose a keyword
-
-### skmtc-member-left-out
-
-- **Document:** a member of a `oneOf` or an `anyOf` that has a `not`.
-  Also a member with an `allOf` whose members share no type or no `enum`
-  value. Another member of the union stays.
-- **Skmtc:** leaves the member out of the union and keeps the schema. It
-  gives no issue. The union has one variant less, and nothing else says
-  so.
-- **Why:** Skmtc merges each member with the keywords beside the union.
-  It leaves out a member that does not merge.
-- **To change it:** correct the member, or remove it.
-- **Not decided:** if Skmtc must give an issue here. See
-  [skmtc#821](https://github.com/skmtc/skmtc/issues/821).
-
-The rule reads the member as Skmtc does:
-
-- An `allOf` in the member is part of the member.
-- A union in a union with the same keyword is one union.
-- A member that says only null is no member that stays. Skmtc reads it as
-  `nullable` of the union.
-- Where no member stays, Skmtc removes the schema. `skmtc-not`,
-  `skmtc-allof-type-conflict` or `skmtc-allof-enum-conflict` reports it.
 
 ### skmtc-keyword-not-read
 
@@ -512,7 +496,7 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | Rule | In Cake Shop Full |
 | --- | --- |
 | `skmtc-empty-union` | [`EdgeCaseEmptyUnion`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseEmptyUnion) |
-| `skmtc-not` | [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
+| `skmtc-not` | [`EdgeCaseUnionMemberLeftOut`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnionMemberLeftOut), [`EdgeCaseNot`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseNot) |
 | `skmtc-exclusive-bound-number` | [`EdgeCaseNumericExclusiveMinimum30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCaseNumericExclusiveMinimum30) |
 | `skmtc-allof-type-conflict` | [`EdgeCaseAllofMembersOfTwoTypes`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofMembersOfTwoTypes) |
 | `skmtc-allof-enum-conflict` | [`EdgeCaseAllofEnumsShareNoValue`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofEnumsShareNoValue) |
@@ -530,7 +514,6 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-callbacks` | The operation `post /edge-cases/callbacks` |
 | `skmtc-additional-operations` | The path `/edge-cases/additional-operations`, in 3.2 |
 | `skmtc-mutual-tls` | [`EdgeCaseMutualTls`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/securitySchemes/EdgeCaseMutualTls) |
-| `skmtc-member-left-out` | [`EdgeCaseUnionMemberLeftOut`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseUnionMemberLeftOut) |
 | `skmtc-keyword-of-another-type` | [`EdgeCaseKeywordOfAnotherType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseKeywordOfAnotherType) |
 | `skmtc-properties-without-type` | [`EdgeCasePropertiesWithoutType30`](https://skmtc.dev/skmtc/apis/cake-shop-full/revisions/e94aa14b5d8a/schema?at=/components/schemas/EdgeCasePropertiesWithoutType30), [`EdgeCasePropertiesWithoutType31`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCasePropertiesWithoutType31) |
 | `skmtc-items-without-type` | [`EdgeCaseItemsWithoutType`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseItemsWithoutType) |
