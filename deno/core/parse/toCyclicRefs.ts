@@ -13,10 +13,10 @@ import type { RefName } from '@/types/RefName.ts'
 import { escapeSegment, unescapeSegment } from '@/types/JsonPointer.ts'
 
 /** Keywords whose value is data, so a `$ref` inside it is not a reference. */
-const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
+export const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
 
 /** Keywords whose value is a map of names to schemas: a name in it is not a keyword. */
-const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
+export const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
 
 /** A `$ref` object as a raw document has it. */
 export type RawRef = { $ref: string }
@@ -37,7 +37,7 @@ const toChildPointer = (pointer: string, key: string | number): string => `${poi
  * shared by two places is not an ancestor of the second, so it is walked at
  * each of its pointers.
  */
-const withinAncestors = (ancestors: Set<object>, value: object, walk: () => void): void => {
+export const withinAncestors = (ancestors: Set<object>, value: object, walk: () => void): void => {
   if (ancestors.has(value)) {
     return
   }

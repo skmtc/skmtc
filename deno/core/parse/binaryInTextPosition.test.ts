@@ -375,8 +375,6 @@ Deno.test('3.2.0 a media type that is a $ref has the position of the entry that 
   context.parse(new StackTrail(['TEST']))
 
   assertEquals(context.schemaPositions.at('#/components/schemas/Data'), {
-    request: true,
-    response: false,
     bytes: true,
     text: `${BODY}/application~1json/schema`
   })

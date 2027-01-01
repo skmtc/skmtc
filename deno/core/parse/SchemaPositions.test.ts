@@ -54,27 +54,25 @@ const positions = new SchemaPositions(document)
 const at = (name: string) => positions.at(`#/components/schemas/${name}`)
 
 Deno.test('SchemaPositions: a schema has the kinds of each position that reaches it', () => {
-  assertEquals(at('NewPet'), { request: true, response: false, bytes: false, text: JSON_BODY })
-  assertEquals(at('Photo'), { request: true, response: false, bytes: true, text: undefined })
+  assertEquals(at('NewPet'), { bytes: false, text: JSON_BODY })
+  assertEquals(at('Photo'), { bytes: true, text: undefined })
   assertEquals(at('PhotoId'), {
-    request: false,
-    response: true,
     bytes: false,
     text: '#/paths/~1photos/post/responses/204/headers/X-Photo/schema'
   })
-  assertEquals(at('Sort'), { request: true, response: false, bytes: false, text: '#/components/parameters/Sort/schema' })
+  assertEquals(at('Sort'), { bytes: false, text: '#/components/parameters/Sort/schema' })
 })
 
 Deno.test('SchemaPositions: the kinds go through a cycle of $refs, and the first text position is kept', () => {
   // `Pet` and `Owner` refer to each other. A JSON body, a JSON response and a multipart body reach both.
-  assertEquals(at('Owner'), { request: true, response: true, bytes: true, text: JSON_BODY })
-  assertEquals(at('Pet'), { request: true, response: true, bytes: true, text: JSON_BODY })
+  assertEquals(at('Owner'), { bytes: true, text: JSON_BODY })
+  assertEquals(at('Pet'), { bytes: true, text: JSON_BODY })
 })
 
 Deno.test('SchemaPositions: the schema of a position has its own kinds', () => {
-  assertEquals(positions.at(JSON_BODY), { request: true, response: false, bytes: false, text: JSON_BODY })
-  assertEquals(positions.at(MULTIPART_BODY), { request: true, response: false, bytes: true, text: undefined })
-  assertEquals(positions.at(JSON_RESPONSE), { request: false, response: true, bytes: false, text: JSON_RESPONSE })
+  assertEquals(positions.at(JSON_BODY), { bytes: false, text: JSON_BODY })
+  assertEquals(positions.at(MULTIPART_BODY), { bytes: true, text: undefined })
+  assertEquals(positions.at(JSON_RESPONSE), { bytes: false, text: JSON_RESPONSE })
 })
 
 Deno.test('SchemaPositions: a schema that no operation reaches has no position', () => {

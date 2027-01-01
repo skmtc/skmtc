@@ -29,6 +29,8 @@ import type { OasSecurityScheme } from '../securitySchemes/SecurityScheme.ts'
 import { OasBase } from '@/types/OasBase.ts'
 import { DanglingRefError } from '@/oas/ref/DanglingRefError.ts'
 import { toSchemaOrigin } from '@/oas/document/extractedSchemas.ts'
+import { toSchemaForm } from '@/oas/document/schemaForms.ts'
+import type { SchemaForm } from '@/extract/splitSchemaForms.ts'
 import type { RefOrigin } from '@/helpers/refFns.ts'
 import {
   changesTarget,
@@ -627,6 +629,19 @@ export class OasRef<T extends OasRefData['refType']> extends OasBase {
     const document = this.#document?.value
 
     return document !== undefined && this.isSchemaRef() ? toSchemaOrigin(document, this) : 'document'
+  }
+
+  /**
+   * The form that the target of this reference is, when the parser made the
+   * target from a component that a request and a response share
+   * ({@link SchemaForm}): `RecordRequest` has the source `Record` and the
+   * side `request`. `nothing` for any other reference. It does not resolve
+   * the reference, so it does not throw.
+   */
+  get form(): Maybe<SchemaForm> {
+    const document = this.#document?.value
+
+    return document !== undefined && this.isSchemaRef() ? toSchemaForm(document, this) : nothing
   }
 
   /**
