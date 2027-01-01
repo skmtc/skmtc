@@ -18,6 +18,7 @@ import { DefinitionBase } from '@/dsl/Definition.ts'
 import { toRefPointer } from '@/helpers/refFns.ts'
 import type { SnippetBase } from '@/dsl/SnippetBase.ts'
 import type { Attribution } from './types.ts'
+import { toWrittenSchemaPointer } from '@/oas/document/schemaForms.ts'
 
 /**
  * Derive the attribution tuple for a producer.
@@ -39,9 +40,13 @@ export const attribute = (producer: SnippetBase): Attribution => {
     // operational prefix so the pointer is document-relative and
     // resolvable against the input schema — matching the key-derived
     // fallback's form.
-    schemaPointer: producer.stackTrail.isEmpty()
-      ? schemaPointerFromKey(parsed)
-      : producer.stackTrail.toSchemaPointer(),
+    // A place in a request form or a response form is the place of the
+    // component that the author wrote. A producer that a test builds can
+    // have a context with no document.
+    schemaPointer: toWrittenSchemaPointer(
+      producer.context?.document?.value,
+      producer.stackTrail.isEmpty() ? schemaPointerFromKey(parsed) : producer.stackTrail.toSchemaPointer()
+    ),
     variant: parsed && 'variant' in parsed ? parsed.variant : 'main',
     definitionName: producer instanceof DefinitionBase ? producer.identifier.name : undefined,
     // The producer's class name — `var X = class extends …` still yields
