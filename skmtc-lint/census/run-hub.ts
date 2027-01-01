@@ -17,11 +17,13 @@ const RETRY_MS = 30_000
 const FAILURES_TO_STOP = 20
 
 type Api = { url: string; visibility: string; latestVersionRef: string | null }
-type Page = { items: Api[]; pagination: { hasMore: boolean; nextCursor?: string | null } }
+type Pagination = { hasMore: boolean; nextCursor?: string | null }
+type Page = { items: Api[]; pagination: Pagination }
 
 const out = fromFileUrl(new URL('./results-hub.jsonl', import.meta.url))
 const home = Deno.env.get('HOME') ?? ''
-const { token } = JSON.parse(await Deno.readTextFile(`${home}/.skmtc/auth.json`))
+const auth = await Deno.readTextFile(`${home}/.skmtc/auth.json`)
+const { token } = JSON.parse(auth)
 const headers = { Authorization: `Bearer ${token}` }
 
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
@@ -92,7 +94,15 @@ const work = async () => {
     const isYaml = (response.headers.get('content-type') ?? '').includes('yaml')
     const path = `${folder}/${index}.${isYaml ? 'yaml' : 'json'}`
 
-    await Deno.writeFile(path, response.body)
+    // A connection can break while the document comes. That is one document not read, not the end of the run.
+    const written = await Deno.writeFile(path, response.body).then(() => true, () => false)
+
+    if (!written) {
+      state.failuresInARow++
+      await Deno.remove(path).catch(() => undefined)
+      await write({ path: name, notRead: 'the connection broke' })
+      continue
+    }
 
     const { size } = await Deno.stat(path)
     const checked = await checkDocument(path)
@@ -106,7 +116,10 @@ const work = async () => {
   }
 }
 
-await Promise.all(Array.from({ length: JOBS }, work))
-file.close()
-await Deno.remove(folder, { recursive: true })
+try {
+  await Promise.all(Array.from({ length: JOBS }, work))
+} finally {
+  file.close()
+  await Deno.remove(folder, { recursive: true })
+}
 console.error(state.failuresInARow >= FAILURES_TO_STOP ? `stopped: ${FAILURES_TO_STOP} documents in a row were not read` : 'done')

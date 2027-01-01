@@ -43,17 +43,26 @@ A number as the first argument is the most APIs to check.
    group has the count of documents, the count of sites, and the part of the
    sites that a lint finding covers.
 2. The count of documents and sites for each lint rule.
-3. The documents that core did not parse.
+3. The count of documents that core did not parse, and the first 12 of
+   them. Each has the end of its error, with no path of the machine.
 
 ## How to read a group
 
 A group with many documents and a low cover is an edge case that no rule
 finds. It is a candidate for the list.
 
-The cover is a lower bound. A lint finding covers an issue when one of the
-two places contains the other. Core reports some issues at the place that
-uses a schema, and the rules report at the place where the schema is
-written.
+The cover is an estimate. A lint finding covers an issue when one of the
+two places contains the other. It can be too low and too high:
+
+- Core reports some issues at the place that uses a schema. The rules
+  report at the place where the schema is written. Such an issue has no
+  cover.
+- For a Swagger 2.0 document, core's places are in the converted document,
+  and the places of the lint are in the original. Almost no issue of such
+  a document has a cover, and this lowers the cover of each group.
+- A finding of a rule for another problem can be at the same place. For
+  example, `skmtc-callbacks` covers some security scheme errors. The two
+  rules that a group names show this.
 
 ## The run of 2027-01-01
 
@@ -75,7 +84,7 @@ one vendor, where `allOf` conflicts are common, are few.
 the 17,584 public APIs of skmtc-hub, with the same core and CLI. The run took
 about 75 minutes with 8 documents at a time.
 
-- 6,696 documents have no issue. 15,549 have no error.
+- 6,694 documents have no issue. 15,547 have no error.
 - 1,761 documents have an error. 276 more stop before the parse, most of
   them in the step that converts the document to OpenAPI 3.
 
@@ -94,4 +103,5 @@ causes is in two rows.
 | 66 | A `$ref` to the wrong kind of component |
 
 In this run, a document that did not parse has only the end of its error
-text, without the message. `check.ts` now keeps the start.
+text, without the message. `check.ts` now keeps the start. For 2 of the
+276, the time limit of 120 seconds stopped the parse.

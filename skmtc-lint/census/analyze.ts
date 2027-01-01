@@ -7,18 +7,26 @@ import { TextLineStream } from 'jsr:@std/streams@^1.0.0'
 
 type Issue = { level: string; type: string; location: string; message: string }
 type Finding = { code: string; path: string[]; severity: number }
-type Row = {
-  path: string
-  size: number
-  core: { version?: string; milliseconds?: number; issues?: Issue[]; failed?: string }
-  lint: { findings?: Finding[]; failed?: string }
-}
+type CoreResult = { version?: string; milliseconds?: number; issues?: Issue[]; failed?: string }
+type LintResult = { findings?: Finding[]; failed?: string }
+type Row = { path: string; size: number; core?: CoreResult; lint: LintResult }
+type Rule = { sites: number; documents: Set<string> }
 
 const file = await Deno.open(new URL(`./${Deno.args[1] ?? 'results.jsonl'}`, import.meta.url))
 // A results file can be larger than one string, so it is read a line at a time.
 const lines = file.readable.pipeThrough(new TextDecoderStream()).pipeThrough(new TextLineStream())
-const counts = { documents: 0, notRead: 0 }
+const counts = { documents: 0 }
 const failures: string[] = []
+const notRead = new Set<string>()
+const read = new Set<string>()
+// deno-lint-ignore no-control-regex
+const ANSI = /\x1b?\[[0-9;]*m/g
+
+/** The end of an error, with no colors and with a file by its name only, so that a report has no path of this machine. */
+const toFailure = (failed: string) => failed.replace(ANSI, '').replace(/file:\/\/\S*\//g, '').replace(/\s+/g, ' ').slice(-160) || 'no message: the time limit stopped the parse, or it was killed'
+
+/** A place of the lint as core writes one: core escapes `%` and `:` in each part. */
+const toPlace = (path: string[]) => path.map(part => part.replace(/[%:]/g, character => (character === '%' ? '%25' : '%3A'))).join(':')
 
 /** The message with its names and numbers taken out, so that one cause is one group. */
 const toGroup = (message: string) =>
@@ -36,7 +44,7 @@ const toGroup = (message: string) =>
 
 type Group = { sites: number; documents: Set<string>; covered: number; rules: Map<string, number>; example: string }
 const groups = new Map<string, Group>()
-const rules = new Map<string, { sites: number; documents: Set<string> }>()
+const rules = new Map<string, Rule>()
 const versions = new Map<string, number>()
 const failed = { core: 0, lint: 0 }
 const clean = { noIssues: 0, noErrors: 0 }
@@ -44,21 +52,26 @@ const clean = { noIssues: 0, noErrors: 0 }
 for await (const line of lines) {
   if (line === '') continue
   const row: Row = JSON.parse(line)
-  if (!('core' in row)) {
-    counts.notRead++
+  const { core } = row
+  if (core === undefined) {
+    notRead.add(row.path)
     continue
   }
+  // A document has one result. A later run can read a document again after the hub did not give it.
+  if (read.has(row.path)) continue
+  read.add(row.path)
   counts.documents++
-  if (row.core.failed) {
+  const coreFailed = core.failed !== undefined
+  if (core.failed !== undefined) {
     failed.core++
-    if (failures.length < 12) failures.push(`${row.path.split('/').pop()} ${row.size} ${row.core.failed.replace(/\s+/g, ' ').slice(-160)}`)
+    if (failures.length < 12) failures.push(`${row.path.split('/').pop()} ${row.size} ${toFailure(core.failed)}`)
   }
-  if (row.lint.failed) failed.lint++
+  if (row.lint.failed !== undefined) failed.lint++
   const findings = row.lint.findings ?? []
-  const issues = row.core.issues ?? []
-  versions.set(row.core.version?.slice(0, 3) ?? 'failed', (versions.get(row.core.version?.slice(0, 3) ?? 'failed') ?? 0) + 1)
-  if (!row.core.failed && issues.length === 0) clean.noIssues++
-  if (!row.core.failed && !issues.some(({ level }) => level === 'error')) clean.noErrors++
+  const issues = core.issues ?? []
+  versions.set(core.version?.slice(0, 3) ?? 'failed', (versions.get(core.version?.slice(0, 3) ?? 'failed') ?? 0) + 1)
+  if (!coreFailed && issues.length === 0) clean.noIssues++
+  if (!coreFailed && !issues.some(({ level }) => level === 'error')) clean.noErrors++
 
   for (const { code, path: _path } of findings) {
     const rule = rules.get(code) ?? { sites: 0, documents: new Set() }
@@ -67,7 +80,7 @@ for await (const line of lines) {
     rules.set(code, rule)
   }
 
-  const places = findings.map(({ code, path }) => ({ code, place: path.join(':') }))
+  const places = findings.map(({ code, path }) => ({ code, place: toPlace(path) }))
 
   for (const { level, type, location, message } of issues) {
     const key = `${level} ${type} | ${toGroup(message)}`
@@ -84,7 +97,7 @@ for await (const line of lines) {
   }
 }
 
-console.log(`documents ${counts.documents}, not read ${counts.notRead}, core failed ${failed.core}, lint failed ${failed.lint}`)
+console.log(`documents ${counts.documents}, not read ${[...notRead].filter(name => !read.has(name)).length}, core failed ${failed.core}, lint failed ${failed.lint}`)
 console.log(`no issues ${clean.noIssues}, no errors ${clean.noErrors}`)
 console.log('versions', Object.fromEntries(versions))
 console.log('\n# Core issue groups: documents | sites | covered by a lint finding | group | rules')
@@ -98,5 +111,5 @@ console.log('\n# Lint rules: documents | sites | rule')
 for (const [code, rule] of [...rules.entries()].sort((a, b) => b[1].documents.size - a[1].documents.size)) {
   console.log(`${rule.documents.size}\t${rule.sites}\t${code}`)
 }
-console.log('\n# Core failures')
+console.log(`\n# Core failures: the first ${failures.length} of ${failed.core}`)
 failures.forEach(failure => console.log(failure))

@@ -1,34 +1,34 @@
-documents 17584, not read 0, core failed 274, lint failed 3
-no issues 6696, no errors 15549
+documents 17584, not read 0, core failed 276, lint failed 3
+no issues 6694, no errors 15547
 versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 
 # Core issue groups: documents | sites | covered by a lint finding | group | rules
 2471	95303	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'description' in 'ref'	skmtc-properties-without-type:794 parser:65
-2220	82609	2%	warning INVALID_EXAMPLE | Removed invalid example. Expected "…", got: …	skmtc-properties-without-type:1383 parser:581
+2220	82609	2%	warning INVALID_EXAMPLE | Removed invalid example. Expected "…", got: …	skmtc-properties-without-type:1383 parser:591
 1519	58245	3%	warning MISSING_STRING_TYPE | Object has a string "default" or "example" property, but is missing type="string" property	skmtc-properties-without-type:947 skmtc-type-list-in-3-0:727
-1419	27134	65%	debug MISSING_OBJECT_TYPE | Object has "properties" property, but is missing type="object" property	skmtc-properties-without-type:16803 parser:457
-1041	49284	3%	debug INVALID_FORMAT | Invalid format: …	skmtc-properties-without-type:1273 parser:43
+1419	27134	65%	debug MISSING_OBJECT_TYPE | Object has "properties" property, but is missing type="object" property	skmtc-properties-without-type:16807 parser:457
+1041	49284	3%	debug INVALID_FORMAT | Invalid format: …	skmtc-properties-without-type:1273 parser:53
 925	28172	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'propertyNames' in 'schema:object'	skmtc-keyword-without-type:759 skmtc-not:22
 886	886	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'info'	
-840	14777	82%	warning INVALID_DEFAULT | Removed invalid default. Expected "…", got: …	skmtc-default-type-mismatch:12034 skmtc-properties-without-type:46
+840	14777	82%	warning INVALID_DEFAULT | Removed invalid default. Expected "…", got: …	skmtc-default-type-mismatch:12043 skmtc-properties-without-type:46
 639	8058	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'ref'	skmtc-properties-without-type:137
 575	34509	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'enum' in 'schema:unknown'	skmtc-properties-without-type:448 skmtc-items-without-type:3
 565	31544	1%	warning WILDCARD_MEDIA_TYPE | Content has no JSON media type ("…"), so the body is read from "…" as JSON although the document does not say 	skmtc-default-type-mismatch:179 parser:78
 548	34270	5%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'schema:oneOf'	skmtc-properties-without-type:1854 skmtc-items-without-type:1
 523	2897	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-ms-client-flatten' in 'ref'	
-506	14656	14%	warning UNEXPECTED_PROPERTY | Unexpected property 'discriminator' in 'schema:object'	skmtc-keyword-not-read:1680 skmtc-properties-without-type:432
+506	14656	14%	warning UNEXPECTED_PROPERTY | Unexpected property 'discriminator' in 'schema:object'	skmtc-keyword-not-read:1682 skmtc-properties-without-type:432
 462	9422	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'type' in 'ref'	skmtc-properties-without-type:263 parser:45
 425	4072	1%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…"), so no lookup without a media type reads its sch	parser:13 skmtc-properties-without-type:3
-421	10707	6%	warning INVALID_SCHEMA | Array schema has no "…" — treating as an array of unknown values	parser:624 skmtc-properties-without-type:44
-419	2925	32%	warning INVALID_ENUM | Removed invalid enum. Expected "…", got: …	skmtc-enum-type-mismatch:821 skmtc-properties-without-type:55
-393	4655	79%	warning UNEXPECTED_PROPERTY | Unexpected property 'prefixItems' in 'schema:array'	skmtc-keyword-not-read:3675
-314	10599	5%	error INVALID_OPERATION | Requires security scheme '…', which is not defined in components.securitySchemes	skmtc-callbacks:153 skmtc-nullable-in-3-1:144
+421	10707	6%	warning INVALID_SCHEMA | Array schema has no "…" — treating as an array of unknown values	parser:626 skmtc-properties-without-type:44
+419	2925	32%	warning INVALID_ENUM | Removed invalid enum. Expected "…", got: …	skmtc-enum-type-mismatch:836 skmtc-properties-without-type:55
+393	4655	79%	warning UNEXPECTED_PROPERTY | Unexpected property 'prefixItems' in 'schema:array'	skmtc-keyword-not-read:3677
+314	10599	5%	error INVALID_OPERATION | Requires security scheme '…', which is not defined in components.securitySchemes	skmtc-callbacks:153 skmtc-nullable-in-3-1:146
 287	3857	92%	error INVALID_SCHEMA | Schema uses unsupported "not" keyword	skmtc-not:3448 skmtc-keyword-not-read:66
 262	1789	24%	error INVALID_SCHEMA | "…" array is empty	skmtc-not:189 skmtc-properties-without-type:69
 246	6673	0%	warning MISSING_RESPONSES | Operation has no responses; read as no documented responses	
 239	6004	83%	warning UNEXPECTED_PROPERTY | Unexpected property 'nullable' in 'ref'	skmtc-nullable-beside-ref:4794 skmtc-properties-without-type:155
 237	18954	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:object'	skmtc-properties-without-type:9
-234	6155	12%	error DANGLING_REF | Ref "…" names nothing in the document, so what holds it is removed. To keep it, list '…' in parse.danglingRefs	invalid-ref:702 skmtc-properties-without-type:27
+234	6155	12%	error DANGLING_REF | Ref "…" names nothing in the document, so what holds it is removed. To keep it, list '…' in parse.danglingRefs	invalid-ref:711 skmtc-properties-without-type:27
 232	16168	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'schema:string'	skmtc-properties-without-type:52
 228	228	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'identifier' in 'license'	
 222	6261	45%	warning UNEXPECTED_PROPERTY | Unexpected property 'maximum' in 'schema:string'	skmtc-properties-without-type:2844
@@ -38,19 +38,19 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 206	1650	11%	warning UNEXPECTED_PROPERTY | Unexpected property 'then' in 'schema:object'	skmtc-keyword-not-read:182 skmtc-properties-without-type:2
 204	4916	5%	warning UNEXPECTED_PROPERTY | Unexpected property 'example' in 'ref'	parser:164 skmtc-properties-without-type:68
 182	3190	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'style' in 'header'	parser:8
-176	1452	44%	warning MISSING_ARRAY_TYPE | Object has "items" property, but is missing type="array" property	skmtc-items-without-type:390 skmtc-properties-without-type:126
+176	1452	44%	warning MISSING_ARRAY_TYPE | Object has "items" property, but is missing type="array" property	skmtc-items-without-type:391 skmtc-properties-without-type:126
 165	8237	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:object'	skmtc-properties-without-type:28 parser:2
 154	429	18%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:array'	skmtc-required-boolean:67 skmtc-properties-without-type:12
 153	8942	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'title' in 'ref'	skmtc-properties-without-type:9 parser:1
 152	4598	48%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:object'	skmtc-keyword-not-read:2178 skmtc-properties-without-type:26
 149	1234	83%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:unknown'	skmtc-properties-without-type:569 skmtc-keyword-without-type:383
-139	1715	66%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:string'	skmtc-required-boolean:1074 skmtc-properties-without-type:65
+139	1715	67%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:string'	skmtc-required-boolean:1082 skmtc-properties-without-type:65
 137	2140	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'schema:unknown'	skmtc-properties-without-type:5
-134	5632	17%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:object'	skmtc-properties-without-type:932 skmtc-items-without-type:49
+134	5632	17%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:object'	skmtc-properties-without-type:933 skmtc-items-without-type:49
 127	10907	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:array'	skmtc-properties-without-type:4 skmtc-items-without-type:2
 126	2005	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'items' in 'schema:string'	skmtc-properties-without-type:15 skmtc-items-without-type:2
 126	2441	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'deprecated' in 'ref'	skmtc-properties-without-type:33
-125	1861	4%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'schema:unknown'	skmtc-default-type-mismatch:67 skmtc-properties-without-type:7
+125	1861	4%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'schema:unknown'	skmtc-default-type-mismatch:69 skmtc-properties-without-type:7
 121	1298	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:string'	
 119	1036	86%	warning UNEXPECTED_PROPERTY | Unexpected property 'patternProperties' in 'schema:object'	skmtc-keyword-not-read:893 skmtc-properties-without-type:2
 119	1266	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'explode' in 'header'	parser:2
@@ -65,7 +65,7 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 94	94	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'jsonSchemaDialect' in 'document'	
 92	405	26%	warning UNEXPECTED_PROPERTY | Unexpected property 'else' in 'schema:object'	skmtc-keyword-not-read:105
 91	889	57%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in false	skmtc-keyword-not-read:502 skmtc-properties-without-type:8
-91	6392	60%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:string'	skmtc-keyword-not-read:3785 skmtc-properties-without-type:39
+91	6392	60%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:string'	skmtc-keyword-not-read:3787 skmtc-properties-without-type:39
 90	4360	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:boolean'	skmtc-properties-without-type:4
 90	541	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'x-ms-mutability' in 'ref'	
 89	1037	28%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:array'	skmtc-properties-without-type:238 skmtc-items-without-type:50
@@ -160,15 +160,15 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 23	309	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Cannot merge schemas: enum values have no intersection. F	parser:1
 22	756	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'schema:boolean'	skmtc-properties-without-type:2
 22	22	0%	error INVALID_SECURITY_SCHEME | Invalid key: …	
-22	175	31%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:boolean'	skmtc-required-boolean:48 skmtc-properties-without-type:7
-21	120	92%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:number'	skmtc-required-boolean:100 skmtc-properties-without-type:10
+22	175	37%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:boolean'	skmtc-required-boolean:57 skmtc-properties-without-type:7
+21	120	93%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:number'	skmtc-required-boolean:102 skmtc-properties-without-type:10
 21	122	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'maxLength' in 'ref'	skmtc-properties-without-type:2
 21	447	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'externalDocs' in 'schema:array'	skmtc-properties-without-type:1
 21	230	0%	error INVALID_SCHEMA | Cannot use '…' operator to search for '…' in true	
 21	320	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'response'	parser:5 invalid-ref:3
 21	917	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:number'	skmtc-properties-without-type:2
 21	100	13%	error INVALID_RESPONSE | Cannot merge schemas: conflicting types 'object' and 'array'	skmtc-properties-without-type:13
-21	533	4%	error INVALID_OPERATION | Requires security schemes '…', '…', which are not defined in components.securitySchemes	skmtc-nullable-in-3-1:15 skmtc-properties-without-type:2
+21	533	4%	error INVALID_OPERATION | Requires security schemes '…', '…', which are not defined in components.securitySchemes	skmtc-nullable-in-3-1:16 skmtc-properties-without-type:2
 20	468	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'schema:unknown'	skmtc-properties-without-type:3 parser:2
 20	242	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'parameter'	
 19	179	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalItems' in 'schema:array'	skmtc-not:1
@@ -274,7 +274,7 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 9	243	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'ref'	
 9	1099	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'name' in 'schema:array'	
 9	29	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$id' in 'schema:array'	
-9	39	74%	error DANGLING_REF | Ref "…" names nothing in the document. Core resolves it while it parses, so what holds it is removed.	invalid-ref:24 skmtc-additional-properties-beside-allof:3
+9	39	79%	error DANGLING_REF | Ref "…" names nothing in the document. Core resolves it while it parses, so what holds it is removed.	invalid-ref:24 skmtc-null-type-in-3-0:3
 9	53	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'ref'	
 9	32	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'gte' in 'schema:integer'	
 9	13427	0%	warning UNEXPECTED_PROPERTY | Unexpected property '__nodocs' in 'schema:array'	
@@ -290,7 +290,7 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 8	12	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'dependencies' in 'schema:object'	
 8	1081	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'id' in 'schema:object'	
 8	26	19%	warning UNEXPECTED_PROPERTY | Unexpected property 'properties' in 'schema:boolean'	skmtc-properties-without-type:5
-8	2087	60%	warning UNEXPECTED_PROPERTY | Unexpected property '$ref' in 'operation'	invalid-ref:1255
+8	2087	60%	warning UNEXPECTED_PROPERTY | Unexpected property '$ref' in 'operation'	invalid-ref:1258
 8	16	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:boolean'	
 8	64	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'schema' in 'schema:object'	
 8	17	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'contentMediaType' in 'schema:unknown'	
@@ -350,7 +350,7 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 6	26	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:boolean'	
 6	24	0%	error INVALID_DEPENDENCY_REF | Depends on '…', removed because of the error at '…': Invalid type: Expected ("…" | "…" | "…" | "…") but receiv	
 6	48	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minimum' in 'parameter'	
-6	596	50%	error INVALID_OPERATION | Inherits root security, which is not a list of security requirement objects	parser:277 skmtc-default-type-mismatch:19
+6	596	53%	error INVALID_OPERATION | Inherits root security, which is not a list of security requirement objects	parser:295 skmtc-default-type-mismatch:19
 6	14	0%	warning EMPTY_PARAMETER | Empty parameters field; read as no parameters	
 6	115	0%	error DANGLING_REF | Ref "<url> points outside the document; bundle the files into one document first, so what holds it is removed.	
 6	39	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'message' in 'schema:unknown'	skmtc-properties-without-type:1
@@ -532,16 +532,16 @@ versions { "3.0": 7196, "3.1": 7928, "3.2": 63, failed: 276, "2.0": 2121 }
 1	1	unrecognized-format
 1	1	skmtc-mutual-tls
 
-# Core failures
-debank-openapi@8d2060752569 44919 ([0m[36mfile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/deno/swagger2openapi/reftools.ts[0m:[0m[33m95[0m:[0m[33m7[0m) 
-truepill-api-documentation@c641b88ce0a2 491086 ([0m[36mfile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/deno/swagger2openapi/reftools.ts[0m:[0m[33m95[0m:[0m[33m7[0m) 
-notiflow-api@178552597071 48297 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-sylve-api@2bc8b500fe0c 2280196 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-aclaimant-platform-api@3b1239e1a34a 94896 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-charthop-api@f702ef753c7b 2341682 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-bcs-monitor-openapi@40220af4f440 24402 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-weknora-api@e13f31edcca7 1818210 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-exato@d27be24d04e4 2100248 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
-freshlearn-api@11ff2703aa3b 1418355 m[36mfile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/deno/swagger2openapi/converter.ts[0m:[0m[33m1628[0m:[0m[33m13[0m) 
-vulnerability-lookup-api@586f73a0a694 646173 ([0m[36mfile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/deno/swagger2openapi/reftools.ts[0m:[0m[33m95[0m:[0m[33m7[0m) 
-justgiving-api@ff34acc3a2ef 150857 ile:///Users/dmitrigrabov/workspace/skmtc-root/skmtc-worktrees/edge-case-census/skmtc-lint/census/[0m[0m[36mparse-one.ts[0m:[0m[33m13[0m:[0m[33m18[0m 
+# Core failures: the first 12 of 276
+debank-openapi@8d2060752569 44919 m:7) at recurse (reftools.ts:95:7) at recurse (reftools.ts:95:7) 
+truepill-api-documentation@c641b88ce0a2 491086 m:7) at recurse (reftools.ts:95:7) at recurse (reftools.ts:95:7) 
+notiflow-api@178552597071 48297 13) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+sylve-api@2bc8b500fe0c 2280196 13) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+aclaimant-platform-api@3b1239e1a34a 94896 29) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+charthop-api@f702ef753c7b 2341682 13) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+bcs-monitor-openapi@40220af4f440 24402 29) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+weknora-api@e13f31edcca7 1818210 13) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+exato@d27be24d04e4 2100248 13) at toV3Document (toV3Document.ts:198:25) at async parse-one.ts:13:18 
+freshlearn-api@11ff2703aa3b 1418355 7) at main (converter.ts:1259:3) at convertObj (converter.ts:1628:13) 
+vulnerability-lookup-api@586f73a0a694 646173 m:7) at recurse (reftools.ts:95:7) at recurse (reftools.ts:95:7) 
+inttegro-api@bedacc4d466b 3560162 no message: the time limit stopped the parse, or it was killed

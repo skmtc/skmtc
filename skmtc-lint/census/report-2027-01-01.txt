@@ -1,16 +1,16 @@
-documents 1575, core failed 0, lint failed 0
+documents 1575, not read 0, core failed 0, lint failed 0
 no issues 395, no errors 1360
 versions { "3.0": 825, "3.1": 750 }
 
 # Core issue groups: documents | sites | covered by a lint finding | group | rules
 444	16545	2%	warning INVALID_EXAMPLE | Removed invalid example. Expected "…", got: …	skmtc-properties-without-type:330 skmtc-items-without-type:5
-265	4722	94%	warning INVALID_DEFAULT | Removed invalid default. Expected "…", got: …	skmtc-default-type-mismatch:4361 skmtc-properties-without-type:67
+265	4722	94%	warning INVALID_DEFAULT | Removed invalid default. Expected "…", got: …	skmtc-default-type-mismatch:4368 skmtc-properties-without-type:67
 231	7586	2%	warning UNEXPECTED_PROPERTY | Unexpected property 'description' in 'ref'	skmtc-properties-without-type:151 skmtc-callbacks:10
 199	11853	12%	warning MISSING_STRING_TYPE | Object has a string "default" or "example" property, but is missing type="string" property	skmtc-type-list-in-3-0:1379 skmtc-properties-without-type:61
 186	4011	1%	debug INVALID_FORMAT | Invalid format: …	skmtc-properties-without-type:59
 166	3409	76%	debug MISSING_OBJECT_TYPE | Object has "properties" property, but is missing type="object" property	skmtc-properties-without-type:2484 skmtc-type-list-in-3-0:104
 127	127	0%	warning UNEXPECTED_PROPERTY | Unexpected property '_id' in 'document'	
-109	693	39%	warning INVALID_ENUM | Removed invalid enum. Expected "…", got: …	skmtc-enum-type-mismatch:248 skmtc-nullable-enum-without-null:18
+109	693	41%	warning INVALID_ENUM | Removed invalid enum. Expected "…", got: …	skmtc-enum-type-mismatch:259 skmtc-nullable-enum-without-null:18
 99	1988	12%	warning INVALID_SCHEMA | Array schema has no "…" — treating as an array of unknown values	skmtc-properties-without-type:238 skmtc-items-without-type:5
 92	907	0%	warning MISSING_RESPONSES | Operation has no responses; read as no documented responses	
 74	1714	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'type' in 'ref'	skmtc-properties-without-type:18
@@ -24,7 +24,7 @@ versions { "3.0": 825, "3.1": 750 }
 48	417	1%	debug NO_JSON_MEDIA_TYPE | Content names only a media type range or non-JSON types ("…"), so no lookup without a media type reads its sch	skmtc-nullable-enum-without-null:3
 44	120	4%	warning UNEXPECTED_PROPERTY | Unexpected property 'required' in 'schema:array'	skmtc-required-boolean:4 skmtc-properties-without-type:1
 43	808	5%	error INVALID_OPERATION | Requires security scheme '…', which is not defined in components.securitySchemes	skmtc-nullable-enum-without-null:13 skmtc-properties-without-type:8
-42	222	91%	warning MISSING_ARRAY_TYPE | Object has "items" property, but is missing type="array" property	skmtc-items-without-type:104 skmtc-type-list-in-3-0:77
+42	222	91%	warning MISSING_ARRAY_TYPE | Object has "items" property, but is missing type="array" property	skmtc-items-without-type:105 skmtc-type-list-in-3-0:77
 39	1020	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'title' in 'ref'	skmtc-properties-without-type:4
 36	1411	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'enum' in 'schema:unknown'	skmtc-properties-without-type:3
 36	157	13%	error INVALID_SCHEMA | "…" array is empty	skmtc-items-without-type:6 skmtc-not:5
@@ -44,7 +44,7 @@ versions { "3.0": 825, "3.1": 750 }
 23	78	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'readOnly' in 'schema:unknown'	
 22	64	16%	warning UNEXPECTED_PROPERTY | Unexpected property 'default' in 'schema:unknown'	skmtc-default-type-mismatch:10
 22	22	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'summary' in 'info'	
-22	430	79%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:object'	skmtc-properties-without-type:299 skmtc-items-without-type:41
+22	430	79%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:object'	skmtc-properties-without-type:300 skmtc-items-without-type:41
 21	310	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:string'	
 21	205	95%	error INVALID_SCHEMA | Schema uses unsupported "not" keyword	skmtc-not:193 skmtc-nullable-in-3-1:1
 20	105	42%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:array'	skmtc-items-without-type:40 skmtc-properties-without-type:4
@@ -64,7 +64,7 @@ versions { "3.0": 825, "3.1": 750 }
 14	859	0%	warning UNEXPECTED_PROPERTY | Unexpected property '$schema' in 'schema:object'	
 13	66	3%	warning UNEXPECTED_PROPERTY | Unexpected property 'minItems' in 'schema:string'	skmtc-properties-without-type:2
 13	140	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'minLength' in 'schema:integer'	
-13	372	99%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:string'	skmtc-keyword-not-read:367
+13	372	99%	warning UNEXPECTED_PROPERTY | Unexpected property 'xml' in 'schema:string'	skmtc-keyword-not-read:368
 12	45	80%	warning UNEXPECTED_PROPERTY | Unexpected property 'additionalProperties' in 'schema:unknown'	skmtc-keyword-without-type:26 skmtc-properties-without-type:10
 12	70	1%	warning UNEXPECTED_PROPERTY | Unexpected property 'format' in 'schema:boolean'	skmtc-properties-without-type:1
 11	1921	0%	warning UNEXPECTED_PROPERTY | Unexpected property 'examples' in 'schema:string'	skmtc-properties-without-type:1 skmtc-items-without-type:1
@@ -528,4 +528,4 @@ versions { "3.0": 825, "3.1": 750 }
 11	292	skmtc-const-in-3-0
 3	49	skmtc-exclusive-bound-number
 
-# Core failures
+# Core failures: the first 0 of 0
