@@ -29,7 +29,9 @@ type PositionCase = {
   /** The `id` of the case in the list of `@skmtc/cake-shop`. */
   id: string
   /** The one model that core makes for the schema of the position, as `toJsonSchema` writes it. */
-  expected: unknown
+  expected?: unknown
+  /** Each model that core makes, in order, for a case with more models than one, or with none. */
+  models?: unknown[]
 }
 
 /** The version that a test parses for a version of the list. */
@@ -39,6 +41,7 @@ const PARSED: Record<SiteVersion, string> = { '3.0': '3.0.3', '3.1': '3.1.0', '3
 const RECORD = 'core/parse/positionEdgeCases.test.ts'
 
 const text = { type: 'string' }
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
 /** An object as `toJsonSchema` writes it: it closes an object that says nothing. */
 const closed = (properties: Record<string, unknown>) => ({
@@ -80,6 +83,53 @@ const cases: PositionCase[] = [
     id: 'request-and-response-forms',
     // One model with the name of the component, for the request and the response.
     expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+  },
+  {
+    id: 'ref-into-schema-with-forms',
+    // Today core makes no model for the body: the response refers to the
+    // schema of the body by its path, and core keeps that schema in its place.
+    models: []
+  },
+  {
+    id: 'one-sided-component-used-without-side',
+    // Today the component keeps each property, and the request has no model of its own.
+    models: [
+      closed({ id: { type: 'string', readOnly: true }, label: text }),
+      closed({ held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') })
+    ]
+  },
+  {
+    id: 'required-of-one-sided-property-in-allof',
+    // Today the model of the request has the property, and requires it.
+    expected: {
+      ...closed({ id: { type: 'string', readOnly: true }, label: text, bark: text }),
+      required: ['id', 'bark']
+    }
+  },
+  {
+    id: 'one-sided-property-redeclared-in-allof',
+    // Today the model of the request has the property, with the keyword.
+    expected: closed({ id: { type: 'string', readOnly: true }, label: text, bark: text })
+  },
+  {
+    id: 'one-sided-discriminator',
+    // Today each member has the property and requires it, as the design says too.
+    models: [
+      {
+        oneOf: [
+          ref('EdgeCaseOneSidedDiscriminator_oneOf_0'),
+          ref('EdgeCaseOneSidedDiscriminator_oneOf_1')
+        ]
+      },
+      {
+        ...closed({ kind: { type: 'string', enum: ['dog'], readOnly: true }, bark: text }),
+        required: ['kind']
+      },
+      {
+        ...closed({ kind: { type: 'string', enum: ['cat'], readOnly: true }, purr: text }),
+        required: ['kind']
+      }
+    ]
   }
 ]
 
@@ -89,7 +139,7 @@ Deno.test('each case of the list that names this file has a case here, and each 
   assertEquals(cases.map(({ id }) => id).sort(), recorded.map(({ id }) => id).sort())
 })
 
-for (const { id, expected } of cases) {
+for (const { id, expected, models: expectedModels = [expected] } of cases) {
   const entry = recorded.find(edgeCase => edgeCase.id === id)
   const site = sites.find(candidate => candidate.id === id)?.document
 
@@ -123,7 +173,7 @@ for (const { id, expected } of cases) {
         )
       )
 
-      assertEquals(models, [expected], message)
+      assertEquals(models, expectedModels, message)
       assertEquals(
         context.issues.map(({ type }) => type),
         issues,

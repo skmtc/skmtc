@@ -949,6 +949,118 @@
           }
         }
       }
+    },
+    "/edge-cases/ref-into-schema-with-forms": {
+      "post": {
+        "x-skmtc-edge-case": "ref-into-schema-with-forms",
+        "operationId": "edgeCaseRefIntoSchemaWithForms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "readOnly": true
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/paths/~1edge-cases~1ref-into-schema-with-forms/post/requestBody/content/application~1json/schema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/edge-cases/one-sided-component-used-without-side": {
+      "post": {
+        "operationId": "edgeCaseOneSidedComponentUsedWithoutSide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseOneSidedComponentUsedWithoutSide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/required-of-one-sided-property-in-allof": {
+      "post": {
+        "operationId": "edgeCaseRequiredOfOneSidedPropertyInAllof",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseRequiredOfOneSidedPropertyInAllof"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/one-sided-property-redeclared-in-allof": {
+      "post": {
+        "operationId": "edgeCaseOneSidedPropertyRedeclaredInAllof",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseOneSidedPropertyRedeclaredInAllof"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/edge-cases/one-sided-discriminator": {
+      "post": {
+        "operationId": "edgeCaseOneSidedDiscriminator",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCaseOneSidedDiscriminator"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -1992,6 +2104,144 @@
             "type": "string"
           }
         }
+      },
+      "EdgeCaseOneSidedComponentUsedWithoutSide": {
+        "x-skmtc-edge-case": "one-sided-component-used-without-side",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "EdgeCaseOneSidedComponentUsedWithoutSideHolder": {
+        "type": "object",
+        "properties": {
+          "held": {
+            "$ref": "#/components/schemas/EdgeCaseOneSidedComponentUsedWithoutSide"
+          }
+        }
+      },
+      "EdgeCaseRequiredOfOneSidedPropertyInAllof": {
+        "x-skmtc-edge-case": "required-of-one-sided-property-in-allof",
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "readOnly": true
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "bark"
+            ],
+            "properties": {
+              "bark": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseOneSidedPropertyRedeclaredInAllof": {
+        "x-skmtc-edge-case": "one-sided-property-redeclared-in-allof",
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "readOnly": true
+              },
+              "bark": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EdgeCaseOneSidedDiscriminator": {
+        "x-skmtc-edge-case": "one-sided-discriminator",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dog"
+                ],
+                "readOnly": true
+              },
+              "bark": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cat"
+                ],
+                "readOnly": true
+              },
+              "purr": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind"
+        }
+      },
+      "EdgeCaseTypeBesideUnionExcludesMember": {
+        "x-skmtc-edge-case": "type-beside-union-excludes-member",
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
       }
     }
   }

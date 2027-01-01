@@ -16,18 +16,20 @@ Spectral's results match exactly, with paths, messages and ranges, and no
 extra results. `lint` on that spec takes ~0.4 s (Spectral: 28.9 s);
 `SKMTC_LINT_TIMINGS=1` prints each rule's time.
 
-A second ruleset, `skmtc:edge-cases`, is not Spectral's. Its 36 rules
+A second ruleset, `skmtc:edge-cases`, is not Spectral's. Its 42 rules
 (`rules::SKMTC_EDGE_CASES`) find the places in an OpenAPI 3 document that
 Skmtc reads in another way than the rules say, reads with a loss, or
 removes. Most of them read one schema as it is written. The rules for an
 `allOf` with a conflict read each member with its `$ref` followed, and
 compare the members. They do not merge them. The four rules for a cycle
-read the graph of the schemas that `$ref`s point at. The six rules of
+read the graph of the schemas that `$ref`s point at. The eleven rules of
 `src/rules/positions.rs` read the positions of the operations, and follow
 each `$ref` to the schemas that a position reaches: a string with
 `format: binary` where the value is text, a `readOnly` or `writeOnly`
-property on the side that does not send it, and a component that has a
-request form and a response form. `fixtures/positions/` has
+property on the side that does not send it, a component that has a
+request form and a response form, and the forms of those cases that need
+an answer of their own, such as a `required` list in another `allOf`
+member. `fixtures/positions/` has
 their documents and results. A ruleset file turns it on with `extends: skmtc:edge-cases`.
 `fixtures/edge-cases/` has a document for each version with the results
 that the rules give for it. It has the forms that are near a case and are

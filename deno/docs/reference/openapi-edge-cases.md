@@ -271,6 +271,20 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
 - **To change it:** do not depend on the `type`. Change the target.
 - **Ticket:** skmtc/skmtc#402.
 
+### skmtc-type-beside-union-excludes-member
+
+- **Document:** a `type` beside a `oneOf` or an `anyOf`, and a member with
+  another type. Example: `type: object` beside a `oneOf` with a string
+  member. The rule reads a member with its `$ref` followed.
+- **No case:** a union of one `$ref`, which is the case of
+  `skmtc-type-beside-single-ref`. Also a member or a schema with no type.
+- **The rules:** a value must have the type beside the union and the type
+  of one member. Thus no value is valid for the member.
+- **Skmtc:** not decided. A generator does not get the member, and Skmtc
+  reports no issue.
+- **To change it:** if a value of the member is valid, correct the `type`
+  beside the union, or remove it.
+
 ### skmtc-callbacks
 
 - **Document:** an operation with `callbacks`.
@@ -577,6 +591,83 @@ The rule reports nothing for these schemas:
 
 Cake Shop Main has this case: requests and responses use its schema `Cake`.
 
+### skmtc-one-sided-component-used-without-side
+
+- **Severity:** `info`.
+- **Document:** a schema of `components.schemas` that only requests reach,
+  with a `readOnly` property on it or below it. A place with no side
+  reaches the schema too. The same applies to a schema that only responses
+  reach, with a `writeOnly` property.
+- **A place with no side:** an operation of `webhooks`, a callback, and a
+  schema of `components.schemas` that no operation reaches.
+- **Skmtc:** a place with no side gets the schema as the document has it.
+  So the schema keeps its name and each property. The side gets its own
+  model, `<Name>Request` or `<Name>Response`. Skmtc changes a schema in
+  place only when each reference to it has the same side.
+- **To change it:** no change is necessary.
+- **Ticket:** skmtc/skmtc#807.
+
+### skmtc-ref-into-schema-with-forms
+
+- **Severity:** `info`.
+- **Document:** a `$ref` to a place in a schema. That schema has a
+  `readOnly` or a `writeOnly` property, on it or below it.
+- **The place:** below a schema of `components.schemas`, or in the schema
+  of a parameter, a header or a media type.
+- **Example:** `$ref: '#/components/schemas/Record/properties/id'`.
+- **No case:** a `$ref` to a schema of `components.schemas` by its name.
+- **Skmtc:** the `$ref` is a use of the schema by the side that has the
+  `$ref`. When the model of that side has the place, the `$ref` points
+  there. When it does not, Skmtc keeps the schema as the document has it,
+  beside the models.
+- **To change it:** no change is necessary. To depend on no such rule,
+  make the place a schema of `components.schemas`.
+- **Ticket:** skmtc/skmtc#807.
+
+### skmtc-required-of-one-sided-property-in-allof
+
+- **Severity:** `warn`.
+- **Document:** a `required` list that names a property, where another
+  schema of the same object has that property as `readOnly`. A request
+  reaches the object. The same applies to `writeOnly` and a response.
+- **The same object:** the schema with an `allOf` and each member of the
+  `allOf`, with each `$ref` followed. Also the schema with an `anyOf` or a
+  `oneOf`, together with one member of it.
+- **No case:** a list and a property in one schema, which is the case of
+  `skmtc-read-only-required-in-request`.
+- **Skmtc:** takes the name out of each `required` list that applies to
+  the object, in the model of that side.
+- **To change it:** no change is necessary.
+- **Ticket:** skmtc/skmtc#807.
+
+### skmtc-one-sided-property-redeclared-in-allof
+
+- **Severity:** `warn`.
+- **Document:** a property that one member of an `allOf` has as
+  `readOnly`, and that another member has without the keyword. A request
+  reaches the object. The same applies to `writeOnly` and a response.
+- **The rules:** each member of an `allOf` applies to the same value. Thus
+  it is one property, and it has the keyword.
+- **Skmtc:** follows the rules. It leaves the property out of each member
+  in the model of that side.
+- **To change it:** write the property in one member only. As an
+  alternative, write the keyword in each member that has the property.
+- **Ticket:** skmtc/skmtc#807.
+
+### skmtc-one-sided-discriminator
+
+- **Severity:** `warn`.
+- **Document:** a `oneOf` or an `anyOf` whose `discriminator` names a
+  property that a schema of the union has as `readOnly`. A request reaches
+  the union. The same applies to `writeOnly` and a response.
+- **The rules:** they contradict. A value of the union must have the
+  discriminator property, and a request does not have a `readOnly`
+  property.
+- **Skmtc:** does not leave a discriminator property out. The model of
+  that side keeps the property, and keeps it in `required`.
+- **To change it:** remove the keyword from the property.
+- **Ticket:** skmtc/skmtc#807.
+
 ### skmtc-binary-in-text-position
 
 - **Severity:** `warn`.
@@ -773,6 +864,12 @@ revision. A name that ends in `31` is only in the 3.1 and 3.2 documents.
 | `skmtc-write-only-required-in-response` | The operation `get /edge-cases/write-only-required-in-response` |
 | `skmtc-write-only-in-response` | The operation `get /edge-cases/write-only-in-response` |
 | `skmtc-request-and-response-forms` | The schema of the operation `post /edge-cases/request-and-response-forms` |
+| `skmtc-ref-into-schema-with-forms` | The operation `post /edge-cases/ref-into-schema-with-forms` |
+| `skmtc-one-sided-component-used-without-side` | The schema of the operation `post /edge-cases/one-sided-component-used-without-side` |
+| `skmtc-required-of-one-sided-property-in-allof` | The schema of the operation `post /edge-cases/required-of-one-sided-property-in-allof` |
+| `skmtc-one-sided-property-redeclared-in-allof` | The schema of the operation `post /edge-cases/one-sided-property-redeclared-in-allof` |
+| `skmtc-one-sided-discriminator` | The schema of the operation `post /edge-cases/one-sided-discriminator` |
+| `skmtc-type-beside-union-excludes-member` | [`EdgeCaseTypeBesideUnionExcludesMember`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideUnionExcludesMember) |
 | No rule | [`EdgeCaseAllofOneMemberAllowsNull`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseAllofOneMemberAllowsNull), [`EdgeCaseTypeBesideKeptRefToNullable`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseTypeBesideKeptRefToNullable), [`EdgeCaseRefToAnotherFile`](https://skmtc.dev/skmtc/apis/cake-shop-full/schema?at=/components/schemas/EdgeCaseRefToAnotherFile) |
 
 ## See also
