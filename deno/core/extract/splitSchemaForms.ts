@@ -1,6 +1,6 @@
 import { setOwn } from '@/helpers/ownKeys.ts'
 import { toFreeKey } from '@/helpers/toFreeKey.ts'
-import { toRawRefTarget, toRefParts, toRefPathSegments, toWrittenSchemaRef } from '@/helpers/refFns.ts'
+import { toRawRefTarget, toRefParts, toRefPathSegments, toRefPointer, toWrittenSchemaRef } from '@/helpers/refFns.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { readSchemaRoots, type SchemaSide } from '@/parse/schemaRoots.ts'
 import { DATA_KEYWORDS, type RawRef, SCHEMA_MAP_KEYWORDS, toDocumentRefs } from '@/parse/toCyclicRefs.ts'
@@ -111,13 +111,17 @@ type GroupNames = {
 
 const NO_NAMES: Names = new Set()
 
-const NO_OBJECTS: ReadonlySet<object> = new Set()
-
 const NO_AROUND: Around = { out: NO_NAMES, keep: NO_NAMES }
 
 const EMPTY_GROUP: Group = { marked: NO_NAMES, kept: NO_NAMES }
 
 const NO_GROUP_NAMES: GroupNames = { declared: new Set(), required: new Set() }
+
+/** The steps from the document to the schema of a position: a response header with `content` is the deepest, at ten. */
+const POSITION_DEPTH = 10
+
+/** A value of the document, its pointer and the number of its steps, and the pointers that the read stops at. */
+type PlacedValue = { value: unknown; pointer: string; depth: number; read: ReadonlySet<string> }
 
 const UNIONS = ['anyOf', 'oneOf']
 
@@ -202,9 +206,15 @@ class FormSplit<T extends Record<string, unknown>> {
   #members: Map<object, Record<string, unknown>[]> = new Map()
   /** Each schema whose {@link Group} is being read. */
   #grouping: Set<object> = new Set()
-  /** The names that a discriminator reads in each schema. They are read when the first marked property is found. */
-  #keptNames: Map<object, Set<string>> = new Map()
+  /**
+   * The names that a discriminator reads in the target of a `$ref`, by the
+   * pointer of the target: the union with the discriminator can be that
+   * schema. They are read when the first marked property is found.
+   */
+  #keptByRef: Map<string, Set<string>> = new Map()
   #hasKeptNames = false
+  /** Each schema whose unions are being read. */
+  #inUnions: Set<object> = new Set()
   #roots: Map<string, Root> = new Map()
   /** The keys of the forms of each component schema that has a form under a key of its own. */
   #formKeys: Map<string, FormKeys> = new Map()
@@ -252,7 +262,7 @@ class FormSplit<T extends Record<string, unknown>> {
           const formKey = keys[side]
 
           if (formKey !== undefined) {
-            setOwn(formSchemas, formKey, this.#toForm(schema, { side, scan: undefined }))
+            setOwn(formSchemas, formKey, this.#toForm(schema, { side, scan: undefined }, new Set(), this.#toComponentAround(key)))
             setOwn(forms, formKey, { source: key, side })
           }
         })
@@ -268,7 +278,7 @@ class FormSplit<T extends Record<string, unknown>> {
       const [side, other] = this.#toSides(key)
       const scan = side === undefined || other !== undefined ? undefined : this.#scans[side].get(key)
       const isChanged = side !== undefined && scan !== undefined && this.#needsForm(scan, side)
-      const value = isChanged ? this.#toForm(schema, { side, scan: undefined }) : schema
+      const value = isChanged ? this.#toForm(schema, { side, scan: undefined }, new Set(), this.#toComponentAround(key)) : schema
 
       if (value !== schema) {
         changed.push({ pointer: toJsonPointer(['components', 'schemas', key]), value })
@@ -320,6 +330,7 @@ class FormSplit<T extends Record<string, unknown>> {
     this.#placeRefs = []
     this.#walked = new Set()
 
+    const hadKeptNames = this.#hasKeptNames
     const sided = [...roots.values()].flatMap((root): SidedRoot[] => {
       const [side, other] = [...root.sides]
 
@@ -330,23 +341,25 @@ class FormSplit<T extends Record<string, unknown>> {
 
     sided.forEach(({ scan, side }) => this.#reach(scan, side))
 
+    // The names that the discriminators keep were read in the middle of this read: it starts again with them.
+    if (!hadKeptNames && this.#hasKeptNames && this.#keptByRef.size > 0) {
+      return this.#read(roots, frozen)
+    }
+
     if (!sided.some(({ scan }) => scan.drops) && !SIDES.some(side => [...this.#scans[side].values()].some(({ drops }) => drops))) {
       return undefined
     }
 
-    const read = new Set<object>(sided.map(({ root }) => root.schema))
+    // A side reads these places. The document can give a new object on each read, so the pointer says which they are.
+    const read = new Set(sided.map(({ root }) => root.source))
 
-    Object.keys(this.#schemas).forEach(key => {
-      const schema = this.#schemas[key]
+    Object.keys(this.#schemas)
+      .filter(key => this.#toSides(key).length > 0)
+      .forEach(key => read.add(toJsonPointer(['components', 'schemas', key])))
 
-      if (this.#toSides(key).length > 0 && typeof schema === 'object' && schema !== null) {
-        read.add(schema)
-      }
-    })
-
-    this.#pinRefsIn(this.#document, read)
+    this.#pinRefsAt({ value: this.#document, pointer: '#', depth: 0, read })
     // The set grows while it is walked: a component that stays as written keeps what it refers to as written.
-    this.#pinned.forEach(key => this.#pinRefsIn(this.#schemas[key], NO_OBJECTS))
+    this.#pinned.forEach(key => this.#pinRefsIn(this.#schemas[key]))
 
     const found = this.#toFrozen(sided).filter(source => !frozen.has(source))
 
@@ -378,28 +391,57 @@ class FormSplit<T extends Record<string, unknown>> {
   }
 
   /**
-   * Reads every `$ref` inside `value`, a part of the document that no side
-   * reads: a component schema that it names stays as written. It does not
-   * go into an object of `read`, which a side reads.
+   * Reads every `$ref` inside the value at `pointer`, but not inside a
+   * place of `read`, which a side reads. A position is at most
+   * {@link POSITION_DEPTH} steps deep, so below that no pointer is built.
    */
-  #pinRefsIn(value: unknown, read: ReadonlySet<object>): void {
-    if (typeof value !== 'object' || value === null || read.has(value) || this.#walked.has(value)) {
+  #pinRefsAt({ value, pointer, depth, read }: PlacedValue): void {
+    if (typeof value !== 'object' || value === null || read.has(pointer) || this.#walked.has(value)) {
+      return
+    }
+
+    if (depth >= POSITION_DEPTH) {
+      this.#pinRefsIn(value)
+
       return
     }
 
     this.#walked.add(value)
+    this.#pinOwnRefs(value)
 
-    if (isPlainObject(value)) {
-      if (typeof value.$ref === 'string') {
-        this.#pinRef(this.#toTarget(value.$ref))
-      }
+    Object.entries(value).forEach(([key, child]) =>
+      this.#pinRefsAt({ value: child, pointer: `${pointer}/${escapeSegment(key)}`, depth: depth + 1, read })
+    )
+  }
 
-      if (isPlainObject(value.discriminator)) {
-        toMappingValues(value.discriminator).forEach(name => this.#pinRef(this.#toMapped(name)))
-      }
+  /**
+   * Reads every `$ref` inside `value`, a part of the document that no side
+   * reads: a component schema that it names stays as written.
+   */
+  #pinRefsIn(value: unknown): void {
+    if (typeof value !== 'object' || value === null || this.#walked.has(value)) {
+      return
     }
 
-    Object.values(value).forEach(child => this.#pinRefsIn(child, read))
+    this.#walked.add(value)
+    this.#pinOwnRefs(value)
+
+    Object.values(value).forEach(child => this.#pinRefsIn(child))
+  }
+
+  /** Reads the `$ref` of `value`, and the values of the `mapping` of its discriminator. */
+  #pinOwnRefs(value: object): void {
+    if (!isPlainObject(value)) {
+      return
+    }
+
+    if (typeof value.$ref === 'string') {
+      this.#pinRef(this.#toTarget(value.$ref))
+    }
+
+    if (isPlainObject(value.discriminator)) {
+      toMappingValues(value.discriminator).forEach(name => this.#pinRef(this.#toMapped(name)))
+    }
   }
 
   #pinRef(target: RefTarget | undefined): void {
@@ -422,7 +464,7 @@ class FormSplit<T extends Record<string, unknown>> {
 
     for (const key of pending) {
       if (!scans.has(key)) {
-        const reached = this.#toScan(this.#schemas[key], side)
+        const reached = this.#toScan(this.#schemas[key], side, this.#toComponentAround(key))
 
         scans.set(key, reached)
         reached.refs.forEach(ref => pending.push(ref))
@@ -431,12 +473,24 @@ class FormSplit<T extends Record<string, unknown>> {
   }
 
   /** What `side` reads of `schema`: the form of the side, before any component has a form under a key of its own. */
-  #toScan(schema: unknown, side: SchemaSide): Scan {
+  #toScan(schema: unknown, side: SchemaSide, around: Around = NO_AROUND): Scan {
     const scan: Scan = { drops: false, refs: new Set() }
 
-    scan.drops = this.#toForm(schema, { side, scan }) !== schema
+    scan.drops = this.#toForm(schema, { side, scan }, new Set(), around) !== schema
 
     return scan
+  }
+
+  /** What the document decides for the component schema `key` from the outside: the names that a discriminator keeps in it. */
+  #toComponentAround(key: string): Around {
+    const keep = this.#keptByRef.size === 0 ? undefined : this.#keptByRef.get(toJsonPointer(['components', 'schemas', key]))
+
+    return keep === undefined ? NO_AROUND : { out: NO_NAMES, keep }
+  }
+
+  /** The names that a discriminator keeps in the target of `$ref`. */
+  #toKeptOf($ref: string): Names {
+    return (this.#keptByRef.size === 0 ? undefined : this.#keptByRef.get(toRefPointer(toRefParts({ $ref })))) ?? NO_NAMES
   }
 
   /** The value that a `$ref` inside the document points at. */
@@ -539,8 +593,6 @@ class FormSplit<T extends Record<string, unknown>> {
     }
 
     this.#hasKeptNames = true
-    // A group that was read before has no marked property. It is read again with the names.
-    this.#groups = { request: new Map(), response: new Map() }
 
     const seen = new Set<object>()
     const read = (value: unknown): void => {
@@ -563,11 +615,9 @@ class FormSplit<T extends Record<string, unknown>> {
       const { discriminator } = value
 
       if (isPlainObject(discriminator) && typeof discriminator.propertyName === 'string') {
-        const mapped = toMappingValues(discriminator).map(name =>
-          name.startsWith('#') ? this.#resolve(name) : this.#schemas[name]
-        )
+        const mapped = toMappingValues(discriminator).map(name => (name.startsWith('#') ? name : toWrittenSchemaRef(name)))
 
-        this.#keepName([value, ...mapped], discriminator.propertyName, new Set())
+        this.#keepInRefs([...toUnionRefs(value), ...mapped], discriminator.propertyName, new Set())
       }
 
       Object.entries(value).forEach(([key, child]) => {
@@ -587,24 +637,31 @@ class FormSplit<T extends Record<string, unknown>> {
     this.#roots.forEach(({ schema }) => read(schema))
   }
 
-  /** Keeps the property `name` in each of `schemas`, in the target of each `$ref`, and in each member of an `allOf`, an `anyOf` and a `oneOf`. */
-  #keepName(schemas: readonly unknown[], name: string, seen: Set<object>): void {
-    schemas.forEach(schema => {
-      if (!isPlainObject(schema) || seen.has(schema)) {
+  /**
+   * Keeps the property `name` in the target of each of `refs`. A target
+   * that is a `$ref`, or a union, passes the name on to its own targets.
+   * A member that is written in place gets the name from the schema
+   * around it, when its form is made.
+   */
+  #keepInRefs(refs: readonly string[], name: string, seen: Set<string>): void {
+    refs.forEach($ref => {
+      const pointer = toRefPointer(toRefParts({ $ref }))
+
+      if (seen.has(pointer)) {
         return
       }
 
-      seen.add(schema)
+      seen.add(pointer)
 
-      const names = this.#keptNames.get(schema) ?? new Set()
+      const names = this.#keptByRef.get(pointer) ?? new Set()
+      const target = this.#resolve($ref)
 
       names.add(name)
-      this.#keptNames.set(schema, names)
+      this.#keptByRef.set(pointer, names)
 
-      const members = ['allOf', ...UNIONS].flatMap(key => (Array.isArray(schema[key]) ? schema[key] : []))
-      const target = typeof schema.$ref === 'string' ? [this.#resolve(schema.$ref)] : []
-
-      this.#keepName([...target, ...members], name, seen)
+      if (isPlainObject(target)) {
+        this.#keepInRefs([...(typeof target.$ref === 'string' ? [target.$ref] : []), ...toUnionRefs(target)], name, seen)
+      }
     })
   }
 
@@ -671,17 +728,19 @@ class FormSplit<T extends Record<string, unknown>> {
     const marked = members.flatMap(member => this.#toMarkedNames(member, side))
     const inUnions = members.flatMap(member => this.#toUnionMarks(member, side))
 
-    // With no marked property so far, no form leaves a name out, and the discriminators are not read.
-    if (marked.length + inUnions.length === 0 && !this.#hasKeptNames) {
-      return EMPTY_GROUP
+    // The property that a discriminator of the object names stays.
+    const named = members.flatMap(toDiscriminatorName)
+
+    // With no marked property, no form leaves a name out, and the discriminators of the document are not read.
+    if (marked.length + inUnions.length === 0) {
+      return named.length === 0 ? EMPTY_GROUP : { marked: NO_NAMES, kept: new Set(named) }
     }
 
     this.#keepDiscriminatorNames()
 
-    const read = members.flatMap(member => [...(this.#keptNames.get(member) ?? [])])
     // A member that has the property again without the mark says what the property is for this object: it stays.
     const plain = isAlone || marked.length === 0 ? [] : members.flatMap(member => this.#toPlainNames(member, side))
-    const kept = [...read, ...marked.filter(name => plain.includes(name))]
+    const kept = [...named, ...marked.filter(name => plain.includes(name))]
     const out = [...marked, ...inUnions].filter(name => !kept.includes(name))
 
     return out.length + kept.length === 0 ? EMPTY_GROUP : { marked: new Set(out), kept: new Set(kept) }
@@ -711,8 +770,17 @@ class FormSplit<T extends Record<string, unknown>> {
       return []
     }
 
+    // A union that refers to itself is read one time.
+    if (this.#inUnions.has(schema)) {
+      return []
+    }
+
+    this.#inUnions.add(schema)
+
     const members = UNIONS.flatMap(key => (Array.isArray(schema[key]) ? schema[key] : [])).filter(isPlainObject)
-    const marked = members.map(member => this.#toGroup(member, side).marked)
+    const marked = members.map(member => this.#toOwnMarked(member, side))
+
+    this.#inUnions.delete(schema)
 
     if (marked.every(names => names.size === 0)) {
       return []
@@ -722,6 +790,18 @@ class FormSplit<T extends Record<string, unknown>> {
       !marked[index]?.has(name) && this.#toGroupNames(members[index]).declared.has(name)
 
     return marked.flatMap(names => [...names]).filter(name => !members.some((_member, index) => isPlainIn(name, index)))
+  }
+
+  /**
+   * The names that the form of `side` of `schema` leaves out when nothing
+   * around it decides. For a `$ref`, that is the form of its target, which
+   * keeps the names that a discriminator reads in it.
+   */
+  #toOwnMarked(schema: Record<string, unknown>, side: SchemaSide): Names {
+    const { marked } = this.#toGroup(schema, side)
+    const kept = typeof schema.$ref === 'string' && marked.size > 0 ? this.#toKeptOf(schema.$ref) : NO_NAMES
+
+    return kept.size === 0 ? marked : new Set([...marked].filter(name => !kept.has(name)))
   }
 
   /** The name of each property of the object that `schema` describes, and each name in a `required` of it. */
@@ -944,7 +1024,7 @@ class FormSplit<T extends Record<string, unknown>> {
     if (DATA_KEYWORDS.includes(key) || key.startsWith('x-')) {
       // The parser does not read a `$ref` in data. One that is there keeps its target as written.
       if (pass.scan !== undefined) {
-        this.#pinRefsIn(child, NO_OBJECTS)
+        this.#pinRefsIn(child)
       }
 
       return child
@@ -990,7 +1070,7 @@ class FormSplit<T extends Record<string, unknown>> {
     const isDecided = below.out.size > 0 || below.keep.size > 0
     const target = isDecided && isPlainObject(member) && typeof member.$ref === 'string' ? this.#toRefEnd(member.$ref) : undefined
 
-    if (!isPlainObject(member) || target === undefined || ancestors.has(target) || !this.#isCutBy(target, below, pass.side)) {
+    if (!isPlainObject(member) || target === undefined || ancestors.has(target) || !this.#isCutBy(member, target, below, pass.side)) {
       return this.#toForm(member, pass, ancestors, below)
     }
 
@@ -1027,12 +1107,8 @@ class FormSplit<T extends Record<string, unknown>> {
    * or it keeps a name, as a property or in a `required`, that the schema
    * leaves out.
    */
-  #isCutBy(target: Record<string, unknown>, { out, keep }: Around, side: SchemaSide): boolean {
-    if (out.size === 0 && keep.size === 0) {
-      return false
-    }
-
-    const { marked } = this.#toGroup(target, side)
+  #isCutBy(member: Record<string, unknown>, target: Record<string, unknown>, { out, keep }: Around, side: SchemaSide): boolean {
+    const marked = this.#toOwnMarked(member, side)
 
     if ([...keep].some(name => marked.has(name))) {
       return true
@@ -1066,7 +1142,7 @@ class FormSplit<T extends Record<string, unknown>> {
       return $ref
     }
 
-    const isHeld = segments.length === 0 || this.#isInForm(this.#schemas[key], segments, side)
+    const isHeld = segments.length === 0 || this.#isInForm(this.#schemas[key], segments, side, this.#toComponentAround(key))
 
     if (scan !== undefined && isHeld) {
       scan.refs.add(key)
@@ -1162,6 +1238,16 @@ const toSameOr = (given: readonly unknown[], made: unknown[]): readonly unknown[
   made.length === given.length && made.every((item, index) => item === given[index]) ? given : made
 
 /** A segment of a pointer as a `$ref` has it. */
+/** The name of the property that the discriminator of `schema` reads. */
+const toDiscriminatorName = ({ discriminator }: Record<string, unknown>): string[] =>
+  isPlainObject(discriminator) && typeof discriminator.propertyName === 'string' ? [discriminator.propertyName] : []
+
+/** The `$ref` of each member of the `anyOf` and of the `oneOf` of `schema` that is a `$ref`. */
+const toUnionRefs = (schema: Record<string, unknown>): string[] =>
+  UNIONS.flatMap(key => (Array.isArray(schema[key]) ? schema[key] : [])).flatMap(member =>
+    isPlainObject(member) && typeof member.$ref === 'string' ? [member.$ref] : []
+  )
+
 const toRefSegment = (segment: string): string => escapeSegment(segment).replaceAll('%', '%25')
 
 const toRecord = (entries: [string, unknown][]): Record<string, unknown> => {

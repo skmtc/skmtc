@@ -547,6 +547,54 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     assertStrictEquals(same.document, same.given)
   })
 
+  Deno.test(`${openapi} the property that a discriminator names stays in a base of the allOf too`, () => {
+    const kind = { type: 'string', readOnly: true }
+    // The base has the property, and each schema that the union can be has the base in its `allOf`.
+    const byUnion = split(
+      openapi,
+      {
+        Base: toObject({ kind, id: readOnlyText }, ['kind']),
+        Dog: { allOf: [ref('Base'), toObject({ bark: text })] },
+        Pet: { oneOf: [ref('Dog')], discriminator: { propertyName: 'kind' } }
+      },
+      { request: [ref('Pet')], response: [ref('Pet')] }
+    )
+
+    // The request form of `Base` has no `kind`, so the form of `Dog` has `Base` in place, with `kind`.
+    assertEquals(byUnion.schemas.DogRequest, { allOf: [toObject({ kind }, ['kind']), toObject({ bark: text })] })
+
+    // The schema with the discriminator has the property, and each child has that schema in its `allOf`.
+    const pet = { ...toObject({ kind, id: readOnlyText }, ['kind']), discriminator: { propertyName: 'kind' } }
+    const byBase = split(
+      openapi,
+      { Pet: pet, Dog: { allOf: [ref('Pet'), toObject({ bark: text })] } },
+      { request: [ref('Dog')], response: [ref('Dog')] }
+    )
+
+    assertEquals(byBase.schemas.PetRequest, { ...toObject({ kind }, ['kind']), discriminator: { propertyName: 'kind' } })
+    assertEquals(byBase.schemas.DogRequest, { allOf: [ref('PetRequest'), toObject({ bark: text })] })
+  })
+
+  Deno.test(`${openapi} a document that gives a new copy of an entry on each read has the same result`, () => {
+    const schemas = { Record: record, Owner: toObject({ id: readOnlyText, record: ref('Record') }), Event: toObject({ owner: ref('Owner') }) }
+    const uses = { request: [ref('Record'), ref('Owner')], response: [ref('Record')], webhook: [ref('Event')] }
+    const toFresh = (container: Record<string, unknown>) =>
+      new Proxy(container, {
+        get: (target, key) => {
+          const value: unknown = Reflect.get(target, key)
+
+          return typeof key === 'string' && typeof value === 'object' && value !== null ? structuredClone(value) : value
+        }
+      })
+    const document = toDocument(openapi, schemas, uses)
+    const fresh = { ...document, paths: toFresh(document.paths), components: { schemas: toFresh(document.components.schemas) } }
+
+    assertEquals(
+      JSON.parse(JSON.stringify(splitSchemaForms(fresh).document)),
+      JSON.parse(JSON.stringify(split(openapi, schemas, uses).document))
+    )
+  })
+
   Deno.test(`${openapi} a $ref to a schema whose allOf is marked leaves the property out`, () => {
     const result = split(
       openapi,
