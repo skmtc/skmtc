@@ -694,8 +694,11 @@ pub fn type_beside_single_ref(doc: &Document) -> Vec<Finding> {
 /// `null` only.
 fn members_of_another_type(doc: &Document, schema: &Schema, key: &str, beside: &[String]) -> (Vec<(usize, Vec<String>)>, bool) {
     let members = schema.list(key).filter(|_| !schema.is_one_ref(key)).unwrap_or_default();
-    let types = members.iter().map(|&member| named_types(doc, doc.follow(member))).enumerate();
-    let excluded: Vec<(usize, Vec<String>)> = types.filter(|(_, of_member)| !of_member.is_empty() && !share_a_type(beside, of_member)).collect();
+    // Null is valid for a member that allows it, when the schema allows it too.
+    let null_beside = allows_null(schema);
+    let followed = members.iter().map(|&member| doc.follow(member)).enumerate();
+    let of_another = followed.filter(|&(_, member)| !(null_beside && allows_null(&Schema { doc, path: &[], id: member }))).map(|(index, member)| (index, named_types(doc, member)));
+    let excluded: Vec<(usize, Vec<String>)> = of_another.filter(|(_, of_member)| !of_member.is_empty() && !share_a_type(beside, of_member)).collect();
     let is_each = !members.is_empty() && excluded.len() == members.len();
     (excluded, is_each)
 }
@@ -1598,6 +1601,19 @@ mod tests {
         let found = messages("3.1.0", schemas);
         let paths: Vec<&str> = found.iter().filter(|(rule, _, _)| rule == "skmtc-type-beside-union-excludes-member").map(|(_, path, _)| path.as_str()).collect();
         assert_eq!(paths, ["Node/oneOf/0"]);
+    }
+
+    // Null is valid for `A`: the type beside the union allows it, and so
+    // does the first member. No value is valid for the integer member.
+    #[test]
+    fn a_member_that_allows_null_beside_a_type_that_allows_null_is_no_case() {
+        let in_3_1 = r##"{"A":{"type":["object","null"],"anyOf":[{"type":["string","null"]},{"type":"integer"}]}}"##;
+        let in_3_0 = r##"{"A":{"type":"object","nullable":true,"anyOf":[{"type":"string","nullable":true},{"type":"integer"}]}}"##;
+        for (openapi, schemas) in [("3.1.0", in_3_1), ("3.0.3", in_3_0)] {
+            let found = messages(openapi, schemas);
+            let of_rules: Vec<(&str, &str)> = found.iter().filter(|(rule, _, _)| rule.starts_with("skmtc-type-beside-union")).map(|(rule, path, _)| (rule.as_str(), path.as_str())).collect();
+            assert_eq!(of_rules, [("skmtc-type-beside-union-excludes-member", "A/anyOf/1")], "{openapi}");
+        }
     }
 
     // `Some` has a member of the type beside the union, and `OneMember` has

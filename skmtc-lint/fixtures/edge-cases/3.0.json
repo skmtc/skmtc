@@ -1091,6 +1091,19 @@
           }
         ]
       },
+      "TypeBesideUnionNullForEach": {
+        "type": "object",
+        "nullable": true,
+        "oneOf": [
+          {
+            "type": "string",
+            "nullable": true
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
       "NumberBesideUnionOfIntegers": {
         "type": "number",
         "oneOf": [

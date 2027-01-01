@@ -54,6 +54,8 @@ struct Position {
     is_text: bool,
     /// The position is in an operation of `webhooks`, where the API sends the request.
     in_webhook: bool,
+    /// The position is in a callback of an operation. It has `in_webhook` too.
+    in_callback: bool,
     schema: u32,
     path: Vec<String>,
     /// The position in words, for a message.
@@ -75,6 +77,7 @@ fn is_text_media_type(name: &str) -> bool {
 struct Positions<'d> {
     doc: &'d Document,
     in_webhook: bool,
+    in_callback: bool,
     /// Also the positions of the callbacks of each operation. A callback has
     /// no side, as a webhook has none: its position has `in_webhook`.
     with_callbacks: bool,
@@ -120,7 +123,7 @@ impl Positions<'_> {
         for key in keys {
             if let Some(schema) = self.doc.get(owner, key) {
                 let path = path.iter().cloned().chain([key.to_string()]).collect();
-                self.found.push(Position { side, part, is_text, in_webhook: self.in_webhook, schema, path, name: name.to_string() });
+                self.found.push(Position { side, part, is_text, in_webhook: self.in_webhook, in_callback: self.in_callback, schema, path, name: name.to_string() });
             }
         }
     }
@@ -170,7 +173,7 @@ impl Positions<'_> {
     fn callbacks(&mut self, id: u32, path: &[String]) {
         let was = (self.in_webhook, self.with_callbacks);
         // A callback in a callback is not read.
-        (self.in_webhook, self.with_callbacks) = (true, false);
+        (self.in_webhook, self.in_callback, self.with_callbacks) = (true, true, false);
         for (name, callback, path) in self.entries(id, path, "callbacks") {
             let doc = self.doc;
             for entry in doc.object_entries(callback) {
@@ -185,6 +188,7 @@ impl Positions<'_> {
             }
         }
         (self.in_webhook, self.with_callbacks) = was;
+        self.in_callback = false;
     }
 
     /// The positions of the operations of `paths` or of `webhooks`.
@@ -212,7 +216,7 @@ impl Positions<'_> {
 /// The positions of the operations of a document, in the order of the
 /// document. No position of a callback: Skmtc does not read callbacks.
 fn positions(doc: &Document, with_webhooks: bool) -> Vec<Position> {
-    let mut positions = Positions { doc, in_webhook: false, with_callbacks: false, found: Vec::new() };
+    let mut positions = Positions { doc, in_webhook: false, in_callback: false, with_callbacks: false, found: Vec::new() };
     if doc.node(doc.root).kind == Kind::Object {
         positions.path_items("paths");
         if with_webhooks {
@@ -226,7 +230,7 @@ fn positions(doc: &Document, with_webhooks: bool) -> Vec<Position> {
 /// of the callbacks of the operations of `paths`. There the API sends the
 /// request.
 fn positions_without_side(doc: &Document) -> Vec<Position> {
-    let mut positions = Positions { doc, in_webhook: false, with_callbacks: true, found: Vec::new() };
+    let mut positions = Positions { doc, in_webhook: false, in_callback: false, with_callbacks: true, found: Vec::new() };
     if doc.node(doc.root).kind == Kind::Object {
         positions.path_items("paths");
         positions.path_items("webhooks");
@@ -367,41 +371,70 @@ fn binary_message(position: &Position, also_bytes: bool) -> String {
     }
     let change = match position.part {
         Part::Body => "For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
-        Part::Parameter => "For a file, send it in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
+        Part::Parameter => "For a file, send it in the request body of a method that has one, such as \"post\" or \"put\", with a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
         Part::Header => "Change the \"format\".",
     };
     format!("{case} No position that can carry bytes reaches the string. {change}")
 }
 
-/// The message of the four rules for a property that one side does not send.
-/// What the specification says depends on the version of the document.
+/// What the specification of the version says about a property with the
+/// keyword of a side, in the strength that the specification has. `name`:
+/// the property, when it is in a `required` list.
+///
+/// OpenAPI 3.0.3, Schema Object: a `readOnly` property "SHOULD NOT be sent
+/// as part of the request", and in `required` "the required will take
+/// effect on the response only". `writeOnly` is the same for the other side.
+///
+/// OpenAPI 3.1 and 3.2: the keywords are annotations of JSON Schema
+/// 2020-12 (9.4). A `readOnly` value is managed by the owning authority,
+/// which is expected to ignore or reject a change. OpenAPI 3.1.1 (4.8.24.3.2)
+/// lets the application decide, and says that it is beneficial to ignore a
+/// required `readOnly` property in a PUT. A `writeOnly` value is never
+/// present when the instance is retrieved from the owning authority.
+fn rules_for(side: Side, is_3_0: bool, required: Option<&str>) -> String {
+    let (keyword, side_name) = side_words(side);
+    let (sender, other_side) = match side {
+        Side::Request => ("a client", "response"),
+        Side::Response => ("a server", "request"),
+    };
+    match (is_3_0, side, required) {
+        (true, _, Some(_)) => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side_name}, and \"required\" applies to the {other_side} only. So the \"required\" list does not say the same thing for a request and for a response."),
+        (true, _, None) => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side_name}. So the schema has a property that the {side_name} should not have."),
+        (false, Side::Request, Some(name)) => format!(
+            "In OpenAPI 3.1 and later \"readOnly\" is an annotation: the API manages the value, and is expected to ignore or reject a change that a request makes to it. The specification lets the application decide whether a request has the property. Its example is a PUT that sends a required \"readOnly\" property again, which the API can ignore. So the document does not say whether a request has \"{name}\"."
+        ),
+        (false, Side::Request, None) => "In OpenAPI 3.1 and later \"readOnly\" is an annotation: the API manages the value, and is expected to ignore or reject a change that a request makes to it. The specification lets the application decide whether a request has the property. So the document does not say whether a request has it.".to_string(),
+        (false, Side::Response, Some(_)) => "In OpenAPI 3.1 and later \"writeOnly\" is an annotation: the value is never present when a client retrieves the object from the API, and \"required\" applies to each value. So a response that retrieves the object cannot meet the \"required\" list and the keyword.".to_string(),
+        (false, Side::Response, None) => "In OpenAPI 3.1 and later \"writeOnly\" is an annotation: the value is never present when a client retrieves the object from the API. So the schema has a property that such a response does not have.".to_string(),
+    }
+}
+
+/// What the author can change for a property of one side that is in a
+/// `required` list. `without`: what the separate schema does not have.
+fn advice_for(side: Side, name: &str, without: &str) -> String {
+    match side {
+        Side::Request => format!("If a client sets \"{name}\" in a request, remove \"readOnly\". If a request does not have \"{name}\", use a separate schema for the request, without {without}."),
+        Side::Response => format!("If a response has \"{name}\", remove \"writeOnly\". If not, use a separate schema for the response, without {without}."),
+    }
+}
+
+/// The message of the four rules for a property of one side. What the
+/// specification says depends on the version of the document.
 fn one_sided_message(case: &OneSided, name: &str, position: &Position, is_3_0: bool) -> String {
     let keyword = case.keyword;
-    let (sender, side, other_side) = match case.side {
-        Side::Request => ("a client", "request", "response"),
-        Side::Response => ("a server", "response", "request"),
-    };
+    let (_, side) = side_words(case.side);
     match case.required {
-        true => {
-            let rules = match is_3_0 {
-                true => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side}, and \"required\" applies to the {other_side} only. So the \"required\" list does not say the same thing for a request and for a response."),
-                false => format!("In OpenAPI 3.1 and later \"{keyword}\" is an annotation: {sender} should not send the property in a {side}, and \"required\" applies to each value. So a {side} cannot meet the \"required\" list and the keyword."),
-            };
-            format!(
-                "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {rules} If a {side} must have \"{name}\", remove \"{keyword}\". If not, use a separate schema for the {side}, without the property.",
-                position.name
-            )
-        }
-        false => {
-            let rules = match is_3_0 {
-                true => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side}."),
-                false => format!("In OpenAPI 3.1 and later \"{keyword}\" is an annotation: {sender} should not send the property in a {side}."),
-            };
-            format!(
-                "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {rules} So the schema has a property that the {side} does not have. The document is valid. To make the {side} plain, use a separate schema for it, without the property.",
-                position.name
-            )
-        }
+        true => format!(
+            "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {} {}",
+            position.name,
+            rules_for(case.side, is_3_0, Some(name)),
+            advice_for(case.side, name, "the property")
+        ),
+        false => format!(
+            "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {} The document is valid. To make the {side} plain, use a separate schema for it.",
+            position.name,
+            rules_for(case.side, is_3_0, None)
+        ),
     }
 }
 
@@ -418,7 +451,7 @@ fn quoted(names: &[String]) -> String {
 /// `name`. `read_only` and `write_only`: the names of the properties with
 /// the keyword on the component, when it or a schema that it reaches has
 /// such a property. No name: the properties are on a schema that it reaches.
-fn forms_message(name: &str, read_only: Option<Vec<String>>, write_only: Option<Vec<String>>) -> String {
+fn forms_message(name: &str, read_only: Option<Vec<String>>, write_only: Option<Vec<String>>, is_3_0: bool) -> String {
     let words = |keyword: &str, names: &Option<Vec<String>>| {
         names.as_ref().map(|names| match names.is_empty() {
             true => format!("\"{keyword}\" properties on a schema that it refers to"),
@@ -426,14 +459,28 @@ fn forms_message(name: &str, read_only: Option<Vec<String>>, write_only: Option<
         })
     };
     let properties: Vec<String> = [words("readOnly", &read_only), words("writeOnly", &write_only)].into_iter().flatten().collect();
-    let change = match read_only.is_some() {
-        true => "give the request its own schema without the \"readOnly\" properties",
-        false => "give the response its own schema without the \"writeOnly\" properties",
+    let (has_read_only, has_write_only) = (read_only.is_some(), write_only.is_some());
+    let rules = match is_3_0 {
+        true => {
+            let of_side = [has_read_only.then_some("a request should not send a \"readOnly\" property"), has_write_only.then_some("a response should not send a \"writeOnly\" property")];
+            format!("In OpenAPI 3.0 {}. So the one schema describes two objects, which do not have the same properties.", of_side.into_iter().flatten().collect::<Vec<_>>().join(", and "))
+        }
+        false => {
+            let of_read_only = if has_read_only { " The API manages a \"readOnly\" value, and the specification lets the application decide whether a request has it." } else { "" };
+            let of_write_only = if has_write_only { " A \"writeOnly\" value is never present when a client retrieves the object from the API." } else { "" };
+            let result = match has_read_only {
+                true => "So the one schema can describe two objects, and the document does not say whether a request has the \"readOnly\" properties.",
+                false => "So the one schema describes two objects, which do not have the same properties.",
+            };
+            format!("In OpenAPI 3.1 and later the keywords are annotations.{of_read_only}{of_write_only} {result}")
+        }
     };
-    format!(
-        "Requests and responses use the schema \"{name}\", and it has {}. A request should not send a \"readOnly\" property, and a response should not send a \"writeOnly\" property. So the one schema describes two objects, which do not have the same properties. The document is valid. To have one object for each schema, {change}.",
-        properties.join(" and ")
-    )
+    let change = match (has_read_only, has_write_only) {
+        (true, true) => "give the request its own schema without the \"readOnly\" properties, and the response its own schema without the \"writeOnly\" properties",
+        (true, false) => "give the request its own schema without the \"readOnly\" properties",
+        _ => "give the response its own schema without the \"writeOnly\" properties",
+    };
+    format!("Requests and responses use the schema \"{name}\", and it has {}. {rules} The document is valid. To have one object for each schema, {change}.", properties.join(" and "))
 }
 
 /// The words for a side in a message: its keyword and the side.
@@ -444,12 +491,23 @@ fn side_words(side: Side) -> (&'static str, &'static str) {
     })
 }
 
-/// The message of `skmtc-ref-into-schema-with-forms`. `holder`: the schema
-/// that has the place, in words.
-fn ref_into_forms_message(holder: &str, keywords: &str) -> String {
-    format!(
-        "This \"$ref\" points to a place in {holder}, which has {keywords}, on it or on a schema that it refers to. A request and a response do not have the same properties of such a schema, so what the place is depends on which of the two reads it. The \"$ref\" does not say which. Make the place a schema of \"components.schemas\", and refer to it by its name."
-    )
+/// What the place that a `$ref` points to has.
+enum InPlace {
+    /// A `readOnly` or a `writeOnly` property, on it or on a schema that it
+    /// reaches: the keywords, in words.
+    Properties(&'static str),
+    /// The place is a property with the keyword itself.
+    Keyword(&'static str),
+}
+
+/// The message of `skmtc-ref-into-schema-with-forms`. `place`: the place
+/// that the `$ref` points to, in words.
+fn ref_into_forms_message(place: &str, in_place: &InPlace) -> String {
+    let by_name = "Make the place a schema of \"components.schemas\", and refer to it by its name.";
+    match in_place {
+        InPlace::Properties(keywords) => format!("This \"$ref\" points to {place}. The place has {keywords}, on it or on a schema that it refers to, so it can be another object for a request than for a response. The \"$ref\" does not say which of the two it is. {by_name}"),
+        InPlace::Keyword(keyword) => format!("This \"$ref\" points to {place}, and the place is a \"{keyword}\" property. So the schema with the \"$ref\" has the keyword too, and nothing at the \"$ref\" shows that. {by_name}"),
+    }
 }
 
 /// A place with no side that uses a schema.
@@ -465,41 +523,62 @@ enum NoSide {
 /// The message of `skmtc-one-sided-component-used-without-side`, for the
 /// component `name` that only `side` uses, and the first place with no side
 /// that uses it too.
+///
+/// OpenAPI 3.1, `webhooks`: the Path Item Object "describes a request that
+/// may be initiated by the API provider and the expected responses". The
+/// Callback Object of 3.0.3 has the same words.
 fn used_without_side_message(name: &str, side: Side, place: &NoSide) -> String {
     let (keyword, side) = side_words(side);
     let capital = |words: &str| words.chars().take(1).flat_map(char::to_uppercase).chain(words.chars().skip(1)).collect::<String>();
+    let sent_by_api = |kind: &str| format!("The API sends the request of a {kind}, and the client receives it. So \"request\" and \"response\" have the opposite direction there, and the specification does not say how \"readOnly\" and \"writeOnly\" apply.");
     let place = match place {
-        NoSide::Webhook(position) => format!("{} uses \"{name}\" too. In a webhook the API sends the request, so a webhook is no request and no response of the API.", capital(position)),
-        NoSide::Callback(position) => format!("{} uses \"{name}\" too. In a callback the API sends the request, so a callback is no request and no response of the API.", capital(position)),
-        NoSide::Component(holder) => format!("The schema \"{holder}\" refers to \"{name}\" too. No operation uses \"{holder}\", so it is for no request and for no response."),
+        NoSide::Webhook(position) => format!("{} uses \"{name}\" too. {}", capital(position), sent_by_api("webhook")),
+        NoSide::Callback(position) => format!("{} uses \"{name}\" too. {}", capital(position), sent_by_api("callback")),
+        NoSide::Component(holder) => format!("The schema \"{holder}\" refers to \"{name}\" too. No operation uses \"{holder}\", so nothing says whether it is for a request or for a response."),
     };
     format!(
-        "Only a {side} uses the schema \"{name}\" in the operations of \"paths\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. A {side} should not send such a property. {place} So the one schema describes the object of a {side} and an object of no side, and the document does not say which properties the second one has. The document is valid. To make each object plain, use a separate schema for the {side}, without the \"{keyword}\" properties."
+        "In the operations of \"paths\" only a {side} uses the schema \"{name}\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. {place} The document does not say which properties the object has in that place. The document is valid. To make each object plain, use a separate schema for the {side}."
     )
 }
 
 /// The message of `skmtc-required-of-one-sided-property-in-allof`.
-fn required_elsewhere_message(name: &str, key: &str, side: Side) -> String {
-    let (keyword, side) = side_words(side);
+fn required_elsewhere_message(name: &str, key: &str, side: Side, is_3_0: bool) -> String {
+    let (keyword, _) = side_words(side);
     format!(
-        "A \"required\" list beside this \"{key}\", or in a member of it, has \"{name}\", and another schema of the same object has \"{name}\" as a \"{keyword}\" property. A {side} should not send a \"{keyword}\" property, so a {side} cannot meet the \"required\" list. If a {side} must have \"{name}\", remove \"{keyword}\". If not, use a separate schema for the {side}, without \"{name}\" in \"required\"."
+        "A \"required\" list beside this \"{key}\", or in a member of it, has \"{name}\", and another schema of the same object has \"{name}\" as a \"{keyword}\" property. {} {}",
+        rules_for(side, is_3_0, Some(name)),
+        advice_for(side, name, &format!("\"{name}\" in \"required\""))
     )
 }
 
 /// The message of `skmtc-one-sided-property-redeclared-in-allof`.
-fn redeclared_message(name: &str, side: Side) -> String {
-    let (keyword, side) = side_words(side);
+///
+/// JSON Schema Validation 2020-12, 9.4: "When multiple occurrences of these
+/// keywords are applicable to a single sub-instance, the resulting behavior
+/// SHOULD be as for a true value if any occurrence specifies a true value".
+/// OpenAPI 3.0 has no such sentence.
+fn redeclared_message(name: &str, side: Side, is_3_0: bool) -> String {
+    let (keyword, _) = side_words(side);
+    let rules = match is_3_0 {
+        true => "Each schema of an \"allOf\" applies to the same object, and OpenAPI 3.0 does not say what the property is when only one of them has the keyword.".to_string(),
+        false => format!("By JSON Schema the property is \"{keyword}\" when one of the schemas says so. But the schema without the keyword does not show that, so a reader of that schema alone takes the property for one with no keyword."),
+    };
     format!(
-        "The schema beside this \"allOf\", or a member of it, has the property \"{name}\" as \"{keyword}\", and another schema of the same object has \"{name}\" again, without the keyword. The schemas describe one object, so the document says two things about one property: that a {side} does not have it, and that it does. Write the keyword in each schema that has the property, or in none."
+        "The schema beside this \"allOf\", or a member of it, has the property \"{name}\" as \"{keyword}\", and another schema of the same object has \"{name}\" again, without the keyword. {rules} Write the keyword in each schema that has the property, or in none."
     )
 }
 
 /// The message of `skmtc-one-sided-discriminator`.
-fn discriminator_message(name: &str, side: Side) -> String {
-    let (keyword, side) = side_words(side);
-    format!(
-        "The \"discriminator\" of this union names the property \"{name}\", and a schema of the union has \"{name}\" as a \"{keyword}\" property. A {side} should not send a \"{keyword}\" property, but the discriminator property is what says which member a value is. Remove \"{keyword}\" from the property."
-    )
+fn discriminator_message(name: &str, side: Side, is_3_0: bool) -> String {
+    let (keyword, side_name) = side_words(side);
+    let says_which = "the discriminator property is what says which member a value is";
+    let rules = match (is_3_0, side) {
+        (true, Side::Request) => format!("In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, but {says_which}."),
+        (true, Side::Response) => format!("In OpenAPI 3.0 a server should not send a \"writeOnly\" property in a response, but {says_which}."),
+        (false, Side::Request) => format!("In OpenAPI 3.1 and later the API manages a \"readOnly\" value, and the specification lets the application decide whether a request has it. But {says_which}, so a {side_name} needs it."),
+        (false, Side::Response) => format!("In OpenAPI 3.1 and later a \"writeOnly\" value is never present when a client retrieves the object from the API. But {says_which}, so a {side_name} needs it."),
+    };
+    format!("The \"discriminator\" of this union names the property \"{name}\", and a schema of the union has \"{name}\" as a \"{keyword}\" property. {rules} Remove \"{keyword}\" from the property.")
 }
 
 /// Whether a schema is a string with `format: binary`.
@@ -759,7 +838,7 @@ pub fn request_and_response_forms(doc: &Document) -> Vec<Finding> {
         if read_only || write_only {
             let path = ["components", "schemas", name].map(str::to_string).to_vec();
             let names = |keyword: &str, has: bool| has.then(|| one_sided_names(doc, *id, keyword));
-            found.push(Finding { path, message: forms_message(name, names("readOnly", read_only), names("writeOnly", write_only)) });
+            found.push(Finding { path, message: forms_message(name, names("readOnly", read_only), names("writeOnly", write_only), is_3_0(doc)) });
         }
     }
     found
@@ -802,7 +881,7 @@ fn with_property_below(doc: &Document, roots: impl Iterator<Item = u32>) -> [Has
 
 /// The keys of an object whose keys are names, so `schema` below one of
 /// them is a name and no keyword.
-const NAME_MAPS: [&str; 8] = ["parameters", "headers", "callbacks", "content", "responses", "requestBodies", "pathItems", "webhooks"];
+const NAME_MAPS: [&str; 9] = ["parameters", "headers", "callbacks", "content", "responses", "requestBodies", "pathItems", "webhooks", "mediaTypes"];
 
 /// The path of the schema that has the place at `path`, for a place that is
 /// in a schema and is no component itself: the component for a place below a
@@ -829,6 +908,11 @@ fn pointer(path: &[String]) -> String {
 /// component, or in the schema of a position.
 struct DeepRef {
     reference: SchemaRef,
+    /// The place that the `$ref` points to.
+    target: u32,
+    /// The place has a `readOnly` property, and a `writeOnly` property, on
+    /// it or on a schema that it reaches.
+    has: (bool, bool),
     /// The schema that has the place.
     holder: u32,
     holder_path: Vec<String>,
@@ -837,7 +921,9 @@ struct DeepRef {
 /// Which places use each schema: the requests and the responses of the
 /// operations of `paths`, and the places with no side (a webhook, a
 /// callback, and a component that no operation uses). A `$ref` to a place in
-/// a schema is a use of that schema by each place that reaches the `$ref`.
+/// a schema is a use of that schema by each place that reaches the `$ref`,
+/// when the place has a `readOnly` or a `writeOnly` property on it or below
+/// it.
 struct Uses {
     by_requests: HashSet<u32>,
     by_responses: HashSet<u32>,
@@ -863,18 +949,26 @@ impl Uses {
         for (name, id) in &components {
             all.each(*id, &["components".to_string(), "schemas".to_string(), name.clone()], |_, _| {});
         }
-        let deep_refs: Vec<DeepRef> = all
+        let mut deep_refs: Vec<DeepRef> = all
             .refs
             .unwrap_or_default()
             .into_iter()
             .filter_map(|reference| {
                 let holder_path = holder_path(&reference.target_path)?.to_vec();
                 let holder = doc.node_at(&holder_path)?;
-                Some(DeepRef { reference, holder, holder_path })
+                let target = doc.node_at(&reference.target_path)?;
+                Some(DeepRef { reference, target, has: (false, false), holder, holder_path })
             })
             .collect();
-        // A `$ref` into a schema is a use of the schema by the side that reaches the `$ref`.
-        for deep in &deep_refs {
+        let [with_read_only, with_write_only] = with_property_below(doc, deep_refs.iter().map(|deep| deep.target));
+        for deep in &mut deep_refs {
+            deep.has = (with_read_only.contains(&deep.target), with_write_only.contains(&deep.target));
+        }
+        // A `$ref` to a place with such a property is a use of the schema
+        // that has the place, by the side that reaches the `$ref`. A `$ref`
+        // to a place with no such property, such as a string, is none.
+        let uses_holder = |deep: &&DeepRef| deep.has.0 || deep.has.1;
+        for deep in deep_refs.iter().filter(uses_holder) {
             if by_requests.contains(&deep.reference.id) {
                 by_requests.insert(deep.holder);
             }
@@ -889,9 +983,9 @@ impl Uses {
         let mut walk = Reached::of(doc);
         let unused = components.iter().filter(|(_, id)| !by_requests.contains(id) && !by_responses.contains(id));
         let of_positions = no_side_positions.iter().map(|position| {
-            let place = match position.path.first().is_some_and(|segment| segment == "webhooks") {
-                true => NoSide::Webhook(position.name.clone()),
-                false => NoSide::Callback(position.name.clone()),
+            let place = match position.in_callback {
+                true => NoSide::Callback(position.name.clone()),
+                false => NoSide::Webhook(position.name.clone()),
             };
             (place, position.schema, position.path.clone())
         });
@@ -904,7 +998,7 @@ impl Uses {
             }
             places.push(place);
         }
-        for deep in &deep_refs {
+        for deep in deep_refs.iter().filter(uses_holder) {
             if let Some(&place) = without_side.get(&deep.reference.id) {
                 without_side.entry(deep.holder).or_insert(place);
             }
@@ -925,24 +1019,32 @@ impl Uses {
 
 /// A `$ref` to a place in a schema that is no component itself: below a
 /// component, or in the schema of a position. One result for each such
-/// `$ref` whose schema has a `readOnly` or a `writeOnly` property, on it or
-/// on a schema that it reaches (`skmtc-ref-into-schema-with-forms`).
+/// `$ref` whose place has a `readOnly` or a `writeOnly` property, on it or
+/// on a schema that it reaches, or is such a property
+/// (`skmtc-ref-into-schema-with-forms`). No result for a place that is the
+/// same for each side, such as a string with no keyword.
 pub fn ref_into_schema_with_forms(doc: &Document) -> Vec<Finding> {
     let uses = Uses::of(doc);
-    let [with_read_only, with_write_only] = with_property_below(doc, uses.deep_refs.iter().map(|deep| deep.holder));
+    let is_3_0 = is_3_0(doc);
     let mut found = Vec::new();
     for deep in &uses.deep_refs {
-        let keywords = match (with_read_only.contains(&deep.holder), with_write_only.contains(&deep.holder)) {
-            (true, true) => "\"readOnly\" and \"writeOnly\" properties",
-            (true, false) => "\"readOnly\" properties",
-            (false, true) => "\"writeOnly\" properties",
-            (false, false) => continue,
+        let keyword = ["readOnly", "writeOnly"].into_iter().find(|keyword| has_flag(doc, is_3_0, deep.target, keyword));
+        let in_place = match (deep.has, keyword) {
+            ((true, true), _) => InPlace::Properties("\"readOnly\" and \"writeOnly\" properties"),
+            ((true, false), _) => InPlace::Properties("\"readOnly\" properties"),
+            ((false, true), _) => InPlace::Properties("\"writeOnly\" properties"),
+            (_, Some(keyword)) => InPlace::Keyword(keyword),
+            _ => continue,
         };
-        let in_words = match deep.holder_path.as_slice() {
+        let holder = match deep.holder_path.as_slice() {
             [first, second, name] if first == "components" && second == "schemas" => format!("the schema \"{name}\""),
             path => format!("the schema at \"#{}\"", pointer(path)),
         };
-        found.push((deep.reference.start, Finding { path: deep.reference.path.clone(), message: ref_into_forms_message(&in_words, keywords) }));
+        let place = match deep.target == deep.holder {
+            true => holder,
+            false => format!("a place in {holder}"),
+        };
+        found.push((deep.reference.start, Finding { path: deep.reference.path.clone(), message: ref_into_forms_message(&place, &in_place) }));
     }
     in_document_order(found)
 }
@@ -1112,7 +1214,7 @@ pub fn required_of_one_sided_property_in_allof(doc: &Document) -> Vec<Finding> {
     for_each_side(doc, |id, side| {
         let in_one_member: Vec<String> = separate_members(doc, id).into_iter().flat_map(|member| required_elsewhere_of(doc, side, member)).map(|(_, name)| name).collect();
         let here = required_elsewhere_of(doc, side, id).into_iter().filter(|(_, name)| !in_one_member.contains(name));
-        here.map(|(key, name)| (key, required_elsewhere_message(&name, key, side.side))).collect()
+        here.map(|(key, name)| (key, required_elsewhere_message(&name, key, side.side, side.is_3_0))).collect()
     })
 }
 
@@ -1131,7 +1233,7 @@ pub fn one_sided_property_redeclared_in_allof(doc: &Document) -> Vec<Finding> {
                 names.push(name);
             }
         }
-        names.iter().map(|name| ("allOf", redeclared_message(name, side.side))).collect()
+        names.iter().map(|name| ("allOf", redeclared_message(name, side.side, side.is_3_0))).collect()
     })
 }
 
@@ -1145,7 +1247,7 @@ pub fn one_sided_discriminator(doc: &Document) -> Vec<Finding> {
         let Some(name) = union_discriminator(doc, id) else { return Vec::new() };
         let is_one_sided = union_schemas(doc, id).into_iter().filter_map(|schema| property(doc, schema, &name)).any(|value| has_flag(doc, side.is_3_0, value, side.keyword));
         match is_one_sided {
-            true => vec![("discriminator", discriminator_message(&name, side.side))],
+            true => vec![("discriminator", discriminator_message(&name, side.side, side.is_3_0))],
             false => Vec::new(),
         }
     })
@@ -1233,7 +1335,7 @@ mod tests {
     #[test]
     fn the_message_for_a_parameter_and_for_a_header_says_what_to_change_there() {
         let of_parameter = message("paths//binary/form/post/parameters/0/schema");
-        assert!(of_parameter.contains("and the query parameter \"file\" of the operation \"post /binary/form\" reaches it.") && of_parameter.ends_with("For a file, send it in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\"."), "{of_parameter}");
+        assert!(of_parameter.contains("and the query parameter \"file\" of the operation \"post /binary/form\" reaches it.") && of_parameter.ends_with("For a file, send it in the request body of a method that has one, such as \"post\" or \"put\", with a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\"."), "{of_parameter}");
         let of_path = message("paths//binary/form/parameters/0/schema");
         assert!(of_path.contains("and the header parameter \"trace\" of the path \"/binary/form\" reaches it."), "{of_path}");
         let of_header = message("paths//binary/json/post/responses/200/headers/X-File/schema");
@@ -1243,31 +1345,36 @@ mod tests {
     }
 
     const REQUIRED_ID: &str = "The property \"id\" is \"readOnly\" and is in the \"required\" list of its object, and the request body of the operation \"post /records\" with the media type \"application/json\" reaches the object.";
-    const CHANGE_ID: &str = "If a request must have \"id\", remove \"readOnly\". If not, use a separate schema for the request, without the property.";
+    const CHANGE_ID: &str = "If a client sets \"id\" in a request, remove \"readOnly\". If a request does not have \"id\", use a separate schema for the request, without the property.";
+    const READ_ONLY_3_1: &str = "In OpenAPI 3.1 and later \"readOnly\" is an annotation: the API manages the value, and is expected to ignore or reject a change that a request makes to it. The specification lets the application decide whether a request has the property.";
+    const REQUIRED_3_0: &str = "So the \"required\" list does not say the same thing for a request and for a response.";
 
     #[test]
     fn in_3_0_the_message_for_a_required_property_says_that_required_is_for_the_other_side() {
         assert_eq!(
             message_of("3.0", "components/schemas/Record/properties/id"),
-            format!("{REQUIRED_ID} In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, and \"required\" applies to the response only. So the \"required\" list does not say the same thing for a request and for a response. {CHANGE_ID}")
+            format!("{REQUIRED_ID} In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, and \"required\" applies to the response only. {REQUIRED_3_0} {CHANGE_ID}")
         );
         assert_eq!(
             message_of("3.0", "components/schemas/Record/properties/pin"),
-            "The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. In OpenAPI 3.0 a server should not send a \"writeOnly\" property in a response, and \"required\" applies to the request only. So the \"required\" list does not say the same thing for a request and for a response. If a response must have \"pin\", remove \"writeOnly\". If not, use a separate schema for the response, without the property."
+            format!("The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. In OpenAPI 3.0 a server should not send a \"writeOnly\" property in a response, and \"required\" applies to the request only. {REQUIRED_3_0} If a response has \"pin\", remove \"writeOnly\". If not, use a separate schema for the response, without the property.")
         );
     }
 
-    // OpenAPI 3.1 and 3.2 do not say that `required` is for one side only.
+    // OpenAPI 3.1 and 3.2 do not say that a client should not send a
+    // `readOnly` property, and do not say that `required` is for one side.
     #[test]
-    fn in_3_1_and_3_2_the_message_says_that_the_keyword_is_an_annotation() {
+    fn in_3_1_and_3_2_the_message_says_what_the_specification_leaves_open() {
         for version in ["3.1", "3.2"] {
             assert_eq!(
                 message_of(version, "components/schemas/Record/properties/id"),
-                format!("{REQUIRED_ID} In OpenAPI 3.1 and later \"readOnly\" is an annotation: a client should not send the property in a request, and \"required\" applies to each value. So a request cannot meet the \"required\" list and the keyword. {CHANGE_ID}")
+                format!("{REQUIRED_ID} {READ_ONLY_3_1} Its example is a PUT that sends a required \"readOnly\" property again, which the API can ignore. So the document does not say whether a request has \"id\". {CHANGE_ID}")
             );
             let of_write_only = message_of(version, "components/schemas/Record/properties/pin");
-            assert!(of_write_only.contains("reaches the object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: a server should not send the property in a response, and \"required\" applies to each value. So a response cannot meet the \"required\" list and the keyword."), "{of_write_only}");
-            assert!(!of_write_only.contains("only"), "{of_write_only}");
+            assert!(of_write_only.contains("reaches the object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: the value is never present when a client retrieves the object from the API, and \"required\" applies to each value. So a response that retrieves the object cannot meet the \"required\" list and the keyword. If a response has \"pin\", remove"), "{of_write_only}");
+            for (_, rule, path, message) in lint(fixture(&format!("{version}.json"))) {
+                assert!(!message.contains("should not send") && !message.contains("applies to the"), "{rule} {path}: {message}");
+            }
         }
     }
 
@@ -1275,11 +1382,15 @@ mod tests {
     fn the_message_for_a_property_of_one_side_that_is_not_required() {
         assert_eq!(
             message_of("3.0", "components/schemas/Record/properties/createdAt"),
-            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request. So the schema has a property that the request does not have. The document is valid. To make the request plain, use a separate schema for it, without the property."
+            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request. So the schema has a property that the request should not have. The document is valid. To make the request plain, use a separate schema for it."
+        );
+        assert_eq!(
+            message("components/schemas/Record/properties/createdAt"),
+            format!("The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. {READ_ONLY_3_1} So the document does not say whether a request has it. The document is valid. To make the request plain, use a separate schema for it.")
         );
         assert_eq!(
             message("components/schemas/Record/properties/secret"),
-            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: a server should not send the property in a response. So the schema has a property that the response does not have. The document is valid. To make the response plain, use a separate schema for it, without the property."
+            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: the value is never present when a client retrieves the object from the API. So the schema has a property that such a response does not have. The document is valid. To make the response plain, use a separate schema for it."
         );
     }
 
@@ -1348,17 +1459,28 @@ mod tests {
 
     #[test]
     fn the_message_for_a_schema_of_requests_and_responses_names_the_properties() {
-        const TWO_OBJECTS: &str = "A request should not send a \"readOnly\" property, and a response should not send a \"writeOnly\" property. So the one schema describes two objects, which do not have the same properties. The document is valid. To have one object for each schema,";
+        const ONE_EACH: &str = "The document is valid. To have one object for each schema,";
+        const FOR_REQUEST: &str = "give the request its own schema without the \"readOnly\" properties";
+        const FOR_RESPONSE: &str = "the response its own schema without the \"writeOnly\" properties.";
+        const READ_ONLY: &str = "In OpenAPI 3.1 and later the keywords are annotations. The API manages a \"readOnly\" value, and the specification lets the application decide whether a request has it.";
+        const OPEN: &str = "So the one schema can describe two objects, and the document does not say whether a request has the \"readOnly\" properties.";
+        const TWO: &str = "So the one schema describes two objects, which do not have the same properties.";
+        assert_eq!(message("components/schemas/Order"), format!("Requests and responses use the schema \"Order\", and it has \"readOnly\" properties on a schema that it refers to. {READ_ONLY} {OPEN} {ONE_EACH} {FOR_REQUEST}."));
+        // A schema with the two keywords has the two changes.
         assert_eq!(
-            message("components/schemas/Order"),
-            format!("Requests and responses use the schema \"Order\", and it has \"readOnly\" properties on a schema that it refers to. {TWO_OBJECTS} give the request its own schema without the \"readOnly\" properties.")
+            message("components/schemas/Record"),
+            format!("Requests and responses use the schema \"Record\", and it has the \"readOnly\" properties \"id\", \"createdAt\", \"stamp\", \"owner\", \"besideRef\" and 1 more and the \"writeOnly\" properties \"secret\", \"pin\". {READ_ONLY} A \"writeOnly\" value is never present when a client retrieves the object from the API. {OPEN} {ONE_EACH} {FOR_REQUEST}, and {FOR_RESPONSE}")
         );
-        let of_both = message("components/schemas/Record");
-        assert!(of_both.contains("and it has the \"readOnly\" properties \"id\", \"createdAt\", \"stamp\", \"owner\", \"besideRef\" and 1 more and the \"writeOnly\" properties \"secret\", \"pin\". A request"), "{of_both}");
         assert_eq!(
             message("components/schemas/Login"),
-            format!("Requests and responses use the schema \"Login\", and it has the \"writeOnly\" property \"password\". {TWO_OBJECTS} give the response its own schema without the \"writeOnly\" properties.")
+            format!("Requests and responses use the schema \"Login\", and it has the \"writeOnly\" property \"password\". In OpenAPI 3.1 and later the keywords are annotations. A \"writeOnly\" value is never present when a client retrieves the object from the API. {TWO} {ONE_EACH} give {FOR_RESPONSE}")
         );
+        assert_eq!(
+            message_of("3.0", "components/schemas/Login"),
+            format!("Requests and responses use the schema \"Login\", and it has the \"writeOnly\" property \"password\". In OpenAPI 3.0 a response should not send a \"writeOnly\" property. {TWO} {ONE_EACH} give {FOR_RESPONSE}")
+        );
+        let of_both = message_of("3.0", "components/schemas/Record");
+        assert!(of_both.contains("In OpenAPI 3.0 a request should not send a \"readOnly\" property, and a response should not send a \"writeOnly\" property. So the one schema describes two objects"), "{of_both}");
     }
 
     // `Order` has no such property of its own, and `Folder` and `FolderLink`
@@ -1371,63 +1493,70 @@ mod tests {
     fn a_schema_has_two_forms_when_each_side_reaches_it_and_it_has_a_property_of_one_side() {
         let found = results("3.1");
         let with_forms: Vec<&str> = found.lines().filter_map(|line| line.strip_prefix("2 skmtc-request-and-response-forms components/schemas/")).collect();
-        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder", "UsedByDeepRef"]);
+        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder", "UsedByDeepObject"]);
     }
 
-    // `below` points below the component `RefHolder`, and `inPosition` at the
-    // schema of a parameter. `belowPlain` points below `Person`, which has no
-    // such property, and `whole` at a component. `belowDeep` points below
-    // `UsedByDeepRef`. The last one points at the schema of a parameter
-    // component whose name is `schema`.
+    // `below` points at a `readOnly` property of the component `RefHolder`,
+    // and `inPosition` at the schema of a parameter. `belowObject` points at
+    // an object in `UsedByDeepObject` that has a `readOnly` property. The
+    // last one points at the schema of a parameter component whose name is
+    // `schema`. `belowPlain` and `belowDeep` point at a string with no
+    // keyword, which is the same for each side, and `whole` at a component.
     #[test]
     fn a_ref_into_a_schema_with_a_property_of_one_side_has_a_result() {
         let found = lint(fixture("3.1.json"));
         let refs: Vec<&str> = found.iter().filter(|(_, rule, _, _)| rule == "skmtc-ref-into-schema-with-forms").map(|(_, _, path, _)| path.rsplit('/').next().unwrap_or_default()).collect();
-        assert_eq!(refs, ["below", "inPosition", "belowDeep", "schema"]);
-        const WHICH_SIDE: &str = "on it or on a schema that it refers to. A request and a response do not have the same properties of such a schema, so what the place is depends on which of the two reads it. The \"$ref\" does not say which. Make the place a schema of \"components.schemas\", and refer to it by its name.";
-        assert_eq!(message("paths//refs/post/responses/200/content/application/json/schema/properties/below"), format!("This \"$ref\" points to a place in the schema \"RefHolder\", which has \"readOnly\" properties, {WHICH_SIDE}"));
-        assert_eq!(
-            message("paths//refs/post/responses/200/content/application/json/schema/properties/inPosition"),
-            format!("This \"$ref\" points to a place in the schema at \"#/paths/~1records/get/parameters/0/schema\", which has \"readOnly\" and \"writeOnly\" properties, {WHICH_SIDE}")
-        );
+        assert_eq!(refs, ["below", "inPosition", "belowObject", "schema"]);
+        const BY_NAME: &str = "Make the place a schema of \"components.schemas\", and refer to it by its name.";
+        const TWO_OBJECTS: &str = "on it or on a schema that it refers to, so it can be another object for a request than for a response. The \"$ref\" does not say which of the two it is.";
+        const RESPONSE: &str = "paths//refs/post/responses/200/content/application/json/schema/properties";
+        assert_eq!(message(&format!("{RESPONSE}/below")), format!("This \"$ref\" points to a place in the schema \"RefHolder\", and the place is a \"readOnly\" property. So the schema with the \"$ref\" has the keyword too, and nothing at the \"$ref\" shows that. {BY_NAME}"));
+        assert_eq!(message(&format!("{RESPONSE}/belowObject")), format!("This \"$ref\" points to a place in the schema \"UsedByDeepObject\". The place has \"readOnly\" properties, {TWO_OBJECTS} {BY_NAME}"));
+        assert_eq!(message(&format!("{RESPONSE}/inPosition")), format!("This \"$ref\" points to the schema at \"#/paths/~1records/get/parameters/0/schema\". The place has \"readOnly\" and \"writeOnly\" properties, {TWO_OBJECTS} {BY_NAME}"));
         let of_parameter = message("paths//refs/parameter/get/responses/200/content/application/json/schema");
-        assert!(of_parameter.starts_with("This \"$ref\" points to a place in the schema at \"#/components/parameters/schema/schema\", which has \"readOnly\" properties,"), "{of_parameter}");
+        assert!(of_parameter.starts_with("This \"$ref\" points to the schema at \"#/components/parameters/schema/schema\". The place has \"readOnly\" properties,"), "{of_parameter}");
+        // A media type component of OpenAPI 3.2 whose name is `schema`.
+        let of_media_type = message_of("3.2", "paths//refs/media-type/get/responses/201/content/application/json/schema");
+        assert!(of_media_type.starts_with("This \"$ref\" points to the schema at \"#/components/mediaTypes/schema/schema\". The place has \"writeOnly\" properties,"), "{of_media_type}");
     }
 
-    // A request uses `Parked`, `Hooked`, `CalledByParameter` and
-    // `PlainParked`. `Garage`, which no operation uses, refers to `Parked`
-    // and to `PlainParked`, and a webhook has `Hooked`. A response uses
-    // `Called`, and a callback has it too. A parameter of the path item of
-    // the callback has `CalledByParameter`. `Node` is of a request only,
-    // with nothing else that refers to it. A request and `Garage` use
-    // `UsedByDeepRef`, and a response has a `$ref` to a place in it, which
-    // is a use by a response.
+    // A request uses `Parked`, `Hooked`, `HookedByRef`, `CalledByParameter`
+    // and `PlainParked`. `Garage`, which no operation uses, refers to
+    // `Parked` and to `PlainParked`, and a webhook has `Hooked`. The request
+    // body of a second webhook is a `$ref` to a component that has
+    // `HookedByRef`. A response uses `Called`, and a callback has it too. A
+    // parameter of the path item of the callback has `CalledByParameter`.
+    // `Node` is of a request only, with nothing else that refers to it.
+    //
+    // A request and `Garage` use `UsedByDeepRef` and `UsedByDeepObject`. A
+    // response has a `$ref` to a string in the first, which is no use of
+    // it. A response has a `$ref` to an object with a `readOnly` property
+    // in the second, so requests and responses use that one.
     #[test]
     fn a_component_of_one_side_that_a_place_with_no_side_uses_has_a_result() {
         let rule = "skmtc-one-sided-component-used-without-side";
-        assert_eq!(in_schemas("3.0", rule), ["Parked", "Called", "CalledByParameter"]);
+        assert_eq!(in_schemas("3.0", rule), ["Parked", "Called", "CalledByParameter", "UsedByDeepRef"]);
         for version in ["3.1", "3.2"] {
-            assert_eq!(in_schemas(version, rule), ["Parked", "Hooked", "Called", "CalledByParameter"], "{version}");
+            assert_eq!(in_schemas(version, rule), ["Parked", "Hooked", "Called", "CalledByParameter", "HookedByRef", "UsedByDeepRef"], "{version}");
         }
     }
 
     #[test]
     fn the_message_for_a_component_names_the_place_with_no_side() {
         let of = |side: &str, keyword: &str, name: &str, place: &str| {
-            format!("Only a {side} uses the schema \"{name}\" in the operations of \"paths\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. A {side} should not send such a property. {place} So the one schema describes the object of a {side} and an object of no side, and the document does not say which properties the second one has. The document is valid. To make each object plain, use a separate schema for the {side}, without the \"{keyword}\" properties.")
+            format!("In the operations of \"paths\" only a {side} uses the schema \"{name}\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. {place} The document does not say which properties the object has in that place. The document is valid. To make each object plain, use a separate schema for the {side}.")
         };
-        const IN_CALLBACK: &str = "In a callback the API sends the request, so a callback is no request and no response of the API.";
+        let sent_by_api = |kind: &str| format!("The API sends the request of a {kind}, and the client receives it. So \"request\" and \"response\" have the opposite direction there, and the specification does not say how \"readOnly\" and \"writeOnly\" apply.");
         for version in ["3.0", "3.1"] {
-            assert_eq!(message_of(version, "components/schemas/Parked"), of("request", "readOnly", "Parked", "The schema \"Garage\" refers to \"Parked\" too. No operation uses \"Garage\", so it is for no request and for no response."));
-            assert_eq!(message_of(version, "components/schemas/Called"), of("response", "writeOnly", "Called", &format!("The request body of the callback \"onCalled\" with the media type \"application/json\" uses \"Called\" too. {IN_CALLBACK}")));
-            assert_eq!(message_of(version, "components/schemas/CalledByParameter"), of("request", "readOnly", "CalledByParameter", &format!("The query parameter \"q\" of the callback \"onCalled\" uses \"CalledByParameter\" too. {IN_CALLBACK}")));
+            assert_eq!(message_of(version, "components/schemas/Parked"), of("request", "readOnly", "Parked", "The schema \"Garage\" refers to \"Parked\" too. No operation uses \"Garage\", so nothing says whether it is for a request or for a response."));
+            assert_eq!(message_of(version, "components/schemas/Called"), of("response", "writeOnly", "Called", &format!("The request body of the callback \"onCalled\" with the media type \"application/json\" uses \"Called\" too. {}", sent_by_api("callback"))));
+            assert_eq!(message_of(version, "components/schemas/CalledByParameter"), of("request", "readOnly", "CalledByParameter", &format!("The query parameter \"q\" of the callback \"onCalled\" uses \"CalledByParameter\" too. {}", sent_by_api("callback"))));
             // OpenAPI 3.0 has no webhooks, and no message there names one.
             assert!(version != "3.0" || !lint(fixture("3.0.json")).iter().any(|(_, _, _, message)| message.contains("webhook")));
         }
-        assert_eq!(
-            message("components/schemas/Hooked"),
-            of("request", "readOnly", "Hooked", "The request body of the operation \"post\" of the webhook \"hooked\" with the media type \"application/json\" uses \"Hooked\" too. In a webhook the API sends the request, so a webhook is no request and no response of the API.")
-        );
+        assert_eq!(message("components/schemas/Hooked"), of("request", "readOnly", "Hooked", &format!("The request body of the operation \"post\" of the webhook \"hooked\" with the media type \"application/json\" uses \"Hooked\" too. {}", sent_by_api("webhook"))));
+        // The request body of the webhook is a `$ref`, and the place is still a webhook.
+        assert_eq!(message("components/schemas/HookedByRef"), of("request", "readOnly", "HookedByRef", &format!("The request body of the operation \"post\" of the webhook \"byRef\" with the media type \"application/json\" uses \"HookedByRef\" too. {}", sent_by_api("webhook"))));
     }
 
     // `RequiredInSameMember` has the list and the property in one member,
@@ -1446,12 +1575,19 @@ mod tests {
                 "{version}"
             );
         }
+        // The message has the rules of the version, as `skmtc-read-only-required-in-request` has them.
+        const CASE: &str = "A \"required\" list beside this \"allOf\", or in a member of it, has \"id\", and another schema of the same object has \"id\" as a \"readOnly\" property.";
+        const CHANGE: &str = "If a client sets \"id\" in a request, remove \"readOnly\". If a request does not have \"id\", use a separate schema for the request, without \"id\" in \"required\".";
+        assert_eq!(
+            message_of("3.0", "components/schemas/RequiredInOtherMember/allOf"),
+            format!("{CASE} In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, and \"required\" applies to the response only. {REQUIRED_3_0} {CHANGE}")
+        );
         assert_eq!(
             message("components/schemas/RequiredInOtherMember/allOf"),
-            "A \"required\" list beside this \"allOf\", or in a member of it, has \"id\", and another schema of the same object has \"id\" as a \"readOnly\" property. A request should not send a \"readOnly\" property, so a request cannot meet the \"required\" list. If a request must have \"id\", remove \"readOnly\". If not, use a separate schema for the request, without \"id\" in \"required\"."
+            format!("{CASE} {READ_ONLY_3_1} Its example is a PUT that sends a required \"readOnly\" property again, which the API can ignore. So the document does not say whether a request has \"id\". {CHANGE}")
         );
         let of_response = message("components/schemas/WriteOnlyRequiredInOtherMember/allOf");
-        assert!(of_response.contains("has \"pin\" as a \"writeOnly\" property. A response should not send a \"writeOnly\" property, so a response cannot meet"), "{of_response}");
+        assert!(of_response.contains("has \"pin\" as a \"writeOnly\" property. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: the value is never present when a client retrieves the object from the API"), "{of_response}");
     }
 
     // `ReadOnlyInEachMember` has the keyword in each member that has the
@@ -1463,10 +1599,16 @@ mod tests {
         for version in ["3.0", "3.1", "3.2"] {
             assert_eq!(in_schemas(version, "skmtc-one-sided-property-redeclared-in-allof"), ["DeclaredAgain/allOf", "RequiredAndDeclaredAgain/allOf", "KeywordBesideAllOf/allOf"], "{version}");
         }
+        const CASE: &str = "The schema beside this \"allOf\", or a member of it, has the property \"id\" as \"readOnly\", and another schema of the same object has \"id\" again, without the keyword.";
+        const CHANGE: &str = "Write the keyword in each schema that has the property, or in none.";
         for name in ["DeclaredAgain", "KeywordBesideAllOf"] {
             assert_eq!(
                 message(&format!("components/schemas/{name}/allOf")),
-                "The schema beside this \"allOf\", or a member of it, has the property \"id\" as \"readOnly\", and another schema of the same object has \"id\" again, without the keyword. The schemas describe one object, so the document says two things about one property: that a request does not have it, and that it does. Write the keyword in each schema that has the property, or in none."
+                format!("{CASE} By JSON Schema the property is \"readOnly\" when one of the schemas says so. But the schema without the keyword does not show that, so a reader of that schema alone takes the property for one with no keyword. {CHANGE}")
+            );
+            assert_eq!(
+                message_of("3.0", &format!("components/schemas/{name}/allOf")),
+                format!("{CASE} Each schema of an \"allOf\" applies to the same object, and OpenAPI 3.0 does not say what the property is when only one of them has the keyword. {CHANGE}")
             );
         }
     }
@@ -1479,9 +1621,14 @@ mod tests {
         for version in ["3.0", "3.1", "3.2"] {
             assert_eq!(in_schemas(version, "skmtc-one-sided-discriminator"), ["PetByReadOnlyKind/discriminator"], "{version}");
         }
+        const CASE: &str = "The \"discriminator\" of this union names the property \"kind\", and a schema of the union has \"kind\" as a \"readOnly\" property.";
         assert_eq!(
             message("components/schemas/PetByReadOnlyKind/discriminator"),
-            "The \"discriminator\" of this union names the property \"kind\", and a schema of the union has \"kind\" as a \"readOnly\" property. A request should not send a \"readOnly\" property, but the discriminator property is what says which member a value is. Remove \"readOnly\" from the property."
+            format!("{CASE} In OpenAPI 3.1 and later the API manages a \"readOnly\" value, and the specification lets the application decide whether a request has it. But the discriminator property is what says which member a value is, so a request needs it. Remove \"readOnly\" from the property.")
+        );
+        assert_eq!(
+            message_of("3.0", "components/schemas/PetByReadOnlyKind/discriminator"),
+            format!("{CASE} In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, but the discriminator property is what says which member a value is. Remove \"readOnly\" from the property.")
         );
     }
 

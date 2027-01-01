@@ -207,7 +207,8 @@
                     "belowPlain": { "$ref": "#/components/schemas/Person/properties/name" },
                     "inPosition": { "$ref": "#/paths/~1records/get/parameters/0/schema" },
                     "whole": { "$ref": "#/components/schemas/RefHolder" },
-                    "belowDeep": { "$ref": "#/components/schemas/UsedByDeepRef/properties/n" }
+                    "belowDeep": { "$ref": "#/components/schemas/UsedByDeepRef/properties/n" },
+                    "belowObject": { "$ref": "#/components/schemas/UsedByDeepObject/properties/inner" }
                   }
                 }
               }
@@ -226,7 +227,7 @@
     },
     "/without-side": {
       "post": {
-        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "calledByParameter": { "$ref": "#/components/schemas/CalledByParameter" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" } } } } } },
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "calledByParameter": { "$ref": "#/components/schemas/CalledByParameter" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" }, "deepObject": { "$ref": "#/components/schemas/UsedByDeepObject" }, "hookedByRef": { "$ref": "#/components/schemas/HookedByRef" } } } } } },
         "responses": {
           "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }
         },
@@ -267,6 +268,7 @@
       }
     },
     "requestBodies": {
+      "HookBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HookedByRef" } } } },
       "SharedUpload": {
         "content": {
           "multipart/form-data": { "schema": { "$ref": "#/components/schemas/Shared" } },
@@ -504,6 +506,11 @@
       "TypeDog": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["dog"] } } },
       "TypeCat": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["cat"] } } },
       "CalledByParameter": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "UsedByDeepObject": {
+        "type": "object",
+        "properties": { "inner": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } } }
+      },
+      "HookedByRef": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
       "UsedByDeepRef": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } } },
       "PetBase": {
         "type": "object",

@@ -450,6 +450,23 @@
           }
         ]
       },
+      "TypeBesideUnionNullForEach": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "anyOf": [
+          {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
       "NumberBesideUnionOfIntegers": {
         "type": "number",
         "oneOf": [

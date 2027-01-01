@@ -54,6 +54,7 @@
 1 skmtc-type-beside-union-excludes-member components/schemas/TypeBesideUnionExcludesMember/oneOf/0
 1 skmtc-type-beside-union-excludes-member components/schemas/TypeBesideUnionExcludesRefMember/anyOf/0
 1 skmtc-type-beside-union-excludes-member components/schemas/TypeBesideUnionInCycle/oneOf/0
+1 skmtc-type-beside-union-excludes-member components/schemas/TypeBesideUnionNullForEach/oneOf/1
 1 skmtc-member-of-itself components/schemas/CycleSelf/oneOf
 1 skmtc-member-of-itself components/schemas/CycleSelfAllOf/allOf
 1 skmtc-member-of-itself components/schemas/CycleMutual/allOf
