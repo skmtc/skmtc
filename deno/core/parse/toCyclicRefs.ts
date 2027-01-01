@@ -65,7 +65,7 @@ const addChildRefs = (
 }
 
 /** Every `$ref` object anywhere inside a raw schema at `pointer`, with its pointer, added to `found` in document order. */
-export const toSchemaRefs = (
+const toSchemaRefs = (
   value: unknown,
   pointer: string,
   found: PlacedRef[] = [],
@@ -106,6 +106,43 @@ export const toSchemaRefs = (
   })
 
   return found
+}
+
+/**
+ * Adds to `found` the `$ref` of every `$ref` object anywhere inside a raw
+ * schema. It reads the schema as {@link toSchemaRefs} does, and builds no
+ * pointers, for a caller that reads each schema of a large document.
+ */
+export const addSchemaRefTargets = (value: unknown, found: Set<string>, ancestors: Set<object> = new Set()): void => {
+  if (Array.isArray(value)) {
+    withinAncestors(ancestors, value, () => value.forEach(item => addSchemaRefTargets(item, found, ancestors)))
+
+    return
+  }
+
+  if (!isPlainObject(value)) {
+    return
+  }
+
+  withinAncestors(ancestors, value, () => {
+    if (isRef(value)) {
+      found.add(value.$ref)
+    }
+
+    Object.entries(value).forEach(([key, child]) => {
+      if (typeof child !== 'object' || child === null || DATA_KEYWORDS.includes(key) || key.startsWith('x-')) {
+        return
+      }
+
+      if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
+        withinAncestors(ancestors, child, () =>
+          Object.values(child).forEach(member => addSchemaRefTargets(member, found, ancestors))
+        )
+      } else {
+        addSchemaRefTargets(child, found, ancestors)
+      }
+    })
+  })
 }
 
 /** Every `$ref` object anywhere in a raw document, added to `found` in document order. */

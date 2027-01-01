@@ -1,7 +1,7 @@
 import { fromModelKey, isRef, toRawRefTarget, toRefParts, toRefPointer } from '@/helpers/refFns.ts'
 import { isTextMediaType } from '@/oas/mediaType/textMediaType.ts'
 import { isPlainObject } from '@/parse/isPlainObject.ts'
-import { canNameSchema, toSchemaRefs } from '@/parse/toCyclicRefs.ts'
+import { addSchemaRefTargets, canNameSchema } from '@/parse/toCyclicRefs.ts'
 import { escapeSegment, toPointersAbove } from '@/types/JsonPointer.ts'
 import { methodValues } from '@/types/Method.ts'
 
@@ -29,13 +29,11 @@ type Placed = { pointer: string; value: unknown }
 /** A body, a response, a parameter or a header as the document has it, and its pointer. */
 type Holder = { pointer: string; value: Record<string, unknown> }
 
-/** A schema that a position reaches. */
-type Reached = {
-  pointer: string
-  position: SchemaPosition
-  /** The schema as the document has it. */
-  toValue: () => unknown
-}
+/** A schema that a position reaches through a `$ref`. */
+type Reached = { pointer: string; position: SchemaPosition }
+
+/** The schema of a position, as the document has it. */
+type Root = Reached & { schema: unknown }
 
 /** The keys of a media type that hold a schema. `itemSchema` is OpenAPI 3.2. */
 const MEDIA_TYPE_SCHEMAS = ['schema', 'itemSchema']
@@ -95,8 +93,10 @@ export class SchemaPositions {
   #document: unknown
   /** By the pointer of each position's schema and of each schema that a `$ref` reaches. */
   #positions: Map<string, SchemaPosition> = new Map()
-  /** The pointer of each schema that the `$ref`s inside a schema point at, by the pointer of that schema. */
+  /** The pointer of each schema that the `$ref`s inside a schema point at, by the pointer of that schema. Only for a schema that a `$ref` points at: more than one position can reach it. */
   #targets: Map<string, readonly string[]> = new Map()
+  /** The pointer of the schema that a `$ref` points at, by the `$ref`. `undefined` when it cannot point at a schema. */
+  #refPointers: Map<string, string | undefined> = new Map()
   /** Each body, response, parameter and header that a `$ref` led to, by its side and pointer. */
   #read: Set<string> = new Set()
 
@@ -109,6 +109,7 @@ export class SchemaPositions {
 
     // Only the walk reads these.
     this.#targets = new Map()
+    this.#refPointers = new Map()
     this.#read = new Set()
   }
 
@@ -190,7 +191,7 @@ export class SchemaPositions {
     const schema = holder.value.schema
 
     if (isPlainObject(schema)) {
-      this.#reach({ pointer, position: toPosition(side, pointer, true), toValue: () => schema })
+      this.#reach({ pointer, position: toPosition(side, pointer, true), schema })
     }
 
     this.#readContent(holder, side)
@@ -217,7 +218,7 @@ export class SchemaPositions {
         const schemaPointer = toChildPointer(mediaTypePointer, key)
 
         if (isPlainObject(schema)) {
-          this.#reach({ pointer: schemaPointer, position: toPosition(side, schemaPointer, isText), toValue: () => schema })
+          this.#reach({ pointer: schemaPointer, position: toPosition(side, schemaPointer, isText), schema })
         }
       })
     })
@@ -251,25 +252,19 @@ export class SchemaPositions {
   }
 
   /**
-   * Adds a position to a schema, and to each schema that the `$ref`s in it
-   * lead to. `pending` grows while it is walked. A schema whose kinds do not
-   * change has given them on already.
+   * Adds the position of a schema to it, and to each schema that the `$ref`s
+   * in it lead to. `pending` grows while it is walked. A schema whose kinds
+   * do not change has given them on already.
    */
-  #reach(reached: Reached): void {
-    const pending = [reached]
+  #reach({ pointer, position, schema }: Root): void {
+    this.#add(pointer, position)
 
-    for (const { pointer, position, toValue } of pending) {
-      if (!this.#add(pointer, position)) {
-        continue
+    const pending: Reached[] = this.#toRefPointers(schema).map(target => ({ pointer: target, position }))
+
+    for (const reached of pending) {
+      if (this.#add(reached.pointer, position)) {
+        this.#toTargets(reached.pointer).forEach(target => pending.push({ pointer: target, position }))
       }
-
-      this.#toTargets(pointer, toValue).forEach(target =>
-        pending.push({
-          pointer: target,
-          position,
-          toValue: () => toRawRefTarget(this.#document, fromModelKey(target))
-        })
-      )
     }
   }
 
@@ -288,23 +283,37 @@ export class SchemaPositions {
   }
 
   /** The pointer of each schema that a `$ref` inside the schema at `pointer` points at. */
-  #toTargets(pointer: string, toValue: () => unknown): readonly string[] {
+  #toTargets(pointer: string): readonly string[] {
     const known = this.#targets.get(pointer)
 
     if (known !== undefined) {
       return known
     }
 
-    const targets = new Set(
-      toSchemaRefs(toValue(), pointer)
-        .map(({ ref }) => toRefParts({ $ref: ref.$ref }))
-        .filter(canNameSchema)
-        .map(toRefPointer)
-    )
-    const pointers = [...targets]
+    const targets = this.#toRefPointers(toRawRefTarget(this.#document, fromModelKey(pointer)))
 
-    this.#targets.set(pointer, pointers)
+    this.#targets.set(pointer, targets)
 
-    return pointers
+    return targets
+  }
+
+  /** The pointer of each schema that a `$ref` inside `schema` points at, once each. */
+  #toRefPointers(schema: unknown): string[] {
+    const refs = new Set<string>()
+
+    addSchemaRefTargets(schema, refs)
+
+    return [...new Set([...refs].flatMap($ref => this.#toRefPointer($ref) ?? []))]
+  }
+
+  /** The pointer of the schema that `$ref` points at. `undefined` for a `$ref` out of the document, or to a component of another kind. */
+  #toRefPointer($ref: string): string | undefined {
+    if (!this.#refPointers.has($ref)) {
+      const parts = toRefParts({ $ref })
+
+      this.#refPointers.set($ref, canNameSchema(parts) ? toRefPointer(parts) : undefined)
+    }
+
+    return this.#refPointers.get($ref)
   }
 }
