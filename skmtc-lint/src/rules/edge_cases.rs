@@ -716,47 +716,67 @@ fn steps_back(doc: &Document, start: u32, current: u32, seen: &mut Vec<u32>) -> 
 /// A cycle of members: a schema whose `allOf`, `anyOf` or `oneOf` leads back
 /// to it through members only, with no property and no array between.
 struct MemberCycle {
-    /// The path of the first schema of the cycle in the document.
+    /// The first schema of the cycle in the document that has a way back.
+    id: u32,
+    /// The path of that schema in the document.
     path: Vec<String>,
     /// The way from that schema back to it.
     steps: Vec<Step>,
 }
 
 impl MemberCycle {
-    /// The cycle goes through an `allOf` and through a union: a schema with
-    /// an `anyOf` or a `oneOf` of schemas that have it in their `allOf`.
-    fn is_union_of_its_extensions(&self) -> bool {
-        self.steps.iter().any(|step| step.keyword == "allOf") && self.steps.iter().any(|step| step.keyword != "allOf")
+    /// The schema that each step starts at: the first schema, then the member
+    /// of each step but the last.
+    fn starts(&self) -> Vec<u32> {
+        std::iter::once(self.id).chain(self.steps[..self.steps.len() - 1].iter().map(|step| step.member)).collect()
     }
 
-    /// The schemas of the cycle as a message names them, in the order of
-    /// the steps: the name in quotes, or words for a member that is written
-    /// in place.
-    fn names(&self) -> Vec<String> {
-        let quoted = |name: &String| format!("\"{name}\"");
-        let first = self.path.last().map(quoted).unwrap_or_default();
-        let later = self.steps[..self.steps.len() - 1].iter().map(|step| step.name.as_ref().map(quoted).unwrap_or_else(|| "a member with no name".to_string()));
-        std::iter::once(first).chain(later).collect()
+    /// The name of the schema that each step starts at. A member that is
+    /// written in place has none.
+    fn names(&self) -> Vec<Option<String>> {
+        std::iter::once(self.path.last().cloned()).chain(self.steps[..self.steps.len() - 1].iter().map(|step| step.name.clone())).collect()
+    }
+
+    /// The cycle goes through a union and then through an `allOf`: a schema
+    /// with an `anyOf` or a `oneOf` of schemas that have it in their `allOf`.
+    /// A schema whose own `allOf` has a union with the schema in it is not
+    /// one: that schema is a member of itself.
+    fn is_union_of_its_extensions(&self) -> bool {
+        let has_all_of = self.steps.iter().any(|step| step.keyword == "allOf");
+        let has_union = self.steps.iter().any(|step| step.keyword != "allOf");
+        let named = self.names().iter().flatten().count();
+        has_all_of && has_union && (named > 1 || self.steps[0].keyword != "allOf")
     }
 }
 
-/// One cycle of members for each such cycle of the document, at its first
-/// schema. A cycle through a property is a value that holds a value of its
-/// own type, such as a tree, and is not here.
+fn quoted(names: &[&String]) -> String {
+    match names.is_empty() {
+        true => "a member with no name".to_string(),
+        false => names.iter().map(|name| format!("\"{name}\"")).collect::<Vec<_>>().join(", "),
+    }
+}
+
+/// One cycle of members for each such cycle of the document. A cycle through
+/// a property is a value that holds a value of its own type, such as a tree,
+/// and is not here.
 fn member_cycles(doc: &Document) -> Vec<MemberCycle> {
     let graph = RefGraph::of(doc);
     let [members, _, _] = graph.all_cycles();
+    let mut reported = Vec::new();
     let mut cycles = Vec::new();
     for (node, (id, path)) in graph.nodes.iter().enumerate() {
-        let is_first = members[node].is_some() && !members[..node].contains(&members[node]);
-        let Some(steps) = is_first.then(|| steps_back(doc, *id, *id, &mut vec![*id])).flatten() else { continue };
-        cycles.push(MemberCycle { path: path.clone(), steps });
+        let Some(cycle) = members[node].filter(|cycle| !reported.contains(cycle)) else { continue };
+        // A schema that is only a `$ref` has no member to go through. The
+        // result is at the first schema of the cycle that has one.
+        let Some(steps) = steps_back(doc, *id, *id, &mut vec![*id]) else { continue };
+        reported.push(cycle);
+        cycles.push(MemberCycle { id: *id, path: path.clone(), steps });
     }
     cycles
 }
 
 const MEMBER_CYCLE_RESULT: &str =
-    "Skmtc keeps each \"$ref\" of the cycle, so a generator gets a type that contains itself as a member, and most output languages cannot write that type.";
+    "No type can say this. Skmtc reports no issue for most such cycles, and a generator then writes a type that contains itself as a member, which does not work.";
 const WITH_AN_OVERLAY: &str = "When you cannot change the document, make this change with an overlay.";
 
 /// A schema that is a member of itself (`skmtc-member-of-itself`): each step
@@ -767,13 +787,20 @@ pub fn member_of_itself(doc: &Document) -> Vec<Finding> {
     for cycle in member_cycles(doc).into_iter().filter(|cycle| !cycle.is_union_of_its_extensions()) {
         let first = cycle.steps[0].keyword;
         let names = cycle.names();
-        let (way, solution) = match cycle.steps.len() {
-            1 => (
+        let later: Vec<&String> = names[1..].iter().flatten().collect();
+        let members = doc.get(cycle.id, first).map(|list| doc.array_items(list).len()).unwrap_or_default();
+        let (way, solution) = match (cycle.steps.len(), members) {
+            // Without its one member, the keyword would have an empty list, and Skmtc removes such a schema.
+            (1, 1) => (
+                format!("the one member of its \"{first}\" is a \"$ref\" to the schema itself"),
+                format!("Solution: remove the \"{first}\" from the schema. The other keywords of the schema say what a value is."),
+            ),
+            (1, _) => (
                 format!("its \"{first}\" has a \"$ref\" to the schema itself"),
-                format!("Solution: remove that member from the \"{first}\". The other keywords of the schema say what a value is."),
+                format!("Solution: remove that member from the \"{first}\". The other members and keywords of the schema say what a value is."),
             ),
             _ => (
-                format!("its \"{first}\" leads back to it through {}, with no property between", names[1..].join(", ")),
+                format!("its \"{first}\" leads back to it through {}, with no property between", quoted(&later)),
                 "Solution: remove one \"$ref\" of the cycle, so that no schema leads back to itself.".to_string(),
             ),
         };
@@ -792,15 +819,27 @@ pub fn variant_extends_union(doc: &Document) -> Vec<Finding> {
     let mut found = Vec::new();
     for cycle in member_cycles(doc).into_iter().filter(MemberCycle::is_union_of_its_extensions) {
         let first = cycle.steps[0].keyword;
-        let names = cycle.names();
+        let (names, starts) = (cycle.names(), cycle.starts());
         let at = cycle.steps.iter().position(|step| step.keyword != "allOf").unwrap_or_default();
-        let (parent, union) = (&names[at], cycle.steps[at].keyword);
-        let variants: Vec<&str> = names.iter().enumerate().filter(|(index, _)| *index != at).map(|(_, name)| name.as_str()).collect();
+        let union = cycle.steps[at].keyword;
+        // The union can be in a member that is written in place. The parent
+        // is then the schema with a name that the member is in.
+        let parent_at = (0..=at).rev().find(|&index| names[index].is_some()).unwrap_or_default();
+        let parent = quoted(&names[parent_at].iter().collect::<Vec<_>>());
+        let variants: Vec<&String> = names.iter().enumerate().filter(|(index, _)| *index != parent_at).filter_map(|(_, name)| name.as_ref()).collect();
+        let has_own = ["properties", "required", "additionalProperties"].iter().any(|keyword| doc.get(starts[parent_at], keyword).is_some());
+        // The `discriminator` stays with the union: Skmtc reads it only there.
+        let solution = match has_own {
+            true => format!(
+                "Solution: move the keywords of {parent} that say what each variant has, such as \"properties\" and \"required\", to a new base schema. Keep the \"{union}\" and the \"discriminator\" in {parent}. Then let each variant have the base in its \"allOf\", in place of {parent}."
+            ),
+            false => format!("Solution: remove {parent} from the \"allOf\" of each variant. {parent} has no properties of its own, so a variant gets nothing from it."),
+        };
         found.push(Finding {
             path: cycle.path.iter().cloned().chain([first.to_string()]).collect(),
             message: format!(
-                "{parent} is a union of schemas that extend it: its \"{union}\" has {}, which has {parent} in its \"allOf\". {MEMBER_CYCLE_RESULT} Solution: move the keywords that {parent} has beside its \"{union}\" to a new base schema. Then let each variant have the base in its \"allOf\", in place of {parent}. {WITH_AN_OVERLAY}",
-                variants.join(", ")
+                "{parent} is a union of schemas that extend it: its \"{union}\" leads to {}, and an \"allOf\" there leads back to {parent}. {MEMBER_CYCLE_RESULT} {solution} {WITH_AN_OVERLAY}",
+                quoted(&variants)
             ),
         });
     }

@@ -25,7 +25,8 @@ a document before you run a generator on it.
 "The rules" are the OpenAPI specification of the version of the document,
 and the JSON Schema dialect that it uses. "Practice" is what the authors of
 real documents mean. The counts on this page are from 1,981 real documents
-(2026-11-25).
+(2026-11-25). A count "of 17,607 APIs" is from the public APIs on Skmtc
+(2027-01-01).
 
 ## Severities
 
@@ -314,10 +315,14 @@ A schema can lead back to itself through the members of an `allOf`, an
 cycle. `skmtc-variant-extends-union` finds a cycle that goes through an
 `allOf` and through a union. `skmtc-member-of-itself` finds each other one.
 
-For the two, Skmtc reports no issue, and the Zod and TypeScript generators
-write code that does not work. The TypeScript type refers to itself
-(`TS2456`), and the Zod schema calls itself without end. Thus, correct the
-document before a generator writes code for it.
+For most such cycles, Skmtc reports no issue, and the Zod and TypeScript
+generators write code that does not work. The TypeScript type refers to
+itself (`TS2456`), and the Zod schema calls itself without end. Thus,
+correct the document before a generator writes code for it.
+
+One form is different. When each schema of the cycle is only an `allOf` of
+one `$ref`, Skmtc reads a loop of `$ref`s. It removes those schemas and
+reports `DANGLING_REF`.
 
 ### skmtc-member-of-itself
 
@@ -328,13 +333,14 @@ document before a generator writes code for it.
   through one keyword, such as an `allOf` in each.
 - **The rules:** the schema has no meaning. To check a value, a validator
   must check the same schema again, without end.
-- **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
-  a generator gets a type that contains itself as a member. Most output
-  languages cannot write that type.
-- **To change it:** remove the member that is the schema itself. The other
-  keywords of the schema say what a value is. For two or more schemas,
-  remove one `$ref` of the cycle. When you cannot change the document, use
-  an overlay.
+- **Skmtc:** has no decided reading. For most forms it keeps each `$ref`
+  of the cycle. A generator then gets a type that contains itself as a
+  member. Most output languages cannot write that type.
+- **To change it:** remove the member that is the schema itself. When it
+  is the only member, remove the keyword that it is in. Skmtc removes a
+  schema whose `oneOf`, `anyOf` or `allOf` has no member. For two or
+  more schemas, remove one `$ref` of the cycle. When you cannot change the
+  document, use an overlay.
 - **Documents:** 5 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
 
 ### skmtc-variant-extends-union
@@ -350,10 +356,12 @@ document before a generator writes code for it.
 - **Skmtc:** has no decided reading. It keeps each `$ref` of the cycle, so
   a generator gets a type that contains itself as a member. Most output
   languages cannot write that type.
-- **To change it:** move the keywords that the parent has beside its union
-  to a new base schema. Then let each variant have the base in its
-  `allOf`, in place of the parent. When you cannot change the document,
-  use an overlay.
+- **To change it:** move the `properties` and the `required` of the parent
+  to a new base schema. Keep the union and the `discriminator` in the
+  parent, because Skmtc reads a `discriminator` only beside a union. Then
+  let each variant have the base in its `allOf`, in place of the parent.
+  When the parent has no properties, remove the parent from the `allOf`
+  of each variant. When you cannot change the document, use an overlay.
 - **Documents:** 23 of 17,607 APIs on Skmtc. Ticket: skmtc#815.
 
 ### skmtc-required-cycle
