@@ -378,9 +378,9 @@ pub fn exclusive_bound_number(doc: &Document) -> Vec<Finding> {
     })
 }
 
-/// What a keyword of `NOT_READ` says, and why generated code cannot say it.
+/// What a keyword of `NOT_READ` says. Skmtc has no form for it.
 fn why_not_read(key: &str) -> String {
-    let no_type = "A generated type cannot say that.";
+    let no_type = "Skmtc has no form for that.";
     match key {
         "patternProperties" => format!("\"{key}\" gives a schema to each property whose name matches a pattern. {no_type}"),
         "prefixItems" => format!("\"{key}\" gives a schema to each position of an array. Skmtc has no form for that."),
@@ -412,7 +412,7 @@ pub fn keyword_not_read(doc: &Document) -> Vec<Finding> {
             }
         }
         if schema.has("discriminator") && !schema.has_any(&["oneOf", "anyOf"]) {
-            found.push(schema.finding(&["discriminator"], "A \"discriminator\" chooses a member of a \"oneOf\" or an \"anyOf\", and this schema has neither. Skmtc reads the schema without it."));
+            found.push(schema.finding(&["discriminator"], "This \"discriminator\" is in a schema with no \"oneOf\" and no \"anyOf\". Skmtc reads a \"discriminator\" only beside one of them, and reads this schema without it."));
         }
         if schema.has("unevaluatedProperties") && schema.is_composed() {
             found.push(schema.finding(&["unevaluatedProperties"], "Beside an \"allOf\", an \"anyOf\" or a \"oneOf\", \"unevaluatedProperties\" is about the properties of each member too. Skmtc has no form for that, and reads the schema without it."));
@@ -570,7 +570,8 @@ pub fn items_without_type(doc: &Document) -> Vec<Finding> {
 pub fn required_boolean(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("required") == Some(Kind::Bool) {
-            found.push(schema.finding(&["required"], "In a schema, \"required\" is a list of property names, on the object that has the properties. Here it is true or false. Skmtc reads the schema without it. Put the name of this property in the \"required\" list of its object."));
+            let change = if schema.is_bool("required", true) { "Put the name of this property in the \"required\" list of its object." } else { "Remove it: a property is optional when its name is not in that list." };
+            found.push(schema.finding(&["required"], format!("In a schema, \"required\" is a list of property names, on the object that has the properties. Here it is true or false. Skmtc reads the schema without it. {change}")));
         }
     })
 }
@@ -653,7 +654,7 @@ pub fn null_type_in_3_0(doc: &Document) -> Vec<Finding> {
 pub fn type_list_in_3_0(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         if schema.kind("type") == Some(Kind::Array) {
-            found.push(schema.finding(&["type"], "In OpenAPI 3.0 a \"type\" is one name, and this one is a list. Skmtc reads the schema as any value. Write a \"oneOf\" with a schema for each type."));
+            found.push(schema.finding(&["type"], "In OpenAPI 3.0 a \"type\" is one name, and this one is a list. Skmtc reads the schema as any value. Write a \"oneOf\" with a schema for each type. For null, write \"nullable: true\"."));
         }
     })
 }
@@ -678,7 +679,7 @@ pub fn type_beside_single_ref(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         let composed = ["allOf", "anyOf", "oneOf"].into_iter().find(|key| schema.is_one_ref(key));
         if let Some(key) = composed.filter(|_| schema.has("type") && !schema.has("$ref")) {
-            found.push(schema.finding(&["type"], format!("This \"type\" is beside {} \"{key}\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it. Today the \"type\" does not limit the target, and it can keep a null that the target allows. Do not depend on it: write the \"type\" in the target.", if key == "oneOf" { "a" } else { "an" })));
+            found.push(schema.finding(&["type"], format!("This \"type\" is beside {} \"{key}\" of one \"$ref\". It can say the type of the target again, or it can limit the target. Skmtc has no decided reading for it, and what it does is not the same for each form. Do not depend on it: write the \"type\" in the target.", if key == "oneOf" { "a" } else { "an" })));
         }
     })
 }
@@ -742,6 +743,11 @@ struct Conflict<T> {
 impl<T> Conflict<T> {
     /// Where the conflict is, for a message: nothing for the members
     /// themselves, or the property in them.
+    /// Where no value is valid: the schema, or only the property that `place` names.
+    fn where_no_value(&self) -> &'static str {
+        if self.place.is_empty() { "for the schema" } else { "for that property" }
+    }
+
     fn place(&self) -> String {
         match self.place.is_empty() {
             true => String::new(),
@@ -825,8 +831,8 @@ pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
         let members = members.as_slice();
         let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
         if let Some(conflict) = first_conflict(doc, members, &read, &share_a_type, &kept, &mut Vec::new()) {
-            let case = format!("Members of this \"allOf\" have the types \"{}\" and \"{}\"{}, so no value is valid for the schema.", conflict.first.join(", "), conflict.second.join(", "), conflict.place());
-            found.push(schema.finding(&["allOf"], by_setting(schema, &case, "allOf", "latestWins", "with the keywords of the later member")));
+            let case = format!("Members of this \"allOf\" have the types \"{}\" and \"{}\"{}, so no value is valid {}.", conflict.first.join(", "), conflict.second.join(", "), conflict.place(), conflict.where_no_value());
+            found.push(schema.finding(&["allOf"], by_setting(schema, &case, "allOf", "latestWins", "and the later member wins where the two contradict")));
         }
     })
 }
@@ -862,7 +868,7 @@ pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
         let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
         if let Some(conflict) = first_conflict(doc, members, &enum_values, &share, &kept, &mut Vec::new()) {
-            let case = format!("Two members of this \"allOf\" have an \"enum\"{}, and the two share no value, so no value is valid for the schema.", conflict.place());
+            let case = format!("Two members of this \"allOf\" have an \"enum\"{}, and the two share no value, so no value is valid {}.", conflict.place(), conflict.where_no_value());
             found.push(schema.finding(&["allOf"], by_setting(schema, &case, "allOf", "latestWins", "with the \"enum\" of the later member")));
         }
     })
@@ -1292,7 +1298,7 @@ pub fn allof_member_in_cycle(doc: &Document) -> Vec<Finding> {
         if edge.in_all_of && is_in_cycle && !is_member_of_itself {
             found.push(Finding {
                 path: edge.path.clone(),
-                message: "The target of this \"$ref\" leads back to the schema that has this \"allOf\", so the two cannot merge into one schema. The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\". A generator gets an intersection of the \"$ref\" and the other members.\n- \"merge\": Skmtc merges the target where it can.".to_string(),
+                message: "The target of this \"$ref\" leads back to the schema that has this \"allOf\", so a merge of the two can need its own result. The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\". A generator gets an intersection of the \"$ref\" and the other members.\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\", also where the target does not lead back.".to_string(),
             });
         }
     }
@@ -1391,9 +1397,36 @@ mod tests {
         let [(type_rule, _, plain), (_, _, of_types), (enum_rule, _, of_enums)] = found.as_slice() else { panic!("three results: {found:?}") };
         assert_eq!((type_rule.as_str(), enum_rule.as_str()), ("skmtc-allof-type-conflict", "skmtc-allof-enum-conflict"));
         let case = "Members of this \"allOf\" have the types \"string\" and \"number\", so no value is valid for the schema. The setting \"parse.allOf\" in skmtc.config.json controls what Skmtc does with it:\n- \"strict\" (the default): ";
-        assert!(plain.starts_with(&format!("{case}Skmtc removes this schema, and everything that refers to it.\n- \"latestWins\": Skmtc keeps the schema with the keywords of the later member. See https://")), "{plain}");
-        assert!(of_types.starts_with(&format!("{case}Skmtc leaves the member of the \"oneOf\" that has this out of the union, and removes the schema when the union has no member left.\n- \"latestWins\": Skmtc keeps the member with the keywords of the later member. See https://")), "{of_types}");
-        assert!(of_enums.starts_with("Two members of this \"allOf\" have an \"enum\", and the two share no value, so no value is valid for the schema. ") && of_enums.contains("\n- \"latestWins\": Skmtc keeps the member with the \"enum\" of the later member."), "{of_enums}");
+        assert!(plain.starts_with(&format!("{case}Skmtc removes this schema, and everything that refers to it.\n- \"latestWins\": Skmtc keeps the schema and the later member wins where the two contradict. See https://")), "{plain}");
+        assert!(of_types.starts_with(&format!("{case}Skmtc leaves the member of the \"oneOf\" that has this out of the union, and removes the schema when the union has no member left.\n- \"latestWins\": Skmtc keeps the member and the later member wins where the two contradict. See https://")), "{of_types}");
+        assert!(of_enums.starts_with("Two members of this \"allOf\" have an \"enum\", and the two share no value, so no value is valid for the schema. The setting \"parse.allOf\" in skmtc.config.json controls") && of_enums.contains("\n- \"latestWins\": Skmtc keeps the member with the \"enum\" of the later member."), "{of_enums}");
+    }
+
+    #[test]
+    fn a_conflict_at_a_property_is_about_that_property() {
+        let schemas = r#"{"X":{"allOf":[{"type":"object","properties":{"id":{"type":"number"}}},{"type":"object","properties":{"id":{"type":"string"}}}]}}"#;
+        let found = messages("3.1.0", schemas);
+        let [(_, _, message)] = found.as_slice() else { panic!("one result: {found:?}") };
+        assert!(message.starts_with("Members of this \"allOf\" have the types \"number\" and \"string\" at the property \"id\", so no value is valid for that property. The setting"), "{message}");
+    }
+
+    #[test]
+    fn the_message_of_an_all_of_member_in_a_cycle_has_each_value_of_the_setting() {
+        let schemas = r##"{"A":{"allOf":[{"$ref":"#/components/schemas/B"},{"type":"object"}]},"B":{"type":"object","properties":{"a":{"$ref":"#/components/schemas/A"}}}}"##;
+        let found = messages("3.1.0", schemas);
+        let cycle: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-allof-member-in-cycle").collect();
+        let [(_, _, message)] = cycle.as_slice() else { panic!("one result: {found:?}") };
+        assert!(message.contains("The setting \"parse.intersections\" in skmtc.config.json controls what Skmtc does with it:\n- \"cycles\" (the default): Skmtc keeps the \"$ref\"."), "{message}");
+        assert!(message.contains("\n- \"merge\": Skmtc merges the target where it can. A merge that needs its own result removes the schema.\n- \"all\": Skmtc keeps each \"$ref\" of an \"allOf\""), "{message}");
+    }
+
+    #[test]
+    fn a_required_of_false_is_to_remove() {
+        let schemas = r#"{"X":{"type":"object","properties":{"a":{"type":"string","required":true},"b":{"type":"string","required":false}}}}"#;
+        let found = messages("3.1.0", schemas);
+        let of = |name: &str| found.iter().find(|(rule, path, _)| rule == "skmtc-required-boolean" && path.contains(&format!("/{name}/"))).map(|(_, _, message)| message.clone()).unwrap_or_default();
+        assert!(of("a").contains("Put the name of this property in the \"required\" list of its object."), "{}", of("a"));
+        assert!(of("b").contains("Remove it: a property is optional when its name is not in that list."), "{}", of("b"));
     }
 
     #[test]

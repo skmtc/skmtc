@@ -193,7 +193,8 @@ cases](../openapi-edge-cases.md) has an entry for each rule, with the
 reason and with how to change the result.
 
 A message starts with the case in the document. Then it says what Skmtc
-does with the case, and what to change.
+does with the case. Where a change to the document is the answer, it
+names the change.
 
 A message can have a list, with a line for each item. Where a parse
 setting controls the case, the message has a line for each value of the
