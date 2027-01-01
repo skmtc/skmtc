@@ -711,6 +711,54 @@
     "test": "core/parse/openapiEdgeCases.test.ts"
   },
   {
+    "id": "empty-union",
+    "family": "not-read",
+    "rule": "skmtc-empty-union",
+    "withoutRule": null,
+    "title": "a oneOf or an anyOf with no member",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the document is not valid: the list must have one member or more. No value is valid for a list with none",
+    "practice": "a list that a tool left empty, for a schema with no known form",
+    "reading": "rules",
+    "handling": {
+      "route": "none"
+    },
+    "issues": [
+      "INVALID_SCHEMA"
+    ],
+    "documents": null,
+    "ticket": null,
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "keyword-of-another-type",
+    "family": "not-read",
+    "rule": "skmtc-keyword-of-another-type",
+    "withoutRule": null,
+    "title": "a keyword of one type in a schema of another type, such as minimum in a string",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the keyword says nothing about a value of the type of the schema",
+    "practice": "the type of the schema is wrong, or the keyword is there by error",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [
+      "UNEXPECTED_PROPERTY"
+    ],
+    "documents": null,
+    "ticket": null,
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
     "id": "not",
     "family": "not-read",
     "rule": "skmtc-not",

@@ -1,3 +1,7 @@
+0 skmtc-empty-union components/schemas/EmptyOneOf/oneOf
+0 skmtc-empty-union components/schemas/EmptyAnyOfInProperty/properties/value/anyOf
+0 skmtc-empty-union components/schemas/EmptyUnionOnlyMember/oneOf
+0 skmtc-empty-union components/schemas/EmptyUnionInPropertyNamedIf/properties/if/anyOf
 0 skmtc-not components/schemas/Not/not
 0 skmtc-exclusive-bound-number components/schemas/ExclusiveBound/exclusiveMinimum
 0 skmtc-allof-type-conflict components/schemas/AllOfTypes/allOf
@@ -12,6 +16,8 @@
 1 skmtc-keyword-not-read components/schemas/Conditional/else
 1 skmtc-keyword-not-read components/schemas/Xml/xml
 1 skmtc-keyword-not-read components/schemas/DiscriminatorOnObject/discriminator
+1 skmtc-keyword-not-read components/schemas/PropertyNames/propertyNames
+1 skmtc-keyword-not-read components/schemas/EmptyUnionBelowNotRead/patternProperties
 1 skmtc-keyword-without-type paths//cakes/post/responses/200/headers/X-Rate/schema/maxItems
 1 skmtc-keyword-without-type components/schemas/MinLengthOnly/minLength
 1 skmtc-keyword-without-type components/schemas/RequiredOnly/required
@@ -26,6 +32,8 @@
 1 skmtc-nullable-beside-ref components/schemas/NullableBesideRef/nullable
 1 skmtc-null-type-in-3-0 components/schemas/NullType/oneOf/1/type
 1 skmtc-type-list-in-3-0 components/schemas/TypeList/type
+1 skmtc-type-list-in-3-0 components/schemas/TypeListKeyword/type
+1 skmtc-type-list-in-3-0 components/schemas/TypeListOwnKeyword/type
 1 skmtc-const-in-3-0 components/schemas/Const/const
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAllOf/type
 1 skmtc-type-beside-single-ref components/schemas/TypeBesideAnyOf/type
@@ -37,6 +45,11 @@
 1 skmtc-required-cycle components/schemas/CycleRequired
 1 skmtc-callbacks paths//cakes/get/callbacks
 1 skmtc-mutual-tls components/securitySchemes/Tls/type
+2 skmtc-keyword-of-another-type components/schemas/MinimumOnString/minimum
+2 skmtc-keyword-of-another-type components/schemas/ItemsOnObject/items
+2 skmtc-keyword-of-another-type components/schemas/FormatOnBoolean/format
+2 skmtc-keyword-of-another-type components/schemas/RequiredString/required
+2 skmtc-keyword-of-another-type components/schemas/ExclusiveBoundOnString/exclusiveMinimum
 2 skmtc-properties-without-type components/schemas/PropertiesOnly
 2 skmtc-items-without-type components/schemas/ItemsOnly
 2 skmtc-nullable-enum-without-null components/schemas/NullableEnum/enum

@@ -185,6 +185,16 @@ const cases: EdgeCase[] = [
     expected: ref('Num')
   },
   {
+    id: 'empty-union',
+    // No value is valid, so the schema is removed.
+    expected: undefined
+  },
+  {
+    id: 'keyword-of-another-type',
+    // The keyword is lost, with an issue.
+    expected: { type: 'string' }
+  },
+  {
     id: 'not',
     // The policy `parse.not: strict`. `notSystem.test.ts` has the other setting.
     expected: undefined

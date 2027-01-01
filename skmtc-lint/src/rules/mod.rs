@@ -151,6 +151,7 @@ const fn edge_case(code: &'static str, severity: u8, formats: &'static [Format],
 /// reads what the author means, which is not what the rules say, or reads
 /// the schema in another form.
 pub const SKMTC_EDGE_CASES: &[Rule] = &[
+    edge_case("skmtc-empty-union", 0, OAS3, edge_cases::empty_union),
     edge_case("skmtc-not", 0, OAS3, edge_cases::not),
     edge_case("skmtc-exclusive-bound-number", 0, &[Format::Oas3_0], edge_cases::exclusive_bound_number),
     edge_case("skmtc-allof-type-conflict", 0, OAS3, edge_cases::allof_type_conflict),
@@ -172,6 +173,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-callbacks", 1, OAS3, edge_cases::callbacks),
     edge_case("skmtc-additional-operations", 1, &[Format::Oas3_2], edge_cases::additional_operations),
     edge_case("skmtc-mutual-tls", 1, OAS3, edge_cases::mutual_tls),
+    edge_case("skmtc-keyword-of-another-type", 2, OAS3, edge_cases::keyword_of_another_type),
     edge_case("skmtc-properties-without-type", 2, OAS3, edge_cases::properties_without_type),
     edge_case("skmtc-items-without-type", 2, OAS3, edge_cases::items_without_type),
     edge_case("skmtc-nullable-enum-without-null", 2, OAS3, edge_cases::nullable_enum_without_null),
