@@ -194,19 +194,22 @@ for (const version of ['3.0', '3.1', '3.2']) {
         )
 
         // A case with no rule has no result of the ruleset. `invalid-ref` is
-        // from the resolver of the linter, not from a rule. The site of a case
-        // about a kept `$ref` has one, so it has the result of the rule for a
-        // kept `$ref`, which is another case.
-        const unexpected = sites
+        // from the resolver of the linter, not from a rule.
+        const withNoRule = sites
           .filter(site => cases.find(({ id }) => id === site.id)?.rule === null)
           .flatMap(site =>
             results
-              .filter(({ code }) => code.startsWith('skmtc-') && code !== 'skmtc-allof-member-in-cycle')
+              .filter(({ code }) => code.startsWith('skmtc-'))
               .filter(({ path }) => isInSite(site, path))
               .map(({ code }) => `${site.id}: ${code}`)
           )
 
-        assertEquals(unexpected, [])
+        // The site of the case about a type beside a kept `$ref` has a kept
+        // `$ref`, so it has the result of the rule for one, which is another
+        // case. No other site with no rule has a result.
+        assertEquals([...new Set(withNoRule)], [
+          'type-beside-kept-ref-to-nullable: skmtc-allof-member-in-cycle'
+        ])
       } finally {
         await Deno.remove(cwd, { recursive: true })
       }

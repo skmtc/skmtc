@@ -43,3 +43,4 @@
 2 skmtc-nullable-beside-single-allof components/schemas/NullableAllOf/nullable
 2 skmtc-additional-properties-beside-allof components/schemas/ClosedAllOf/additionalProperties
 2 skmtc-allof-member-in-cycle components/schemas/CycleAllOfMember/allOf/0
+2 skmtc-allof-member-in-cycle components/schemas/CycleKeptRef/allOf/1

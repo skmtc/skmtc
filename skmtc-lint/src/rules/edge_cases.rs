@@ -497,11 +497,15 @@ pub fn additional_properties_beside_allof(doc: &Document) -> Vec<Finding> {
 
 /// The schemas that an `allOf` merges into one: each member with its `$ref`
 /// followed, and the members of an `allOf` that a member has. Each schema is
-/// there once, so a member that leads back to itself ends.
-fn participants(doc: &Document, members: &[u32]) -> Vec<u32> {
+/// there once, so a member that leads back to itself ends. A `$ref` of
+/// `kept` is no member here: Skmtc keeps it and does not merge its target.
+fn participants(doc: &Document, members: &[u32], kept: &[u32]) -> Vec<u32> {
     let mut found: Vec<u32> = Vec::new();
     let mut next: Vec<u32> = members.iter().rev().copied().collect();
     while let Some(member) = next.pop() {
+        if kept.binary_search(&member).is_ok() {
+            continue;
+        }
         let schema = doc.deref(member);
         if doc.node(schema).kind != Kind::Object || found.contains(&schema) {
             continue;
@@ -562,9 +566,10 @@ fn first_conflict<T: Clone>(
     members: &[u32],
     read: &dyn Fn(&Document, u32) -> Option<Vec<T>>,
     share: &dyn Fn(&[T], &[T]) -> bool,
+    kept: &[u32],
     place: &mut Vec<String>,
 ) -> Option<Conflict<T>> {
-    let schemas = participants(doc, members);
+    let schemas = participants(doc, members, kept);
     let said: Vec<Vec<T>> = schemas.iter().filter_map(|&schema| read(doc, schema)).collect();
     let direct = said.iter().enumerate().find_map(|(index, first)| said[index + 1..].iter().find(|second| !share(first, second)).map(|second| (first, second)));
     if let Some((first, second)) = direct {
@@ -588,7 +593,7 @@ fn first_conflict<T: Clone>(
     shared.push(("[]".to_string(), items));
     shared.into_iter().filter(|(_, values)| values.len() > 1).find_map(|(name, values)| {
         place.push(name);
-        let found = first_conflict(doc, &values, read, share, place);
+        let found = first_conflict(doc, &values, read, share, kept, place);
         place.pop();
         found
     })
@@ -611,18 +616,19 @@ fn merged_members(schema: &Schema<'_>) -> Option<Vec<u32>> {
 fn is_in_callbacks(path: &[String]) -> bool {
     let at = |index: usize, name: &str| path.get(index).is_some_and(|segment| segment == name);
     match path.first().map(String::as_str) {
-        Some("paths" | "webhooks") => at(3, "callbacks"),
-        Some("components") => at(1, "callbacks") || (at(1, "pathItems") && at(4, "callbacks")),
+        Some("paths" | "webhooks") => at(3, "callbacks") || (at(2, "additionalOperations") && at(4, "callbacks")),
+        Some("components") => at(1, "callbacks") || (at(1, "pathItems") && (at(4, "callbacks") || (at(3, "additionalOperations") && at(5, "callbacks")))),
         _ => false,
     }
 }
 
 pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
+    let kept = RefGraph::of(doc).kept_refs();
     in_schemas(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let read = |doc: &Document, member: u32| Some(named_types(doc, member)).filter(|names| !names.is_empty());
-        if let Some(conflict) = first_conflict(doc, members, &read, &share_a_type, &mut Vec::new()) {
+        if let Some(conflict) = first_conflict(doc, members, &read, &share_a_type, &kept, &mut Vec::new()) {
             found.push(schema.finding(
                 &["allOf"],
                 format!(
@@ -636,11 +642,16 @@ pub fn allof_type_conflict(doc: &Document) -> Vec<Finding> {
     })
 }
 
-/// The values of an `enum`, each as its kind and its text. `None` for an
-/// `enum` with an object or an array, which the rules here do not compare.
+/// The values of an `enum`, each as its kind and its text. A `const` is an
+/// `enum` of one value. `None` for a value that is an object or an array,
+/// which the rules here do not compare.
 fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
-    let list = doc.get(id, "enum").filter(|&list| doc.node(list).kind == Kind::Array)?;
-    doc.array_items(list)
+    let list = doc.get(id, "enum").filter(|&list| doc.node(list).kind == Kind::Array);
+    let values: Vec<u32> = match list {
+        Some(list) => doc.array_items(list).to_vec(),
+        None => vec![doc.get(id, "const")?],
+    };
+    values
         .iter()
         .map(|&item| {
             let node = doc.node(item);
@@ -656,11 +667,12 @@ fn enum_values(doc: &Document, id: u32) -> Option<Vec<(Kind, String)>> {
 }
 
 pub fn allof_enum_conflict(doc: &Document) -> Vec<Finding> {
+    let kept = RefGraph::of(doc).kept_refs();
     in_schemas(doc, |schema, found| {
         let Some(members) = merged_members(schema) else { return };
         let members = members.as_slice();
         let share = |first: &[(Kind, String)], second: &[(Kind, String)]| first.iter().any(|value| second.contains(value));
-        if let Some(conflict) = first_conflict(doc, members, &enum_values, &share, &mut Vec::new()) {
+        if let Some(conflict) = first_conflict(doc, members, &enum_values, &share, &kept, &mut Vec::new()) {
             found.push(schema.finding(
                 &["allOf"],
                 format!(
@@ -854,6 +866,8 @@ struct RefEdge {
     from: usize,
     /// The schema that the `$ref` points at.
     to: usize,
+    /// The schema that has the `$ref` keyword.
+    at: u32,
     /// The path of the `$ref` in the document.
     path: Vec<String>,
     /// The way has a property, the items of an array or another keyword
@@ -864,6 +878,14 @@ struct RefEdge {
     can_end: bool,
     /// The `$ref` is a member of an `allOf`.
     in_all_of: bool,
+}
+
+/// Whether a schema allows null or a value that is no object: `nullable`, or
+/// a `type` list with a name other than `object`.
+fn allows_another_type(doc: &Document, id: u32) -> bool {
+    let is_nullable = doc.get(id, "nullable").is_some_and(|value| doc.node(value).kind == Kind::Bool && &doc.source[doc.node(value).start as usize..doc.node(value).end as usize] == "true");
+    let has_other = doc.get(id, "type").filter(|&list| doc.node(list).kind == Kind::Array).is_some_and(|list| doc.array_items(list).iter().any(|&name| doc.str_value(name).is_some_and(|name| name != "object")));
+    is_nullable || has_other
 }
 
 /// The schemas that `$ref`s point at, and the `$ref`s in each. Skmtc finds
@@ -919,10 +941,12 @@ impl RefGraph {
         if let Some((target, target_path)) = doc.ref_step(id) {
             let target_path = target_path.to_vec();
             if let Some(to) = self.node(doc, target, &target_path) {
-                self.edges.push(RefEdge { from, to, path: path.clone(), through_value: way.through_value, can_end: way.can_end, in_all_of: way.in_all_of });
+                self.edges.push(RefEdge { from, to, at: id, path: path.clone(), through_value: way.through_value, can_end: way.can_end, in_all_of: way.in_all_of });
             }
             return;
         }
+        // Null, or a value of another type, is a value with an end.
+        let way = Way { can_end: way.can_end || allows_another_type(doc, id), ..way };
         let required: Vec<String> = doc
             .get(id, "required")
             .filter(|&list| doc.node(list).kind == Kind::Array)
@@ -935,8 +959,10 @@ impl RefGraph {
             path.push(key.clone());
             match key.as_str() {
                 "allOf" | "anyOf" | "oneOf" if kind == Kind::Array => {
-                    let inner = Way { through_value: way.through_value, can_end: way.can_end || key != "allOf", in_all_of: key == "allOf" };
-                    for (index, &member) in doc.array_items(value).iter().enumerate() {
+                    // Skmtc reads an `allOf` of one member as that member, and makes no intersection.
+                    let members = doc.array_items(value);
+                    let inner = Way { through_value: way.through_value, can_end: way.can_end || key != "allOf", in_all_of: key == "allOf" && members.len() > 1 };
+                    for (index, &member) in members.iter().enumerate() {
                         path.push(index.to_string());
                         self.read(doc, from, member, inner, path);
                         path.pop();
@@ -1030,6 +1056,16 @@ impl RefGraph {
             sizes.push(size);
         }
         (0..count).map(|node| set[node].filter(|&number| sizes[number] > 1 || forward[node].contains(&node))).collect()
+    }
+
+    /// The `$ref`s of a cycle, each as the schema that has the keyword, in
+    /// order. Skmtc keeps such a `$ref` in an `allOf` and does not merge its
+    /// target (`parse.intersections`, by default `cycles`).
+    fn kept_refs(&self) -> Vec<u32> {
+        let all = self.cycles(|_| true);
+        let mut kept: Vec<u32> = self.edges.iter().filter(|edge| all[edge.from].is_some() && all[edge.from] == all[edge.to]).map(|edge| edge.at).collect();
+        kept.sort_unstable();
+        kept
     }
 
     /// The cycles through members only, through required values only, and

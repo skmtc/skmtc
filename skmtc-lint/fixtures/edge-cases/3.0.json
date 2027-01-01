@@ -576,6 +576,52 @@
           }
         ]
       },
+      "CycleNullable": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/CycleNullable"
+          }
+        }
+      },
+      "CycleOneMemberAllOf": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "description": "The parent.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CycleOneMemberAllOf"
+              }
+            ]
+          }
+        }
+      },
+      "CycleKeptRef": {
+        "allOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/CycleKeptRefHolder"
+          }
+        ]
+      },
+      "CycleKeptRefHolder": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "$ref": "#/components/schemas/CycleKeptRefAlias"
+          }
+        }
+      },
+      "CycleKeptRefAlias": {
+        "$ref": "#/components/schemas/CycleKeptRef"
+      },
       "CycleParent": {
         "type": "object",
         "properties": {

@@ -81,8 +81,8 @@ real documents mean. The counts on this page are from 1,981 real documents
 ### skmtc-allof-enum-conflict
 
 - **Document:** an `allOf` with two members that have an `enum`, where the
-  two lists share no value. The rule reads the members as
-  `skmtc-allof-type-conflict` does.
+  two lists share no value. A `const` is an `enum` of one value. The rule
+  reads the members as `skmtc-allof-type-conflict` does.
 - **The rules:** a value must be in each list, so no value is valid.
 - **Skmtc:** removes the schema, with the issue `INVALID_SCHEMA`.
 - **To change it:** set `"parse": { "allOf": "latestWins" }`, as for
@@ -368,7 +368,8 @@ reports `DANGLING_REF`.
 
 - **Severity:** `warn`.
 - **Document:** a cycle where each way back goes through a required
-  property.
+  property. A schema on the way that allows `null`, or a type other than
+  `object`, ends the cycle. The rule does not report such a cycle.
 - **The rules:** a valid value has no end, so no value that an API can send
   is valid.
 - **Skmtc:** follows the rules. It does not change the schema.
@@ -377,8 +378,10 @@ reports `DANGLING_REF`.
 ### skmtc-allof-member-in-cycle
 
 - **Severity:** `info`.
-- **Document:** a `$ref` in an `allOf` whose target leads back to the
-  schema that has the `allOf`, through a property.
+- **Document:** a `$ref` in an `allOf` of two or more members. The target
+  of the `$ref` leads back to the schema that has the `allOf`, through a
+  property. Skmtc reads an `allOf` of one member as that member, so the
+  rule does not report it.
 - **Skmtc:** keeps the `$ref` and does not merge its target. A generator
   gets an intersection of the `$ref` and the other members. It does not get
   one object with the properties of each member.
