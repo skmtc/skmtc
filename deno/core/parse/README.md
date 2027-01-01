@@ -196,17 +196,60 @@ implemented.
 
 ## Where a schema is used
 
-`SchemaPositions.ts` says which kinds of position reach each schema: a
-request, a response, a position that can carry bytes, and the first
-position where the value can only be text. It reads the document as
-written, in one walk of the operations under `paths`, because
-references are lazy while the document is parsed. All trees share it
-through `ParseContext.schemaPositions`, which builds it on first use.
+Two rules depend on where the operations use a schema. References are
+lazy while the document is parsed, so both read the document as
+written. `schemaRoots.ts` gives each position of an operation that
+holds a schema: the `schema` and `itemSchema` of a media type of a
+request body or of a response, and the `schema` and `content` of a
+parameter or of a response header. Only the operations under `paths`
+have positions.
 
-One rule reads it today. A string with `format: binary` is a file. Where
-the value can only be text, `ParseContext.toStringFormat` leaves out
-the `format` and records `BINARY_IN_TEXT_POSITION`. The string parser
-of each tree calls it, and no other parser checks a position.
+**Request and response forms.** `ParseContext.parse` first runs
+`extract/splitSchemaForms.ts` on the document. A `readOnly` property is
+not in a request, and a `writeOnly` property is not in a response. The
+step writes that into a copy of the document, which shares each part
+that does not change:
+
+```yaml
+# In the document. POST /records takes it, and GET /records/{id} gives it.
+Record:
+  type: object
+  required: [id, name]
+  properties:
+    id:   { type: string, readOnly: true }
+    name: { type: string }
+
+# In the copy that the parser reads.
+RecordRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string }
+RecordResponse:
+  type: object
+  required: [id, name]
+  properties:
+    id:   { type: string, readOnly: true }
+    name: { type: string }
+```
+
+A schema that one side uses loses the properties in its place. The copy
+is the input of the parse from then on: the keys of inline schemas, the
+ref checks, `SchemaPositions` and a part that is built again
+(`#rebuildSchema`) all read it. So no parser knows about forms. The
+context maps the location of an issue in a form to the component that
+the author wrote, and records each form on the document
+(`OasRef.form`). A document with no `readOnly` and no `writeOnly` is
+not copied.
+
+**A binary string in a text position.** `SchemaPositions.ts` says which
+kinds of position reach each schema: a position that can carry bytes,
+and the first position where the value can only be text. One walk of
+the positions builds it, on first use (`ParseContext.schemaPositions`).
+A string with `format: binary` is a file. Where the value can only be
+text, `ParseContext.toStringFormat` leaves out the `format` and records
+`BINARY_IN_TEXT_POSITION`. The string parser of each tree calls it, and
+no other parser checks a position.
 
 ## Diagnostic levels
 

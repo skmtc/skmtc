@@ -107,6 +107,83 @@ the parser and writes the same change into a copy of the document, and as an
 Overlay. Each schema that it moves has the extension `x-skmtc-extracted`, with
 the origin as its value. That page lists the keys.
 
+### Request and response forms
+
+A `readOnly` property is one that a client does not send. A `writeOnly`
+property is one that the API does not send. So a schema that a request
+and a response share is two models. Before the parse, the parser writes
+both into its copy of the document (`splitSchemaForms`):
+
+```yaml
+# In the document. POST /records takes it, and GET /records/{id} gives it.
+Record:
+  type: object
+  required: [id, name]
+  properties:
+    id:         { type: string, readOnly: true }
+    name:       { type: string }
+    created_on: { type: string, readOnly: true }
+
+# What a generator gets.
+RecordRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string }
+RecordResponse:
+  type: object
+  required: [id, name]
+  properties:
+    id:         { type: string, readOnly: true }
+    name:       { type: string }
+    created_on: { type: string, readOnly: true }
+```
+
+The request body refers to `RecordRequest`, and the response refers to
+`RecordResponse`. There is no `Record`. A generator needs no code for
+`readOnly` or `writeOnly`: each form is an ordinary component.
+
+The rules:
+
+- A schema with no `readOnly` and no `writeOnly` property, in it or
+  below it, does not change.
+- A schema that only requests reach loses its `readOnly` properties and
+  keeps its name. A schema that only responses reach loses its
+  `writeOnly` properties and keeps its name. This applies to a component
+  and to the inline schema of a body, a response, a parameter or a
+  header.
+- A component that a request and a response reach becomes
+  `<Name>Request` and `<Name>Response` when a form differs from the
+  component. A form differs when it leaves out a property, or refers to
+  a component that has two forms. So `Order` with a `Customer` that has
+  a `readOnly` `id` has two forms, and `OrderRequest` refers to
+  `CustomerRequest`.
+- `required` of an object leaves out the properties that the form
+  leaves out.
+- A name that the document has gets a counter: `RecordRequest2`.
+
+A side reaches a schema through each `$ref`, but not through a property
+that its form leaves out. A parameter is on the request side, and a
+response header on the response side. Only the operations under `paths`
+have a side. A component that no operation reaches stays as written.
+When a webhook, or a component that stays, refers to a component with
+two forms, that component stays too, beside its forms.
+
+A property is `readOnly` when one of these is true:
+
+- Its schema has `readOnly: true`.
+- Its schema is a `$ref` to a schema that has `readOnly: true`.
+- A member of its `allOf` is one of the two.
+
+`readOnly` beside a `$ref` counts from OpenAPI 3.1. `readOnly` on a
+schema that is not a property leaves nothing out. `writeOnly` follows
+the same rules.
+
+A parse issue in a form has the location of the component that the
+author wrote. A fault that both forms have is one issue. The `form`
+of a ref says which component a form comes from. See
+[`OasRef`](../reference/api/oas-ref.md#form).
+
 ### Mechanism
 
 The walk is recursive descent. `core/parse/v3-{0,1}/document/toDocumentFieldsV3.ts`
