@@ -1011,7 +1011,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "BINARY_IN_TEXT_POSITION"
+    ],
     "documents": null,
     "ticket": "skmtc#806",
     "test": "core/parse/positionEdgeCases.test.ts"

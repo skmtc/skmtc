@@ -6,11 +6,15 @@
  * the schema of a request.
  *
  * The design for these cases is agreed in skmtc#806 and skmtc#807, and the
- * list has it. Core does not have the change yet. Until it does, a test here
- * states what core does today: one model for the schema of a position, with
- * each property and each keyword as the document has them, and no issue. It
- * is no reason to keep the result. The change to core changes `expected` in
- * each case here, and the issues of the list.
+ * list has it. A test here states what core does:
+ *
+ * - A string with `format: binary` where the value can only be text is a
+ *   plain string, with a `BINARY_IN_TEXT_POSITION` warning
+ *   (`ParseContext.toStringFormat`).
+ * - The model of a request has no `readOnly` property, and the model of a
+ *   response has no `writeOnly` property. A component that both use is two
+ *   models, `<Name>Request` and `<Name>Response`
+ *   (`extract/splitSchemaForms.ts`).
  *
  * The operation of each case is its site in `cake-shop/full/sites.ts`, which
  * Cake Shop Full is built from too.
@@ -28,8 +32,8 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 type PositionCase = {
   /** The `id` of the case in the list of `@skmtc/cake-shop`. */
   id: string
-  /** The one model that core makes for the schema of the position, as `toJsonSchema` writes it. */
-  expected: unknown
+  /** The models that core makes for the schema of the position, as `toJsonSchema` writes them. */
+  expected: unknown[]
 }
 
 /** The version that a test parses for a version of the list. */
@@ -50,36 +54,33 @@ const closed = (properties: Record<string, unknown>) => ({
 const cases: PositionCase[] = [
   {
     id: 'binary-in-text-position',
-    // Today the string stays a string with the format, in a JSON body.
-    expected: closed({ file: { type: 'string', format: 'binary' } })
+    // A JSON body cannot carry a file: the string is a plain string.
+    expected: [closed({ file: text })]
   },
   {
     id: 'read-only-required-in-request',
-    // Today the model of the request has the property, and requires it.
-    expected: { ...closed({ id: { type: 'string', readOnly: true }, label: text }), required: ['id'] }
+    // The model of the request does not have the property, and does not require it.
+    expected: [closed({ label: text })]
   },
   {
     id: 'read-only-in-request',
-    // Today the model of the request has the property.
-    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+    // The model of the request does not have the property.
+    expected: [closed({ label: text })]
   },
   {
     id: 'write-only-required-in-response',
-    // Today the model of the response has the property, and requires it.
-    expected: {
-      ...closed({ password: { type: 'string', writeOnly: true }, label: text }),
-      required: ['password']
-    }
+    // The model of the response does not have the property, and does not require it.
+    expected: [closed({ label: text })]
   },
   {
     id: 'write-only-in-response',
-    // Today the model of the response has the property.
-    expected: closed({ password: { type: 'string', writeOnly: true }, label: text })
+    // The model of the response does not have the property.
+    expected: [closed({ label: text })]
   },
   {
     id: 'request-and-response-forms',
-    // One model with the name of the component, for the request and the response.
-    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+    // Two models: the request form without the `readOnly` property, and the response form.
+    expected: [closed({ label: text }), closed({ id: { type: 'string', readOnly: true }, label: text })]
   }
 ]
 
@@ -123,7 +124,7 @@ for (const { id, expected } of cases) {
         )
       )
 
-      assertEquals(models, [expected], message)
+      assertEquals(models, expected, message)
       assertEquals(
         context.issues.map(({ type }) => type),
         issues,
