@@ -11,7 +11,8 @@ export const edgeCaseFamilies = [
   'closed-object-beside-allof',
   'allof-contradiction',
   'cycle',
-  'not-read'
+  'not-read',
+  'meaning-by-position'
 ] as const
 
 /** One question about a document that more than one case can ask. */

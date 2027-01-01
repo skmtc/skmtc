@@ -993,5 +993,105 @@
     "documents": null,
     "ticket": null,
     "test": "core/parse/refTargets.test.ts"
+  },
+  {
+    "id": "binary-in-text-position",
+    "family": "meaning-by-position",
+    "rule": "skmtc-binary-in-text-position",
+    "withoutRule": null,
+    "title": "a string with format binary in a position where the value is text",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the document is valid: OpenAPI does not say where a string with format binary can be. A JSON value, a URL-encoded form and a parameter are text, and text cannot carry the bytes of a file",
+    "practice": "not clear. The value can be text that stands for a file, such as base64 or a URL, or the media type of the position can be wrong",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#806",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "read-only-required-in-request",
+    "family": "meaning-by-position",
+    "rule": "skmtc-read-only-required-in-request",
+    "withoutRule": null,
+    "title": "a readOnly property in required, in a schema that a request reaches",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a client should not send a readOnly property in a request. OpenAPI 3.0 says that required then has effect on the response only",
+    "practice": "the same: one schema for the request and the response, where the server gives the value of the property",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "read-only-in-request",
+    "family": "meaning-by-position",
+    "rule": "skmtc-read-only-in-request",
+    "withoutRule": null,
+    "title": "a readOnly property that is not in required, in a schema that a request reaches",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a client should not send a readOnly property in a request",
+    "practice": "the same: one schema for the request and the response, where the server gives the value of the property",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "write-only-required-in-response",
+    "family": "meaning-by-position",
+    "rule": "skmtc-write-only-required-in-response",
+    "withoutRule": null,
+    "title": "a writeOnly property in required, in a schema that a response reaches",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a server should not send a writeOnly property in a response. OpenAPI 3.0 says that required then has effect on the request only",
+    "practice": "the same: one schema for the request and the response, where only the client gives the value of the property",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "write-only-in-response",
+    "family": "meaning-by-position",
+    "rule": "skmtc-write-only-in-response",
+    "withoutRule": null,
+    "title": "a writeOnly property that is not in required, in a schema that a response reaches",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a server should not send a writeOnly property in a response",
+    "practice": "the same: one schema for the request and the response, where only the client gives the value of the property",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
   }
 ]

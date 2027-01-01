@@ -4,14 +4,24 @@ import { join } from '@std/path/join'
 import { lintHeadless } from '@/lib/lint-headless.ts'
 
 // Cake Shop Main is the document with only what Skmtc supports
-// (`deno/cake-shop/main`). So no rule of `spectral:oas` and no rule of
-// `skmtc:edge-cases` has a result for it. A result here means that Main got
-// something that is not plain, or that a rule has a false result.
+// (`deno/cake-shop/main`). So no rule of `spectral:oas` has a result for it,
+// and `skmtc:edge-cases` has only the results of `MAIN_RESULTS`. Another
+// result means that Main got something that is not plain, or that a rule has
+// a false result.
 const main = fromFileUrl(new URL('../../cake-shop/main', import.meta.url))
+
+// The schema `Cake` of Main is the body of `post /cakes` and of its response,
+// and it has `readOnly` and `writeOnly` properties. What Skmtc does with them
+// is not decided (skmtc#807), so Main has these cases until then.
+const MAIN_RESULTS = [
+  'skmtc-read-only-required-in-request components/schemas/Cake/properties/id',
+  'skmtc-read-only-required-in-request components/schemas/Cake/properties/createdAt',
+  'skmtc-write-only-in-response components/schemas/Cake/properties/recipeNotes'
+]
 
 for (const version of ['3.0', '3.1', '3.2']) {
   Deno.test(
-    `Cake Shop Main ${version} has no lint result, with spectral:oas and skmtc:edge-cases`,
+    `Cake Shop Main ${version} has no lint result but those of its readOnly and writeOnly properties, with spectral:oas and skmtc:edge-cases`,
     async () => {
       const cwd = await Deno.makeTempDir()
       const ruleset = join(cwd, 'ruleset.yaml')
@@ -37,7 +47,7 @@ for (const version of ['3.0', '3.1', '3.2']) {
         )
 
         assertEquals(run.documents.length, 1)
-        assertEquals(results, [])
+        assertEquals(results, MAIN_RESULTS)
       } finally {
         await Deno.remove(cwd, { recursive: true })
       }
@@ -174,7 +184,8 @@ for (const version of ['3.0', '3.1', '3.2']) {
           .filter(({ path }) => !sites.some(site => isInSite(site, path)))
           .map(({ code, path }) => `${code} ${path.join('/')}`)
 
-        assertEquals(outside, [])
+        // The part of Full that is Main has the results of Main.
+        assertEquals(outside, MAIN_RESULTS)
 
         // A site can have the result of another rule too: the schema of one
         // case can have a second case in it, such as `nullable` in 3.1.

@@ -15,6 +15,16 @@ use skmtc_lint::session::Session;
 
 const TAG: &str = "x-skmtc-edge-case";
 
+/// The results for the part of Full that is Main. The schema `Cake` of Main
+/// is the body of `post /cakes` and of its response, and it has `readOnly`
+/// and `writeOnly` properties. What Skmtc does with them is not decided
+/// (skmtc#807), so Main has these cases until then.
+const MAIN_RESULTS: [&str; 3] = [
+    "skmtc-read-only-required-in-request components/schemas/Cake/properties/id",
+    "skmtc-read-only-required-in-request components/schemas/Cake/properties/createdAt",
+    "skmtc-write-only-in-response components/schemas/Cake/properties/recipeNotes",
+];
+
 fn read(path: &str) -> String {
     std::fs::read_to_string(format!("{}/../deno/cake-shop/{path}", env!("CARGO_MANIFEST_DIR"))).expect("a file of cake-shop")
 }
@@ -59,9 +69,9 @@ fn check(version: &str) {
     let results: Vec<(String, Vec<String>)> = ready.lint().iter().map(|result| (result.code.to_string(), result.path.clone())).collect();
     let in_site = |site: &[String], path: &[String]| path.len() >= site.len() && path[..site.len()] == *site;
 
-    // The part of Full that is Main has only what Skmtc supports.
+    // The part of Full that is Main has only what Skmtc supports, and the cases of `MAIN_RESULTS`.
     let outside: Vec<String> = results.iter().filter(|(_, path)| !tagged.iter().any(|(site, _)| in_site(site, path))).map(|(code, path)| format!("{code} {}", path.join("/"))).collect();
-    assert_eq!(outside, Vec::<String>::new(), "results outside the sites of {version}");
+    assert_eq!(outside, MAIN_RESULTS, "results outside the sites of {version}");
 
     let rules = listed_rules();
     for (site, id) in &tagged {

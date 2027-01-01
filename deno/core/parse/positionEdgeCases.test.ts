@@ -1,0 +1,130 @@
+/**
+ * The edge cases of the family `meaning-by-position` in the list of
+ * `@skmtc/cake-shop` (`cake-shop/edge-cases.json`): a schema that says one
+ * thing in one position and another thing in a second position. Examples: a
+ * string with `format: binary` in a JSON body, and a `readOnly` property in
+ * the schema of a request.
+ *
+ * Each of these cases has the reading `undecided`. A test here states what
+ * core does today, so the case is not forgotten. It is no reason to keep the
+ * result. The tickets are skmtc#806 and skmtc#807.
+ *
+ * Today core gives a generator one model for the schema of a position, with
+ * each property and each keyword as the document has them. It reports no
+ * issue.
+ *
+ * The operation of each case is its site in `cake-shop/full/sites.ts`, which
+ * Cake Shop Full is built from too.
+ */
+
+import { assert, assertEquals } from '@std/assert'
+import * as log from '@std/log'
+import { edgeCases } from '@skmtc/cake-shop/edge-cases'
+import { type SiteVersion, sites } from '@skmtc/cake-shop/full/sites'
+import { ParseContext } from '@/context/ParseContext.ts'
+import { StackTrail } from '@/context/StackTrail.ts'
+import { toDocumentObject } from '@/test/toDocumentObject.ts'
+import { toJsonSchema } from '@/test/toJsonSchema.ts'
+
+type PositionCase = {
+  /** The `id` of the case in the list of `@skmtc/cake-shop`. */
+  id: string
+  /** The one model that core makes for the schema of the position, as `toJsonSchema` writes it. */
+  expected: unknown
+}
+
+/** The version that a test parses for a version of the list. */
+const PARSED: Record<SiteVersion, string> = { '3.0': '3.0.3', '3.1': '3.1.0', '3.2': '3.2.0' }
+
+/** The file of this test, as the list names it. */
+const RECORD = 'core/parse/positionEdgeCases.test.ts'
+
+const text = { type: 'string' }
+
+/** An object as `toJsonSchema` writes it: it closes an object that says nothing. */
+const closed = (properties: Record<string, unknown>) => ({
+  type: 'object',
+  properties,
+  additionalProperties: false
+})
+
+const cases: PositionCase[] = [
+  {
+    id: 'binary-in-text-position',
+    // The string stays a string with the format, in a JSON body.
+    expected: closed({ file: { type: 'string', format: 'binary' } })
+  },
+  {
+    id: 'read-only-required-in-request',
+    // The model of the request has the property, and requires it.
+    expected: { ...closed({ id: { type: 'string', readOnly: true }, label: text }), required: ['id'] }
+  },
+  {
+    id: 'read-only-in-request',
+    // The model of the request has the property.
+    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+  },
+  {
+    id: 'write-only-required-in-response',
+    // The model of the response has the property, and requires it.
+    expected: {
+      ...closed({ password: { type: 'string', writeOnly: true }, label: text }),
+      required: ['password']
+    }
+  },
+  {
+    id: 'write-only-in-response',
+    // The model of the response has the property.
+    expected: closed({ password: { type: 'string', writeOnly: true }, label: text })
+  }
+]
+
+const recorded = edgeCases.filter(({ test }) => test === RECORD)
+
+Deno.test('each case of the list that names this file has a case here, and each case here is in the list', () => {
+  assertEquals(cases.map(({ id }) => id).sort(), recorded.map(({ id }) => id).sort())
+})
+
+for (const { id, expected } of cases) {
+  const entry = recorded.find(edgeCase => edgeCase.id === id)
+  const site = sites.find(candidate => candidate.id === id)?.document
+
+  if (entry === undefined || site === undefined) {
+    continue
+  }
+
+  const { title, rules, practice, reading, ticket, versions, issues } = entry
+
+  for (const listed of versions) {
+    const version = PARSED[listed]
+
+    Deno.test(`${version} ${title}: ${reading}${ticket === null ? '' : ` (${ticket})`}`, () => {
+      const document = { openapi: version, info: { title: 't', version: '1' }, ...site(listed) }
+      const context = new ParseContext({
+        input: { type: 'oas', value: toDocumentObject(document, `${id}.json`) },
+        logger: new log.Logger('test', 'ERROR'),
+        silent: true
+      })
+      const parsed = context.parse(new StackTrail(['TEST']))
+
+      assert(parsed.type === 'oas', 'Expected an OpenAPI document')
+
+      const message = `The rules: ${rules}. Practice: ${practice}.`
+      // Through JSON, so that a key with no value is not there.
+      const models: unknown = JSON.parse(
+        JSON.stringify(
+          Object.values(parsed.value.components.schemas).map(schema =>
+            toJsonSchema(schema, { resolve: false })
+          )
+        )
+      )
+
+      assertEquals(models, [expected], message)
+      assertEquals(
+        context.issues.map(({ type }) => type),
+        issues,
+        message
+      )
+    })
+  }
+}
