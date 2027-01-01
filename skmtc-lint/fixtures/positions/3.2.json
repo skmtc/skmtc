@@ -1,0 +1,266 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Positions", "version": "1" },
+  "paths": {
+    "/binary/json": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonUpload" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "headers": { "X-File": { "schema": { "type": "string", "format": "binary" } } },
+            "content": {
+              "application/vnd.api+json": {
+                "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } }
+              },
+              "application/x-ndjson": { "schema": { "type": "string", "format": "binary" } },
+              "text/csv; charset=utf-8": { "schema": { "type": "string", "format": "binary" } },
+              "application/soap+xml": { "schema": { "type": "string", "format": "binary" } }
+            }
+          }
+        }
+      }
+    },
+    "/binary/form": {
+      "parameters": [{ "name": "trace", "in": "header", "schema": { "type": "string", "format": "binary" } }],
+      "post": {
+        "parameters": [
+          { "name": "file", "in": "query", "schema": { "type": "string", "format": "binary" } },
+          {
+            "name": "filter",
+            "in": "query",
+            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          { "$ref": "#/components/parameters/Attachment" }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } }
+            }
+          }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    },
+    "/binary/bytes": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": { "schema": { "$ref": "#/components/schemas/MultipartOnly" } },
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } },
+            "*/*": { "schema": { "type": "string", "format": "binary" } },
+            "application/pdf": { "schema": { "type": "string", "format": "binary" } },
+            "application/ubjson": { "schema": { "type": "string", "format": "binary" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "image/png": { "schema": { "type": "string", "format": "binary" } },
+              "application/*": { "schema": { "type": "string", "format": "binary" } }
+            }
+          }
+        },
+        "callbacks": {
+          "onDone": {
+            "{$request.body#/url}": {
+              "post": {
+                "requestBody": {
+                  "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InCallbackOnly" } } }
+                },
+                "responses": { "200": { "description": "ok" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/binary/both": {
+      "post": {
+        "requestBody": { "$ref": "#/components/requestBodies/SharedUpload" },
+        "responses": { "200": { "$ref": "#/components/responses/Deep" } }
+      }
+    },
+    "/binary/cycle": {
+      "put": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Tree" } } }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    },
+    "/records": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Record" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Record" } } }
+          }
+        }
+      },
+      "get": {
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": { "id": { "type": "string", "readOnly": true }, "secret": { "type": "string", "writeOnly": true } }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "headers": {
+              "X-Meta": {
+                "schema": { "type": "object", "properties": { "token": { "type": "string", "writeOnly": true } } }
+              }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResponseOnly" } } }
+          }
+        }
+      }
+    },
+    "/records/flags": {
+      "patch": {
+        "requestBody": {
+          "content": { "multipart/form-data": { "schema": { "$ref": "#/components/schemas/RequestOnly" } } }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    },
+    "/records/cycle": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Node" } } }
+        },
+        "responses": { "204": { "description": "ok" } }
+      }
+    }
+  },
+  "webhooks": {
+    "recordMade": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InWebhookOnly" } } }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Attachment": { "name": "attachment", "in": "cookie", "schema": { "type": "string", "format": "binary" } }
+    },
+    "requestBodies": {
+      "SharedUpload": {
+        "content": {
+          "multipart/form-data": { "schema": { "$ref": "#/components/schemas/Shared" } },
+          "application/json": { "schema": { "$ref": "#/components/schemas/Shared" } }
+        }
+      },
+      "NoOperation": {
+        "content": {
+          "application/json": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } }
+        }
+      }
+    },
+    "responses": {
+      "Deep": {
+        "description": "ok",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Deep" } } }
+      }
+    },
+    "schemas": {
+      "JsonUpload": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string", "format": "binary" },
+          "name": { "type": "string" },
+          "number": { "type": "integer", "format": "binary" },
+          "encoded": { "type": "string", "format": "byte" },
+          "notThis": { "not": { "type": "string", "format": "binary" } }
+        }
+      },
+      "MultipartOnly": {
+        "type": "object",
+        "properties": { "file": { "type": "string", "format": "binary" } }
+      },
+      "InCallbackOnly": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "file": { "type": "string", "format": "binary" }, "id": { "type": "string", "readOnly": true } }
+      },
+      "InWebhookOnly": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "file": { "type": "string", "format": "binary" }, "id": { "type": "string", "readOnly": true } }
+      },
+      "Shared": {
+        "type": "object",
+        "properties": { "file": { "type": "string", "format": "binary" } }
+      },
+      "Deep": {
+        "allOf": [
+          { "type": "object", "properties": { "list": { "type": "array", "items": { "type": "string", "format": "binary" } } } },
+          { "oneOf": [{ "type": "string", "format": "binary" }, { "anyOf": [{ "type": "string", "format": "binary" }] }] }
+        ],
+        "additionalProperties": { "type": "string", "format": "binary" }
+      },
+      "Tree": {
+        "type": "object",
+        "properties": {
+          "blob": { "type": "string", "format": "binary" },
+          "children": { "type": "array", "items": { "$ref": "#/components/schemas/Tree" } }
+        }
+      },
+      "Record": {
+        "type": "object",
+        "required": ["id", "name", "pin", "stamp", "owner"],
+        "properties": {
+          "id": { "type": "string", "readOnly": true },
+          "name": { "type": "string" },
+          "createdAt": { "type": "string", "readOnly": true },
+          "notReadOnly": { "type": "string", "readOnly": false },
+          "secret": { "type": "string", "writeOnly": true },
+          "pin": { "type": "string", "writeOnly": true },
+          "stamp": { "$ref": "#/components/schemas/Stamp" },
+          "owner": { "allOf": [{ "$ref": "#/components/schemas/Person" }], "readOnly": true },
+          "besideRef": { "$ref": "#/components/schemas/Person", "readOnly": true },
+          "throughTwo": { "$ref": "#/components/schemas/StampAgain" }
+        }
+      },
+      "Stamp": { "type": "string", "readOnly": true },
+      "StampAgain": { "$ref": "#/components/schemas/Stamp" },
+      "Person": { "type": "object", "properties": { "name": { "type": "string" } } },
+      "ResponseOnly": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "seenAt": { "type": "string", "readOnly": true } }
+      },
+      "RequestOnly": {
+        "type": "object",
+        "required": ["password"],
+        "properties": { "password": { "type": "string", "writeOnly": true }, "hint": { "type": "string", "writeOnly": true } }
+      },
+      "NoOperation": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "file": { "type": "string", "format": "binary" } }
+      },
+      "Node": {
+        "type": "object",
+        "required": ["id", "next"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "next": { "$ref": "#/components/schemas/Node" } }
+      }
+    }
+  }
+}

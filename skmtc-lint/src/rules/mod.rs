@@ -13,6 +13,7 @@ mod examples;
 mod oas;
 mod operations;
 mod optional;
+mod positions;
 mod schemas;
 mod security;
 mod servers;
@@ -173,6 +174,9 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-callbacks", 1, OAS3, edge_cases::callbacks),
     edge_case("skmtc-additional-operations", 1, &[Format::Oas3_2], edge_cases::additional_operations),
     edge_case("skmtc-mutual-tls", 1, OAS3, edge_cases::mutual_tls),
+    edge_case("skmtc-binary-in-text-position", 1, OAS3, positions::binary_in_text_position),
+    edge_case("skmtc-read-only-required-in-request", 1, OAS3, positions::read_only_required_in_request),
+    edge_case("skmtc-write-only-required-in-response", 1, OAS3, positions::write_only_required_in_response),
     edge_case("skmtc-keyword-of-another-type", 2, OAS3, edge_cases::keyword_of_another_type),
     edge_case("skmtc-properties-without-type", 2, OAS3, edge_cases::properties_without_type),
     edge_case("skmtc-items-without-type", 2, OAS3, edge_cases::items_without_type),
@@ -181,6 +185,8 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-nullable-beside-single-allof", 2, OAS3, edge_cases::nullable_beside_single_allof),
     edge_case("skmtc-additional-properties-beside-allof", 2, OAS3, edge_cases::additional_properties_beside_allof),
     edge_case("skmtc-allof-member-in-cycle", 2, OAS3, edge_cases::allof_member_in_cycle),
+    edge_case("skmtc-read-only-in-request", 2, OAS3, positions::read_only_in_request),
+    edge_case("skmtc-write-only-in-response", 2, OAS3, positions::write_only_in_response),
 ];
 
 /// How many rules there are, of every ruleset.

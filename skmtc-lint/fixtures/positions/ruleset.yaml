@@ -1,0 +1,7 @@
+extends: [[spectral:oas, off], [skmtc:edge-cases, off]]
+rules:
+  skmtc-binary-in-text-position: true
+  skmtc-read-only-required-in-request: true
+  skmtc-read-only-in-request: true
+  skmtc-write-only-required-in-response: true
+  skmtc-write-only-in-response: true
