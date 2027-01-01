@@ -166,6 +166,57 @@
         "responses": { "204": { "description": "ok" } }
       }
     },
+    "/stream": {
+      "post": {
+        "requestBody": {
+          "content": { "application/jsonl": { "itemSchema": { "$ref": "#/components/schemas/Event" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/x-ndjson": {
+                "itemSchema": {
+                  "type": "object",
+                  "required": ["pw"],
+                  "properties": {
+                    "f": { "type": "string", "format": "binary" },
+                    "pw": { "type": "string", "writeOnly": true }
+                  }
+                }
+              },
+              "text/event-stream": { "itemSchema": { "$ref": "#/components/schemas/Event" } }
+            }
+          }
+        }
+      }
+    },
+    "/baskets": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Basket" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Basket" } } }
+          }
+        }
+      }
+    },
+    "/tickets": {
+      "post": {
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ticket" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ticket" } } }
+          }
+        }
+      }
+    },
     "/records/cycle": {
       "post": {
         "requestBody": {
@@ -310,6 +361,43 @@
         "type": "object",
         "properties": { "password": { "type": "string", "writeOnly": true } }
       },
+      "Event": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "data": { "type": "string" } }
+      },
+      "Basket": {
+        "type": "object",
+        "properties": {
+          "note": { "type": "string" },
+          "buyer": { "readOnly": true, "allOf": [{ "$ref": "#/components/schemas/Buyer" }] },
+          "photo": { "type": "string", "format": "binary", "readOnly": true },
+          "vault": { "writeOnly": true, "allOf": [{ "$ref": "#/components/schemas/Vault" }] }
+        }
+      },
+      "Buyer": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } }
+      },
+      "Vault": {
+        "type": "object",
+        "required": ["code"],
+        "properties": { "code": { "type": "string", "writeOnly": true } }
+      },
+      "Ticket": {
+        "type": "object",
+        "required": ["owner", "id", "via"],
+        "properties": {
+          "owner": { "description": "The owner", "allOf": [{ "$ref": "#/components/schemas/Stamp" }] },
+          "id": { "allOf": [{ "$ref": "#/components/schemas/Person" }, { "readOnly": true }] },
+          "via": { "allOf": [{ "allOf": [{ "type": "string", "readOnly": true }] }] },
+          "note": { "allOf": [{ "$ref": "#/components/schemas/Stamp" }] },
+          "choice": { "oneOf": [{ "type": "string", "readOnly": true }, { "type": "integer" }] },
+          "loop": { "allOf": [{ "$ref": "#/components/schemas/LoopOfAllOf" }] },
+          "key": { "allOf": [{ "type": "string", "writeOnly": true }] }
+        }
+      },
+      "LoopOfAllOf": { "allOf": [{ "$ref": "#/components/schemas/LoopOfAllOf" }] },
       "Node": {
         "type": "object",
         "required": ["id", "next"],
