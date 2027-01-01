@@ -1,0 +1,56 @@
+# The edge case census
+
+The census runs two checks on each document of a set of real API documents:
+
+- the parse of `@skmtc/core`, from the source of this checkout
+- the rules of `skmtc:edge-cases`, with the installed `skmtc lint`
+
+Then it compares the two. Use it to find the edge cases that the list
+(`deno/cake-shop/edge-cases.json`) does not have yet, and to count the
+documents for each case.
+
+## Run it
+
+From this folder:
+
+```bash
+deno run -A run.ts <folder>...
+deno run -A analyze.ts 500 > report-<date>.txt
+```
+
+`run.ts` reads each `.json` file in the folders and writes one line for each
+document to `results.jsonl`. It skips a document that is already in that
+file. Delete the file to start again. Git does not track `results.jsonl`.
+
+`analyze.ts` reads `results.jsonl` and prints three parts:
+
+1. The groups of the issues that core reports. A group is one level, one
+   issue type and one message, with its names and numbers removed. Each
+   group has the count of documents, the count of sites, and the part of the
+   sites that a lint finding covers.
+2. The count of documents and sites for each lint rule.
+3. The documents that core did not parse.
+
+## How to read a group
+
+A group with many documents and a low cover is an edge case that no rule
+finds. It is a candidate for the list.
+
+The cover is a lower bound. A lint finding covers an issue when one of the
+two places contains the other. Core reports some issues at the place that
+uses a schema, and the rules report at the place where the schema is
+written.
+
+## The run of 2027-01-01
+
+`report-2027-01-01.txt` is the result for 1,575 documents: each `.json` file
+in the `specs` folders of the harvest (`harvest-data/aggregators/*/specs`).
+The run used core at `88a39dc95` and `skmtc lint` of CLI 0.27.0. It took
+about 3 minutes.
+
+- 395 documents have no issue. 1,360 have no error.
+- 215 documents have an error, where core removes a part.
+- 34 documents have an `allOf` whose members do not merge.
+
+Most of these documents are from documentation sites. Large documents from
+one vendor, where `allOf` conflicts are common, are few.
