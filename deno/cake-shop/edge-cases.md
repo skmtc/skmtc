@@ -284,6 +284,7 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
   reports no issue.
 - **To change it:** if a value of the member is valid, correct the `type`
   beside the union, or remove it.
+- **Ticket:** skmtc/skmtc#833.
 
 ### skmtc-callbacks
 

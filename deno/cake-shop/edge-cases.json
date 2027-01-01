@@ -1253,7 +1253,7 @@
     "handling": null,
     "issues": [],
     "documents": null,
-    "ticket": null,
+    "ticket": "skmtc#833",
     "test": "core/parse/openapiEdgeCases.test.ts"
   }
 ]
