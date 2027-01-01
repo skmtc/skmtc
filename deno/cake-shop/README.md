@@ -20,6 +20,7 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 | Field | Contents |
 | --- | --- |
 | `id` | The name of the case |
+| `family` | The question that the case asks, which other cases can ask in another form |
 | `rule` | The rule of `skmtc:edge-cases` that finds the case, or `null` |
 | `withoutRule` | Why no rule finds the case. `null` when the case has a rule |
 | `title` | The case in a few words |
@@ -27,6 +28,7 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 | `rules` | What the OpenAPI specification says |
 | `practice` | What the authors of documents mean |
 | `reading` | Which of the two core follows: `rules`, `practice`, `neither` or `undecided` |
+| `handling` | Where the case is handled, or `null` while the reading is `undecided` |
 | `issues` | The types of the parse issues that core reports |
 | `documents` | How many of 1,981 real documents have the case, or `null` |
 | `ticket` | The ticket that can change the reading, or `null`. An entry of each reading can have one |
@@ -34,6 +36,28 @@ import { edgeCases } from '@skmtc/cake-shop/edge-cases'
 
 Two cases can have one rule. Example: four cases of a `type` beside one
 `$ref` have the rule `skmtc-type-beside-single-ref`.
+
+### Where a case is handled
+
+`handling.route` is one of these:
+
+| Route | Meaning |
+| --- | --- |
+| `parser` | Core gives the reading of the entry, with no setting |
+| `setting` | Core gives the reading of the entry. The parse setting in `handling.setting` gives the other reading |
+| `overlay` | The document is changed before the parse. `handling.overlay` is the path of an example overlay |
+| `generator` | A generator or an enrichment decides |
+| `none` | Decided to stay as it is. Core reports the case, or leaves the part out |
+
+To choose a route for a new case:
+
+1. A case that is valid and standard goes to the parser.
+2. A case with a clear meaning that is not the strict reading goes to a
+   parse setting, when it is common.
+3. A case with a clear meaning and a poor form, in a small number of
+   documents, goes to an overlay.
+4. A case whose answer depends on the output goes to a generator.
+5. Each other case gets `none`.
 
 ## What reads the list
 
@@ -50,6 +74,11 @@ Each of these fails when it is not in step with the list:
   does not have one entry for each rule.
 
 ## Add a case
+
+Before you add a case, look for it in the list. Read the cases of its
+family first. A case that is in the list has a decision. Do not make a
+second decision for it. A new form of a case takes the decision of its
+family, unless it has a reason of its own.
 
 1. Add the entry to `edge-cases.json`.
 2. Add the case to the test file that the entry names, with its `id`.
