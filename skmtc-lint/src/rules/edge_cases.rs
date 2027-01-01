@@ -684,15 +684,29 @@ pub fn type_beside_single_ref(doc: &Document) -> Vec<Finding> {
     })
 }
 
+/// The members of the `oneOf` or the `anyOf` of a schema whose type is not
+/// a type that the `type` beside the union names: the index and the types
+/// of each, and whether they are all the members of the union. A member is
+/// read with its `$ref` followed, also a `$ref` in a cycle.
+///
+/// Nothing for a union of one `$ref`, which is the case of
+/// `skmtc-type-beside-single-ref`. No member with no type, or with the type
+/// `null` only.
+fn members_of_another_type(doc: &Document, schema: &Schema, key: &str, beside: &[String]) -> (Vec<(usize, Vec<String>)>, bool) {
+    let members = schema.list(key).filter(|_| !schema.is_one_ref(key)).unwrap_or_default();
+    let types = members.iter().map(|&member| named_types(doc, doc.follow(member))).enumerate();
+    let excluded: Vec<(usize, Vec<String>)> = types.filter(|(_, of_member)| !of_member.is_empty() && !share_a_type(beside, of_member)).collect();
+    let is_each = !members.is_empty() && excluded.len() == members.len();
+    (excluded, is_each)
+}
+
 /// A member of a `oneOf` or an `anyOf` whose type is not a type that the
 /// `type` beside the union names, such as a string member beside
 /// `type: object`. By the rules a value must have the two types, so no value
-/// is valid for the member. The rule reads a member with its `$ref`
-/// followed.
+/// is valid for the member.
 ///
-/// No case for a union of one `$ref`, which is the case of
-/// `skmtc-type-beside-single-ref`. No case for a member or a schema with no
-/// type, or with the type `null` only.
+/// No case for a union where each member is such a member: that is the case
+/// of `skmtc-type-beside-union-excludes-each-member`.
 pub fn type_beside_union_excludes_member(doc: &Document) -> Vec<Finding> {
     in_schemas(doc, |schema, found| {
         let beside = named_types(doc, schema.id);
@@ -700,19 +714,39 @@ pub fn type_beside_union_excludes_member(doc: &Document) -> Vec<Finding> {
             return;
         }
         for key in ["oneOf", "anyOf"] {
-            let members = schema.list(key).filter(|_| !schema.is_one_ref(key)).unwrap_or_default();
-            for (index, &member) in members.iter().enumerate() {
-                let of_member = named_types(doc, doc.deref(member));
-                if !of_member.is_empty() && !share_a_type(&beside, &of_member) {
-                    found.push(schema.finding(
-                        &[key, &index.to_string()],
-                        format!(
-                            "This member has the type \"{}\", and the \"type\" beside the \"{key}\" is \"{}\". By the rules a value must have the two types, so no value is valid for the member. A generator does not get the member. Skmtc has no decided reading for this case. If a value of the member is valid, correct the \"type\" beside the \"{key}\", or remove it.",
-                            of_member.join(", "),
-                            beside.join(", ")
-                        ),
-                    ));
-                }
+            let (excluded, is_each) = members_of_another_type(doc, schema, key, &beside);
+            for (index, of_member) in excluded.into_iter().filter(|_| !is_each) {
+                found.push(schema.finding(
+                    &[key, &index.to_string()],
+                    format!(
+                        "This member has the type \"{}\", and the \"type\" beside the \"{key}\" is \"{}\". By the rules a value must have the two types, so no value is valid for the member. If a value of the member is valid, correct the \"type\" beside the \"{key}\", or remove it. If not, remove the member.",
+                        of_member.join(", "),
+                        beside.join(", ")
+                    ),
+                ));
+            }
+        }
+    })
+}
+
+/// A `oneOf` or an `anyOf` where the type of each member is not a type that
+/// the `type` beside the union names. No value is valid for a member, so no
+/// value is valid for the schema.
+pub fn type_beside_union_excludes_each_member(doc: &Document) -> Vec<Finding> {
+    in_schemas(doc, |schema, found| {
+        let beside = named_types(doc, schema.id);
+        if beside.is_empty() || schema.has("$ref") {
+            return;
+        }
+        for key in ["oneOf", "anyOf"] {
+            if members_of_another_type(doc, schema, key, &beside).1 {
+                found.push(schema.finding(
+                    &[key],
+                    format!(
+                        "The \"type\" beside this \"{key}\" is \"{}\", and each member has another type. By the rules a value must have the type beside the union and the type of one member, so no value is valid for the schema. Correct the \"type\" beside the \"{key}\", or remove it.",
+                        beside.join(", ")
+                    ),
+                ));
             }
         }
     })
@@ -1532,7 +1566,30 @@ mod tests {
         let of_rule: Vec<_> = found.iter().filter(|(rule, _, _)| rule == "skmtc-type-beside-union-excludes-member").collect();
         let [(_, path, message)] = of_rule.as_slice() else { panic!("one result: {found:?}") };
         assert_eq!(path, "X/oneOf/0");
-        assert!(message.starts_with("This member has the type \"string\", and the \"type\" beside the \"oneOf\" is \"object\". By the rules a value must have the two types, so no value is valid for the member. A generator does not get the member. Skmtc has no decided reading for this case. If a value of the member is valid, correct the \"type\" beside the \"oneOf\", or remove it."), "{message}");
+        assert!(message.starts_with("This member has the type \"string\", and the \"type\" beside the \"oneOf\" is \"object\". By the rules a value must have the two types, so no value is valid for the member. If a value of the member is valid, correct the \"type\" beside the \"oneOf\", or remove it. If not, remove the member. See https://"), "{message}");
+    }
+
+    // `List` leads back to `Node`, so the `$ref` of the member is in a cycle.
+    #[test]
+    fn a_member_in_a_ref_cycle_with_another_type_than_the_type_beside_the_union_has_a_result() {
+        let schemas = r##"{"Node":{"type":"object","oneOf":[{"$ref":"#/components/schemas/List"},{"type":"object"}]},"List":{"type":"array","items":{"$ref":"#/components/schemas/Node"}}}"##;
+        let found = messages("3.1.0", schemas);
+        let paths: Vec<&str> = found.iter().filter(|(rule, _, _)| rule == "skmtc-type-beside-union-excludes-member").map(|(_, path, _)| path.as_str()).collect();
+        assert_eq!(paths, ["Node/oneOf/0"]);
+    }
+
+    // `Some` has a member of the type beside the union, and `OneMember` has
+    // one member, which is no `$ref`.
+    #[test]
+    fn a_union_where_each_member_has_another_type_than_the_type_beside_it_has_one_result() {
+        let schemas = r##"{"Page":{"type":"object","oneOf":[{"type":"string"},{"type":"array","items":{"type":"string"}}]},"Some":{"type":"object","oneOf":[{"type":"string"},{"type":"object"}]},"OneMember":{"type":"object","anyOf":[{"type":"string"}]}}"##;
+        let found = messages("3.0.3", schemas);
+        let of_each: Vec<(&str, &str)> = found.iter().filter(|(rule, _, _)| rule == "skmtc-type-beside-union-excludes-each-member").map(|(_, path, message)| (path.as_str(), message.as_str())).collect();
+        let [(path, message), (of_one_member, _)] = of_each.as_slice() else { panic!("two results: {found:?}") };
+        assert_eq!((*path, *of_one_member), ("Page/oneOf", "OneMember/anyOf"));
+        assert!(message.starts_with("The \"type\" beside this \"oneOf\" is \"object\", and each member has another type. By the rules a value must have the type beside the union and the type of one member, so no value is valid for the schema. Correct the \"type\" beside the \"oneOf\", or remove it. See https://"), "{message}");
+        let of_member: Vec<&str> = found.iter().filter(|(rule, _, _)| rule == "skmtc-type-beside-union-excludes-member").map(|(_, path, _)| path.as_str()).collect();
+        assert_eq!(of_member, ["Some/oneOf/0"]);
     }
 
     #[test]

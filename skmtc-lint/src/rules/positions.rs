@@ -176,6 +176,7 @@ impl Positions<'_> {
             for entry in doc.object_entries(callback) {
                 let expression = doc.key(entry).into_owned();
                 let (item, path) = self.target(entry.value, path.iter().cloned().chain([expression]).collect());
+                self.parameters(item, &path, &format!("the callback \"{name}\""));
                 for method in METHODS {
                     let Some(operation) = doc.get(item, method).filter(|&operation| doc.node(operation).kind == Kind::Object) else { continue };
                     let path: Vec<String> = path.iter().cloned().chain([method.to_string()]).collect();
@@ -260,6 +261,8 @@ struct Reached<'d> {
     /// `readOnly` for a request, which does not have such a property, and
     /// `writeOnly` for a response.
     left_out: Option<&'static str>,
+    /// Each schema of `seen`, in the order in which the walk reached it.
+    visited: Vec<u32>,
     /// Each schema with a `$ref` that the walk read, with its path and the
     /// path of the target. `None`: the walk does not keep them.
     refs: Option<Vec<SchemaRef>>,
@@ -267,6 +270,7 @@ struct Reached<'d> {
 
 /// A schema with a `$ref`, and where the `$ref` points.
 struct SchemaRef {
+    id: u32,
     path: Vec<String>,
     start: u32,
     target_path: Vec<String>,
@@ -275,18 +279,14 @@ struct SchemaRef {
 impl<'d> Reached<'d> {
     /// The walk into each property.
     fn of(doc: &'d Document) -> Reached<'d> {
-        Reached { doc, is_3_0: is_3_0(doc), seen: HashSet::new(), steps: Vec::new(), left_out: None, refs: None }
+        Reached { doc, is_3_0: is_3_0(doc), seen: HashSet::new(), steps: Vec::new(), left_out: None, visited: Vec::new(), refs: None }
     }
 
     /// The walk from the positions of a side. It does not go into a property
     /// that the side leaves out, so a schema that is only below such a
     /// property is not reached.
     fn by(doc: &'d Document, side: Side) -> Reached<'d> {
-        let left_out = match side {
-            Side::Request => "readOnly",
-            Side::Response => "writeOnly",
-        };
-        Reached { left_out: Some(left_out), ..Reached::of(doc) }
+        Reached { left_out: Some(keyword_of(side)), ..Reached::of(doc) }
     }
 
     /// Calls `read` for each schema that the schema `id` reaches and that no
@@ -301,10 +301,11 @@ impl<'d> Reached<'d> {
             if doc.node(id).kind != Kind::Object || !self.seen.insert(id) {
                 continue;
             }
+            self.visited.push(id);
             if let Some((target, target_path)) = doc.ref_step(id) {
                 self.steps.push((id, target));
                 if let Some(refs) = &mut self.refs {
-                    refs.push(SchemaRef { path: path.clone(), start: doc.node(id).start, target_path: target_path.to_vec() });
+                    refs.push(SchemaRef { id, path: path.clone(), start: doc.node(id).start, target_path: target_path.to_vec() });
                 }
                 next.push((target, target_path.to_vec()));
             }
@@ -338,6 +339,14 @@ impl<'d> Reached<'d> {
     }
 }
 
+/// The keyword of the properties that a side leaves out.
+fn keyword_of(side: Side) -> &'static str {
+    match side {
+        Side::Request => "readOnly",
+        Side::Response => "writeOnly",
+    }
+}
+
 /// The findings in the order of the document, each with where its schema starts.
 fn in_document_order(mut found: Vec<(u32, Finding)>) -> Vec<Finding> {
     found.sort_by_key(|(start, _)| *start);
@@ -345,115 +354,151 @@ fn in_document_order(mut found: Vec<(u32, Finding)>) -> Vec<Finding> {
 }
 
 // The text of each message is in this part of the file. A message says what
-// Skmtc does with its case: skmtc/skmtc#806 for a string with
-// `format: binary`, and skmtc/skmtc#807 for `readOnly` and `writeOnly`.
+// the document has at the place, why that is a case, and what the author can
+// change. It does not say what Skmtc does with the case: the edge case list
+// and the docs page have the decision of each case.
 
 /// The message of `skmtc-binary-in-text-position`. `also_bytes`: a position
 /// that can carry bytes reaches the string too.
 fn binary_message(position: &Position, also_bytes: bool) -> String {
     let case = format!("This string has \"format: binary\", which is the content of a file, and {} reaches it. The value there is text, and text cannot carry the bytes of a file.", position.name);
     if also_bytes {
-        return format!("{case} A position that can carry bytes reaches the string too, so Skmtc keeps the string as a file, and reports a parse issue that names the text position. Give the text position its own schema without \"format: binary\".");
+        return format!("{case} A position that can carry bytes reaches the string too, so the one schema describes a file and a text value. Give the text position its own schema without \"format: binary\".");
     }
     let change = match position.part {
         Part::Body => "For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
         Part::Parameter => "For a file, send it in a request body whose media type can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".",
         Part::Header => "Change the \"format\".",
     };
-    format!("{case} No position that can carry bytes reaches the string, so Skmtc reads it as a plain string, and reports a parse issue. {change}")
+    format!("{case} No position that can carry bytes reaches the string. {change}")
 }
 
 /// The message of the four rules for a property that one side does not send.
-/// What the specification says depends on the version of the document. What
-/// Skmtc does is the same in each version.
+/// What the specification says depends on the version of the document.
 fn one_sided_message(case: &OneSided, name: &str, position: &Position, is_3_0: bool) -> String {
     let keyword = case.keyword;
     let (sender, side, other_side) = match case.side {
         Side::Request => ("a client", "request", "response"),
         Side::Response => ("a server", "response", "request"),
     };
-    let rules = match (is_3_0, case.required) {
-        (true, true) => format!("In OpenAPI 3.0 {sender} does not send a \"{keyword}\" property in a {side}, and \"required\" applies to the {other_side} only."),
-        (true, false) => format!("In OpenAPI 3.0 {sender} does not send a \"{keyword}\" property in a {side}."),
-        (false, _) => format!("In OpenAPI 3.1 and later \"{keyword}\" is an annotation, and the specification leaves the handling to the tool."),
-    };
     match case.required {
-        true => format!(
-            "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {rules} In each version of OpenAPI, Skmtc leaves the property out of the model that a {side} uses, and out of the \"required\" list of that model. No change is necessary.",
-            position.name
-        ),
-        false => format!(
-            "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {rules} In each version of OpenAPI, Skmtc leaves the property out of the model that a {side} uses. No change is necessary.",
-            position.name
-        ),
+        true => {
+            let rules = match is_3_0 {
+                true => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side}, and \"required\" applies to the {other_side} only. So the \"required\" list does not say the same thing for a request and for a response."),
+                false => format!("In OpenAPI 3.1 and later \"{keyword}\" is an annotation: {sender} should not send the property in a {side}, and \"required\" applies to each value. So a {side} cannot meet the \"required\" list and the keyword."),
+            };
+            format!(
+                "The property \"{name}\" is \"{keyword}\" and is in the \"required\" list of its object, and {} reaches the object. {rules} If a {side} must have \"{name}\", remove \"{keyword}\". If not, use a separate schema for the {side}, without the property.",
+                position.name
+            )
+        }
+        false => {
+            let rules = match is_3_0 {
+                true => format!("In OpenAPI 3.0 {sender} should not send a \"{keyword}\" property in a {side}."),
+                false => format!("In OpenAPI 3.1 and later \"{keyword}\" is an annotation: {sender} should not send the property in a {side}."),
+            };
+            format!(
+                "The property \"{name}\" is \"{keyword}\", and {} reaches its object. {rules} So the schema has a property that the {side} does not have. The document is valid. To make the {side} plain, use a separate schema for it, without the property.",
+                position.name
+            )
+        }
+    }
+}
+
+/// The names in a message, each in quotation marks. No more than five.
+fn quoted(names: &[String]) -> String {
+    let shown: Vec<String> = names.iter().take(5).map(|name| format!("\"{name}\"")).collect();
+    match names.len() > shown.len() {
+        true => format!("{} and {} more", shown.join(", "), names.len() - shown.len()),
+        false => shown.join(", "),
     }
 }
 
 /// The message of `skmtc-request-and-response-forms`, for the component
-/// `name`. `read_only` and `write_only`: the component has such a property,
-/// on it or on a schema that it reaches.
-fn forms_message(name: &str, read_only: bool, write_only: bool) -> String {
-    let keywords = match (read_only, write_only) {
-        (true, true) => "\"readOnly\" and \"writeOnly\" properties",
-        (true, false) => "\"readOnly\" properties",
-        _ => "\"writeOnly\" properties",
+/// `name`. `read_only` and `write_only`: the names of the properties with
+/// the keyword on the component, when it or a schema that it reaches has
+/// such a property. No name: the properties are on a schema that it reaches.
+fn forms_message(name: &str, read_only: Option<Vec<String>>, write_only: Option<Vec<String>>) -> String {
+    let words = |keyword: &str, names: &Option<Vec<String>>| {
+        names.as_ref().map(|names| match names.is_empty() {
+            true => format!("\"{keyword}\" properties on a schema that it refers to"),
+            false => format!("the \"{keyword}\" {} {}", if names.len() == 1 { "property" } else { "properties" }, quoted(names)),
+        })
     };
-    let one_model = match read_only {
-        true => "For one model, give the request its own schema without the \"readOnly\" properties.",
-        false => "For one model, give the response its own schema without the \"writeOnly\" properties.",
+    let properties: Vec<String> = [words("readOnly", &read_only), words("writeOnly", &write_only)].into_iter().flatten().collect();
+    let change = match read_only.is_some() {
+        true => "give the request its own schema without the \"readOnly\" properties",
+        false => "give the response its own schema without the \"writeOnly\" properties",
     };
     format!(
-        "Requests and responses use the schema \"{name}\", and it has {keywords}, on it or on a schema that it refers to. So it is two objects: one for a request and one for a response. Skmtc gives a generator two models, and no \"{name}\": \"{name}Request\" without the \"readOnly\" properties, and \"{name}Response\" without the \"writeOnly\" properties. The \"required\" list of each model leaves out the properties that the model leaves out. No change is necessary. {one_model}"
+        "Requests and responses use the schema \"{name}\", and it has {}. A request should not send a \"readOnly\" property, and a response should not send a \"writeOnly\" property. So the one schema describes two objects, which do not have the same properties. The document is valid. To have one object for each schema, {change}.",
+        properties.join(" and ")
     )
 }
 
-/// The words for a side in a message: its keyword, the side, and the end of
-/// the name of its model.
-fn side_words(side: Side) -> (&'static str, &'static str, &'static str) {
-    match side {
-        Side::Request => ("readOnly", "request", "Request"),
-        Side::Response => ("writeOnly", "response", "Response"),
-    }
+/// The words for a side in a message: its keyword and the side.
+fn side_words(side: Side) -> (&'static str, &'static str) {
+    (keyword_of(side), match side {
+        Side::Request => "request",
+        Side::Response => "response",
+    })
 }
 
 /// The message of `skmtc-ref-into-schema-with-forms`. `holder`: the schema
 /// that has the place, in words.
 fn ref_into_forms_message(holder: &str, keywords: &str) -> String {
     format!(
-        "This \"$ref\" points to a place in {holder}, which has {keywords}. Skmtc gives such a schema a model for a request and a model for a response. The \"$ref\" is a use of the schema by the side that has the \"$ref\". When the model of that side has the place, the \"$ref\" points there. When it does not, Skmtc keeps the schema as the document has it, beside the models. No change is necessary. To depend on no such rule, make the place a schema of \"components.schemas\", and refer to it by its name."
+        "This \"$ref\" points to a place in {holder}, which has {keywords}, on it or on a schema that it refers to. A request and a response do not have the same properties of such a schema, so what the place is depends on which of the two reads it. The \"$ref\" does not say which. Make the place a schema of \"components.schemas\", and refer to it by its name."
     )
 }
 
+/// A place with no side that uses a schema.
+enum NoSide {
+    /// A position of a webhook, in words.
+    Webhook(String),
+    /// A position of a callback, in words.
+    Callback(String),
+    /// A schema of `components.schemas` that no operation uses.
+    Component(String),
+}
+
 /// The message of `skmtc-one-sided-component-used-without-side`, for the
-/// component `name` that only `side` uses.
-fn used_without_side_message(name: &str, side: Side) -> String {
-    let (keyword, side, form) = side_words(side);
+/// component `name` that only `side` uses, and the first place with no side
+/// that uses it too.
+fn used_without_side_message(name: &str, side: Side, place: &NoSide) -> String {
+    let (keyword, side) = side_words(side);
+    let capital = |words: &str| words.chars().take(1).flat_map(char::to_uppercase).chain(words.chars().skip(1)).collect::<String>();
+    let place = match place {
+        NoSide::Webhook(position) => format!("{} uses \"{name}\" too. In a webhook the API sends the request, so a webhook is no request and no response of the API.", capital(position)),
+        NoSide::Callback(position) => format!("{} uses \"{name}\" too. In a callback the API sends the request, so a callback is no request and no response of the API.", capital(position)),
+        NoSide::Component(holder) => format!("The schema \"{holder}\" refers to \"{name}\" too. No operation uses \"{holder}\", so it is for no request and for no response."),
+    };
     format!(
-        "Only a {side} uses the schema \"{name}\" in the operations of \"paths\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. A webhook, a callback or a schema that no operation uses refers to \"{name}\" too, and such a place has no side. A place with no side gets the schema as the document has it. So Skmtc keeps \"{name}\" with each property, and gives the {side} its own model, \"{name}{form}\", without the \"{keyword}\" properties. No change is necessary."
+        "Only a {side} uses the schema \"{name}\" in the operations of \"paths\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. A {side} should not send such a property. {place} So the one schema describes the object of a {side} and an object of no side, and the document does not say which properties the second one has. The document is valid. To make each object plain, use a separate schema for the {side}, without the \"{keyword}\" properties."
     )
 }
 
 /// The message of `skmtc-required-of-one-sided-property-in-allof`.
 fn required_elsewhere_message(name: &str, key: &str, side: Side) -> String {
-    let (keyword, side, _) = side_words(side);
+    let (keyword, side) = side_words(side);
     format!(
-        "A \"required\" list beside this \"{key}\", or in a member of it, has \"{name}\", and another schema of the same object has \"{name}\" as a \"{keyword}\" property. The model of a {side} does not have a \"{keyword}\" property, so it cannot require one. Skmtc takes the name out of each \"required\" list that applies to the object, in the model of a {side}. No change is necessary."
+        "A \"required\" list beside this \"{key}\", or in a member of it, has \"{name}\", and another schema of the same object has \"{name}\" as a \"{keyword}\" property. A {side} should not send a \"{keyword}\" property, so a {side} cannot meet the \"required\" list. If a {side} must have \"{name}\", remove \"{keyword}\". If not, use a separate schema for the {side}, without \"{name}\" in \"required\"."
     )
 }
 
 /// The message of `skmtc-one-sided-property-redeclared-in-allof`.
 fn redeclared_message(name: &str, side: Side) -> String {
-    let (keyword, side, _) = side_words(side);
+    let (keyword, side) = side_words(side);
     format!(
-        "One member of this \"allOf\" has the property \"{name}\" as \"{keyword}\", and another member has \"{name}\" again, without the keyword. The document gives two signals about the property, so Skmtc does not leave it out: the model of a {side} keeps the property in each member, and keeps its name in \"required\". To leave the property out of a {side}, write the keyword in each member that has the property. To make it plain that a {side} has the property, remove the keyword."
+        "The schema beside this \"allOf\", or a member of it, has the property \"{name}\" as \"{keyword}\", and another schema of the same object has \"{name}\" again, without the keyword. The schemas describe one object, so the document says two things about one property: that a {side} does not have it, and that it does. Write the keyword in each schema that has the property, or in none."
     )
 }
 
 /// The message of `skmtc-one-sided-discriminator`.
 fn discriminator_message(name: &str, side: Side) -> String {
-    let (keyword, side, _) = side_words(side);
+    let (keyword, side) = side_words(side);
     format!(
-        "The \"discriminator\" of this union names the property \"{name}\", and a schema of the union has \"{name}\" as a \"{keyword}\" property. A union cannot work without its discriminator property. So Skmtc does not leave this property out: the model of a {side} keeps it, and keeps it in \"required\". Remove \"{keyword}\" from the property."
+        "The \"discriminator\" of this union names the property \"{name}\", and a schema of the union has \"{name}\" as a \"{keyword}\" property. A {side} should not send a \"{keyword}\" property, but the discriminator property is what says which member a value is. Remove \"{keyword}\" from the property."
     )
 }
 
@@ -567,6 +612,40 @@ struct OneSided {
     required: bool,
 }
 
+/// The name of the discriminator property of a schema that is a union: it
+/// has a `discriminator` and an `anyOf` or a `oneOf` with a member. `None`
+/// for a `discriminator` with no union (`skmtc-keyword-not-read`).
+fn union_discriminator(doc: &Document, id: u32) -> Option<String> {
+    let name = doc.get(id, "discriminator").and_then(|discriminator| doc.get(discriminator, "propertyName")).and_then(|name| doc.str_value(name))?;
+    let has_member = ["anyOf", "oneOf"].into_iter().any(|key| !union_members(doc, id, key).is_empty());
+    has_member.then(|| name.into_owned())
+}
+
+/// The schemas of a union for its discriminator property: the schemas that
+/// are for the object of the union, and those of each member.
+fn union_schemas(doc: &Document, id: u32) -> Vec<u32> {
+    let members = ["anyOf", "oneOf"].into_iter().flat_map(|key| union_members(doc, id, key));
+    std::iter::once(id).chain(members).flat_map(|schema| merged(doc, schema)).collect()
+}
+
+/// The names of the properties that a schema of the object of `id` has with
+/// the keyword, and that another schema of the object has again without it.
+fn redeclared_names(doc: &Document, is_3_0: bool, keyword: &str, id: u32) -> Vec<String> {
+    let own = merged(doc, id);
+    let mut found = Vec::new();
+    for &schema in &own {
+        let properties = doc.get(schema, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
+        for entry in properties.iter().filter(|entry| has_flag(doc, is_3_0, entry.value, keyword)) {
+            let name = doc.key(entry);
+            let is_plain_elsewhere = own.iter().filter(|&&other| other != schema).filter_map(|&other| property(doc, other, &name)).any(|value| !has_flag(doc, is_3_0, value, keyword));
+            if is_plain_elsewhere {
+                found.push(name.into_owned());
+            }
+        }
+    }
+    found
+}
+
 /// The properties with the keyword of `case` in the schemas that a position
 /// of its side reaches. One result for each property, with the first such
 /// position of the document. No position of a webhook: there the API sends
@@ -574,9 +653,10 @@ struct OneSided {
 /// the side leaves out.
 fn one_sided(doc: &Document, case: &OneSided) -> Vec<Finding> {
     let is_3_0 = is_3_0(doc);
+    let positions = positions(doc, false);
     let mut reached = Reached::by(doc, case.side);
     let mut found = Vec::new();
-    for position in positions(doc, false).iter().filter(|position| position.side == case.side) {
+    for position in positions.iter().filter(|position| position.side == case.side) {
         reached.each(position.schema, &position.path, |id, path| {
             let required = required_names(doc, id);
             let properties = doc.get(id, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
@@ -618,6 +698,23 @@ pub fn write_only_in_response(doc: &Document) -> Vec<Finding> {
     one_sided(doc, &OneSided { keyword: "writeOnly", side: Side::Response, required: false })
 }
 
+/// The names of the properties with the keyword on a schema: on it, or on
+/// a schema of its `allOf`.
+fn one_sided_names(doc: &Document, id: u32, keyword: &str) -> Vec<String> {
+    let is_3_0 = is_3_0(doc);
+    let mut names = Vec::new();
+    for schema in merged(doc, id) {
+        let properties = doc.get(schema, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
+        for entry in properties.iter().filter(|entry| has_flag(doc, is_3_0, entry.value, keyword)) {
+            let name = doc.key(entry).into_owned();
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names
+}
+
 /// Whether a schema has a property with the keyword.
 fn has_flagged_property(doc: &Document, is_3_0: bool, id: u32, keyword: &str) -> bool {
     let properties = doc.get(id, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
@@ -643,50 +740,26 @@ fn leads_to(sources: HashSet<u32>, steps: &[(u32, u32)]) -> HashSet<u32> {
     found
 }
 
-/// A component schema that a request and a response reach, with a
-/// `readOnly` or a `writeOnly` property on it or on a schema that it reaches
+/// A component schema that a request and a response use, with a `readOnly`
+/// or a `writeOnly` property on it or on a schema that it reaches
 /// (`skmtc-request-and-response-forms`). Such a schema is two objects. One
 /// result for each component. No result for a component that only one side
-/// reaches, or that has no such property. A request does not reach a schema
+/// uses, or that has no such property. A request does not reach a schema
 /// that is only below a `readOnly` property, and a response does not reach
-/// one that is only below a `writeOnly` property.
+/// one that is only below a `writeOnly` property. A `$ref` to a place in the
+/// component is a use by the side that has the `$ref`.
 pub fn request_and_response_forms(doc: &Document) -> Vec<Finding> {
-    let is_3_0 = is_3_0(doc);
-    let positions = positions(doc, false);
-    let reached_by = |side: Side| {
-        let mut reached = Reached::by(doc, side);
-        for position in positions.iter().filter(|position| position.side == side) {
-            reached.each(position.schema, &position.path, |_, _| {});
-        }
-        reached.seen
-    };
-    let (by_requests, by_responses) = (reached_by(Side::Request), reached_by(Side::Response));
-
-    let schemas = doc.get(doc.root, "components").and_then(|components| doc.get(components, "schemas"));
-    let components: Vec<(String, u32)> = schemas.map(|schemas| doc.object_entries(schemas)).unwrap_or_default().iter().map(|entry| (doc.key(entry).into_owned(), entry.value)).collect();
-    let used_by_both: Vec<&(String, u32)> = components.iter().filter(|(_, id)| by_requests.contains(id) && by_responses.contains(id)).collect();
-
-    // The schemas below the components, with each step between two of them.
-    let mut below = Reached::of(doc);
-    let (mut with_read_only, mut with_write_only) = (HashSet::new(), HashSet::new());
-    for (_, id) in &used_by_both {
-        below.each(*id, &[], |schema, _| {
-            if has_flagged_property(doc, is_3_0, schema, "readOnly") {
-                with_read_only.insert(schema);
-            }
-            if has_flagged_property(doc, is_3_0, schema, "writeOnly") {
-                with_write_only.insert(schema);
-            }
-        });
-    }
-    let (with_read_only, with_write_only) = (leads_to(with_read_only, &below.steps), leads_to(with_write_only, &below.steps));
-
+    let uses = Uses::of(doc);
+    let components = component_schemas(doc);
+    let used_by_both: Vec<&(String, u32)> = components.iter().filter(|(_, id)| uses.sides(*id) == (true, true)).collect();
+    let [with_read_only, with_write_only] = with_property_below(doc, used_by_both.iter().map(|(_, id)| *id));
     let mut found = Vec::new();
     for (name, id) in used_by_both {
         let (read_only, write_only) = (with_read_only.contains(id), with_write_only.contains(id));
         if read_only || write_only {
             let path = ["components", "schemas", name].map(str::to_string).to_vec();
-            found.push(Finding { path, message: forms_message(name, read_only, write_only) });
+            let names = |keyword: &str, has: bool| has.then(|| one_sided_names(doc, *id, keyword));
+            found.push(Finding { path, message: forms_message(name, names("readOnly", read_only), names("writeOnly", write_only)) });
         }
     }
     found
@@ -727,6 +800,10 @@ fn with_property_below(doc: &Document, roots: impl Iterator<Item = u32>) -> [Has
     [leads_to(with_read_only, &below.steps), leads_to(with_write_only, &below.steps)]
 }
 
+/// The keys of an object whose keys are names, so `schema` below one of
+/// them is a name and no keyword.
+const NAME_MAPS: [&str; 8] = ["parameters", "headers", "callbacks", "content", "responses", "requestBodies", "pathItems", "webhooks"];
+
 /// The path of the schema that has the place at `path`, for a place that is
 /// in a schema and is no component itself: the component for a place below a
 /// schema of `components.schemas`, and for another place the schema of its
@@ -737,8 +814,9 @@ fn holder_path(path: &[String]) -> Option<&[String]> {
     if at(0, "components") && at(1, "schemas") {
         return (path.len() > 3).then(|| &path[..3]);
     }
-    // The first two segments are no keys: they are the name of a path, or of a component.
-    let schema = path.iter().skip(2).position(|segment| segment == "schema" || segment == "itemSchema")? + 2;
+    // The first two segments are no keys: they are the name of a path, or the kind of a component.
+    let is_schema_key = |index: &usize| (path[*index] == "schema" || path[*index] == "itemSchema") && !NAME_MAPS.contains(&path[index - 1].as_str());
+    let schema = (2..path.len()).find(is_schema_key)?;
     Some(&path[..=schema])
 }
 
@@ -748,82 +826,157 @@ fn pointer(path: &[String]) -> String {
 }
 
 /// A `$ref` to a place in a schema that is no component itself: below a
+/// component, or in the schema of a position.
+struct DeepRef {
+    reference: SchemaRef,
+    /// The schema that has the place.
+    holder: u32,
+    holder_path: Vec<String>,
+}
+
+/// Which places use each schema: the requests and the responses of the
+/// operations of `paths`, and the places with no side (a webhook, a
+/// callback, and a component that no operation uses). A `$ref` to a place in
+/// a schema is a use of that schema by each place that reaches the `$ref`.
+struct Uses {
+    by_requests: HashSet<u32>,
+    by_responses: HashSet<u32>,
+    /// Each schema that a place with no side uses, with the index of the
+    /// first such place in `places`.
+    without_side: HashMap<u32, usize>,
+    places: Vec<NoSide>,
+    deep_refs: Vec<DeepRef>,
+}
+
+impl Uses {
+    fn of(doc: &Document) -> Uses {
+        let positions = positions(doc, false);
+        let (mut by_requests, mut by_responses) = (reached_by(doc, &positions, Side::Request), reached_by(doc, &positions, Side::Response));
+        let components = component_schemas(doc);
+
+        // Each schema of the document: those of each position, and the components.
+        let mut all = Reached { refs: Some(Vec::new()), ..Reached::of(doc) };
+        let no_side_positions = positions_without_side(doc);
+        for position in positions.iter().chain(&no_side_positions) {
+            all.each(position.schema, &position.path, |_, _| {});
+        }
+        for (name, id) in &components {
+            all.each(*id, &["components".to_string(), "schemas".to_string(), name.clone()], |_, _| {});
+        }
+        let deep_refs: Vec<DeepRef> = all
+            .refs
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|reference| {
+                let holder_path = holder_path(&reference.target_path)?.to_vec();
+                let holder = doc.node_at(&holder_path)?;
+                Some(DeepRef { reference, holder, holder_path })
+            })
+            .collect();
+        // A `$ref` into a schema is a use of the schema by the side that reaches the `$ref`.
+        for deep in &deep_refs {
+            if by_requests.contains(&deep.reference.id) {
+                by_requests.insert(deep.holder);
+            }
+            if by_responses.contains(&deep.reference.id) {
+                by_responses.insert(deep.holder);
+            }
+        }
+
+        // The places with no side, and what each one reaches first.
+        let mut places = Vec::new();
+        let mut without_side: HashMap<u32, usize> = HashMap::new();
+        let mut walk = Reached::of(doc);
+        let unused = components.iter().filter(|(_, id)| !by_requests.contains(id) && !by_responses.contains(id));
+        let of_positions = no_side_positions.iter().map(|position| {
+            let place = match position.path.first().is_some_and(|segment| segment == "webhooks") {
+                true => NoSide::Webhook(position.name.clone()),
+                false => NoSide::Callback(position.name.clone()),
+            };
+            (place, position.schema, position.path.clone())
+        });
+        let of_components = unused.map(|(name, id)| (NoSide::Component(name.clone()), *id, Vec::new()));
+        for (place, schema, path) in of_positions.chain(of_components) {
+            let from = walk.visited.len();
+            walk.each(schema, &path, |_, _| {});
+            for &id in &walk.visited[from..] {
+                without_side.entry(id).or_insert(places.len());
+            }
+            places.push(place);
+        }
+        for deep in &deep_refs {
+            if let Some(&place) = without_side.get(&deep.reference.id) {
+                without_side.entry(deep.holder).or_insert(place);
+            }
+        }
+        Uses { by_requests, by_responses, without_side, places, deep_refs }
+    }
+
+    /// Whether a request uses the schema, and whether a response uses it.
+    fn sides(&self, id: u32) -> (bool, bool) {
+        (self.by_requests.contains(&id), self.by_responses.contains(&id))
+    }
+
+    /// The first place with no side that uses the schema.
+    fn place_without_side(&self, id: u32) -> Option<&NoSide> {
+        self.without_side.get(&id).map(|&index| &self.places[index])
+    }
+}
+
+/// A `$ref` to a place in a schema that is no component itself: below a
 /// component, or in the schema of a position. One result for each such
 /// `$ref` whose schema has a `readOnly` or a `writeOnly` property, on it or
 /// on a schema that it reaches (`skmtc-ref-into-schema-with-forms`).
 pub fn ref_into_schema_with_forms(doc: &Document) -> Vec<Finding> {
-    // Each schema of the document: those of each position, and the components.
-    let mut all = Reached { refs: Some(Vec::new()), ..Reached::of(doc) };
-    let positions: Vec<Position> = positions(doc, true).into_iter().chain(positions_without_side(doc)).collect();
-    for position in &positions {
-        all.each(position.schema, &position.path, |_, _| {});
-    }
-    for (name, id) in component_schemas(doc) {
-        all.each(id, &["components".to_string(), "schemas".to_string(), name], |_, _| {});
-    }
-    let into_schemas: Vec<(SchemaRef, u32)> = all
-        .refs
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|reference| {
-            let holder = doc.node_at(holder_path(&reference.target_path)?)?;
-            Some((reference, holder))
-        })
-        .collect();
-    let [with_read_only, with_write_only] = with_property_below(doc, into_schemas.iter().map(|(_, holder)| *holder));
+    let uses = Uses::of(doc);
+    let [with_read_only, with_write_only] = with_property_below(doc, uses.deep_refs.iter().map(|deep| deep.holder));
     let mut found = Vec::new();
-    for (reference, holder) in into_schemas {
-        let keywords = match (with_read_only.contains(&holder), with_write_only.contains(&holder)) {
+    for deep in &uses.deep_refs {
+        let keywords = match (with_read_only.contains(&deep.holder), with_write_only.contains(&deep.holder)) {
             (true, true) => "\"readOnly\" and \"writeOnly\" properties",
             (true, false) => "\"readOnly\" properties",
             (false, true) => "\"writeOnly\" properties",
             (false, false) => continue,
         };
-        let holder_path = holder_path(&reference.target_path).unwrap_or_default();
-        let in_words = match holder_path {
+        let in_words = match deep.holder_path.as_slice() {
             [first, second, name] if first == "components" && second == "schemas" => format!("the schema \"{name}\""),
-            _ => format!("the schema at \"#{}\"", pointer(holder_path)),
+            path => format!("the schema at \"#{}\"", pointer(path)),
         };
-        found.push((reference.start, Finding { path: reference.path, message: ref_into_forms_message(&in_words, keywords) }));
+        found.push((deep.reference.start, Finding { path: deep.reference.path.clone(), message: ref_into_forms_message(&in_words, keywords) }));
     }
     in_document_order(found)
 }
 
-/// A component schema that one side of the operations of `paths` reaches,
-/// with a property that the side leaves out, and that a place with no side
-/// reaches too: a webhook, a callback, or a component that no operation
-/// reaches (`skmtc-one-sided-component-used-without-side`). One result for
-/// each such component.
+/// A component schema that one side of the operations of `paths` uses, with
+/// a property that the side leaves out, and that a place with no side uses
+/// too: a webhook, a callback, or a component that no operation uses
+/// (`skmtc-one-sided-component-used-without-side`). One result for each such
+/// component, with the first such place of the document. A `$ref` to a
+/// place in the component is a use by the place that has the `$ref`.
 pub fn one_sided_component_used_without_side(doc: &Document) -> Vec<Finding> {
-    let positions = positions(doc, false);
-    let (by_requests, by_responses) = (reached_by(doc, &positions, Side::Request), reached_by(doc, &positions, Side::Response));
+    let uses = Uses::of(doc);
     let components = component_schemas(doc);
-    let mut without_side = Reached::of(doc);
-    for position in positions_without_side(doc) {
-        without_side.each(position.schema, &position.path, |_, _| {});
-    }
-    for (_, id) in components.iter().filter(|(_, id)| !by_requests.contains(id) && !by_responses.contains(id)) {
-        without_side.each(*id, &[], |_, _| {});
-    }
-    let one_sided: Vec<(&String, u32, Side)> = components
+    let one_sided: Vec<(&String, u32, Side, &NoSide)> = components
         .iter()
-        .filter(|(_, id)| without_side.seen.contains(id))
-        .filter_map(|(name, id)| match (by_requests.contains(id), by_responses.contains(id)) {
-            (true, false) => Some((name, *id, Side::Request)),
-            (false, true) => Some((name, *id, Side::Response)),
-            _ => None,
+        .filter_map(|(name, id)| {
+            let place = uses.place_without_side(*id)?;
+            match uses.sides(*id) {
+                (true, false) => Some((name, *id, Side::Request, place)),
+                (false, true) => Some((name, *id, Side::Response, place)),
+                _ => None,
+            }
         })
         .collect();
-    let [with_read_only, with_write_only] = with_property_below(doc, one_sided.iter().map(|(_, id, _)| *id));
+    let [with_read_only, with_write_only] = with_property_below(doc, one_sided.iter().map(|(_, id, _, _)| *id));
     let mut found = Vec::new();
-    for (name, id, side) in one_sided {
+    for (name, id, side, place) in one_sided {
         let has_left_out = match side {
             Side::Request => with_read_only.contains(&id),
             Side::Response => with_write_only.contains(&id),
         };
         if has_left_out {
             let path = ["components", "schemas", name].map(str::to_string).to_vec();
-            found.push(Finding { path, message: used_without_side_message(name, side) });
+            found.push(Finding { path, message: used_without_side_message(name, side, place) });
         }
     }
     found
@@ -861,17 +1014,14 @@ fn union_members(doc: &Document, id: u32, key: &str) -> Vec<u32> {
 
 /// The names that a `required` list of `requiring` has, and that a schema of
 /// `others` has as a property with the keyword. No pair of one schema with
-/// itself: that is the case of `skmtc-read-only-required-in-request`. No
-/// name of a property that a schema of the object has again without the
-/// keyword: Skmtc keeps such a property, and its name in `required`
-/// (`skmtc-one-sided-property-redeclared-in-allof`).
-fn required_elsewhere(doc: &Document, is_3_0: bool, keyword: &str, requiring: &[u32], others: &[u32]) -> Vec<String> {
+/// itself: that is the case of `skmtc-read-only-required-in-request`.
+fn required_elsewhere(doc: &Document, side: &OfSide, requiring: &[u32], others: &[u32]) -> Vec<String> {
+    let has_keyword = |value: u32| has_flag(doc, side.is_3_0, value, side.keyword);
     let mut names = Vec::new();
     for &schema in requiring {
         for name in required_names(doc, schema) {
-            let is_one_sided = others.iter().filter(|&&other| other != schema).filter_map(|&other| property(doc, other, &name)).any(|value| has_flag(doc, is_3_0, value, keyword));
-            let is_plain_too = requiring.iter().chain(others).filter_map(|&other| property(doc, other, &name)).any(|value| !has_flag(doc, is_3_0, value, keyword));
-            if is_one_sided && !is_plain_too && !names.contains(&name) {
+            let is_one_sided = others.iter().filter(|&&other| other != schema).filter_map(|&other| property(doc, other, &name)).any(has_keyword);
+            if is_one_sided && !names.contains(&name) {
                 names.push(name);
             }
         }
@@ -879,14 +1029,21 @@ fn required_elsewhere(doc: &Document, is_3_0: bool, keyword: &str, requiring: &[
     names
 }
 
+/// A side, for a rule that reads each schema that the side reaches.
+struct OfSide {
+    side: Side,
+    keyword: &'static str,
+    is_3_0: bool,
+}
+
 /// The findings of `check` for each schema that a side reaches, for each of
 /// the two sides: `readOnly` for a request, and `writeOnly` for a response.
 /// `check` gives the key below the schema and the message of each finding.
-fn for_each_side(doc: &Document, check: impl Fn(u32, &'static str, Side) -> Vec<(&'static str, String)>) -> Vec<Finding> {
+fn for_each_side(doc: &Document, check: impl Fn(u32, &OfSide) -> Vec<(&'static str, String)>) -> Vec<Finding> {
     let positions = positions(doc, false);
     let mut found = Vec::new();
     for side in [Side::Request, Side::Response] {
-        let (keyword, _, _) = side_words(side);
+        let of_side = OfSide { side, keyword: keyword_of(side), is_3_0: is_3_0(doc) };
         let mut reached = Reached::by(doc, side);
         for position in positions.iter().filter(|position| position.side == side) {
             reached.each(position.schema, &position.path, |id, path| {
@@ -894,7 +1051,7 @@ fn for_each_side(doc: &Document, check: impl Fn(u32, &'static str, Side) -> Vec<
                 if has_ref(doc, id) {
                     return;
                 }
-                for (key, message) in check(id, keyword, side) {
+                for (key, message) in check(id, &of_side) {
                     let path = path.iter().cloned().chain([key.to_string()]).collect();
                     found.push((doc.node(id).start, Finding { path, message }));
                 }
@@ -904,73 +1061,91 @@ fn for_each_side(doc: &Document, check: impl Fn(u32, &'static str, Side) -> Vec<
     in_document_order(found)
 }
 
+/// The members of the `allOf` of a schema with their `$ref` followed, for a
+/// rule that gives a result at the place that has the whole case. No member
+/// that leads back to the schema: the schema and such a member are the same
+/// object.
+fn separate_members(doc: &Document, id: u32) -> Vec<u32> {
+    let members = doc.get(id, "allOf").map(|members| doc.array_items(members)).unwrap_or_default();
+    members.iter().map(|&member| doc.follow(member)).filter(|&member| !merged(doc, member).contains(&id)).collect()
+}
+
+/// The names of the case of `skmtc-required-of-one-sided-property-in-allof`
+/// in the object of `id`, each with the key of `id` that has the case:
+/// - `allOf`: the list and the property are in two schemas of the object;
+/// - `anyOf` or `oneOf`: one is in a member of the union of `id`, and the
+///   other is in the object;
+/// - `allOf` also for a union that a member of the `allOf` has.
+fn required_elsewhere_of(doc: &Document, side: &OfSide, id: u32) -> Vec<(&'static str, String)> {
+    let own = merged(doc, id);
+    let mut found: Vec<(&'static str, String)> = Vec::new();
+    let mut add = |key: &'static str, name: String| {
+        if !found.iter().any(|(known_key, known)| *known_key == key && *known == name) {
+            found.push((key, name));
+        }
+    };
+    for name in required_elsewhere(doc, side, &own, &own) {
+        add("allOf", name);
+    }
+    for &schema in &own {
+        for key in ["anyOf", "oneOf"] {
+            for member in union_members(doc, schema, key) {
+                let of_member = merged(doc, member);
+                let between = required_elsewhere(doc, side, &own, &of_member).into_iter().chain(required_elsewhere(doc, side, &of_member, &own));
+                for name in between {
+                    add(if schema == id { key } else { "allOf" }, name);
+                }
+            }
+        }
+    }
+    found
+}
+
 /// A `required` list that names a property which another schema of the same
 /// object has as `readOnly`, for a request, or as `writeOnly`, for a
 /// response (`skmtc-required-of-one-sided-property-in-allof`). The two
 /// schemas are members of one `allOf`, or one is a member of an `anyOf` or a
-/// `oneOf` and the other is the schema with that keyword.
+/// `oneOf` and the other is the schema with that keyword or a schema of its
+/// `allOf`. One result for each name, at the schema that has the two
+/// schemas: no result at a schema that only extends it.
 pub fn required_of_one_sided_property_in_allof(doc: &Document) -> Vec<Finding> {
-    let is_3_0 = is_3_0(doc);
-    for_each_side(doc, |id, keyword, side| {
-        let own = merged(doc, id);
-        let mut found = Vec::new();
-        for name in required_elsewhere(doc, is_3_0, keyword, &own, &own) {
-            found.push(("allOf", required_elsewhere_message(&name, "allOf", side)));
-        }
-        for key in ["anyOf", "oneOf"] {
-            let mut names = Vec::new();
-            for member in union_members(doc, id, key) {
-                let of_member = merged(doc, member);
-                let between = required_elsewhere(doc, is_3_0, keyword, &own, &of_member).into_iter().chain(required_elsewhere(doc, is_3_0, keyword, &of_member, &own));
-                for name in between {
-                    if !names.contains(&name) {
-                        names.push(name);
-                    }
-                }
-            }
-            found.extend(names.iter().map(|name| (key, required_elsewhere_message(name, key, side))));
-        }
-        found
+    for_each_side(doc, |id, side| {
+        let in_one_member: Vec<String> = separate_members(doc, id).into_iter().flat_map(|member| required_elsewhere_of(doc, side, member)).map(|(_, name)| name).collect();
+        let here = required_elsewhere_of(doc, side, id).into_iter().filter(|(_, name)| !in_one_member.contains(name));
+        here.map(|(key, name)| (key, required_elsewhere_message(&name, key, side.side))).collect()
     })
 }
 
-/// A property that one member of an `allOf` has as `readOnly`, for a
-/// request, or as `writeOnly`, for a response, and that another member has
-/// again, without the keyword
-/// (`skmtc-one-sided-property-redeclared-in-allof`). Skmtc keeps such a
-/// property.
+/// A property that one schema of an `allOf` has as `readOnly`, for a
+/// request, or as `writeOnly`, for a response, and that another schema of
+/// the same object has again, without the keyword
+/// (`skmtc-one-sided-property-redeclared-in-allof`). One result for each name, at the schema that has the two
+/// schemas: no result at a schema that only extends it.
 pub fn one_sided_property_redeclared_in_allof(doc: &Document) -> Vec<Finding> {
-    let is_3_0 = is_3_0(doc);
-    for_each_side(doc, |id, keyword, side| {
-        let own = merged(doc, id);
+    for_each_side(doc, |id, side| {
+        let names_of = |schema: u32| redeclared_names(doc, side.is_3_0, side.keyword, schema).into_iter();
+        let in_one_member: Vec<String> = separate_members(doc, id).into_iter().flat_map(names_of).collect();
         let mut names: Vec<String> = Vec::new();
-        for &schema in &own {
-            let properties = doc.get(schema, "properties").map(|properties| doc.object_entries(properties)).unwrap_or_default();
-            for entry in properties.iter().filter(|entry| has_flag(doc, is_3_0, entry.value, keyword)) {
-                let name = doc.key(entry).into_owned();
-                let is_plain_elsewhere = own.iter().filter(|&&other| other != schema).filter_map(|&other| property(doc, other, &name)).any(|value| !has_flag(doc, is_3_0, value, keyword));
-                if is_plain_elsewhere && !names.contains(&name) {
-                    names.push(name);
-                }
+        for name in names_of(id).filter(|name| !in_one_member.contains(name)) {
+            if !names.contains(&name) {
+                names.push(name);
             }
         }
-        names.iter().map(|name| ("allOf", redeclared_message(name, side))).collect()
+        names.iter().map(|name| ("allOf", redeclared_message(name, side.side))).collect()
     })
 }
 
 /// A union whose `discriminator` names a property that a schema of the
 /// union has as `readOnly`, for a request, or as `writeOnly`, for a
-/// response (`skmtc-one-sided-discriminator`).
+/// response (`skmtc-one-sided-discriminator`). No result for a
+/// `discriminator` in a schema with no `anyOf` and no `oneOf`: that is no
+/// union (`skmtc-keyword-not-read`).
 pub fn one_sided_discriminator(doc: &Document) -> Vec<Finding> {
-    let is_3_0 = is_3_0(doc);
-    for_each_side(doc, |id, keyword, side| {
-        let name = doc.get(id, "discriminator").and_then(|discriminator| doc.get(discriminator, "propertyName")).and_then(|name| doc.str_value(name));
-        let Some(name) = name else { return Vec::new() };
-        let members = ["anyOf", "oneOf"].into_iter().flat_map(|key| union_members(doc, id, key));
-        let schemas: Vec<u32> = std::iter::once(id).chain(members).flat_map(|schema| merged(doc, schema)).collect();
-        let is_one_sided = schemas.iter().filter_map(|&schema| property(doc, schema, &name)).any(|value| has_flag(doc, is_3_0, value, keyword));
+    for_each_side(doc, |id, side| {
+        let Some(name) = union_discriminator(doc, id) else { return Vec::new() };
+        let is_one_sided = union_schemas(doc, id).into_iter().filter_map(|schema| property(doc, schema, &name)).any(|value| has_flag(doc, side.is_3_0, value, side.keyword));
         match is_one_sided {
-            true => vec![("discriminator", discriminator_message(&name, side))],
+            true => vec![("discriminator", discriminator_message(&name, side.side))],
             false => Vec::new(),
         }
     })
@@ -1040,18 +1215,18 @@ mod tests {
     const IS_TEXT: &str = "reaches it. The value there is text, and text cannot carry the bytes of a file.";
 
     #[test]
-    fn a_string_that_a_position_for_bytes_reaches_too_stays_a_file() {
+    fn the_message_for_a_string_that_a_position_for_bytes_reaches_too() {
         assert_eq!(
             message("components/schemas/Shared/properties/file"),
-            format!("{BINARY} the request body of the operation \"post /binary/both\" with the media type \"application/json\" {IS_TEXT} A position that can carry bytes reaches the string too, so Skmtc keeps the string as a file, and reports a parse issue that names the text position. Give the text position its own schema without \"format: binary\".")
+            format!("{BINARY} the request body of the operation \"post /binary/both\" with the media type \"application/json\" {IS_TEXT} A position that can carry bytes reaches the string too, so the one schema describes a file and a text value. Give the text position its own schema without \"format: binary\".")
         );
     }
 
     #[test]
-    fn a_string_that_only_text_positions_reach_is_a_plain_string() {
+    fn the_message_for_a_string_that_only_text_positions_reach() {
         assert_eq!(
             message("components/schemas/JsonUpload/properties/file"),
-            format!("{BINARY} the request body of the operation \"post /binary/json\" with the media type \"application/json\" {IS_TEXT} No position that can carry bytes reaches the string, so Skmtc reads it as a plain string, and reports a parse issue. For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".")
+            format!("{BINARY} the request body of the operation \"post /binary/json\" with the media type \"application/json\" {IS_TEXT} No position that can carry bytes reaches the string. For a file, give the position a media type that can carry bytes, such as \"multipart/form-data\" or \"application/octet-stream\". For text, change the \"format\".")
         );
     }
 
@@ -1062,20 +1237,23 @@ mod tests {
         let of_path = message("paths//binary/form/parameters/0/schema");
         assert!(of_path.contains("and the header parameter \"trace\" of the path \"/binary/form\" reaches it."), "{of_path}");
         let of_header = message("paths//binary/json/post/responses/200/headers/X-File/schema");
-        assert!(of_header.contains("and the header \"X-File\" of the response \"200\" of the operation \"post /binary/json\" reaches it.") && of_header.ends_with("reports a parse issue. Change the \"format\"."), "{of_header}");
+        assert!(of_header.contains("and the header \"X-File\" of the response \"200\" of the operation \"post /binary/json\" reaches it.") && of_header.ends_with("No position that can carry bytes reaches the string. Change the \"format\"."), "{of_header}");
         let of_webhook = message("components/schemas/InWebhookOnly/properties/file");
         assert!(of_webhook.contains("and the request body of the operation \"post\" of the webhook \"recordMade\" with the media type \"application/json\" reaches it."), "{of_webhook}");
     }
 
     const REQUIRED_ID: &str = "The property \"id\" is \"readOnly\" and is in the \"required\" list of its object, and the request body of the operation \"post /records\" with the media type \"application/json\" reaches the object.";
-    const LEFT_OUT_OF_REQUIRED: &str = "In each version of OpenAPI, Skmtc leaves the property out of the model that a request uses, and out of the \"required\" list of that model. No change is necessary.";
+    const CHANGE_ID: &str = "If a request must have \"id\", remove \"readOnly\". If not, use a separate schema for the request, without the property.";
 
     #[test]
     fn in_3_0_the_message_for_a_required_property_says_that_required_is_for_the_other_side() {
-        assert_eq!(message_of("3.0", "components/schemas/Record/properties/id"), format!("{REQUIRED_ID} In OpenAPI 3.0 a client does not send a \"readOnly\" property in a request, and \"required\" applies to the response only. {LEFT_OUT_OF_REQUIRED}"));
+        assert_eq!(
+            message_of("3.0", "components/schemas/Record/properties/id"),
+            format!("{REQUIRED_ID} In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request, and \"required\" applies to the response only. So the \"required\" list does not say the same thing for a request and for a response. {CHANGE_ID}")
+        );
         assert_eq!(
             message_of("3.0", "components/schemas/Record/properties/pin"),
-            "The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. In OpenAPI 3.0 a server does not send a \"writeOnly\" property in a response, and \"required\" applies to the request only. In each version of OpenAPI, Skmtc leaves the property out of the model that a response uses, and out of the \"required\" list of that model. No change is necessary."
+            "The property \"pin\" is \"writeOnly\" and is in the \"required\" list of its object, and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches the object. In OpenAPI 3.0 a server should not send a \"writeOnly\" property in a response, and \"required\" applies to the request only. So the \"required\" list does not say the same thing for a request and for a response. If a response must have \"pin\", remove \"writeOnly\". If not, use a separate schema for the response, without the property."
         );
     }
 
@@ -1083,10 +1261,13 @@ mod tests {
     #[test]
     fn in_3_1_and_3_2_the_message_says_that_the_keyword_is_an_annotation() {
         for version in ["3.1", "3.2"] {
-            assert_eq!(message_of(version, "components/schemas/Record/properties/id"), format!("{REQUIRED_ID} In OpenAPI 3.1 and later \"readOnly\" is an annotation, and the specification leaves the handling to the tool. {LEFT_OUT_OF_REQUIRED}"));
+            assert_eq!(
+                message_of(version, "components/schemas/Record/properties/id"),
+                format!("{REQUIRED_ID} In OpenAPI 3.1 and later \"readOnly\" is an annotation: a client should not send the property in a request, and \"required\" applies to each value. So a request cannot meet the \"required\" list and the keyword. {CHANGE_ID}")
+            );
             let of_write_only = message_of(version, "components/schemas/Record/properties/pin");
-            assert!(of_write_only.contains("reaches the object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation, and the specification leaves the handling to the tool. In each version of OpenAPI, Skmtc leaves the property out of the model that a response uses, and out of the \"required\" list of that model."), "{of_write_only}");
-            assert!(!of_write_only.contains("applies to"), "{of_write_only}");
+            assert!(of_write_only.contains("reaches the object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: a server should not send the property in a response, and \"required\" applies to each value. So a response cannot meet the \"required\" list and the keyword."), "{of_write_only}");
+            assert!(!of_write_only.contains("only"), "{of_write_only}");
         }
     }
 
@@ -1094,12 +1275,23 @@ mod tests {
     fn the_message_for_a_property_of_one_side_that_is_not_required() {
         assert_eq!(
             message_of("3.0", "components/schemas/Record/properties/createdAt"),
-            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.0 a client does not send a \"readOnly\" property in a request. In each version of OpenAPI, Skmtc leaves the property out of the model that a request uses. No change is necessary."
+            "The property \"createdAt\" is \"readOnly\", and the request body of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.0 a client should not send a \"readOnly\" property in a request. So the schema has a property that the request does not have. The document is valid. To make the request plain, use a separate schema for it, without the property."
         );
         assert_eq!(
             message("components/schemas/Record/properties/secret"),
-            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation, and the specification leaves the handling to the tool. In each version of OpenAPI, Skmtc leaves the property out of the model that a response uses. No change is necessary."
+            "The property \"secret\" is \"writeOnly\", and the response \"200\" of the operation \"post /records\" with the media type \"application/json\" reaches its object. In OpenAPI 3.1 and later \"writeOnly\" is an annotation: a server should not send the property in a response. So the schema has a property that the response does not have. The document is valid. To make the response plain, use a separate schema for it, without the property."
         );
+    }
+
+    // A message describes its case. It does not say what Skmtc does with it.
+    #[test]
+    fn no_message_says_what_skmtc_does() {
+        for version in ["3.0", "3.1", "3.2"] {
+            for (_, rule, path, message) in lint(fixture(&format!("{version}.json"))) {
+                let text = message.split(" See https://").next().unwrap_or_default();
+                assert!(!text.contains("Skmtc") && !text.contains("model") && !text.contains("No change is necessary"), "{rule} {path}: {text}");
+            }
+        }
     }
 
     /// The paths of the results of a rule for the fixture of a version, below `components/schemas/`.
@@ -1155,15 +1347,18 @@ mod tests {
     }
 
     #[test]
-    fn the_message_for_a_schema_with_two_forms_names_the_two_models() {
+    fn the_message_for_a_schema_of_requests_and_responses_names_the_properties() {
+        const TWO_OBJECTS: &str = "A request should not send a \"readOnly\" property, and a response should not send a \"writeOnly\" property. So the one schema describes two objects, which do not have the same properties. The document is valid. To have one object for each schema,";
         assert_eq!(
             message("components/schemas/Order"),
-            "Requests and responses use the schema \"Order\", and it has \"readOnly\" properties, on it or on a schema that it refers to. So it is two objects: one for a request and one for a response. Skmtc gives a generator two models, and no \"Order\": \"OrderRequest\" without the \"readOnly\" properties, and \"OrderResponse\" without the \"writeOnly\" properties. The \"required\" list of each model leaves out the properties that the model leaves out. No change is necessary. For one model, give the request its own schema without the \"readOnly\" properties."
+            format!("Requests and responses use the schema \"Order\", and it has \"readOnly\" properties on a schema that it refers to. {TWO_OBJECTS} give the request its own schema without the \"readOnly\" properties.")
         );
         let of_both = message("components/schemas/Record");
-        assert!(of_both.contains("and it has \"readOnly\" and \"writeOnly\" properties, on it"), "{of_both}");
-        let of_write_only = message("components/schemas/Login");
-        assert!(of_write_only.contains("and it has \"writeOnly\" properties, on it") && of_write_only.ends_with("For one model, give the response its own schema without the \"writeOnly\" properties."), "{of_write_only}");
+        assert!(of_both.contains("and it has the \"readOnly\" properties \"id\", \"createdAt\", \"stamp\", \"owner\", \"besideRef\" and 1 more and the \"writeOnly\" properties \"secret\", \"pin\". A request"), "{of_both}");
+        assert_eq!(
+            message("components/schemas/Login"),
+            format!("Requests and responses use the schema \"Login\", and it has the \"writeOnly\" property \"password\". {TWO_OBJECTS} give the response its own schema without the \"writeOnly\" properties.")
+        );
     }
 
     // `Order` has no such property of its own, and `Folder` and `FolderLink`
@@ -1176,76 +1371,109 @@ mod tests {
     fn a_schema_has_two_forms_when_each_side_reaches_it_and_it_has_a_property_of_one_side() {
         let found = results("3.1");
         let with_forms: Vec<&str> = found.lines().filter_map(|line| line.strip_prefix("2 skmtc-request-and-response-forms components/schemas/")).collect();
-        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder"]);
+        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder", "UsedByDeepRef"]);
     }
 
     // `below` points below the component `RefHolder`, and `inPosition` at the
     // schema of a parameter. `belowPlain` points below `Person`, which has no
-    // such property, and `whole` at a component.
+    // such property, and `whole` at a component. `belowDeep` points below
+    // `UsedByDeepRef`. The last one points at the schema of a parameter
+    // component whose name is `schema`.
     #[test]
     fn a_ref_into_a_schema_with_a_property_of_one_side_has_a_result() {
         let found = lint(fixture("3.1.json"));
         let refs: Vec<&str> = found.iter().filter(|(_, rule, _, _)| rule == "skmtc-ref-into-schema-with-forms").map(|(_, _, path, _)| path.rsplit('/').next().unwrap_or_default()).collect();
-        assert_eq!(refs, ["below", "inPosition"]);
+        assert_eq!(refs, ["below", "inPosition", "belowDeep", "schema"]);
+        const WHICH_SIDE: &str = "on it or on a schema that it refers to. A request and a response do not have the same properties of such a schema, so what the place is depends on which of the two reads it. The \"$ref\" does not say which. Make the place a schema of \"components.schemas\", and refer to it by its name.";
+        assert_eq!(message("paths//refs/post/responses/200/content/application/json/schema/properties/below"), format!("This \"$ref\" points to a place in the schema \"RefHolder\", which has \"readOnly\" properties, {WHICH_SIDE}"));
         assert_eq!(
-            message("paths//refs/post/responses/200/content/application/json/schema/properties/below"),
-            "This \"$ref\" points to a place in the schema \"RefHolder\", which has \"readOnly\" properties. Skmtc gives such a schema a model for a request and a model for a response. The \"$ref\" is a use of the schema by the side that has the \"$ref\". When the model of that side has the place, the \"$ref\" points there. When it does not, Skmtc keeps the schema as the document has it, beside the models. No change is necessary. To depend on no such rule, make the place a schema of \"components.schemas\", and refer to it by its name."
+            message("paths//refs/post/responses/200/content/application/json/schema/properties/inPosition"),
+            format!("This \"$ref\" points to a place in the schema at \"#/paths/~1records/get/parameters/0/schema\", which has \"readOnly\" and \"writeOnly\" properties, {WHICH_SIDE}")
         );
-        let in_position = message("paths//refs/post/responses/200/content/application/json/schema/properties/inPosition");
-        assert!(in_position.starts_with("This \"$ref\" points to a place in the schema at \"#/paths/~1records/get/parameters/0/schema\", which has \"readOnly\" and \"writeOnly\" properties."), "{in_position}");
+        let of_parameter = message("paths//refs/parameter/get/responses/200/content/application/json/schema");
+        assert!(of_parameter.starts_with("This \"$ref\" points to a place in the schema at \"#/components/parameters/schema/schema\", which has \"readOnly\" properties,"), "{of_parameter}");
     }
 
-    // A request uses `Parked`, `Hooked` and `PlainParked`. `Garage`, which no
-    // operation uses, refers to `Parked` and to `PlainParked`, and a webhook
-    // has `Hooked`. A response uses `Called`, and a callback has it too.
-    // `Node` is of a request only, with nothing else that refers to it.
+    // A request uses `Parked`, `Hooked`, `CalledByParameter` and
+    // `PlainParked`. `Garage`, which no operation uses, refers to `Parked`
+    // and to `PlainParked`, and a webhook has `Hooked`. A response uses
+    // `Called`, and a callback has it too. A parameter of the path item of
+    // the callback has `CalledByParameter`. `Node` is of a request only,
+    // with nothing else that refers to it. A request and `Garage` use
+    // `UsedByDeepRef`, and a response has a `$ref` to a place in it, which
+    // is a use by a response.
     #[test]
     fn a_component_of_one_side_that_a_place_with_no_side_uses_has_a_result() {
         let rule = "skmtc-one-sided-component-used-without-side";
-        assert_eq!(in_schemas("3.0", rule), ["Parked", "Called"]);
+        assert_eq!(in_schemas("3.0", rule), ["Parked", "Called", "CalledByParameter"]);
         for version in ["3.1", "3.2"] {
-            assert_eq!(in_schemas(version, rule), ["Parked", "Hooked", "Called"], "{version}");
+            assert_eq!(in_schemas(version, rule), ["Parked", "Hooked", "Called", "CalledByParameter"], "{version}");
+        }
+    }
+
+    #[test]
+    fn the_message_for_a_component_names_the_place_with_no_side() {
+        let of = |side: &str, keyword: &str, name: &str, place: &str| {
+            format!("Only a {side} uses the schema \"{name}\" in the operations of \"paths\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. A {side} should not send such a property. {place} So the one schema describes the object of a {side} and an object of no side, and the document does not say which properties the second one has. The document is valid. To make each object plain, use a separate schema for the {side}, without the \"{keyword}\" properties.")
+        };
+        const IN_CALLBACK: &str = "In a callback the API sends the request, so a callback is no request and no response of the API.";
+        for version in ["3.0", "3.1"] {
+            assert_eq!(message_of(version, "components/schemas/Parked"), of("request", "readOnly", "Parked", "The schema \"Garage\" refers to \"Parked\" too. No operation uses \"Garage\", so it is for no request and for no response."));
+            assert_eq!(message_of(version, "components/schemas/Called"), of("response", "writeOnly", "Called", &format!("The request body of the callback \"onCalled\" with the media type \"application/json\" uses \"Called\" too. {IN_CALLBACK}")));
+            assert_eq!(message_of(version, "components/schemas/CalledByParameter"), of("request", "readOnly", "CalledByParameter", &format!("The query parameter \"q\" of the callback \"onCalled\" uses \"CalledByParameter\" too. {IN_CALLBACK}")));
+            // OpenAPI 3.0 has no webhooks, and no message there names one.
+            assert!(version != "3.0" || !lint(fixture("3.0.json")).iter().any(|(_, _, _, message)| message.contains("webhook")));
         }
         assert_eq!(
-            message("components/schemas/Parked"),
-            "Only a request uses the schema \"Parked\" in the operations of \"paths\", and it has \"readOnly\" properties, on it or on a schema that it refers to. A webhook, a callback or a schema that no operation uses refers to \"Parked\" too, and such a place has no side. A place with no side gets the schema as the document has it. So Skmtc keeps \"Parked\" with each property, and gives the request its own model, \"ParkedRequest\", without the \"readOnly\" properties. No change is necessary."
+            message("components/schemas/Hooked"),
+            of("request", "readOnly", "Hooked", "The request body of the operation \"post\" of the webhook \"hooked\" with the media type \"application/json\" uses \"Hooked\" too. In a webhook the API sends the request, so a webhook is no request and no response of the API.")
         );
-        let of_response = message("components/schemas/Called");
-        assert!(of_response.starts_with("Only a response uses the schema \"Called\"") && of_response.contains("gives the response its own model, \"CalledResponse\", without the \"writeOnly\" properties."), "{of_response}");
     }
 
     // `RequiredInSameMember` has the list and the property in one member,
     // which is the case of `skmtc-read-only-required-in-request`.
+    // `RequiredInUnionOfMember` has the list in a member of an `anyOf` that
+    // a member of the `allOf` has. `ExtendsRequired` only extends
+    // `RequiredInOtherMember`, and the first member of `InlineAllOfInAllOf`
+    // has the list and the property: each has no result of its own.
     #[test]
     fn a_required_list_that_names_a_property_of_one_side_in_another_schema_has_a_result() {
         let rule = "skmtc-required-of-one-sided-property-in-allof";
         for version in ["3.0", "3.1", "3.2"] {
-            assert_eq!(in_schemas(version, rule), ["RequiredInOtherMember/allOf", "RequiredBesideAllOf/allOf", "RequiredInUnionMember/anyOf", "WriteOnlyRequiredInOtherMember/allOf"], "{version}");
+            assert_eq!(
+                in_schemas(version, rule),
+                ["RequiredInOtherMember/allOf", "RequiredBesideAllOf/allOf", "RequiredInUnionMember/anyOf", "WriteOnlyRequiredInOtherMember/allOf", "RequiredAndDeclaredAgain/allOf", "RequiredInUnionOfMember/allOf", "InlineAllOfInAllOf/allOf/0/allOf"],
+                "{version}"
+            );
         }
         assert_eq!(
             message("components/schemas/RequiredInOtherMember/allOf"),
-            "A \"required\" list beside this \"allOf\", or in a member of it, has \"id\", and another schema of the same object has \"id\" as a \"readOnly\" property. The model of a request does not have a \"readOnly\" property, so it cannot require one. Skmtc takes the name out of each \"required\" list that applies to the object, in the model of a request. No change is necessary."
+            "A \"required\" list beside this \"allOf\", or in a member of it, has \"id\", and another schema of the same object has \"id\" as a \"readOnly\" property. A request should not send a \"readOnly\" property, so a request cannot meet the \"required\" list. If a request must have \"id\", remove \"readOnly\". If not, use a separate schema for the request, without \"id\" in \"required\"."
         );
         let of_response = message("components/schemas/WriteOnlyRequiredInOtherMember/allOf");
-        assert!(of_response.contains("has \"pin\" as a \"writeOnly\" property. The model of a response does not have"), "{of_response}");
+        assert!(of_response.contains("has \"pin\" as a \"writeOnly\" property. A response should not send a \"writeOnly\" property, so a response cannot meet"), "{of_response}");
     }
 
-    // `ReadOnlyInEachMember` has the keyword in each member that has the property.
-    // `RequiredAndDeclaredAgain` has the property again in the member with the
-    // `required` list, so the property and its name in the list stay. It is no
-    // case of `skmtc-required-of-one-sided-property-in-allof`.
+    // `ReadOnlyInEachMember` has the keyword in each member that has the
+    // property. `KeywordBesideAllOf` has the keyword beside the `allOf`.
+    // `Puppy` extends `DeclaredAgain`, and `Pup` extends `Puppy`: the case
+    // has one result, at `DeclaredAgain`.
     #[test]
-    fn a_property_of_one_side_that_another_member_has_without_the_keyword_has_a_result() {
+    fn a_property_of_one_side_that_another_schema_has_without_the_keyword_has_a_result() {
         for version in ["3.0", "3.1", "3.2"] {
-            assert_eq!(in_schemas(version, "skmtc-one-sided-property-redeclared-in-allof"), ["DeclaredAgain/allOf", "RequiredAndDeclaredAgain/allOf"], "{version}");
+            assert_eq!(in_schemas(version, "skmtc-one-sided-property-redeclared-in-allof"), ["DeclaredAgain/allOf", "RequiredAndDeclaredAgain/allOf", "KeywordBesideAllOf/allOf"], "{version}");
         }
-        assert_eq!(
-            message("components/schemas/DeclaredAgain/allOf"),
-            "One member of this \"allOf\" has the property \"id\" as \"readOnly\", and another member has \"id\" again, without the keyword. The document gives two signals about the property, so Skmtc does not leave it out: the model of a request keeps the property in each member, and keeps its name in \"required\". To leave the property out of a request, write the keyword in each member that has the property. To make it plain that a request has the property, remove the keyword."
-        );
+        for name in ["DeclaredAgain", "KeywordBesideAllOf"] {
+            assert_eq!(
+                message(&format!("components/schemas/{name}/allOf")),
+                "The schema beside this \"allOf\", or a member of it, has the property \"id\" as \"readOnly\", and another schema of the same object has \"id\" again, without the keyword. The schemas describe one object, so the document says two things about one property: that a request does not have it, and that it does. Write the keyword in each schema that has the property, or in none."
+            );
+        }
     }
 
-    // The discriminator of `PetByPlainKind` names a property with no such keyword.
+    // The discriminator of `PetByPlainKind` names a property with no such
+    // keyword. `PetBase` has a `discriminator` and no `oneOf` or `anyOf`,
+    // so it is no union.
     #[test]
     fn a_discriminator_property_of_one_side_has_a_result() {
         for version in ["3.0", "3.1", "3.2"] {
@@ -1253,7 +1481,7 @@ mod tests {
         }
         assert_eq!(
             message("components/schemas/PetByReadOnlyKind/discriminator"),
-            "The \"discriminator\" of this union names the property \"kind\", and a schema of the union has \"kind\" as a \"readOnly\" property. A union cannot work without its discriminator property. So Skmtc does not leave this property out: the model of a request keeps it, and keeps it in \"required\". Remove \"readOnly\" from the property."
+            "The \"discriminator\" of this union names the property \"kind\", and a schema of the union has \"kind\" as a \"readOnly\" property. A request should not send a \"readOnly\" property, but the discriminator property is what says which member a value is. Remove \"readOnly\" from the property."
         );
     }
 

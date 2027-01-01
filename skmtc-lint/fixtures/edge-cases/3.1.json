@@ -1023,6 +1023,42 @@
           }
         ]
       },
+      "TypeBesideUnionInCycle": {
+        "type": "object",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TypeBesideUnionList"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TypeBesideUnionList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/TypeBesideUnionInCycle"
+        }
+      },
+      "TypeBesideUnionExcludesEachMember": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      },
       "NumberBesideUnionOfIntegers": {
         "type": "number",
         "oneOf": [
