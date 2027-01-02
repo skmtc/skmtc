@@ -116,6 +116,45 @@ its origin.
 
 `skmtc/deno/core/extract/extractInlineSchemas.ts`
 
+## Request and response forms
+
+The parser reads a component that a request and a response share as two
+components, when it has a `readOnly` or a `writeOnly` property. See
+[Request and response forms](../../concepts/the-three-phases.md#request-and-response-forms).
+The step writes that change too, before it moves the inline schemas:
+
+- Each form is a component: `RecordRequest` and `RecordResponse`.
+- Each `$ref` to `Record` points at the form of its side.
+- The step removes `Record`.
+- A component changes in its place only when every reference to it has
+  the same side. Then it loses its `readOnly` or its `writeOnly`
+  properties.
+- Some components get no forms and stay as written. A webhook, a
+  callback or a component that no operation uses can refer to the
+  component. A `$ref` can point to a place below it. A discriminator can
+  name one of its `readOnly` or `writeOnly` properties.
+
+Each form has the extension `x-skmtc-form`, with the key of the
+component that the author wrote and the side:
+
+```json
+{
+  "components": {
+    "schemas": {
+      "RecordRequest": {
+        "type": "object",
+        "properties": { "name": { "type": "string" } },
+        "x-skmtc-form": { "source": "Record", "side": "request" }
+      }
+    }
+  }
+}
+```
+
+The parser reads the extension. Thus a parse of the changed document
+gives the same [`OasRef.form`](oas-ref.md#form) and the same locations
+of parse issues.
+
 ## Signature
 
 Import it from `@skmtc/core/extractInlineSchemas`.
@@ -127,6 +166,7 @@ export const extractInlineSchemas: (args: {
   document: OpenAPIV3.Document
   overlay: ExtractionOverlay | undefined
   extracted: { key: string; pointer: string }[]
+  forms: Record<string, { source: string; side: 'request' | 'response' }>
 }
 ```
 
@@ -166,9 +206,21 @@ reads a `$ref` with percent escapes (`%7Bid%7D`) as the pointer that it
 names. The Overlay has one `update` for each such `$ref`, before the actions
 of the schemas.
 
-The actions hold no schema. An edit to a schema in the source document does
-not make the Overlay wrong. A schema that the source document adds or
-removes does.
+The actions of a moved schema hold no schema. An edit to such a schema in
+the source document does not make the Overlay wrong. A schema that the
+source document adds or removes does.
+
+The actions of the request and response forms come first, and they hold
+schemas:
+
+1. For each schema that changes in its place, a `remove` of its members
+   and an `update` with the new schema.
+2. For each form, an `update` that adds the component, with the
+   extension `x-skmtc-form`.
+3. For each component that the forms replace, a `remove`.
+
+An edit in the source document to a component with a form makes
+these actions wrong. Run the step again.
 
 The Overlay applies to the document that you gave to the step. If you
 converted a Swagger 2 document first, the Overlay does not apply to the
@@ -179,7 +231,14 @@ Swagger 2 file.
 One entry for each schema that the step moved, in the order of the parse: a
 schema comes after the schemas below it. `key` is its key in
 `components.schemas`. `pointer` is the JSON pointer of its old place. A
-schema that the parser removed has no entry.
+schema that the parser removed has no entry. The old place of a schema
+in a form is in the form: `#/components/schemas/RecordRequest/properties/owner`.
+
+### `forms`
+
+One entry for each request form and response form that the step wrote,
+by the key of the form. `source` is the key of the component that the
+author wrote, and `side` is `'request'` or `'response'`.
 
 ## Which schemas the parser reads
 

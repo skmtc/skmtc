@@ -53,6 +53,11 @@ import {
   type RefParts
 } from '@/helpers/refFns.ts'
 import { Reach } from '@/parse/Reach.ts'
+import { SchemaPositions } from '@/parse/SchemaPositions.ts'
+import { type KeptReason, type SchemaForm, splitSchemaForms } from '@/extract/splitSchemaForms.ts'
+import { toMarkedSchemaForms } from '@/extract/formMarker.ts'
+import { recordSchemaForms } from '@/oas/document/schemaForms.ts'
+import { toFreeKey } from '@/helpers/toFreeKey.ts'
 import { toRefKey } from '@/parse/toRefKey.ts'
 import type { ExtractedSchema } from '@/extract/extractInlineSchemas.ts'
 import { fromJsonPointer, toJsonPointer, toPointersAbove } from '@/types/JsonPointer.ts'
@@ -80,7 +85,7 @@ import { isPlannedParse, setDocumentSource, type OperationPlace } from '@/oas/do
 import type { OasOperation } from '@/oas/operation/Operation.ts'
 import type { OasPathItem } from '@/oas/pathItem/PathItem.ts'
 import type { OasFlatSchema, OasSchema } from '@/oas/schema/Schema.ts'
-import { type Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
+import { Maybe, Nothing, nothing, Present } from '@/dsl/Nothing.ts'
 import { emptyArray } from '@/helpers/empty.ts'
 import { isDeepEqual } from '@/helpers/isDeepEqual.ts'
 import type { RefName } from '@/types/RefName.ts'
@@ -175,6 +180,15 @@ type ExtractSchemaArgs = {
   /** The schema at the position, as the document has it. */
   schema: RawSchema
   /** The trail of the position. */
+  stackTrail: StackTrail
+}
+
+type ToStringFormatArgs = {
+  /** The `format` of the string schema, as the document has it. */
+  format: string | undefined
+  /** The string schema, for the log. */
+  parent: unknown
+  /** The trail of the string schema. */
   stackTrail: StackTrail
 }
 
@@ -313,6 +327,24 @@ const toInvalidType = (refType: OasRefData['refType']): OasIssueType => {
  */
 const toRefGroupKey = ({ refType, $ref }: CheckedRef): string => `${refType}\n${$ref}`
 
+const SCHEMA_REF_PREFIX = '#/components/schemas/'
+
+/** The frames of a location that is in a component schema. */
+const SCHEMA_FRAMES = 'components:schemas:'
+
+/** Why a schema has no forms, as the message of `SCHEMA_KEPT_AS_WRITTEN` says it. */
+const KEPT_BECAUSE: Record<KeptReason, string> = {
+  'no-side': 'a place that is no request and no response of an operation refers to it, or to a schema that refers to it: a webhook, a callback, or a component that no operation uses',
+  'ref-below': 'a "$ref" points to a place below it, or below a schema that refers to it',
+  discriminator: 'a discriminator names one of those properties, in it or in a schema that refers to it'
+}
+
+/** Finds `ref` in a message, where it is the whole `$ref` or the start of one to a place below the component. */
+const toFormRefPattern = (ref: string): RegExp => new RegExp(`${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=["'\`\\s/,)}\\]\\\\]|$)`, 'g')
+
+/** A location as the author wrote it, and the key of the component that the parser read it in, when that is a form or a component with forms. */
+type WrittenPlace = { location: string; formKey: string | undefined }
+
 /** Two issues with the same level, type, location and message are the same issue. */
 const toIssueIdentity = (issue: ParseIssue): string =>
   [issue.level, issue.type, issue.location, issue.message].join('\u0000')
@@ -394,6 +426,8 @@ export class ParseContext {
   #input: OpenAPIV3.Document
   /** What identifies each issue logged so far (`toIssueIdentity`). */
   #issueIdentities: Set<string> = new Set()
+  /** How many issues each form gave at each place, by the level, the type and the location, and then by the key of the form. */
+  #formIssueCounts: Map<string, Map<string, number>> = new Map()
   /**
    * Frames of the trail `parse()` was called with (`[traceId, spanId,
    * 'parse']` through `toArtifacts`). Every trail built during the walk
@@ -430,6 +464,13 @@ export class ParseContext {
   #refPointers: Set<string> | undefined
   /** Each `$ref` object of the document, once {@link keptRefs} or `#toExtractedRef` has asked for them. One walk gives both. */
   #documentRefs: readonly RawRef[] | undefined
+  /** Each component schema that is the form of a component for one side, by its key ({@link splitSchemaForms}). */
+  #forms: Record<string, SchemaForm> = {}
+  #hasForms = false
+  /** The key of each component that has a form. */
+  #formSources: Set<string> = new Set()
+  /** {@link schemaPositions}, once a string with `format: binary` has asked for it. */
+  #schemaPositions: SchemaPositions | undefined
   /** By path: the path-level parameters `#removePathParameterConsumer` took out of the path item. */
   #removedPathParameters: Map<string, RemovedPathParameter[]> = new Map()
 
@@ -440,14 +481,119 @@ export class ParseContext {
 
     // A caller without types can leave out the input: `parse()` reports it.
     const value = input?.value
-    const marksEntries = isPlainObject(value) && (this.system.intersections ?? 'cycles') === 'cycles'
 
     this.#input = value
-    this.protocol = {
-      type: 'oas',
-      documentObject: marksEntries ? toTakingDocument(value, (pointer, entry) => this.keptRefs?.take(pointer, entry)) : value,
-      oasDocument: new OasDocument()
+    this.protocol = { type: 'oas', documentObject: this.#toReadDocument(value), oasDocument: new OasDocument() }
+  }
+
+  /** `value` as the parse reads it: under `parse.intersections: 'cycles'`, each entry that it gives marks its kept refs. */
+  #toReadDocument(value: OpenAPIV3.Document): OpenAPIV3.Document {
+    const marksEntries = isPlainObject(value) && (this.system.intersections ?? 'cycles') === 'cycles'
+
+    return marksEntries ? toTakingDocument(value, (pointer, entry) => this.keptRefs?.take(pointer, entry)) : value
+  }
+
+  /**
+   * Writes the request form and the response form of each component schema
+   * into the document ({@link splitSchemaForms}), before anything reads it.
+   * The result is the input of the parse from here on: the keys, the ref
+   * checks, the positions and a part that is built again all read it. So
+   * each of them reads a form as the ordinary component that it is.
+   */
+  #splitSchemaForms(): void {
+    const { document, forms, kept, refs } = splitSchemaForms(this.#input)
+
+    kept.forEach(({ pointer, reason }) =>
+      this.logIssueNoKey({
+        level: 'warning',
+        type: 'SCHEMA_KEPT_AS_WRITTEN',
+        message: `This schema has "readOnly" or "writeOnly" properties, and ${KEPT_BECAUSE[reason]}. So it has no request form and no response form: it is one model, with each property as the document has it.`,
+        parent: undefined,
+        stackTrail: new StackTrail([...this.#rootFrames, ...(fromJsonPointer(pointer) ?? [])])
+      })
+    )
+
+    // A document that `extractInlineSchemas` wrote has the forms as components, with the marker.
+    this.#forms = { ...toMarkedSchemaForms(document), ...forms }
+    this.#hasForms = Object.keys(this.#forms).length > 0
+    this.#formSources = new Set(Object.values(this.#forms).map(({ source }) => source))
+
+    if (document !== this.#input) {
+      this.#input = document
+      this.#documentRefs = refs
+      this.#refPointers = undefined
+      this.#keptRefs = undefined
+      this.#schemaPositions = undefined
+      this.protocol.documentObject = this.#toReadDocument(document)
     }
+  }
+
+  /**
+   * `location` with the key of a form replaced by the key of the component
+   * that the author wrote: an issue in `RecordRequest` is at `Record`.
+   */
+  #toWrittenLocation(location: string): string {
+    return this.#toWrittenPlace(location).location
+  }
+
+  /** `location` as the author wrote it ({@link #toWrittenLocation}), and the key of the form that it is in. */
+  #toWrittenPlace(location: string): WrittenPlace {
+    // Most issues are not in a component schema: their location is not read.
+    if (!this.#hasForms || !location.includes(SCHEMA_FRAMES)) {
+      return { location, formKey: undefined }
+    }
+
+    const frames = StackTrail.fromString(location).stackTrail
+    const start = this.#toDocumentStart(frames)
+    const formKey = frames[start] === 'components' && frames[start + 1] === 'schemas' ? frames[start + 2] : undefined
+    const form = this.#toForm(formKey)
+
+    // A component that stays as written beside its forms has the faults of its forms too.
+    if (form === undefined) {
+      return { location, formKey: formKey !== undefined && this.#formSources.has(formKey) ? formKey : undefined }
+    }
+
+    return { location: new StackTrail([...frames.slice(0, start + 2), form.source, ...frames.slice(start + 3)]).toString(), formKey }
+  }
+
+  /**
+   * A message with each `$ref` to a form replaced by the `$ref` that the
+   * author wrote: a message can print a schema, and a schema in a form
+   * refers to other forms.
+   */
+  #toWrittenMessage(message: string): string {
+    if (!this.#hasForms || !message.includes(SCHEMA_REF_PREFIX)) {
+      return message
+    }
+
+    // The longest keys first: `RecordRequest2` is not read as `RecordRequest`.
+    const formKeys = Object.keys(this.#forms).toSorted((first, second) => second.length - first.length)
+    // A message has a `$ref` as the document has it, or inside JSON, where a quote has a backslash.
+    const spellings: ((ref: string) => string)[] = [ref => ref, ref => JSON.stringify(ref).slice(1, -1)]
+
+    return formKeys.reduce((text, formKey) => {
+      const source = this.#forms[formKey]?.source
+
+      return source === undefined
+        ? text
+        : spellings.reduce((written, spell) => {
+            const form = spell(toWrittenSchemaRef(formKey))
+
+            return written.includes(form) ? written.split(toFormRefPattern(form)).join(spell(toWrittenSchemaRef(source))) : written
+          }, text)
+    }, message)
+  }
+
+  /** The form that the component schema `key` is, or `undefined`. */
+  #toForm(key: string | undefined): SchemaForm | undefined {
+    return key !== undefined && Object.hasOwn(this.#forms, key) ? this.#forms[key] : undefined
+  }
+
+  /** A ref key with the key of a form replaced by the key of the component that the author wrote. */
+  #toWrittenRefKey(refKey: string): string {
+    const form = refKey.startsWith(SCHEMA_REF_PREFIX) ? this.#toForm(refKey.slice(SCHEMA_REF_PREFIX.length)) : undefined
+
+    return form === undefined ? refKey : `${SCHEMA_REF_PREFIX}${form.source}`
   }
 
   /** The document the parse fills. */
@@ -472,6 +618,60 @@ export class ParseContext {
     }
 
     return this.#keptRefs.value
+  }
+
+  /**
+   * @internal
+   * Which kinds of position reach each schema of the document, from one walk
+   * of the document as the host gave it.
+   */
+  get schemaPositions(): SchemaPositions {
+    this.#schemaPositions ??= new SchemaPositions(this.#input)
+
+    return this.#schemaPositions
+  }
+
+  /**
+   * The `format` of a string schema at `stackTrail`. It is the `format` of
+   * the document, with one exception: `binary` is left out where the value
+   * can only be text, such as a property of a JSON body or the schema of a
+   * query parameter. A string with `format: binary` is a file, and such a
+   * position cannot carry one. The string is then a plain string, with a
+   * `BINARY_IN_TEXT_POSITION` warning that names the position.
+   *
+   * A position that can carry bytes keeps the format: `multipart/form-data`,
+   * `application/octet-stream`, `*\/*`. A schema that a `$ref` points at is
+   * in each position that reaches it ({@link SchemaPositions}). When one of
+   * those can carry bytes, the string stays a file for all of them, and the
+   * warning names the first that cannot. A schema that no operation reaches
+   * is left as written.
+   */
+  toStringFormat({ format, parent, stackTrail }: ToStringFormatArgs): Maybe<string> {
+    if (format !== 'binary') {
+      return Maybe.fromUndefined(format)
+    }
+
+    const pointer = this.#toDocumentTrail(stackTrail).toJsonPointer()
+    const position = this.schemaPositions.around(pointer)
+
+    if (position?.text === undefined) {
+      return new Present(format)
+    }
+
+    const found = `A string with format "binary" is a file, and the value at '${position.text}' can only be text`
+    const result = position.bytes
+      ? 'It stays a file, because a position that can carry bytes uses the schema too.'
+      : 'It is read as a plain string.'
+
+    this.logIssueNoKey({
+      level: 'warning',
+      type: 'BINARY_IN_TEXT_POSITION',
+      message: `${found}. ${result}`,
+      parent,
+      stackTrail
+    })
+
+    return position.bytes ? new Present(format) : nothing
   }
 
   /**
@@ -506,6 +706,7 @@ export class ParseContext {
     // in its own tree (v3-0 / v3-1 / v3-2) and never re-checks the version.
     const dialect = toOasDialect(oasState.documentObject.openapi)
     this.#dialect = dialect
+    this.#splitSchemaForms()
     switch (dialect) {
       case '3.0':
         oasState.oasDocument.fields = toDocumentFieldsV3({
@@ -542,6 +743,7 @@ export class ParseContext {
     )
     // A document that `extractInlineSchemas` wrote has the schemas as components, with the marker.
     recordExtractedSchemas(oasState.oasDocument, toMarkedSchemaOrigins(oasState.documentObject))
+    recordSchemaForms(oasState.oasDocument, this.#forms)
     this.#checkRefs()
     this.removeErroredItems()
 
@@ -906,7 +1108,10 @@ export class ParseContext {
       this.issues.flatMap(issue => {
         const pointer = issue.level === 'error' ? this.#toDocumentLocation(issue) : undefined
 
-        return pointer === undefined ? [] : [pointer, ...toPointersAbove(pointer)]
+        // An issue in a form is at the component that the author wrote: it is in each form of that component.
+        return pointer === undefined
+          ? []
+          : this.#toFormPointers(pointer).flatMap(place => [place, ...toPointersAbove(place)])
       })
     )
 
@@ -918,6 +1123,17 @@ export class ParseContext {
           !(isScalar(extracted.value) && isAnyMediaTypeSchema(extracted.pointer))
       )
       .map(({ key, pointer, origin }) => ({ key, pointer, origin }))
+  }
+
+  /** `pointer`, and the same place in each form of the component that it is in. */
+  #toFormPointers(pointer: string): string[] {
+    const [components, bucket, source, ...below] = fromJsonPointer(pointer) ?? []
+    const formKeys =
+      components === 'components' && bucket === 'schemas'
+        ? Object.keys(this.#forms).filter(key => this.#forms[key]?.source === source)
+        : []
+
+    return [pointer, ...formKeys.map(key => toJsonPointer(['components', 'schemas', key, ...below]))]
   }
 
   /** The extracted schemas that the parse did not remove. */
@@ -940,13 +1156,12 @@ export class ParseContext {
    * has, and that `#toRootKey` keeps for no other body, response or
    * parameter than the one at `root`.
    */
-  #toExtractedKey({ wanted, root }: RootKey, count = 1): string {
-    const key = count === 1 ? wanted : `${wanted}${count}`
-    const owner = this.#rootPointers.get(key)
+  #toExtractedKey({ wanted, root }: RootKey): string {
+    return toFreeKey(wanted, key => {
+      const owner = this.#rootPointers.get(key)
 
-    return this.#isComponentKey(key) || (owner !== undefined && owner !== root)
-      ? this.#toExtractedKey({ wanted, root }, count + 1)
-      : key
+      return this.#isComponentKey(key) || (owner !== undefined && owner !== root)
+    })
   }
 
   /** True when a component schema of the document, or an extracted schema, has `key`. */
@@ -962,18 +1177,14 @@ export class ParseContext {
    * before the schema, so the key is kept here from the first of them. Each
    * schema below then has the key that the schema above gets.
    */
-  #toRootKey({ wanted, root }: RootKey, count = 1): string {
+  #toRootKey({ wanted, root }: RootKey): string {
     const known = this.#rootKeys.get(root)
 
     if (known !== undefined) {
       return known
     }
 
-    const key = count === 1 ? wanted : `${wanted}${count}`
-
-    if (this.#isComponentKey(key) || this.#rootPointers.has(key)) {
-      return this.#toRootKey({ wanted, root }, count + 1)
-    }
+    const key = toFreeKey(wanted, candidate => this.#isComponentKey(candidate) || this.#rootPointers.has(candidate))
 
     this.#rootKeys.set(root, key)
     this.#rootPointers.set(key, root)
@@ -1185,11 +1396,37 @@ export class ParseContext {
     }
   }
 
+  /**
+   * True when another form of the same component, or the component as
+   * written, gave this issue already.
+   * The forms of a component have the faults of the component, and each is
+   * reported one time. The message does not count: it can print the schema,
+   * which differs between the forms. So the second issue of a level and a
+   * type at a place is a repeat when another form gave two. A string with
+   * `format: binary` can stay a file in one form and be plain in the other:
+   * those are two issues.
+   */
+  #isFormRepeat({ level, type, location, message }: ParseIssue, formKey: string | undefined): boolean {
+    if (formKey === undefined) {
+      return false
+    }
+
+    const result = type === 'BINARY_IN_TEXT_POSITION' ? String(message.endsWith('It is read as a plain string.')) : ''
+    const place = [level, type, location, result].join('\u0000')
+    const counts = this.#formIssueCounts.get(place) ?? new Map<string, number>()
+    const count = (counts.get(formKey) ?? 0) + 1
+
+    counts.set(formKey, count)
+    this.#formIssueCounts.set(place, counts)
+
+    return [...counts].some(([key, given]) => key !== formKey && given >= count)
+  }
+
   /** Keeps an issue, and says whether it was new (see {@link #inRefTarget}). */
-  #addIssue(issue: ParseIssue): boolean {
+  #addIssue(issue: ParseIssue, formKey: string | undefined): boolean {
     const identity = toIssueIdentity(issue)
 
-    if (this.#refTarget !== undefined && this.#issueIdentities.has(identity)) {
+    if ((this.#refTarget !== undefined && this.#issueIdentities.has(identity)) || this.#isFormRepeat(issue, formKey)) {
       return false
     }
 
@@ -1293,7 +1530,7 @@ export class ParseContext {
     const { error } = rootCause
     const errorMessage = error instanceof Error ? error.message : String(error)
     const at = rootCause.location === undefined ? '' : ` at '${rootCause.location}'`
-    const message = `Depends on '${refKey}', removed because of the error${at}: ${errorMessage}`
+    const message = `Depends on '${this.#toWrittenRefKey(refKey)}', removed because of the error${at}: ${errorMessage}`
 
     // `logIssueAt` serializes the cause.
     this.logIssueAt({
@@ -1322,13 +1559,20 @@ export class ParseContext {
    */
   #toDocumentTrail(stackTrail: StackTrail): StackTrail {
     const frames = stackTrail.stackTrail
+    const start = this.#toDocumentStart(frames)
+
+    return start > 0 ? new StackTrail(frames.slice(start)) : stackTrail
+  }
+
+  /** How many of `frames` are the frames `parse()` was called with: `0` when `frames` do not start with them. */
+  #toDocumentStart(frames: readonly string[]): number {
     const rootFrames = this.#rootFrames
     const startsWithRoot =
       rootFrames.length > 0 &&
       frames.length >= rootFrames.length &&
       rootFrames.every((frame, index) => frames[index] === frame)
 
-    return startsWithRoot ? new StackTrail(frames.slice(rootFrames.length)) : stackTrail
+    return startsWithRoot ? rootFrames.length : 0
   }
 
   /**
@@ -1724,13 +1968,16 @@ export class ParseContext {
    * serialization across the worker boundary and would bloat the
    * manifest).
    */
-  logIssueAt(issue: LogIssueAtArgs, parent?: unknown): void {
+  logIssueAt(logged: LogIssueAtArgs, parent?: unknown): void {
     // A rebuild logs nothing: pass 1 logged each issue once. Every issue is kept through here.
     if (this.#rebuilding) {
       return
     }
 
-    const added = this.#addIssue(toParseIssue(issue))
+    // An issue in a form names the place that the author wrote.
+    const { location, formKey } = this.#toWrittenPlace(logged.location)
+    const issue = { ...logged, location, message: this.#toWrittenMessage(logged.message) }
+    const added = this.#addIssue(toParseIssue(issue), formKey)
 
     if (added && !this.silent) {
       const message = `${issue.type} at ${this.#toDocumentLocation(issue)}: ${issue.message}`
@@ -1779,7 +2026,7 @@ export class ParseContext {
         this.registerRefError(
           issue.cause ?? issue.message,
           this.#refTarget ?? this.#toDocumentTrail(stackTrail).toStackRef(),
-          location
+          this.#toWrittenLocation(location)
         )
         this.logIssueAt(
           {

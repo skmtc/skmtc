@@ -1,5 +1,7 @@
 import type { ExtractedOrigin } from '@/helpers/refFns.ts'
 import { EXTRACTED_MARKER } from '@/extract/extractedMarker.ts'
+import { FORM_MARKER } from '@/extract/formMarker.ts'
+import { type SchemaForm, splitSchemaForms, type SplitSchemaFormsResult } from '@/extract/splitSchemaForms.ts'
 import * as log from '@std/log'
 import { ParseContext } from '@/context/ParseContext.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -44,6 +46,8 @@ export type ExtractInlineSchemasResult = {
   overlay: ExtractionOverlay | undefined
   /** The schemas the step moved, in the order it moved them. */
   extracted: ExtractedSchema[]
+  /** Each request form and response form that the step wrote as a component, by its key (`splitSchemaForms`). */
+  forms: Record<string, SchemaForm>
 }
 
 type Holder = Record<string, unknown> | unknown[]
@@ -110,6 +114,40 @@ const toPlainCopy = (document: Document): Document => {
   }
 }
 
+/** The steps to the place that `pointer` names in `document`, as a JSONPath. */
+const toPointerPath = (document: unknown, pointer: string): string | undefined => {
+  const position = toPosition(document, fromJsonPointer(pointer) ?? [])
+
+  return position === undefined ? undefined : toJsonPath(position.steps)
+}
+
+/**
+ * The actions that write the request forms and the response forms into the
+ * document as given: each schema that changes where it is gets its new
+ * value, each form is a new component, and a component with forms that no
+ * place without a side refers to is removed.
+ */
+const toFormActions = ({ written, split, marked }: ToFormActionsArgs): ExtractionAction[] => [
+  ...split.changed.flatMap(({ pointer, value }): ExtractionAction[] => {
+    const target = toPointerPath(written, pointer)
+
+    return target === undefined || !isPlainObject(value) ? [] : [{ target: `${target}.*`, remove: true }, { target, update: value }]
+  }),
+  ...Object.keys(split.forms).map(key => ({
+    target: '$',
+    update: { components: { schemas: { [key]: structuredClone(marked.components?.schemas?.[key]) } } }
+  })),
+  ...split.removed.map((key): ExtractionAction => ({ target: toJsonPath(['components', 'schemas', key]), remove: true }))
+]
+
+type ToFormActionsArgs = {
+  /** The document as given. */
+  written: Document
+  split: SplitSchemaFormsResult<Document>
+  /** The result of `split`, with the marker on each form. */
+  marked: Document
+}
+
 /** A `$ref` of the document that points to a moved schema or below one, and the `$ref` it gets. */
 type MovedRef = { holder: Record<string, unknown>; steps: PathStep[]; $ref: string }
 
@@ -169,11 +207,26 @@ const toMovedRefs = (value: unknown, steps: PathStep[], moved: ExtractedSchema[]
  * parser reads it, so `OasRef.origin` is the same for those schemas in a
  * parse of the changed document.
  *
+ * The parser reads a component that a request and a response share, with a
+ * `readOnly` or a `writeOnly` property, as two components
+ * (`splitSchemaForms`). This writes those too, first, so the result has each
+ * component that a parse gives. Each form has the extension `x-skmtc-form`,
+ * with the key of the component that the author wrote and the side.
+ *
  * The step is the same for the same document, and a document that it has
  * read gives itself back.
  */
 export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): ExtractInlineSchemasResult => {
-  const given = toPlainCopy(document)
+  const written = toPlainCopy(document)
+  const split = splitSchemaForms(written)
+  const hasForms = split.document !== written
+  // The two forms of a component share what is the same in both. The step changes each place once, so each gets its own objects.
+  const given = hasForms ? toPlainCopy(split.document) : written
+
+  Object.entries(split.forms).forEach(([key, form]) => Reflect.set(Object(given.components?.schemas?.[key]), FORM_MARKER, form))
+
+  // The actions have the forms as they are now: the step changes `given` below.
+  const formActions = hasForms ? toFormActions({ written, split, marked: given }) : []
   const context = new ParseContext({
     input: { type: 'oas', value: given },
     logger: new log.Logger('extractInlineSchemas', 'ERROR')
@@ -189,11 +242,12 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
 
   // A `$ref` to a moved schema, or below one, gets the place that its target moves to.
   // It changes first, where the document has it, so a moved schema has it changed.
-  const actions: ExtractionAction[] = toMovedRefs(result, [], moved).map(({ holder, steps, $ref }) => {
+  const refActions: ExtractionAction[] = toMovedRefs(result, [], moved).map(({ holder, steps, $ref }) => {
     Reflect.set(holder, '$ref', $ref)
 
     return { target: toJsonPath(steps), update: { $ref } }
   })
+  const actions = [...formActions, ...refActions]
   const extracted: ExtractedSchema[] = []
 
   // The parser gives the positions in its own order: a schema comes after the schemas below it.
@@ -214,13 +268,14 @@ export const extractInlineSchemas = ({ document }: ExtractInlineSchemasArgs): Ex
     Reflect.set(position.holder, last, { $ref: toWrittenSchemaRef(key) })
   })
 
-  if (extracted.length === 0) {
-    return { document: given, overlay: undefined, extracted }
+  if (actions.length === 0) {
+    return { document: given, overlay: undefined, extracted, forms: split.forms }
   }
 
   return {
-    document: result,
+    document: extracted.length === 0 ? given : result,
     overlay: { overlay: '1.1.0', info: { title: 'Inline schemas as components', version: '1.0.0' }, actions },
-    extracted
+    extracted,
+    forms: split.forms
   }
 }

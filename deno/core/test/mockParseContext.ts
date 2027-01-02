@@ -1,3 +1,4 @@
+import { Maybe } from '@/dsl/Nothing.ts'
 import { toSchemaRef } from '@/test/toSchemaRef.ts'
 import type { ParseContextType, LogSkippedValuesArgs } from '../context/parseTypes.ts'
 import type { SkmtcParsedDocument } from '../types/SkmtcDocument.ts'
@@ -24,6 +25,12 @@ export const leaveAtPosition = ({ value }: { value: OasSchema | OasRef<'schema'>
       return value
   }
 }
+
+/**
+ * `toStringFormat` of a mock context. A mock context has no document, so a
+ * string has no position: its format is as written.
+ */
+export const keepFormat = ({ format }: { format: string | undefined }): Maybe<string> => Maybe.fromUndefined(format)
 
 /**
  * Mock implementation of ParseContext for testing purposes.
@@ -72,6 +79,8 @@ export const mockParseContext = {
   extractMediaTypeSchema({ value }: { value: OasSchema | OasRef<'schema'> }): OasRef<'schema'> {
     return value.isRef() ? value : toSchemaRef(value)
   },
+
+  toStringFormat: keepFormat,
 
   logIssueNoKey(): void {
     //do nothing

@@ -1011,7 +1011,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "BINARY_IN_TEXT_POSITION"
+    ],
     "documents": null,
     "ticket": "skmtc#806",
     "test": "core/parse/positionEdgeCases.test.ts"
@@ -1143,7 +1145,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"
@@ -1153,7 +1157,7 @@
     "family": "meaning-by-position",
     "rule": "skmtc-one-sided-component-used-without-side",
     "withoutRule": null,
-    "title": "a component with readOnly or writeOnly properties that one side uses, and a webhook, a callback or an unused component too",
+    "title": "a component with readOnly or writeOnly properties that an operation uses, and a webhook, a callback or an unused component too",
     "versions": [
       "3.0",
       "3.1",
@@ -1165,7 +1169,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"
@@ -1231,7 +1237,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"

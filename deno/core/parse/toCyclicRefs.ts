@@ -13,10 +13,10 @@ import type { RefName } from '@/types/RefName.ts'
 import { escapeSegment, unescapeSegment } from '@/types/JsonPointer.ts'
 
 /** Keywords whose value is data, so a `$ref` inside it is not a reference. */
-const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
+export const DATA_KEYWORDS = ['default', 'example', 'examples', 'enum', 'const']
 
 /** Keywords whose value is a map of names to schemas: a name in it is not a keyword. */
-const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
+export const SCHEMA_MAP_KEYWORDS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
 
 /** A `$ref` object as a raw document has it. */
 export type RawRef = { $ref: string }
@@ -37,7 +37,7 @@ const toChildPointer = (pointer: string, key: string | number): string => `${poi
  * shared by two places is not an ancestor of the second, so it is walked at
  * each of its pointers.
  */
-const withinAncestors = (ancestors: Set<object>, value: object, walk: () => void): void => {
+export const withinAncestors = (ancestors: Set<object>, value: object, walk: () => void): void => {
   if (ancestors.has(value)) {
     return
   }
@@ -106,6 +106,43 @@ const toSchemaRefs = (
   })
 
   return found
+}
+
+/**
+ * Adds to `found` the `$ref` of every `$ref` object anywhere inside a raw
+ * schema. It reads the schema as {@link toSchemaRefs} does, and builds no
+ * pointers, for a caller that reads each schema of a large document.
+ */
+export const addSchemaRefTargets = (value: unknown, found: Set<string>, ancestors: Set<object> = new Set()): void => {
+  if (Array.isArray(value)) {
+    withinAncestors(ancestors, value, () => value.forEach(item => addSchemaRefTargets(item, found, ancestors)))
+
+    return
+  }
+
+  if (!isPlainObject(value)) {
+    return
+  }
+
+  withinAncestors(ancestors, value, () => {
+    if (isRef(value)) {
+      found.add(value.$ref)
+    }
+
+    Object.entries(value).forEach(([key, child]) => {
+      if (typeof child !== 'object' || child === null || DATA_KEYWORDS.includes(key) || key.startsWith('x-')) {
+        return
+      }
+
+      if (SCHEMA_MAP_KEYWORDS.includes(key) && isPlainObject(child)) {
+        withinAncestors(ancestors, child, () =>
+          Object.values(child).forEach(member => addSchemaRefTargets(member, found, ancestors))
+        )
+      } else {
+        addSchemaRefTargets(child, found, ancestors)
+      }
+    })
+  })
 }
 
 /** Every `$ref` object anywhere in a raw document, added to `found` in document order. */

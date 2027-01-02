@@ -1,4 +1,4 @@
-import { leaveAtPosition } from '@/test/mockParseContext.ts'
+import { keepFormat, leaveAtPosition } from '@/test/mockParseContext.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import type { OpenAPIV3 } from 'openapi-types'
 import { toSchemaV3, toSchemasV3, toOptionalSchemasV3, toOptionalSchemaV3 } from './toSchemasV3.ts'
@@ -44,6 +44,7 @@ const createTestContext = (): ParseContextType =>
     logIssueNoKey(): void {},
     // A schema stays at its position: the test reads what the parser of that position gives.
     extractSchema: leaveAtPosition,
+    toStringFormat: keepFormat,
     registerOasRef(): void {},
     stackTrail: {
       append: () => {},

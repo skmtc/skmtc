@@ -41,6 +41,9 @@ class ParseContext {
   extractMediaTypeSchema(args: { value: OasSchema | OasRef<'schema'>; schema: SchemaObject | ReferenceObject; stackTrail: StackTrail }): OasRef<'schema'>   // the `schema` of a media type becomes a component, whatever its kind
   get extracted(): { key: string; pointer: string }[]   // each position that got a `$ref` to a new component, in the order of the parse, without the schemas that the parser removed
 
+  // The `format` of a string: `binary` is left out where the value can only be text
+  toStringFormat(args: { format: string | undefined; parent: unknown; stackTrail: StackTrail }): Maybe<string>
+
   // Issue logging surface
   logIssueAt(issue: LogIssueAtArgs, parent?: unknown): void
   logIssue(args: LogIssueArgs): void

@@ -291,6 +291,20 @@ export type AnyOasDocument = OpenAPIV2.Document | OpenAPIV3.Document | OpenAPIV3
  *   scalar schema (a text body or a file). A body with only specific
  *   non-JSON types (`multipart/form-data`, `text/plain`) logs nothing.
  *
+ * `BINARY_IN_TEXT_POSITION` (`warning`) — a string with `format: binary` is
+ * where the value can only be text: in a JSON, URL-encoded, XML or `text/*`
+ * body or response, or in the `schema` of a parameter or of a response
+ * header. The parser reads it as a plain string. When a body that can carry
+ * bytes uses the same schema through a `$ref`, the string stays a file. One
+ * for each string; the message names the text position.
+ *
+ * `SCHEMA_KEPT_AS_WRITTEN` (`warning`) — a schema with `readOnly` or
+ * `writeOnly` properties has no request form and no response form: a place
+ * without a side refers to it, a `$ref` points to a place below it, or a
+ * discriminator names one of those properties. It is one model, with each
+ * property as the document has it. One for each such schema that the form
+ * of a side would change.
+ *
  * `ALLOF_CONTRADICTION` (`warning`) — `allOf` members contradict, and
  * `parse.allOf: latestWins` kept the later member's keywords. One for each
  * schema; the message names the keywords.
@@ -358,6 +372,8 @@ export type OasIssueType =
   | 'UNSUPPORTED_OPERATION_METHOD'
   | 'WILDCARD_MEDIA_TYPE'
   | 'NO_JSON_MEDIA_TYPE'
+  | 'BINARY_IN_TEXT_POSITION'
+  | 'SCHEMA_KEPT_AS_WRITTEN'
   | 'ALLOF_CONTRADICTION'
   | 'ANYOF_AS_UNKNOWN'
   | 'DANGLING_REF'
@@ -405,6 +421,8 @@ export const oasIssueType: v.GenericSchema<OasIssueType> = v.union([
   v.literal('UNSUPPORTED_OPERATION_METHOD'),
   v.literal('WILDCARD_MEDIA_TYPE'),
   v.literal('NO_JSON_MEDIA_TYPE'),
+  v.literal('BINARY_IN_TEXT_POSITION'),
+  v.literal('SCHEMA_KEPT_AS_WRITTEN'),
   v.literal('ALLOF_CONTRADICTION'),
   v.literal('ANYOF_AS_UNKNOWN'),
   v.literal('DANGLING_REF'),

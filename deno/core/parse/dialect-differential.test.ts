@@ -1,4 +1,4 @@
-import { leaveAtPosition } from '@/test/mockParseContext.ts'
+import { keepFormat, leaveAtPosition } from '@/test/mockParseContext.ts'
 import { assert, assertEquals } from '@std/assert'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
@@ -29,6 +29,7 @@ const createContext = (): ParseContextType =>
     logIssueNoKey(): void {},
     // A schema stays at its position: the test reads what the parser of that position gives.
     extractSchema: leaveAtPosition,
+    toStringFormat: keepFormat,
     registerOasRef(): void {},
     stackTrail: {
       append: () => {},

@@ -11,7 +11,7 @@ import { ParseContext } from '@/context/ParseContext.ts'
 import type { ParseContextType } from '@/context/parseTypes.ts'
 import { StackTrail } from '@/context/StackTrail.ts'
 import { nothing, Present } from '@/dsl/Nothing.ts'
-import { leaveAtPosition } from '@/test/mockParseContext.ts'
+import { keepFormat, leaveAtPosition } from '@/test/mockParseContext.ts'
 import { toJsonSchema } from '@/test/toJsonSchema.ts'
 import type { OasRef } from '@/oas/ref/Ref.ts'
 import type { OasSchema } from '@/oas/schema/Schema.ts'
@@ -253,6 +253,7 @@ const createTestContext = (): ParseContextType =>
     logIssue(): void {},
     logIssueNoKey(): void {},
     extractSchema: leaveAtPosition,
+    toStringFormat: keepFormat,
     registerOasRef(): void {},
     documentObject: {},
     withStackTrail<T>(_stackTrail: unknown, fn: () => T): T {

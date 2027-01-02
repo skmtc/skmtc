@@ -30,6 +30,7 @@ class OasRef<T extends OasRefData['refType']> {
   refPath: string
   refType: OasRefData['refType']
   get origin(): RefOrigin   // 'document' | 'structure' | 'root'
+  get form(): Maybe<SchemaForm>   // { source, side } for a request form or a response form
   get document(): SkmtcParsedDocument
 }
 ```
@@ -300,6 +301,26 @@ The getter does not resolve the reference, so it does not throw. A copy
 [`extractInlineSchemas`](extract-inline-schemas.md) writes the origin on
 each schema that it moves, so the schema keeps its origin in a parse of
 the changed document.
+
+### `form`
+
+The form that the target is, as a [`Maybe`](../glossary.md#maybe). The
+parser makes two components of a component that a request and a
+response share, when it has a `readOnly` or a `writeOnly` property. See
+[Request and response forms](../../concepts/the-three-phases.md#request-and-response-forms).
+A reference to one of the two has a `form`:
+
+| Field | Value |
+| --- | --- |
+| `source` | The key of the component that the author wrote: `Record` for `RecordRequest` |
+| `side` | `'request'` for the form without `readOnly` properties. `'response'` for the form without `writeOnly` properties |
+
+`form` is `nothing` for each other reference. The `origin` of a form is
+`'document'`: the author wrote the schema, and the parser gave it its
+key. The getter does not resolve the reference, so it does not throw.
+
+A generator renders a form as any other model. It reads `form` only to
+name the component that the author wrote, such as in a comment.
 
 ### `refType`
 

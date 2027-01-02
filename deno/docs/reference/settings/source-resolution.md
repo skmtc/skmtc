@@ -350,6 +350,12 @@ that the 3.0 form of the schema gives:
 | `contentSchema` on a string that has a `contentMediaType` | The `contentSchema` of the string: a schema, or a reference to one |
 | `unevaluatedProperties` with no `additionalProperties` and no `allOf`, `oneOf`, `anyOf`, `if`, `then`, `else`, `dependentSchemas` or `$dynamicRef` | `additionalProperties` with the same value |
 
+A string with `format: binary` is a file. In some positions the value
+can only be text, such as a property of a JSON body. There, the
+parsers of all versions leave out the `format` and record a
+`BINARY_IN_TEXT_POSITION` warning. See
+[`BINARY_IN_TEXT_POSITION`](../error-codes.md#binary_in_text_position--warning).
+
 When the schema also has `additionalProperties`, the parsers keep
 `additionalProperties` and drop `unevaluatedProperties` without a
 warning.

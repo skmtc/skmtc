@@ -6,11 +6,15 @@
  * the schema of a request.
  *
  * The design for these cases is agreed in skmtc#806 and skmtc#807, and the
- * list has it. Core does not have the change yet. Until it does, a test here
- * states what core does today: one model for the schema of a position, with
- * each property and each keyword as the document has them, and no issue. It
- * is no reason to keep the result. The change to core changes `expected` in
- * each case here, and the issues of the list.
+ * list has it. A test here states what core does:
+ *
+ * - A string with `format: binary` where the value can only be text is a
+ *   plain string, with a `BINARY_IN_TEXT_POSITION` warning
+ *   (`ParseContext.toStringFormat`).
+ * - The model of a request has no `readOnly` property, and the model of a
+ *   response has no `writeOnly` property. A component that both use is two
+ *   models, `<Name>Request` and `<Name>Response`
+ *   (`extract/splitSchemaForms.ts`).
  *
  * The operation of each case is its site in `cake-shop/full/sites.ts`, which
  * Cake Shop Full is built from too.
@@ -28,10 +32,8 @@ import { toJsonSchema } from '@/test/toJsonSchema.ts'
 type PositionCase = {
   /** The `id` of the case in the list of `@skmtc/cake-shop`. */
   id: string
-  /** The one model that core makes for the schema of the position, as `toJsonSchema` writes it. */
-  expected?: unknown
-  /** Each model that core makes, in order, for a case with more models than one, or with none. */
-  models?: unknown[]
+  /** The models that core makes for the schema of the position, as `toJsonSchema` writes them. */
+  expected: unknown[]
 }
 
 /** The version that a test parses for a version of the list. */
@@ -53,68 +55,63 @@ const closed = (properties: Record<string, unknown>) => ({
 const cases: PositionCase[] = [
   {
     id: 'binary-in-text-position',
-    // Today the string stays a string with the format, in a JSON body.
-    expected: closed({ file: { type: 'string', format: 'binary' } })
+    // A JSON body cannot carry a file: the string is a plain string.
+    expected: [closed({ file: text })]
   },
   {
     id: 'read-only-required-in-request',
-    // Today the model of the request has the property, and requires it.
-    expected: { ...closed({ id: { type: 'string', readOnly: true }, label: text }), required: ['id'] }
+    // The model of the request does not have the property, and does not require it.
+    expected: [closed({ label: text })]
   },
   {
     id: 'read-only-in-request',
-    // Today the model of the request has the property.
-    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+    // The model of the request does not have the property.
+    expected: [closed({ label: text })]
   },
   {
     id: 'write-only-required-in-response',
-    // Today the model of the response has the property, and requires it.
-    expected: {
-      ...closed({ password: { type: 'string', writeOnly: true }, label: text }),
-      required: ['password']
-    }
+    // The model of the response does not have the property, and does not require it.
+    expected: [closed({ label: text })]
   },
   {
     id: 'write-only-in-response',
-    // Today the model of the response has the property.
-    expected: closed({ password: { type: 'string', writeOnly: true }, label: text })
+    // The model of the response does not have the property.
+    expected: [closed({ label: text })]
   },
   {
     id: 'request-and-response-forms',
-    // One model with the name of the component, for the request and the response.
-    expected: closed({ id: { type: 'string', readOnly: true }, label: text })
+    // Two models: the request form without the `readOnly` property, and the response form.
+    expected: [closed({ label: text }), closed({ id: { type: 'string', readOnly: true }, label: text })]
   },
   {
     id: 'ref-into-schema-with-forms',
-    // Today core makes no model for the body: the response refers to the
-    // schema of the body by its path, and core keeps that schema in its place.
-    models: []
+    // No component: the response refers to the schema of the request body by
+    // its path, and that schema stays in its place.
+    expected: []
   },
   {
     id: 'one-sided-component-used-without-side',
-    // Today the component keeps each property, and the request has no model of its own.
-    models: [
+    // A schema that no operation uses refers to the component: it has one
+    // model, with each property as the document has it.
+    expected: [
       closed({ id: { type: 'string', readOnly: true }, label: text }),
       closed({ held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') })
     ]
   },
   {
     id: 'required-of-one-sided-property-in-allof',
-    // Today the model of the request has the property, and requires it.
-    expected: {
-      ...closed({ id: { type: 'string', readOnly: true }, label: text, bark: text }),
-      required: ['id', 'bark']
-    }
+    // The model of the request does not have the property, and no list requires it.
+    expected: [{ ...closed({ label: text, bark: text }), required: ['bark'] }]
   },
   {
     id: 'one-sided-property-redeclared-in-allof',
-    // The model of the request has the property, as the design says too.
-    expected: closed({ id: { type: 'string', readOnly: true }, label: text, bark: text })
+    // The document gives two signals about the property, so the model of the request keeps it.
+    expected: [closed({ id: { type: 'string', readOnly: true }, label: text, bark: text })]
   },
   {
     id: 'one-sided-discriminator',
-    // Each member has the property and requires it, as the design says too.
-    models: [
+    // The discriminator property is never left out: each member has it and requires it.
+    expected: [
       {
         oneOf: [
           ref('EdgeCaseOneSidedDiscriminator_oneOf_0'),
@@ -139,7 +136,7 @@ Deno.test('each case of the list that names this file has a case here, and each 
   assertEquals(cases.map(({ id }) => id).sort(), recorded.map(({ id }) => id).sort())
 })
 
-for (const { id, expected, models: expectedModels = [expected] } of cases) {
+for (const { id, expected } of cases) {
   const entry = recorded.find(edgeCase => edgeCase.id === id)
   const site = sites.find(candidate => candidate.id === id)?.document
 
@@ -173,7 +170,7 @@ for (const { id, expected, models: expectedModels = [expected] } of cases) {
         )
       )
 
-      assertEquals(models, expectedModels, message)
+      assertEquals(models, expected, message)
       assertEquals(
         context.issues.map(({ type }) => type),
         issues,

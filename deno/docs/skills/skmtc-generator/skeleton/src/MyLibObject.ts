@@ -183,10 +183,13 @@ class MyLibObjectProperties extends TsSnippet {
     // identifiers ('first-name' → quoted).
     //
     // SLOT(visibility): this.visibility[key] carries readOnly/writeOnly.
-    // Default is to ignore them (single-variant output). Strategies if
-    // the target needs them: annotate the value (e.g. `.readonly()`),
-    // or emit request/response variants via the entry's `variant`
-    // threading and drop writeOnly/readOnly fields respectively.
+    // Default is to ignore them, and that is correct: the parser has
+    // left a readOnly property out of each request model and a
+    // writeOnly property out of each response model (`RecordRequest`,
+    // `RecordResponse`). Do not filter properties by these flags, and
+    // do not make request and response variants for them. If the target
+    // has a modifier for the flag, annotate the value (e.g.
+    // `.readonly()`).
     //
     // SLOT(object-empty): with no property and no record, `fields` is
     // empty and this renders a fully unconstrained object.

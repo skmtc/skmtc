@@ -107,6 +107,224 @@ the parser and writes the same change into a copy of the document, and as an
 Overlay. Each schema that it moves has the extension `x-skmtc-extracted`, with
 the origin as its value. That page lists the keys.
 
+### Request and response forms
+
+A `readOnly` property is one that a client does not send. A `writeOnly`
+property is one that the API does not send. So a schema that a request
+and a response share is two models. Before the parse, the parser writes
+both into its copy of the document (`splitSchemaForms`):
+
+```yaml
+# In the document. POST /records takes it, and GET /records/{id} gives it.
+Record:
+  type: object
+  required: [id, name]
+  properties:
+    id:         { type: string, readOnly: true }
+    name:       { type: string }
+    created_on: { type: string, readOnly: true }
+
+# What a generator gets.
+RecordRequest:
+  type: object
+  required: [name]
+  properties:
+    name: { type: string }
+RecordResponse:
+  type: object
+  required: [id, name]
+  properties:
+    id:         { type: string, readOnly: true }
+    name:       { type: string }
+    created_on: { type: string, readOnly: true }
+```
+
+The request body refers to `RecordRequest`, and the response refers to
+`RecordResponse`. There is no `Record`. A generator needs no code for
+`readOnly` or `writeOnly`: each form is an ordinary component.
+
+The rules:
+
+- A schema with no `readOnly` and no `writeOnly` property, in it or
+  below it, does not change.
+- The request form of a schema does not have its `readOnly` properties.
+  The response form does not have its `writeOnly` properties.
+- The inline schema of a body, a response, a parameter or a header
+  becomes the form of its side.
+- A component changes in its place only when every reference to it has
+  the same side. Then it becomes the form of that side and keeps its
+  name.
+- A component that a request and a response reach becomes
+  `<Name>Request` and `<Name>Response` when a form differs from the
+  component. A form differs when it leaves out a property. It differs
+  too when it refers to a component that has a form of its own. So
+  `Order` with a `Customer` that has a `readOnly` `id` has two forms,
+  and `OrderRequest` refers to `CustomerRequest`.
+- A name that the document has gets a counter: `RecordRequest2`.
+- Three kinds of schema get no forms. See
+  [Schemas that stay as written](#schemas-that-stay-as-written).
+
+#### Sides
+
+A parameter is on the request side, and a response header on the
+response side. A side reaches a schema through each `$ref`, but not
+through a property that its form leaves out.
+
+These places have no side:
+
+- A webhook and a callback.
+- A component that no operation reaches.
+- A media type of `components.mediaTypes` that a request and a response
+  use (OpenAPI 3.2). A media type there that one side uses is a position
+  of that side.
+
+A part of the document that the parser does not read has no side also.
+An example is a `$ref` in an `example`.
+
+#### Schemas that stay as written
+
+The step makes forms only where the result is plain. In three cases a
+schema stays as the document has it. It is then one model, with each
+`readOnly` and `writeOnly` property, as before the step:
+
+- **A place without a side refers to it.** A webhook gets the same
+  schema when an operation uses the component too. A request body of
+  `components.requestBodies` that an operation and a webhook use is an
+  example.
+- **A `$ref` points to a place below it.** An example is
+  `#/components/schemas/Record/properties/id`. The same applies to a
+  `$ref` to the schema of a position by its path, such as
+  `#/paths/~1records/post/requestBody/content/application~1json/schema`.
+  The schema that has the `$ref` stays as written too.
+- **A discriminator names a property that a form leaves out.** The
+  schema with the discriminator stays, and each schema that the union
+  can be. A request needs the property to say which schema it sends.
+  The form must be one of a side that reaches the schema. A `writeOnly`
+  property in a union that only requests use is no case. The union can
+  be each member of its `oneOf` or `anyOf`, and each schema that its
+  `mapping` names. It can be each schema with the union in its `allOf`
+  too.
+
+A schema that stays as written keeps each component that it refers to as
+written too. So no `$ref` in it points at a form.
+
+The parse reports one `SCHEMA_KEPT_AS_WRITTEN` warning for each such
+schema that a form would change. Its message gives the reason. The rules
+`skmtc-one-sided-component-used-without-side`,
+`skmtc-ref-into-schema-with-forms` and `skmtc-one-sided-discriminator`
+of `skmtc lint` find the three cases in a document. See
+[OpenAPI edge cases](../reference/openapi-edge-cases.md).
+
+#### Which properties a form leaves out
+
+A schema is `readOnly` when one of these is true:
+
+- It has `readOnly: true`.
+- It is a `$ref` to a schema that is `readOnly`.
+- A member of its `allOf` is `readOnly`.
+
+In OpenAPI 3.0 the parser reads a `$ref` alone: `readOnly` beside it
+does not count. The same rules decide for a property and for the target of a
+`$ref`. `readOnly` on a schema that is not a property leaves nothing
+out. `writeOnly` follows the same rules.
+
+When the document gives two signals about a property, each form keeps
+the property. A property that stays by mistake gives a loose type. A
+property that a form leaves out by mistake gives a request that a client
+cannot make.
+
+The case is a property that another schema of the same object has again
+without `readOnly`. That schema says what the property is for this
+object. The request form keeps the property in each schema of the
+object, and keeps its name in `required`:
+
+```yaml
+Policy:
+  type: object
+  properties:
+    id:   { type: string, readOnly: true }
+    name: { type: string }
+# An item of a batch patch. It sends `id` to say which policy it changes.
+PolicyPatch:
+  allOf:
+    - $ref: '#/components/schemas/Policy'
+    - type: object
+      required: [id]
+      properties:
+        id: { type: string }
+```
+
+The request form of `PolicyPatch` has `id`. The request form of `Policy`
+has no `id`, so the form of `PolicyPatch` has `Policy` in place of the
+`$ref`, with `id`. The order of the members does not count. The target
+of a `$ref` member counts, and so does an `allOf` inside the `allOf`.
+The same applies to a schema with a `oneOf` or an `anyOf`. When the
+schema has the property without the keyword, a member that marks it does
+not take it out.
+
+#### A union with a discriminator
+
+With no `mapping`, the value of the discriminator property is the name
+of the schema. So when a member of a union gets forms, the form of the
+union gets a `mapping` entry with the name that the document has:
+
+```yaml
+# In the document. `Dog` has a `readOnly` property, and `Cat` has none.
+Pet:
+  oneOf:
+    - $ref: '#/components/schemas/Dog'
+    - $ref: '#/components/schemas/Cat'
+  discriminator: { propertyName: kind }
+
+# What a generator gets for the request.
+PetRequest:
+  oneOf:
+    - $ref: '#/components/schemas/DogRequest'
+    - $ref: '#/components/schemas/Cat'
+  discriminator:
+    propertyName: kind
+    mapping: { Dog: '#/components/schemas/DogRequest' }
+```
+
+The value on the wire stays `Dog`. For a `mapping` that the document
+has, the step points each value at the form of its side.
+
+#### `required`
+
+A form takes the name of a property that it leaves out from each
+`required` of the same object:
+
+- The `required` of the schema that has the property.
+- The `required` of each member of the `allOf` that the schema is in or
+  has. For a member that is a `$ref`, the form of the target does this.
+  The form of the target can keep the name. Then the form has the
+  target in place of the `$ref`, without the name.
+- The `required` of each member of an `anyOf` or a `oneOf` of the
+  schema. This does not apply to a member that is a `$ref`.
+- The `required` beside an `anyOf` or a `oneOf`. This applies when a
+  member marks the property and no member has it without the mark.
+
+The form has no `required` when it loses each of its names. A form
+keeps these as written:
+
+- The `required` of a union member that is a `$ref`, when the schema
+  around the union marks the property.
+- A `required` below `not`, `if`, `then` or `else`, and the names in
+  `dependentRequired`.
+- The `required` of a component that a member of an `allOf` in it refers
+  back to. That member can mark the property.
+
+One limit: a member of an `allOf` can be a `$ref` to a schema that stays
+as written. The form then takes a name from a `required` beside it,
+although the property is still there through the `$ref`.
+
+#### Parse issues
+
+A parse issue in a form has the location of the component that the
+author wrote, and its message names that component. A fault that both
+forms have is one issue. The `form` of a ref says which component a
+form comes from. See [`OasRef`](../reference/api/oas-ref.md#form).
+
 ### Mechanism
 
 The walk is recursive descent. `core/parse/v3-{0,1}/document/toDocumentFieldsV3.ts`
