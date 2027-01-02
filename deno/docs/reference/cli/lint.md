@@ -189,8 +189,8 @@ result of `skmtc generate` can surprise you:
 - A keyword says nothing by the OpenAPI rules, and the document is
   probably wrong (`info`).
 
-Each message names the case and says what Skmtc does with it. It ends with
-the address of the entry for its rule. [OpenAPI edge
+Each message names the case. It ends with the address of the entry for its
+rule. [OpenAPI edge
 cases](../openapi-edge-cases.md) has an entry for each rule, with the
 reason and with how to change the result.
 

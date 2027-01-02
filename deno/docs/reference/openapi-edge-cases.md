@@ -33,8 +33,8 @@ real documents mean. The counts on this page are from 1,981 real documents
 | Severity | Meaning |
 | --- | --- |
 | `error` | Skmtc removes the schema, and each schema and operation that refers to it |
-| `warn` | Skmtc leaves a keyword out, or the reading is not decided. Also a document that asks for something that cannot hold: a property in `required` that one side does not send, a discriminator property of one side, two signals about one property, a member that no value is valid for, and a file where the value is text |
-| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form. Also a keyword that says nothing by the rules, where the document is probably wrong. Also a valid document where a request and a response do not have the same properties |
+| `warn` | Skmtc leaves a keyword out, or the reading is not decided. Also a document that contradicts itself or is not clear: a `readOnly` or a `writeOnly` property in `required`, a discriminator property with such a keyword, a member that no value is valid for, and a file where the value is text |
+| `info` | Skmtc reads what the author means, which is not what the rules say, or reads the schema in another form. Also a keyword that says nothing by the rules, where the document is probably wrong. Also a valid document where a request and a response do not have the same properties, or where only one schema of an `allOf` has the keyword of a property |
 
 ## Cases that remove a schema
 
@@ -280,7 +280,9 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
 - **No case:** a union of one `$ref`, which is the case of
   `skmtc-type-beside-single-ref`. Also a member or a schema with no type.
   Also a union where each member has another type, which is the case of
-  `skmtc-type-beside-union-excludes-each-member`.
+  `skmtc-type-beside-union-excludes-each-member`. Also a member that
+  allows null, when the schema allows null too: null is valid for that
+  member.
 - **Why it is a case:** a value must have the type beside the union and
   the type of one member. Thus no value is valid for the member.
 - **To change it:** if a value of the member is valid, correct the `type`
@@ -296,7 +298,8 @@ Skmtc keeps the schema in these places, and the rule reports nothing there:
   has another type. Example: `type: object` beside a `oneOf` of a string
   member and an array member.
 - **No case:** a union with a member of the type beside it, or with a
-  member that has no type.
+  member that has no type. Also a union where the schema and a member
+  allow null: null is valid for the schema.
 - **Why it is a case:** a value must have the type beside the union and
   the type of one member. Thus no value is valid for the schema.
 - **To change it:** correct the `type` beside the union, or remove it.
@@ -597,20 +600,29 @@ RecordResponse:
 - **Document:** a schema of `components.schemas` that a request reaches
   and a response reaches, with a `readOnly` or a `writeOnly` property. The
   property is on the schema, or on a schema that it reaches.
-- **Why it is a case:** the document is valid. A request should not send a
-  `readOnly` property, and a response should not send a `writeOnly`
-  property. Thus the one schema describes two objects, which do not have
-  the same properties. The message names the properties of the schema.
+- **Why it is a case:** the document is valid. The rules depend on the
+  version. In OpenAPI 3.0 a request should not send a `readOnly` property,
+  and a response should not send a `writeOnly` property. Thus the one
+  schema describes two objects, which do not have the same properties. In
+  OpenAPI 3.1 and 3.2 the keywords are annotations. A `writeOnly` value is
+  never present when a client retrieves the object from the API. The API
+  manages a `readOnly` value, and the specification lets the application
+  decide whether a request has it. Thus the document does not say whether
+  a request has the `readOnly` properties. The message names the
+  properties of the schema.
 - **To change it:** no change is necessary. To have one object for each
   schema, give the request its own schema without the `readOnly`
+  properties. Or give the response its own schema without the `writeOnly`
   properties.
 - **Decision (skmtc/skmtc#807):** a generator gets two models,
   `<Name>Request` and `<Name>Response`, and no `<Name>`. Core gets this
   with skmtc/skmtc#830.
 - **Ticket:** skmtc/skmtc#807.
 
-A `$ref` to a place in the schema is a use of the schema by the side that
-has the `$ref`.
+A `$ref` can point to a place in the schema that has a `readOnly` or a
+`writeOnly` property, on it or below it. That is a use of the schema by
+the side that has the `$ref`. A `$ref` to a place with no such property,
+such as a plain string, is no use of the schema.
 
 The rule reports nothing for these schemas:
 
@@ -631,11 +643,14 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   reach, with a `writeOnly` property. The message names the first place
   with no side.
 - **A place with no side:** an operation of `webhooks`, a callback, and a
-  schema of `components.schemas` that no operation reaches. In a webhook
-  and in a callback the API sends the request.
-- **Why it is a case:** the document is valid. The keywords say what a
-  request and a response have. They do not say what a place with no side
-  has.
+  schema of `components.schemas` that no operation reaches.
+- **Why it is a case:** the document is valid. The API sends the request
+  of a webhook and of a callback, and the client receives it. Thus
+  "request" and "response" have the opposite direction there, and the
+  specification does not say how `readOnly` and `writeOnly` apply. For a
+  schema that no operation reaches, nothing says whether it is for a
+  request or for a response. Thus the document does not say which
+  properties the object has in that place.
 - **To change it:** no change is necessary. To make each object plain, use
   a separate schema for the side.
 - **Decision (skmtc/skmtc#807):** a place with no side gets the schema as
@@ -646,21 +661,27 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   `components.responses` that no operation uses as a place with no side.
 - **Ticket:** skmtc/skmtc#807.
 
-A `$ref` to a place in the schema is a use of the schema by the place that
-has the `$ref`.
+A `$ref` can point to a place in the schema that has a `readOnly` or a
+`writeOnly` property, on it or below it. That is a use of the schema by
+the place that has the `$ref`.
 
 ### skmtc-ref-into-schema-with-forms
 
 - **Severity:** `info`.
-- **Document:** a `$ref` to a place in a schema. That schema has a
-  `readOnly` or a `writeOnly` property, on it or below it.
+- **Document:** a `$ref` to a place in a schema. The place has a
+  `readOnly` or a `writeOnly` property, on it or below it. Or the place is
+  such a property.
 - **The place:** below a schema of `components.schemas`, or in the schema
   of a parameter, a header or a media type.
-- **Example:** `$ref: '#/components/schemas/Record/properties/id'`.
+- **Example:** `$ref: '#/components/schemas/Record/properties/id'`, where
+  `id` is `readOnly`.
 - **No case:** a `$ref` to a schema of `components.schemas` by its name.
-- **Why it is a case:** a request and a response do not have the same
-  properties of such a schema. Thus what the place is depends on which of
-  the two reads it. The `$ref` does not say which.
+  Also a `$ref` to a place with no such property, such as a plain string.
+  That place is the same for a request and for a response.
+- **Why it is a case:** a request and a response can have different
+  properties of such a place. The `$ref` does not say which of the two
+  reads the place. When the place is such a property, the schema with the
+  `$ref` has the keyword too. Nothing at the `$ref` shows that.
 - **To change it:** make the place a schema of `components.schemas`, and
   refer to it by its name.
 - **Decision (skmtc/skmtc#807):** the `$ref` is a use of the schema by the
@@ -681,8 +702,11 @@ has the `$ref`.
   `skmtc-read-only-required-in-request`. Also a schema that only extends a
   schema with the case. The rule reports the case one time, at the schema
   that has the list and the property.
-- **Why it is a case:** a request should not send a `readOnly` property.
-  Thus a request cannot meet the `required` list.
+- **Why it is a case:** the rules are those of
+  `skmtc-read-only-required-in-request` and
+  `skmtc-write-only-required-in-response`. They depend on the version in
+  the same way. Here the list and the property are in two schemas. Thus a
+  reader of one schema does not see the case.
 - **To change it:** if the side must have the property, remove the
   keyword. If not, use a separate schema for the side, without the name in
   `required`.
@@ -690,12 +714,14 @@ has the `$ref`.
   not have the name in the model of that side. Core gets this with
   skmtc/skmtc#830.
 - **Limits:** in OpenAPI 3.1 and 3.2 a schema can have `required` or
-  `properties` beside a `$ref`. The rule does not read them there.
+  `properties` beside a `$ref`. The rule does not read them there. Two
+  schemas can each have the other in their `allOf`. They are one object,
+  and the rule reports the case at each of the two.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-one-sided-property-redeclared-in-allof
 
-- **Severity:** `warn`.
+- **Severity:** `info`.
 - **Document:** one schema of an `allOf` has a property as `readOnly`.
   Another schema of the same object has the property again, without the
   keyword. A schema of the object is a member of the `allOf`, or the
@@ -703,18 +729,22 @@ has the `$ref`.
   applies to `writeOnly` and a response.
 - **No case:** a schema that only extends a schema with the case. The rule
   reports the case one time, at the schema that has the two schemas.
-- **Why it is a case:** the schemas describe one object. Thus the document
-  says two things about one property: that the side does not have it, and
-  that it does. By the rules each member of an `allOf` applies to the same
-  value, so the property has the keyword. In practice the schema that has
-  the property again says what the property is for this object.
+- **Why it is a case:** the document is valid. The schemas describe one
+  object, and each schema of an `allOf` applies to it. In OpenAPI 3.1 and
+  3.2 the property has the keyword when one of the schemas says so (JSON
+  Schema 2020-12). OpenAPI 3.0 has no rule for a keyword that only one of
+  the schemas has. In each version the schema without the keyword does not
+  show it. Thus a reader of that schema alone sees a property with no
+  keyword.
 - **To change it:** write the keyword in each schema that has the
   property, or in none.
 - **Decision (skmtc/skmtc#807):** the model of that side keeps the
   property, and keeps its name in `required`. Core gets this with
   skmtc/skmtc#830.
 - **Limits:** in OpenAPI 3.1 and 3.2 a schema can have `properties` beside
-  a `$ref`. The rule does not read them there.
+  a `$ref`. The rule does not read them there. Two schemas can each have
+  the other in their `allOf`. They are one object, and the rule reports
+  the case at each of the two.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-one-sided-discriminator
@@ -726,9 +756,12 @@ has the `$ref`.
   `writeOnly` and a response.
 - **No case:** a `discriminator` in a schema with no `oneOf` and no
   `anyOf`. That is the case of `skmtc-keyword-not-read`.
-- **Why it is a case:** the two contradict. The discriminator property
-  says which member a value is, and a request should not send a `readOnly`
-  property.
+- **Why it is a case:** the discriminator property says which member a
+  value is. Thus a value of the union needs it. In OpenAPI 3.0 a request
+  should not send a `readOnly` property, so the two contradict. In OpenAPI
+  3.1 and 3.2 the API manages a `readOnly` value, and the specification
+  lets the application decide whether a request has it. A `writeOnly`
+  value is never present when a client retrieves the object from the API.
 - **To change it:** remove the keyword from the property.
 - **Decision (skmtc/skmtc#807):** the model of that side keeps the
   property, and keeps it in `required`. Core gets this with
@@ -746,8 +779,10 @@ has the `$ref`.
   such a string can be. But text cannot carry the bytes of a file. When a
   position for bytes reaches the string too, the one schema describes a
   file and a text value.
-- **To change it:** for a file, give the position a media type that can
-  carry bytes. For text, change the `format`. Where the two kinds of
+- **To change it:** for a file in a body, give the position a media type
+  that can carry bytes. For a file in a parameter, send it in a request
+  body with such a media type. The method must have a request body, as
+  `post` and `put` do. For text, change the `format`. Where the two kinds of
   position reach the string, give the text position its own schema.
 - **Decision (skmtc/skmtc#806):** a parse issue names the text position.
   Core gets this with skmtc/skmtc#830. The result depends on the other
@@ -782,11 +817,15 @@ operations of `webhooks`.
   client should not send a `readOnly` property in a request, and
   `required` has effect on the response only. Thus the list does not say
   the same thing for a request and for a response. In OpenAPI 3.1 and 3.2
-  `readOnly` is an annotation, and `required` applies to each value. Thus
-  a request cannot meet the list and the keyword.
-- **To change it:** if a request must have the property, remove
-  `readOnly`. If not, use a separate schema for the request, without the
+  `readOnly` is an annotation. The API manages the value, and can ignore
+  or reject a change that a request makes to it. The specification lets
+  the application decide whether a request has the property. Its example
+  is a PUT that sends a required `readOnly` property again, which the API
+  can ignore. Thus the document does not say whether a request has the
   property.
+- **To change it:** if a client sets the property in a request, remove
+  `readOnly`. If a request does not have the property, use a separate
+  schema for the request, without the property.
 - **Decision (skmtc/skmtc#807):** the model that a request uses does not
   have the property. Its `required` list does not have the name. Core gets
   this with skmtc/skmtc#830.
@@ -823,9 +862,12 @@ and `createdAt`.
 - **Severity:** `info`.
 - **Document:** a `readOnly` property that is not in `required`, in a
   schema that a request reaches.
-- **Why it is a case:** the document is valid. A client should not send a
-  `readOnly` property in a request. Thus the schema has a property that
-  the request does not have.
+- **Why it is a case:** the document is valid. In OpenAPI 3.0 a client
+  should not send a `readOnly` property in a request. Thus the schema has
+  a property that the request should not have. In OpenAPI 3.1 and 3.2 the
+  API manages the value, and the specification lets the application decide
+  whether a request has the property. Thus the document does not say
+  whether a request has it.
 - **To change it:** no change is necessary. To make the request plain, use
   a separate schema for it, without the property.
 - **Decision (skmtc/skmtc#807):** the model that a request uses does not
@@ -844,8 +886,10 @@ The rule reads the same forms as `skmtc-read-only-required-in-request`.
   server should not send a `writeOnly` property in a response, and
   `required` has effect on the request only. Thus the list does not say
   the same thing for a request and for a response. In OpenAPI 3.1 and 3.2
-  `writeOnly` is an annotation, and `required` applies to each value. Thus
-  a response cannot meet the list and the keyword.
+  `writeOnly` is an annotation. The value is never present when a client
+  retrieves the object from the API. But `required` applies to each value.
+  Thus a response that retrieves the object cannot meet the list and the
+  keyword.
 - **To change it:** if a response must have the property, remove
   `writeOnly`. If not, use a separate schema for the response, without the
   property.
@@ -862,9 +906,11 @@ The rule reads `writeOnly` in the forms that
 - **Severity:** `info`.
 - **Document:** a `writeOnly` property that is not in `required`, in a
   schema that a response reaches.
-- **Why it is a case:** the document is valid. A server should not send a
-  `writeOnly` property in a response. Thus the schema has a property that
-  the response does not have.
+- **Why it is a case:** the document is valid. In OpenAPI 3.0 a server
+  should not send a `writeOnly` property in a response. In OpenAPI 3.1 and
+  3.2 the value is never present when a client retrieves the object from
+  the API. Thus the schema has a property that such a response does not
+  have.
 - **To change it:** no change is necessary. To make the response plain,
   use a separate schema for it, without the property.
 - **Decision (skmtc/skmtc#807):** the model that a response uses does not
