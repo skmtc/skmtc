@@ -1005,7 +1005,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "the document is valid: OpenAPI does not say where a string with format binary can be. A JSON value, a URL-encoded form and a parameter are text, and text cannot carry the bytes of a file",
+    "rules": "a JSON value, a URL-encoded form and a parameter are text, and text can carry a file only in an encoded form. OpenAPI 3.0 has format byte for that, and OpenAPI 3.1 and 3.2 have contentEncoding, where format binary is not a format of the specification",
     "practice": "not clear. The value can be text that stands for a file, such as base64 or a URL, or the media type of the position can be wrong",
     "reading": "rules",
     "handling": {
@@ -1125,5 +1125,157 @@
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "ref-into-schema-with-forms",
+    "family": "meaning-by-position",
+    "rule": "skmtc-ref-into-schema-with-forms",
+    "withoutRule": null,
+    "title": "a ref to a place in a schema that has readOnly or writeOnly properties",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "the ref is valid: it points at the place as the document has it. The rules do not say which side the place is for",
+    "practice": "a property of one schema that a second schema uses again, or a ref that a bundler wrote",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "one-sided-component-used-without-side",
+    "family": "meaning-by-position",
+    "rule": "skmtc-one-sided-component-used-without-side",
+    "withoutRule": null,
+    "title": "a component with readOnly or writeOnly properties that one side uses, and a webhook, a callback or an unused component too",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "in OpenAPI 3.0 a request does not have the readOnly properties, and a response does not have the writeOnly properties. A webhook, a callback and a schema that no operation uses have no such side. In OpenAPI 3.1 and 3.2 each keyword is an annotation, and the specification leaves what to do with it to the tool",
+    "practice": "the same: one schema for each place",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "required-of-one-sided-property-in-allof",
+    "family": "meaning-by-position",
+    "rule": "skmtc-required-of-one-sided-property-in-allof",
+    "withoutRule": null,
+    "title": "a required list that names a property which another schema of the same allOf or union has as readOnly or writeOnly",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "in OpenAPI 3.0 required has effect only on the side that sends the property. The rules do not say that the list must be in the schema with the property. In OpenAPI 3.1 and 3.2 each keyword is an annotation, and the specification leaves what to do with it to the tool",
+    "practice": "the same: the list is for the whole object",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "one-sided-property-redeclared-in-allof",
+    "family": "meaning-by-position",
+    "rule": "skmtc-one-sided-property-redeclared-in-allof",
+    "withoutRule": null,
+    "title": "a property that one allOf member has as readOnly or writeOnly, and that another member has again without the keyword",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "each member of an allOf applies to the same value, so the property has the keyword. JSON Schema 2020-12 says that an annotation such as readOnly is true when one of its occurrences is true",
+    "practice": "the member that has the property again says what the property is for this object: the side has it. Skmtc keeps the property, and its name in required",
+    "reading": "practice",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "one-sided-discriminator",
+    "family": "meaning-by-position",
+    "rule": "skmtc-one-sided-discriminator",
+    "withoutRule": null,
+    "title": "a discriminator that names a readOnly or a writeOnly property",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a value of the union must have the discriminator property. In OpenAPI 3.0 a request does not have a readOnly property, and a response does not have a writeOnly property, so the two rules contradict. In OpenAPI 3.1 and 3.2 each keyword is an annotation, and the specification leaves what to do with it to the tool",
+    "practice": "a tag that the server sets, which the client also sends to say which member a value is",
+    "reading": "rules",
+    "handling": {
+      "route": "parser"
+    },
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#807",
+    "test": "core/parse/positionEdgeCases.test.ts"
+  },
+  {
+    "id": "type-beside-union-excludes-member",
+    "family": "type-beside-ref",
+    "rule": "skmtc-type-beside-union-excludes-member",
+    "withoutRule": null,
+    "title": "a member of a oneOf or an anyOf with another type than the type beside the union",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a value must have the type beside the union and the type of one member, so no value is valid for the member",
+    "practice": "a value of the member is valid: the type beside the union is wrong, or a tool wrote it",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [],
+    "documents": null,
+    "ticket": "skmtc#833",
+    "test": "core/parse/openapiEdgeCases.test.ts"
+  },
+  {
+    "id": "type-beside-union-excludes-each-member",
+    "family": "type-beside-ref",
+    "rule": "skmtc-type-beside-union-excludes-each-member",
+    "withoutRule": null,
+    "title": "a oneOf or an anyOf where each member has another type than the type beside the union",
+    "versions": [
+      "3.0",
+      "3.1",
+      "3.2"
+    ],
+    "rules": "a value must have the type beside the union and the type of one member, so no value is valid for the schema",
+    "practice": "a value of a member is valid: the type beside the union is wrong, or a tool wrote it",
+    "reading": "undecided",
+    "handling": null,
+    "issues": [
+      "INVALID_SCHEMA"
+    ],
+    "documents": null,
+    "ticket": "skmtc#833",
+    "test": "core/parse/openapiEdgeCases.test.ts"
   }
 ]

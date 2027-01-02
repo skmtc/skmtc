@@ -166,6 +166,14 @@
         "responses": { "204": { "description": "ok" } }
       }
     },
+    "/refs/media-type": {
+      "get": {
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "$ref": "#/components/mediaTypes/schema" } } },
+          "201": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/mediaTypes/schema/schema" } } } }
+        }
+      }
+    },
     "/stream": {
       "post": {
         "requestBody": {
@@ -217,6 +225,63 @@
         }
       }
     },
+    "/refs": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RefHolder" } } } },
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "below": { "$ref": "#/components/schemas/RefHolder/properties/id" },
+                    "belowPlain": { "$ref": "#/components/schemas/Person/properties/name" },
+                    "inPosition": { "$ref": "#/paths/~1records/get/parameters/0/schema" },
+                    "whole": { "$ref": "#/components/schemas/RefHolder" },
+                    "belowDeep": { "$ref": "#/components/schemas/UsedByDeepRef/properties/n" },
+                    "belowObject": { "$ref": "#/components/schemas/UsedByDeepObject/properties/inner" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/refs/parameter": {
+      "get": {
+        "parameters": [{ "$ref": "#/components/parameters/schema" }],
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/parameters/schema/schema" } } } }
+        }
+      }
+    },
+    "/without-side": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "calledByParameter": { "$ref": "#/components/schemas/CalledByParameter" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" }, "deepObject": { "$ref": "#/components/schemas/UsedByDeepObject" }, "hookedByRef": { "$ref": "#/components/schemas/HookedByRef" } } } } } },
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }
+        },
+        "callbacks": {
+          "onCalled": {
+            "{$request.body#/url}": {
+              "parameters": [{ "name": "q", "in": "query", "schema": { "$ref": "#/components/schemas/CalledByParameter" } }],
+              "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }, "responses": { "200": { "description": "ok" } } }
+            }
+          }
+        }
+      }
+    },
+    "/members": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "dog": { "$ref": "#/components/schemas/RequiredInOtherMember" }, "beside": { "$ref": "#/components/schemas/RequiredBesideAllOf" }, "union": { "$ref": "#/components/schemas/RequiredInUnionMember" }, "same": { "$ref": "#/components/schemas/RequiredInSameMember" }, "again": { "$ref": "#/components/schemas/DeclaredAgain" }, "batch": { "$ref": "#/components/schemas/RequiredAndDeclaredAgain" }, "both": { "$ref": "#/components/schemas/ReadOnlyInEachMember" }, "pet": { "$ref": "#/components/schemas/PetByReadOnlyKind" }, "plainPet": { "$ref": "#/components/schemas/PetByPlainKind" }, "inherited": { "$ref": "#/components/schemas/InheritedDog" }, "unionInMember": { "$ref": "#/components/schemas/RequiredInUnionOfMember" }, "pup": { "$ref": "#/components/schemas/Pup" }, "extends": { "$ref": "#/components/schemas/ExtendsRequired" }, "inline": { "$ref": "#/components/schemas/InlineAllOfInAllOf" }, "besideAllOf": { "$ref": "#/components/schemas/KeywordBesideAllOf" } } } } } },
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WriteOnlyRequiredInOtherMember" } } } }
+        }
+      }
+    },
     "/records/cycle": {
       "post": {
         "requestBody": {
@@ -227,6 +292,15 @@
     }
   },
   "webhooks": {
+    "byRef": {
+      "post": { "requestBody": { "$ref": "#/components/requestBodies/HookBody" }, "responses": { "200": { "description": "ok" } } }
+    },
+    "hooked": {
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Hooked" } } } },
+        "responses": { "200": { "description": "ok" } }
+      }
+    },
     "recordMade": {
       "post": {
         "requestBody": {
@@ -237,10 +311,21 @@
     }
   },
   "components": {
+    "mediaTypes": {
+      "schema": {
+        "schema": { "type": "object", "properties": { "pw": { "type": "string", "writeOnly": true }, "n": { "type": "string" } } }
+      }
+    },
     "parameters": {
-      "Attachment": { "name": "attachment", "in": "cookie", "schema": { "type": "string", "format": "binary" } }
+      "Attachment": { "name": "attachment", "in": "cookie", "schema": { "type": "string", "format": "binary" } },
+      "schema": {
+        "name": "shape",
+        "in": "query",
+        "schema": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } } }
+      }
     },
     "requestBodies": {
+      "HookBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HookedByRef" } } } },
       "SharedUpload": {
         "content": {
           "multipart/form-data": { "schema": { "$ref": "#/components/schemas/Shared" } },
@@ -398,6 +483,136 @@
         }
       },
       "LoopOfAllOf": { "allOf": [{ "$ref": "#/components/schemas/LoopOfAllOf" }] },
+      "RefHolder": {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } }
+      },
+      "Parked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "PlainParked": { "type": "object", "properties": { "n": { "type": "string" } } },
+      "Garage": {
+        "type": "object",
+        "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" } }
+      },
+      "Hooked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "Called": { "type": "object", "properties": { "password": { "type": "string", "writeOnly": true } } },
+      "MemberBase": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } }
+      },
+      "RequiredInOtherMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "required": ["id", "bark"], "properties": { "bark": { "type": "string" } } }
+        ]
+      },
+      "RequiredBesideAllOf": {
+        "required": ["id"],
+        "allOf": [{ "$ref": "#/components/schemas/MemberBase" }]
+      },
+      "RequiredInUnionMember": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "readOnly": true }, "name": { "type": "string" } },
+        "anyOf": [{ "required": ["id"] }, { "required": ["name"] }]
+      },
+      "RequiredInSameMember": {
+        "allOf": [
+          { "type": "object", "required": ["id"], "properties": { "id": { "type": "string", "readOnly": true } } },
+          { "type": "object", "properties": { "bark": { "type": "string" } } }
+        ]
+      },
+      "WriteOnlyRequiredInOtherMember": {
+        "allOf": [
+          { "type": "object", "properties": { "pin": { "type": "string", "writeOnly": true } } },
+          { "type": "object", "required": ["pin"] }
+        ]
+      },
+      "PlainBase": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+      "DeclaredAgain": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PlainBase" },
+          { "type": "object", "properties": { "id": { "readOnly": true }, "bark": { "type": "string" } } }
+        ]
+      },
+      "RequiredAndDeclaredAgain": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }
+        ]
+      },
+      "ReadOnlyInEachMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } }
+        ]
+      },
+      "PetByReadOnlyKind": {
+        "oneOf": [{ "$ref": "#/components/schemas/KindDog" }, { "$ref": "#/components/schemas/KindCat" }],
+        "discriminator": { "propertyName": "kind" }
+      },
+      "KindDog": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "enum": ["dog"], "readOnly": true }, "bark": { "type": "string" } }
+      },
+      "KindCat": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "enum": ["cat"], "readOnly": true }, "purr": { "type": "string" } }
+      },
+      "PetByPlainKind": {
+        "oneOf": [{ "$ref": "#/components/schemas/TypeDog" }, { "$ref": "#/components/schemas/TypeCat" }],
+        "discriminator": { "propertyName": "type" }
+      },
+      "TypeDog": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["dog"] } } },
+      "TypeCat": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string", "enum": ["cat"] } } },
+      "CalledByParameter": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "UsedByDeepObject": {
+        "type": "object",
+        "properties": { "inner": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } } }
+      },
+      "HookedByRef": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "UsedByDeepRef": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } } },
+      "PetBase": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "type": "string", "readOnly": true }, "n": { "type": "string" } },
+        "discriminator": { "propertyName": "kind" }
+      },
+      "InheritedDog": {
+        "allOf": [{ "$ref": "#/components/schemas/PetBase" }, { "type": "object", "properties": { "b": { "type": "string" } } }]
+      },
+      "RequiredInUnionOfMember": {
+        "allOf": [
+          { "$ref": "#/components/schemas/MemberBase" },
+          {
+            "type": "object",
+            "anyOf": [
+              { "type": "object", "required": ["id"], "properties": { "a": { "type": "string" } } },
+              { "type": "object", "required": ["name"], "properties": { "b": { "type": "string" } } }
+            ]
+          }
+        ]
+      },
+      "Puppy": {
+        "allOf": [{ "$ref": "#/components/schemas/DeclaredAgain" }, { "type": "object", "properties": { "p": { "type": "string" } } }]
+      },
+      "Pup": {
+        "allOf": [{ "$ref": "#/components/schemas/Puppy" }, { "type": "object", "properties": { "c": { "type": "string" } } }]
+      },
+      "ExtendsRequired": {
+        "allOf": [{ "$ref": "#/components/schemas/RequiredInOtherMember" }, { "type": "object", "properties": { "x": { "type": "string" } } }]
+      },
+      "InlineAllOfInAllOf": {
+        "allOf": [
+          { "allOf": [{ "type": "object", "properties": { "code": { "type": "string", "readOnly": true } } }, { "type": "object", "required": ["code"] }] },
+          { "type": "object", "properties": { "z": { "type": "string" } } }
+        ]
+      },
+      "KeywordBesideAllOf": {
+        "allOf": [{ "$ref": "#/components/schemas/PlainBase" }],
+        "properties": { "id": { "readOnly": true } }
+      },
       "Node": {
         "type": "object",
         "required": ["id", "next"],

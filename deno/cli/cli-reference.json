@@ -1,5 +1,5 @@
 {
-  "cliVersion": "0.28.7",
+  "cliVersion": "0.28.8",
   "commands": [
     {
       "name": "init",
