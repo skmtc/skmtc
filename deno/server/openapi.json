@@ -2846,6 +2846,9 @@
                               "const": "BINARY_IN_TEXT_POSITION"
                             },
                             {
+                              "const": "SCHEMA_KEPT_AS_WRITTEN"
+                            },
+                            {
                               "const": "ALLOF_CONTRADICTION"
                             },
                             {
@@ -3034,6 +3037,9 @@
                               "const": "BINARY_IN_TEXT_POSITION"
                             },
                             {
+                              "const": "SCHEMA_KEPT_AS_WRITTEN"
+                            },
+                            {
                               "const": "ALLOF_CONTRADICTION"
                             },
                             {
@@ -3180,6 +3186,9 @@
                             },
                             {
                               "const": "BINARY_IN_TEXT_POSITION"
+                            },
+                            {
+                              "const": "SCHEMA_KEPT_AS_WRITTEN"
                             },
                             {
                               "const": "ALLOF_CONTRADICTION"

@@ -268,6 +268,46 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     // A document that the step has read gives itself back.
     assertEquals(extractInlineSchemas({ document: step.document }).overlay, undefined)
   })
+
+  Deno.test(`${openapi} a component that stays as written is one model, with a warning that says why`, () => {
+    const label = toObject({ name: { $ref: '#/components/schemas/Record/properties/name' } })
+    const { schemas, issues } = parse({ document: toDocument(openapi, { Record: record, Label: label }, ref('Record'), ref('Record')) })
+
+    assertEquals(Object.keys(schemas), ['Record', 'Label'])
+    assertEquals(issues, [
+      {
+        level: 'warning',
+        type: 'SCHEMA_KEPT_AS_WRITTEN',
+        location: 'TEST:components:schemas:Record',
+        message:
+          'This schema has "readOnly" or "writeOnly" properties, and a "$ref" points to a place below it, or below a schema that refers to it. So it has no request form and no response form: it is one model, with each property as the document has it.'
+      }
+    ])
+  })
+
+  Deno.test(`${openapi} a fault in a form of a component whose key has a sign names the component`, () => {
+    const bad = { allOf: [toObject({ q: { type: 'array', items: { $ref: '#/components/schemas/a~1b' } } }), text] }
+    const { issues } = parse({
+      document: toDocument(openapi, { 'a/b': toObject({ id: readOnlyText, bad }) }, { $ref: '#/components/schemas/a~1b' }, { $ref: '#/components/schemas/a~1b' })
+    })
+
+    assert(issues.length > 0)
+    assertEquals(
+      issues.filter(({ message }) => message.includes('Request') || message.includes('Response')),
+      []
+    )
+  })
+
+  Deno.test(`${openapi} a file that is plain text in one form only has a warning for each form`, () => {
+    const upload = toObject({ id: readOnlyText, file: { type: 'string', format: 'binary' } })
+    const document = toDocument(openapi, { Upload: upload }, ref('Upload'), ref('Upload'))
+    const post = document.paths['/records'].post
+    const withBytes = { ...post, requestBody: { content: { ...post.requestBody.content, 'multipart/form-data': { schema: ref('Upload') } } } }
+    const { issues } = parse({ document: { ...document, paths: { '/records': { post: withBytes } } } })
+    const results = issues.filter(({ type }) => type === 'BINARY_IN_TEXT_POSITION').map(({ message }) => message.split('. ').at(-1))
+
+    assertEquals(results.toSorted(), ['It is read as a plain string.', 'It stays a file, because a position that can carry bytes uses the schema too.'])
+  })
 }
 
 Deno.test('3.2.0 a media type of components.mediaTypes gives no forms a second time', () => {

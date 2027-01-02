@@ -54,7 +54,7 @@ import {
 } from '@/helpers/refFns.ts'
 import { Reach } from '@/parse/Reach.ts'
 import { SchemaPositions } from '@/parse/SchemaPositions.ts'
-import { type SchemaForm, splitSchemaForms } from '@/extract/splitSchemaForms.ts'
+import { type KeptReason, type SchemaForm, splitSchemaForms } from '@/extract/splitSchemaForms.ts'
 import { toMarkedSchemaForms } from '@/extract/formMarker.ts'
 import { recordSchemaForms } from '@/oas/document/schemaForms.ts'
 import { toFreeKey } from '@/helpers/toFreeKey.ts'
@@ -333,7 +333,15 @@ const SCHEMA_REF_PREFIX = '#/components/schemas/'
 const SCHEMA_FRAMES = 'components:schemas:'
 
 /** A `$ref` to a component schema inside a message, up to the end of its key. */
-const FORM_REF = /#\/components\/schemas\/([^"'`\s/,)}\]]+)/g
+/** Why a schema has no forms, as the message of `SCHEMA_KEPT_AS_WRITTEN` says it. */
+const KEPT_BECAUSE: Record<KeptReason, string> = {
+  'no-side': 'a place that is no request and no response of an operation refers to it, or to a schema that refers to it: a webhook, a callback, or a component that no operation uses',
+  'ref-below': 'a "$ref" points to a place below it, or below a schema that refers to it',
+  discriminator: 'a discriminator names one of those properties, in it or in a schema that refers to it'
+}
+
+/** Finds `ref` in a message, where it is the whole `$ref` or the start of one to a place below the component. */
+const toFormRefPattern = (ref: string): RegExp => new RegExp(`${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=["'\`\\s/,)}\\]\\\\]|$)`, 'g')
 
 /** A location as the author wrote it, and the key of the component that the parser read it in, when that is a form or a component with forms. */
 type WrittenPlace = { location: string; formKey: string | undefined }
@@ -494,7 +502,17 @@ export class ParseContext {
    * each of them reads a form as the ordinary component that it is.
    */
   #splitSchemaForms(): void {
-    const { document, forms, refs } = splitSchemaForms(this.#input)
+    const { document, forms, kept, refs } = splitSchemaForms(this.#input)
+
+    kept.forEach(({ pointer, reason }) =>
+      this.logIssueNoKey({
+        level: 'warning',
+        type: 'SCHEMA_KEPT_AS_WRITTEN',
+        message: `This schema has "readOnly" or "writeOnly" properties, and ${KEPT_BECAUSE[reason]}. So it has no request form and no response form: it is one model, with each property as the document has it.`,
+        parent: undefined,
+        stackTrail: new StackTrail([...this.#rootFrames, ...(fromJsonPointer(pointer) ?? [])])
+      })
+    )
 
     // A document that `extractInlineSchemas` wrote has the forms as components, with the marker.
     this.#forms = { ...toMarkedSchemaForms(document), ...forms }
@@ -549,11 +567,22 @@ export class ParseContext {
       return message
     }
 
-    return message.replaceAll(FORM_REF, (written, key: string) => {
-      const form = this.#toForm(key)
+    // The longest keys first: `RecordRequest2` is not read as `RecordRequest`.
+    const formKeys = Object.keys(this.#forms).toSorted((first, second) => second.length - first.length)
+    // A message has a `$ref` as the document has it, or inside JSON, where a quote has a backslash.
+    const spellings: ((ref: string) => string)[] = [ref => ref, ref => JSON.stringify(ref).slice(1, -1)]
 
-      return form === undefined ? written : `${SCHEMA_REF_PREFIX}${form.source}`
-    })
+    return formKeys.reduce((text, formKey) => {
+      const source = this.#forms[formKey]?.source
+
+      return source === undefined
+        ? text
+        : spellings.reduce((written, spell) => {
+            const form = spell(toWrittenSchemaRef(formKey))
+
+            return written.includes(form) ? written.split(toFormRefPattern(form)).join(spell(toWrittenSchemaRef(source))) : written
+          }, text)
+    }, message)
   }
 
   /** The form that the component schema `key` is, or `undefined`. */
@@ -1374,14 +1403,17 @@ export class ParseContext {
    * The forms of a component have the faults of the component, and each is
    * reported one time. The message does not count: it can print the schema,
    * which differs between the forms. So the second issue of a level and a
-   * type at a place is a repeat when another form gave two.
+   * type at a place is a repeat when another form gave two. A string with
+   * `format: binary` can stay a file in one form and be plain in the other:
+   * those are two issues.
    */
-  #isFormRepeat({ level, type, location }: ParseIssue, formKey: string | undefined): boolean {
+  #isFormRepeat({ level, type, location, message }: ParseIssue, formKey: string | undefined): boolean {
     if (formKey === undefined) {
       return false
     }
 
-    const place = [level, type, location].join('\u0000')
+    const result = type === 'BINARY_IN_TEXT_POSITION' ? String(message.endsWith('It is read as a plain string.')) : ''
+    const place = [level, type, location, result].join('\u0000')
     const counts = this.#formIssueCounts.get(place) ?? new Map<string, number>()
     const count = (counts.get(formKey) ?? 0) + 1
 

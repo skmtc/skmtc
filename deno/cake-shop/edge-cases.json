@@ -1145,7 +1145,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"
@@ -1167,7 +1169,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"
@@ -1233,7 +1237,9 @@
     "handling": {
       "route": "parser"
     },
-    "issues": [],
+    "issues": [
+      "SCHEMA_KEPT_AS_WRITTEN"
+    ],
     "documents": null,
     "ticket": "skmtc#807",
     "test": "core/parse/positionEdgeCases.test.ts"

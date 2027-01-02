@@ -99,6 +99,8 @@ const split = (openapi: string, schemas: Record<string, unknown>, uses: Uses) =>
 
 const record = toObject({ id: readOnlyText, name: text, created_on: readOnlyText }, ['id', 'name'])
 
+const toKept = (key: string, reason: string) => ({ pointer: `#/components/schemas/${key}`, reason })
+
 for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
   Deno.test(`${openapi} a component that a request and a response share becomes its two forms`, () => {
     const result = split(openapi, { Record: record }, { request: [ref('Record')], response: [ref('Record')] })
@@ -354,84 +356,75 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       { request: [ref('Record')], response: [ref('Record')] }
     )
 
-    assertEquals(Object.keys(result.schemas), ['Record', 'Unused', 'Other', 'RecordRequest', 'RecordResponse'])
-    assertStrictEquals(result.schemas.Record, result.given.components.schemas.Record)
-    assertStrictEquals(result.schemas.Unused, result.given.components.schemas.Unused)
-    assertEquals(result.removed, [])
+    // `Unused` has no side, so `Record` has one model, as written.
+    assertStrictEquals(result.document, result.given)
+    assertEquals(result.kept, [toKept('Record', 'no-side')])
   })
 
-  Deno.test(`${openapi} a $ref to a place below a split component points at that place in the form of its side`, () => {
-    const result = split(
-      openapi,
-      { Record: record, Label: toObject({ name: { $ref: '#/components/schemas/Record/properties/name' } }) },
-      { request: [ref('Record'), ref('Label')], response: [ref('Record')] }
-    )
+  Deno.test(`${openapi} a component with a $ref to a place below it stays as written`, () => {
+    const label = toObject({ name: { $ref: '#/components/schemas/Record/properties/name' } })
+    const byComponent = split(openapi, { Record: record, Label: label }, { request: [ref('Record'), ref('Label')], response: [ref('Record')] })
 
-    assertEquals(result.schemas, {
-      Label: toObject({ name: { $ref: '#/components/schemas/RecordRequest/properties/name' } }),
-      RecordRequest: toObject({ name: text }, ['name']),
-      RecordResponse: record
-    })
-  })
+    assertStrictEquals(byComponent.document, byComponent.given)
+    assertEquals(byComponent.kept, [toKept('Record', 'ref-below')])
 
-  Deno.test(`${openapi} a $ref to a place below a component is a use of the component by its side`, () => {
-    const result = split(
+    // The `$ref` is in the schema of a position.
+    const byPosition = split(
       openapi,
       { Record: record },
       { request: [ref('Record')], response: [toObject({ rid: { $ref: '#/components/schemas/Record/properties/id' } })] }
     )
 
-    assertEquals(Object.keys(result.schemas), ['RecordRequest', 'RecordResponse'])
-    assertEquals(result.toResponse(0), toObject({ rid: { $ref: '#/components/schemas/RecordResponse/properties/id' } }))
+    assertStrictEquals(byPosition.document, byPosition.given)
+    assertEquals(byPosition.kept, [toKept('Record', 'ref-below')])
+
+    // What the component refers to stays as written too, and each other component has its forms.
+    const holder = toObject({ id: readOnlyText, owner: ref('Owner') })
+    const owner = toObject({ id: readOnlyText, name: text })
+    const byName = { $ref: '#/components/schemas/Holder/properties/owner' }
+    const withOthers = split(
+      openapi,
+      { Holder: holder, Owner: owner, Record: record },
+      { request: [ref('Holder'), ref('Record'), toObject({ o: byName })], response: [ref('Holder'), ref('Record')] }
+    )
+
+    assertEquals(Object.keys(withOthers.schemas), ['Holder', 'Owner', 'RecordRequest', 'RecordResponse'])
+    assertEquals(withOthers.kept, [toKept('Holder', 'ref-below'), toKept('Owner', 'ref-below')])
   })
 
-  Deno.test(`${openapi} a $ref to a place that the form leaves out stays, and keeps the component as written`, () => {
-    const inside = { $ref: '#/components/schemas/Record/properties/meta/properties/x' }
-    const schemas = { Record: toObject({ meta: { ...toObject({ x: text }), readOnly: true }, name: text }) }
-    const shared = split(openapi, schemas, { request: [ref('Record'), toObject({ x: inside })], response: [ref('Record')] })
-
-    assertEquals(Object.keys(shared.schemas), ['Record', 'RecordRequest', 'RecordResponse'])
-    assertStrictEquals(shared.toRequest(1), at(shared.given, 'paths', '/request1', 'post', 'requestBody', 'content', 'application/json', 'schema'))
-
-    // With no response the component has one form, and stays as written for the `$ref`.
-    const single = split(openapi, schemas, { request: [ref('Record'), toObject({ x: inside })] })
-
-    assertEquals(single.schemas, { Record: schemas.Record, RecordRequest: toObject({ name: text }) })
-  })
-
-  Deno.test(`${openapi} the schema of a position that another side refers to by its path stays as written`, () => {
-    const body = { $ref: '#/paths/~1request0/post/requestBody/content/application~1json/schema' }
+  Deno.test(`${openapi} the schema of a position that a $ref points to by its path stays as written`, () => {
+    const source = '#/paths/~1request0/post/requestBody/content/application~1json/schema'
+    const body = { $ref: source }
     const schemas = { Record: record }
     const inline = toObject({ id: readOnlyText, name: text, record: ref('Record') })
+    const kept = [{ pointer: source, reason: 'ref-below' }, toKept('Record', 'ref-below')]
 
     const byResponse = split(openapi, schemas, { request: [inline], response: [body] })
 
     assertStrictEquals(byResponse.document, byResponse.given)
+    assertEquals(byResponse.kept, kept)
 
     const byWebhook = split(openapi, schemas, { request: [inline], webhook: [body] })
 
     assertStrictEquals(byWebhook.document, byWebhook.given)
 
-    // A `$ref` of the same side leaves the change to the position.
+    // A `$ref` of the same side keeps it as written too.
     const bySameSide = split(openapi, schemas, { request: [inline, toObject({ again: body })] })
 
-    assertEquals(bySameSide.toRequest(0), toObject({ name: text, record: ref('Record') }))
-    assertEquals(bySameSide.schemas, { Record: toObject({ name: text }, ['name']) })
+    assertStrictEquals(bySameSide.document, bySameSide.given)
+    assertEquals(bySameSide.kept, kept)
   })
 
-  Deno.test(`${openapi} a component that one side and a place without a side use stays as written, with one form`, () => {
+  Deno.test(`${openapi} a component that a place without a side uses too stays as written`, () => {
     const byWebhook = split(openapi, { Record: record }, { request: [ref('Record')], webhook: [ref('Record')] })
 
-    assertEquals(byWebhook.schemas, { Record: record, RecordRequest: toObject({ name: text }, ['name']) })
-    assertEquals(byWebhook.toRequest(0), ref('RecordRequest'))
-    assertEquals(byWebhook.forms, { RecordRequest: { source: 'Record', side: 'request' } })
-    assertEquals(byWebhook.removed, [])
-    assertStrictEquals(byWebhook.document.webhooks, byWebhook.given.webhooks)
+    assertStrictEquals(byWebhook.document, byWebhook.given)
+    assertEquals(byWebhook.kept, [toKept('Record', 'no-side')])
 
     const secret = toObject({ name: text, token: writeOnlyText })
     const byResponse = split(openapi, { Secret: secret }, { response: [ref('Secret')], webhook: [ref('Secret')] })
 
-    assertEquals(byResponse.schemas, { Secret: secret, SecretResponse: toObject({ name: text }) })
+    assertStrictEquals(byResponse.document, byResponse.given)
 
     // A component that no operation reaches is a place without a side too, and what it refers to stays as written.
     const unused = toObject({ record: ref('Record') })
@@ -439,13 +432,50 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     const holder = toObject({ id: readOnlyText, owner: ref('Owner') })
     const byUnused = split(openapi, { Record: holder, Owner: owner, Unused: unused }, { request: [ref('Record'), ref('Owner')] })
 
-    assertEquals(byUnused.schemas, {
-      Record: holder,
-      Owner: owner,
-      Unused: unused,
-      RecordRequest: toObject({ owner: ref('OwnerRequest') }),
-      OwnerRequest: toObject({ name: text })
+    assertStrictEquals(byUnused.document, byUnused.given)
+    assertEquals(byUnused.kept, [toKept('Record', 'no-side'), toKept('Owner', 'no-side')])
+  })
+
+  // The request body is a component, and an operation and a webhook refer to it.
+  Deno.test(`${openapi} a body that an operation and a webhook share stays as written`, () => {
+    const toUser = () => ({ requestBody: { $ref: '#/components/requestBodies/B' }, responses: { '204': { description: 'ok' } } })
+    const document = toDeepFrozen({
+      openapi,
+      info: { title: 't', version: '1' },
+      paths: { '/a': { post: toUser() } },
+      webhooks: { h: { post: toUser() } },
+      components: { requestBodies: { B: toJson(toObject({ id: readOnlyText, record: ref('Record') }, ['id'])) }, schemas: { Record: record } }
     })
+    const result = splitSchemaForms(document)
+
+    assertStrictEquals(result.document, document)
+    assertEquals(result.kept, [
+      { pointer: '#/components/requestBodies/B/content/application~1json/schema', reason: 'no-side' },
+      toKept('Record', 'no-side')
+    ])
+
+    // With no webhook the body is a position of the request.
+    const { webhooks: _webhooks, ...alone } = document
+    const changed = splitSchemaForms(alone)
+
+    assertEquals(at(changed.document, 'components', 'requestBodies', 'B', 'content', 'application/json', 'schema'), toObject({ record: ref('Record') }))
+    assertEquals(changed.kept, [])
+  })
+
+  // One object of the document is at two places, as a YAML anchor gives it.
+  Deno.test(`${openapi} a body object that an operation and a webhook have stays as written`, () => {
+    const user = { requestBody: toJson(ref('Record')), responses: { '204': { description: 'ok' } } }
+    const document = {
+      openapi,
+      info: { title: 't', version: '1' },
+      paths: { '/a': { post: user } },
+      webhooks: { h: { post: user } },
+      components: { schemas: { Record: record } }
+    }
+    const result = splitSchemaForms(document)
+
+    assertStrictEquals(result.document, document)
+    assertEquals(result.kept, [toKept('Record', 'no-side')])
   })
 
   Deno.test(`${openapi} a name that a form leaves out is not in a required of the same object`, () => {
@@ -527,27 +557,28 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
     })
   })
 
-  Deno.test(`${openapi} the property that a discriminator names is never left out`, () => {
+  Deno.test(`${openapi} a union whose discriminator names a property that a form leaves out stays as written`, () => {
     const toPet = (kind: string, own: string) =>
       toObject({ kind: { type: 'string', enum: [kind], readOnly: true }, id: readOnlyText, [own]: text }, ['kind', 'id'])
     const pet = { oneOf: [ref('Dog'), ref('Cat')], discriminator: { propertyName: 'kind' } }
     const result = split(
       openapi,
-      { Dog: toPet('dog', 'bark'), Cat: toPet('cat', 'purr'), Pet: pet },
-      { request: [ref('Pet')], response: [ref('Pet')] }
+      { Dog: toPet('dog', 'bark'), Cat: toPet('cat', 'purr'), Pet: pet, Record: record },
+      { request: [ref('Pet'), ref('Record')], response: [ref('Pet'), ref('Record')] }
     )
 
-    assertEquals(result.schemas.DogRequest, toObject({ kind: { type: 'string', enum: ['dog'], readOnly: true }, bark: text }, ['kind']))
-    assertEquals(result.schemas.PetRequest, { oneOf: [ref('DogRequest'), ref('CatRequest')], discriminator: { propertyName: 'kind' } })
+    // The union and its members have one model each, and `Record` has its forms.
+    assertEquals(Object.keys(result.schemas), ['Dog', 'Cat', 'Pet', 'RecordRequest', 'RecordResponse'])
+    assertStrictEquals(result.schemas.Dog, result.given.components.schemas.Dog)
+    assertEquals(result.kept, [toKept('Dog', 'discriminator'), toKept('Cat', 'discriminator')])
 
-    // With no other marked property the forms are equal, and nothing changes.
-    const toPlain = (kind: string) => toObject({ kind: { type: 'string', enum: [kind], readOnly: true } }, ['kind'])
-    const same = split(openapi, { Dog: toPlain('dog'), Cat: toPlain('cat'), Pet: pet }, { request: [ref('Pet')], response: [ref('Pet')] })
+    // A webhook has the union, and a request has one member: a second run gives the same document.
+    const byWebhook = split(openapi, { Dog: toPet('dog', 'bark'), Pet: { ...pet, oneOf: [ref('Dog')] } }, { request: [ref('Dog')], webhook: [ref('Pet')] })
 
-    assertStrictEquals(same.document, same.given)
+    assertStrictEquals(byWebhook.document, byWebhook.given)
   })
 
-  Deno.test(`${openapi} the property that a discriminator names stays in a base of the allOf too`, () => {
+  Deno.test(`${openapi} a discriminator property that a base has as readOnly keeps the union as written`, () => {
     const kind = { type: 'string', readOnly: true }
     // The base has the property, and each schema that the union can be has the base in its `allOf`.
     const byUnion = split(
@@ -560,8 +591,25 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       { request: [ref('Pet')], response: [ref('Pet')] }
     )
 
-    // The request form of `Base` has no `kind`, so the form of `Dog` has `Base` in place, with `kind`.
-    assertEquals(byUnion.schemas.DogRequest, { allOf: [toObject({ kind }, ['kind']), toObject({ bark: text })] })
+    assertStrictEquals(byUnion.document, byUnion.given)
+    assertEquals(byUnion.kept, [toKept('Base', 'discriminator')])
+
+    // A member gets the property from a base that is a union.
+    const toKind = (own: string) => toObject({ kind, [own]: text }, ['kind'])
+    const byUnionBase = split(
+      openapi,
+      {
+        Puppy: toKind('p'),
+        Old: toKind('o'),
+        DogBase: { oneOf: [ref('Puppy'), ref('Old')] },
+        Dog: { allOf: [ref('DogBase'), toObject({ bark: text })] },
+        Cat: toKind('c'),
+        Pet: { oneOf: [ref('Dog'), ref('Cat')], discriminator: { propertyName: 'kind' } }
+      },
+      { request: [ref('Pet')], response: [ref('Pet')] }
+    )
+
+    assertStrictEquals(byUnionBase.document, byUnionBase.given)
 
     // The schema with the discriminator has the property, and each child has that schema in its `allOf`.
     const pet = { ...toObject({ kind, id: readOnlyText }, ['kind']), discriminator: { propertyName: 'kind' } }
@@ -571,8 +619,44 @@ for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
       { request: [ref('Dog')], response: [ref('Dog')] }
     )
 
-    assertEquals(byBase.schemas.PetRequest, { ...toObject({ kind }, ['kind']), discriminator: { propertyName: 'kind' } })
-    assertEquals(byBase.schemas.DogRequest, { allOf: [ref('PetRequest'), toObject({ bark: text })] })
+    assertStrictEquals(byBase.document, byBase.given)
+    assertEquals(byBase.kept, [toKept('Pet', 'discriminator')])
+  })
+
+  // OpenAPI: with no `mapping`, the value of the property is the name of the schema.
+  Deno.test(`${openapi} a member of a union with a discriminator keeps its value when it gets forms`, () => {
+    const dog = toObject({ kind: text, id: readOnlyText }, ['kind'])
+    const cat = toObject({ kind: text }, ['kind'])
+    const pet = { oneOf: [ref('Dog'), ref('Cat')], discriminator: { propertyName: 'kind' } }
+    const result = split(openapi, { Dog: dog, Cat: cat, Pet: pet }, { request: [ref('Pet')], response: [ref('Pet')] })
+
+    assertEquals(result.schemas.PetRequest, {
+      oneOf: [ref('DogRequest'), ref('Cat')],
+      discriminator: { propertyName: 'kind', mapping: { Dog: '#/components/schemas/DogRequest' } }
+    })
+    assertEquals(at(result.schemas.PetResponse, 'discriminator', 'mapping'), { Dog: '#/components/schemas/DogResponse' })
+
+    // A value of the `mapping` that points to a place below a component keeps that component as written.
+    const defs = toObject({ id: readOnlyText, dog: toObject({ kind: text }) })
+    const below = '#/components/schemas/Defs/properties/dog'
+    const byPlace = split(
+      openapi,
+      { Defs: defs, Pet: { oneOf: [{ $ref: below }], discriminator: { propertyName: 'kind', mapping: { dog: below } } } },
+      { request: [ref('Pet'), ref('Defs')], response: [ref('Pet'), ref('Defs')] }
+    )
+
+    assertStrictEquals(byPlace.document, byPlace.given)
+    assertEquals(byPlace.kept, [toKept('Defs', 'ref-below')])
+  })
+
+  Deno.test(`${openapi} a plain property stays when a member of a oneOf marks a property with its name`, () => {
+    const union = {
+      ...toObject({ id: text }, ['id']),
+      oneOf: [toObject({ id: readOnlyText, a: text }), toObject({ b: text })]
+    }
+    const result = split(openapi, { Record: union }, { request: [ref('Record')], response: [ref('Record')] })
+
+    assertStrictEquals(result.document, result.given)
   })
 
   Deno.test(`${openapi} a document that gives a new copy of an entry on each read has the same result`, () => {
@@ -684,8 +768,8 @@ for (const openapi of ['3.1.0', '3.2.0']) {
       { request: [ref('Record')], response: [ref('Record')], webhook: [ref('Event'), ref('Record')] }
     )
 
-    assertEquals(Object.keys(result.schemas), ['Record', 'Event', 'RecordRequest', 'RecordResponse'])
-    assertStrictEquals(result.document.webhooks, result.given.webhooks)
+    assertStrictEquals(result.document, result.given)
+    assertEquals(result.kept, [toKept('Record', 'no-side')])
   })
 }
 

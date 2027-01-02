@@ -91,12 +91,11 @@ const cases: PositionCase[] = [
   },
   {
     id: 'one-sided-component-used-without-side',
-    // The component keeps its name and each property, for the schema that no
-    // operation uses. The request has its own model, without the property.
+    // A schema that no operation uses refers to the component: it has one
+    // model, with each property as the document has it.
     expected: [
       closed({ id: { type: 'string', readOnly: true }, label: text }),
-      closed({ held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') }),
-      closed({ label: text })
+      closed({ held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') })
     ]
   },
   {
