@@ -157,6 +157,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-exclusive-bound-number", 0, &[Format::Oas3_0], edge_cases::exclusive_bound_number),
     edge_case("skmtc-allof-type-conflict", 0, OAS3, edge_cases::allof_type_conflict),
     edge_case("skmtc-allof-enum-conflict", 0, OAS3, edge_cases::allof_enum_conflict),
+    edge_case("skmtc-type-beside-union-excludes-each-member", 0, OAS3, edge_cases::type_beside_union_excludes_each_member),
     edge_case("skmtc-keyword-not-read", 1, OAS3, edge_cases::keyword_not_read),
     edge_case("skmtc-keyword-without-type", 1, OAS3, edge_cases::keyword_without_type),
     edge_case("skmtc-required-boolean", 1, OAS3, edge_cases::required_boolean),
@@ -168,6 +169,7 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-type-list-in-3-0", 1, &[Format::Oas3_0], edge_cases::type_list_in_3_0),
     edge_case("skmtc-const-in-3-0", 1, &[Format::Oas3_0], edge_cases::const_in_3_0),
     edge_case("skmtc-type-beside-single-ref", 1, OAS3, edge_cases::type_beside_single_ref),
+    edge_case("skmtc-type-beside-union-excludes-member", 1, OAS3, edge_cases::type_beside_union_excludes_member),
     edge_case("skmtc-member-of-itself", 1, OAS3, edge_cases::member_of_itself),
     edge_case("skmtc-variant-extends-union", 1, OAS3, edge_cases::variant_extends_union),
     edge_case("skmtc-required-cycle", 1, OAS3, edge_cases::required_cycle),
@@ -177,6 +179,8 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-binary-in-text-position", 1, OAS3, positions::binary_in_text_position),
     edge_case("skmtc-read-only-required-in-request", 1, OAS3, positions::read_only_required_in_request),
     edge_case("skmtc-write-only-required-in-response", 1, OAS3, positions::write_only_required_in_response),
+    edge_case("skmtc-required-of-one-sided-property-in-allof", 1, OAS3, positions::required_of_one_sided_property_in_allof),
+    edge_case("skmtc-one-sided-discriminator", 1, OAS3, positions::one_sided_discriminator),
     edge_case("skmtc-keyword-of-another-type", 2, OAS3, edge_cases::keyword_of_another_type),
     edge_case("skmtc-properties-without-type", 2, OAS3, edge_cases::properties_without_type),
     edge_case("skmtc-items-without-type", 2, OAS3, edge_cases::items_without_type),
@@ -188,6 +192,9 @@ pub const SKMTC_EDGE_CASES: &[Rule] = &[
     edge_case("skmtc-read-only-in-request", 2, OAS3, positions::read_only_in_request),
     edge_case("skmtc-write-only-in-response", 2, OAS3, positions::write_only_in_response),
     edge_case("skmtc-request-and-response-forms", 2, OAS3, positions::request_and_response_forms),
+    edge_case("skmtc-ref-into-schema-with-forms", 2, OAS3, positions::ref_into_schema_with_forms),
+    edge_case("skmtc-one-sided-component-used-without-side", 2, OAS3, positions::one_sided_component_used_without_side),
+    edge_case("skmtc-one-sided-property-redeclared-in-allof", 2, OAS3, positions::one_sided_property_redeclared_in_allof),
 ];
 
 /// How many rules there are, of every ruleset.

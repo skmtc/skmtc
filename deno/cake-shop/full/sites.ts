@@ -200,6 +200,18 @@ export const sites: Site[] = [
     schemas: () => ({ X: { type: 'string', minimum: 1 } })
   },
   {
+    id: 'type-beside-union-excludes-member',
+    schemas: () => ({
+      X: { type: 'object', oneOf: [text, { type: 'object', properties: { a: text } }] }
+    })
+  },
+  {
+    id: 'type-beside-union-excludes-each-member',
+    schemas: () => ({
+      X: { type: 'object', oneOf: [text, { type: 'array', items: text }] }
+    })
+  },
+  {
     id: 'not',
     schemas: () => ({ X: { type: 'string', not: { type: 'string', enum: ['a'] } } })
   },
@@ -398,6 +410,140 @@ export const sites: Site[] = [
           EdgeCaseRequestAndResponseForms: {
             [TAG]: 'request-and-response-forms',
             ...oneSided('readOnly', 'id', false)
+          }
+        }
+      }
+    })
+  },
+  {
+    // The response refers to the schema of the request body by its path.
+    id: 'ref-into-schema-with-forms',
+    document: () => ({
+      paths: {
+        '/edge-cases/ref-into-schema-with-forms': {
+          post: {
+            [TAG]: 'ref-into-schema-with-forms',
+            operationId: 'edgeCaseRefIntoSchemaWithForms',
+            requestBody: json(oneSided('readOnly', 'id', false)),
+            responses: {
+              '200': {
+                description: 'ok',
+                ...json({
+                  $ref: '#/paths/~1edge-cases~1ref-into-schema-with-forms/post/requestBody/content/application~1json/schema'
+                })
+              }
+            }
+          }
+        }
+      }
+    })
+  },
+  {
+    // A request uses the component, and so does a component that no operation uses.
+    id: 'one-sided-component-used-without-side',
+    document: () => ({
+      paths: {
+        '/edge-cases/one-sided-component-used-without-side': {
+          post: {
+            operationId: 'edgeCaseOneSidedComponentUsedWithoutSide',
+            requestBody: json(ref('EdgeCaseOneSidedComponentUsedWithoutSide')),
+            responses
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseOneSidedComponentUsedWithoutSide: {
+            [TAG]: 'one-sided-component-used-without-side',
+            ...oneSided('readOnly', 'id', false)
+          },
+          EdgeCaseOneSidedComponentUsedWithoutSideHolder: {
+            type: 'object',
+            properties: { held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') }
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'required-of-one-sided-property-in-allof',
+    document: () => ({
+      paths: {
+        '/edge-cases/required-of-one-sided-property-in-allof': {
+          post: {
+            operationId: 'edgeCaseRequiredOfOneSidedPropertyInAllof',
+            requestBody: json(ref('EdgeCaseRequiredOfOneSidedPropertyInAllof')),
+            responses
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseRequiredOfOneSidedPropertyInAllof: {
+            [TAG]: 'required-of-one-sided-property-in-allof',
+            allOf: [
+              oneSided('readOnly', 'id', false),
+              { type: 'object', required: ['id', 'bark'], properties: { bark: text } }
+            ]
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'one-sided-property-redeclared-in-allof',
+    document: () => ({
+      paths: {
+        '/edge-cases/one-sided-property-redeclared-in-allof': {
+          post: {
+            operationId: 'edgeCaseOneSidedPropertyRedeclaredInAllof',
+            requestBody: json(ref('EdgeCaseOneSidedPropertyRedeclaredInAllof')),
+            responses
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseOneSidedPropertyRedeclaredInAllof: {
+            [TAG]: 'one-sided-property-redeclared-in-allof',
+            allOf: [
+              { type: 'object', properties: { id: text, label: text } },
+              { type: 'object', properties: { id: { readOnly: true }, bark: text } }
+            ]
+          }
+        }
+      }
+    })
+  },
+  {
+    id: 'one-sided-discriminator',
+    document: () => ({
+      paths: {
+        '/edge-cases/one-sided-discriminator': {
+          post: {
+            operationId: 'edgeCaseOneSidedDiscriminator',
+            requestBody: json(ref('EdgeCaseOneSidedDiscriminator')),
+            responses
+          }
+        }
+      },
+      components: {
+        schemas: {
+          EdgeCaseOneSidedDiscriminator: {
+            [TAG]: 'one-sided-discriminator',
+            oneOf: [
+              {
+                type: 'object',
+                required: ['kind'],
+                properties: { kind: { type: 'string', enum: ['dog'], readOnly: true }, bark: text }
+              },
+              {
+                type: 'object',
+                required: ['kind'],
+                properties: { kind: { type: 'string', enum: ['cat'], readOnly: true }, purr: text }
+              }
+            ],
+            discriminator: { propertyName: 'kind' }
           }
         }
       }

@@ -6,3 +6,8 @@ rules:
   skmtc-write-only-required-in-response: true
   skmtc-write-only-in-response: true
   skmtc-request-and-response-forms: true
+  skmtc-ref-into-schema-with-forms: true
+  skmtc-one-sided-component-used-without-side: true
+  skmtc-required-of-one-sided-property-in-allof: true
+  skmtc-one-sided-property-redeclared-in-allof: true
+  skmtc-one-sided-discriminator: true

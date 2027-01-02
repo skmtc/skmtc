@@ -200,6 +200,16 @@ const cases: EdgeCase[] = [
     expected: { type: 'string' }
   },
   {
+    id: 'type-beside-union-excludes-member',
+    // Undecided: a generator does not get the string member, and there is no issue.
+    expected: closed({ a: text })
+  },
+  {
+    id: 'type-beside-union-excludes-each-member',
+    // Undecided: no member stays, so the schema is removed, with an issue.
+    expected: undefined
+  },
+  {
     id: 'not',
     // The policy `parse.not: strict`. `notSystem.test.ts` has the other setting.
     expected: undefined

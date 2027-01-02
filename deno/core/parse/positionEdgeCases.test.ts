@@ -43,6 +43,7 @@ const PARSED: Record<SiteVersion, string> = { '3.0': '3.0.3', '3.1': '3.1.0', '3
 const RECORD = 'core/parse/positionEdgeCases.test.ts'
 
 const text = { type: 'string' }
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` })
 
 /** An object as `toJsonSchema` writes it: it closes an object that says nothing. */
 const closed = (properties: Record<string, unknown>) => ({
@@ -81,6 +82,52 @@ const cases: PositionCase[] = [
     id: 'request-and-response-forms',
     // Two models: the request form without the `readOnly` property, and the response form.
     expected: [closed({ label: text }), closed({ id: { type: 'string', readOnly: true }, label: text })]
+  },
+  {
+    id: 'ref-into-schema-with-forms',
+    // No component: the response refers to the schema of the request body by
+    // its path, and that schema stays in its place.
+    expected: []
+  },
+  {
+    id: 'one-sided-component-used-without-side',
+    // The component keeps its name and each property, for the schema that no
+    // operation uses. The request has its own model, without the property.
+    expected: [
+      closed({ id: { type: 'string', readOnly: true }, label: text }),
+      closed({ held: ref('EdgeCaseOneSidedComponentUsedWithoutSide') }),
+      closed({ label: text })
+    ]
+  },
+  {
+    id: 'required-of-one-sided-property-in-allof',
+    // The model of the request does not have the property, and no list requires it.
+    expected: [{ ...closed({ label: text, bark: text }), required: ['bark'] }]
+  },
+  {
+    id: 'one-sided-property-redeclared-in-allof',
+    // The document gives two signals about the property, so the model of the request keeps it.
+    expected: [closed({ id: { type: 'string', readOnly: true }, label: text, bark: text })]
+  },
+  {
+    id: 'one-sided-discriminator',
+    // The discriminator property is never left out: each member has it and requires it.
+    expected: [
+      {
+        oneOf: [
+          ref('EdgeCaseOneSidedDiscriminator_oneOf_0'),
+          ref('EdgeCaseOneSidedDiscriminator_oneOf_1')
+        ]
+      },
+      {
+        ...closed({ kind: { type: 'string', enum: ['dog'], readOnly: true }, bark: text }),
+        required: ['kind']
+      },
+      {
+        ...closed({ kind: { type: 'string', enum: ['cat'], readOnly: true }, purr: text }),
+        required: ['kind']
+      }
+    ]
   }
 ]
 

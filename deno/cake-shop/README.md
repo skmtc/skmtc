@@ -53,9 +53,10 @@ When an OpenAPI document gives a result that you did not expect:
 
 1. Find the case in the list and in the rules of `skmtc lint`.
 2. If it is not there, add the entry and the rule. A rule finds a form of
-   the document and names its case. Its message says what Skmtc does with
-   the case in general. A rule does not calculate what the parser does
-   with one document.
+   the document and names its case. Its message describes the case: what
+   the document has, why that is a case, and what the author can change.
+   A message says what Skmtc does only when released core does it. A rule
+   does not calculate what the parser does with one document.
 3. Then decide what the parser does with the case. Until that decision,
    the entry has the reading `undecided` and a ticket.
 
