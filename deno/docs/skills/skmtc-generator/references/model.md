@@ -137,16 +137,17 @@ not add a function that inspects the schema before the router does.
   `MyLibObjectProperties.visibility`, through `isReadOnly()` and
   `isWriteOnly()`. On a reference these read the reference's own
   keyword (`{ allOf: [{ $ref }], readOnly: true }`) and what it points
-  to. Default policy ignores them, and that is correct for request and
-  response types: the parser has left a `readOnly` property out of each
-  request model and a `writeOnly` property out of each response model,
-  and gives a schema that both sides use as `RecordRequest` and
-  `RecordResponse`. A schema that the parser keeps as written
+  to. A request and a response get separate schemas, and each schema
+  is a model of its own. The parser makes them: a schema that both
+  sides use arrives as `RecordRequest` without its `readOnly`
+  properties and `RecordResponse` without its `writeOnly` properties.
+  So the default policy ignores the flags, and each model has the
+  right properties. A schema that the parser keeps as written
   (`SCHEMA_KEPT_AS_WRITTEN`) is one model with each property. Render it
-  as it is. Do not filter properties by these flags, and do not
-  make request and response variants for them. If the target has a
-  modifier for the flag, annotate the value (e.g. `.readonly()`) at
-  SLOT(visibility).
+  as it is. Do not use `variant` for the two sides: a variant of
+  `RecordResponse` for a request is a second copy of `RecordRequest`.
+  If the target has a modifier for the flag, annotate the value (e.g.
+  `.readonly()`) at SLOT(visibility).
 - **Unknown never throws.** Untyped schemas route to the unknown
   fallback, since one throw fails the whole run. `custom` values
   pass through untouched.
