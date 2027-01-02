@@ -235,8 +235,11 @@ RecordResponse:
 
 A component changes in its place only when every reference to it has
 the same side. A webhook, a callback and a component that no operation
-reaches have no side: what they refer to stays as written, beside its
-forms. `docs/concepts/the-three-phases.md` has each rule. The copy
+reaches have no side: what they refer to stays as written, with no
+forms. So does a component with a `$ref` to a place below it, and a
+union whose discriminator names a property that a form leaves out. The
+parse reports `SCHEMA_KEPT_AS_WRITTEN` for each.
+`docs/concepts/the-three-phases.md` has each rule. The copy
 is the input of the parse from then on: the keys of inline schemas, the
 ref checks, `SchemaPositions` and a part that is built again
 (`#rebuildSchema`) all read it. So no parser knows about forms. The

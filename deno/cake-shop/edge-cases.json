@@ -1157,7 +1157,7 @@
     "family": "meaning-by-position",
     "rule": "skmtc-one-sided-component-used-without-side",
     "withoutRule": null,
-    "title": "a component with readOnly or writeOnly properties that one side uses, and a webhook, a callback or an unused component too",
+    "title": "a component with readOnly or writeOnly properties that an operation uses, and a webhook, a callback or an unused component too",
     "versions": [
       "3.0",
       "3.1",

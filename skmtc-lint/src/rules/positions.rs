@@ -517,6 +517,9 @@ enum InPlace {
     Properties(&'static str),
     /// The place is a property with the keyword itself.
     Keyword(&'static str),
+    /// The place has no such property, and the schema that has the place
+    /// has: the keywords, in words.
+    Plain(&'static str),
 }
 
 /// The message of `skmtc-ref-into-schema-with-forms`. `place`: the place
@@ -529,7 +532,17 @@ fn ref_into_forms_message(place: &str, in_place: &InPlace) -> String {
         InPlace::Keyword(keyword) => format!(
             "This \"$ref\" points to {place}, and the place is a \"{keyword}\" property. So the schema with the \"$ref\" has the keyword too, and nothing at the \"$ref\" shows that. If this value is not \"{keyword}\", write its schema here, or refer to a schema of \"components.schemas\" without the keyword. If it is, make the place a schema of \"components.schemas\" with a name that shows it."
         ),
+        InPlace::Plain(keywords) => format!(
+            "This \"$ref\" points to {place}. The place is the same for a request and for a response, but the schema around it has {keywords}. So a tool that reads that schema one way for a request and another way for a response has the place two times, and the \"$ref\" names one place. {by_name}"
+        ),
     }
+}
+
+/// Which sides of the operations of `paths` use a schema.
+enum Users {
+    One(Side),
+    /// Requests and responses: the keywords of its properties, in words.
+    Both(&'static str),
 }
 
 /// A place with no side that uses a schema.
@@ -549,8 +562,14 @@ enum NoSide {
 /// OpenAPI 3.1, `webhooks`: the Path Item Object "describes a request that
 /// may be initiated by the API provider and the expected responses". The
 /// Callback Object of 3.0.3 has the same words.
-fn used_without_side_message(name: &str, side: Side, place: &NoSide) -> String {
-    let (keyword, side) = side_words(side);
+fn used_without_side_message(name: &str, users: &Users, place: &NoSide) -> String {
+    let (uses, keyword, separate) = match users {
+        Users::One(side) => {
+            let (keyword, side) = side_words(*side);
+            (format!("only a {side} uses"), format!("\"{keyword}\" properties"), format!("use a separate schema for the {side}"))
+        }
+        Users::Both(keywords) => ("requests and responses use".to_string(), (*keywords).to_string(), "use a separate schema for that place".to_string()),
+    };
     let capital = |words: &str| words.chars().take(1).flat_map(char::to_uppercase).chain(words.chars().skip(1)).collect::<String>();
     let sent_by_api = |kind: &str| format!("The API sends the request of a {kind}, and the client receives it. So \"request\" and \"response\" have the opposite direction there, and the specification does not say how \"readOnly\" and \"writeOnly\" apply.");
     let place = match place {
@@ -559,7 +578,7 @@ fn used_without_side_message(name: &str, side: Side, place: &NoSide) -> String {
         NoSide::Component(holder) => format!("The schema \"{holder}\" refers to \"{name}\" too. No operation uses \"{holder}\", so nothing says whether it is for a request or for a response."),
     };
     format!(
-        "In the operations of \"paths\" only a {side} uses the schema \"{name}\", and it has \"{keyword}\" properties, on it or on a schema that it refers to. {place} The document does not say which properties the object has in that place. The document is valid. To make each object plain, use a separate schema for the {side}."
+        "In the operations of \"paths\" {uses} the schema \"{name}\", and it has {keyword}, on it or on a schema that it refers to. {place} The document does not say which properties the object has in that place. The document is valid. To make each object plain, {separate}."
     )
 }
 
@@ -1060,14 +1079,19 @@ impl Uses {
 pub fn ref_into_schema_with_forms(doc: &Document) -> Vec<Finding> {
     let uses = Uses::of(doc);
     let is_3_0 = is_3_0(doc);
+    let [with_read_only, with_write_only] = with_property_below(doc, uses.deep_refs.iter().map(|deep| deep.holder));
     let mut found = Vec::new();
     for deep in &uses.deep_refs {
         let keyword = ["readOnly", "writeOnly"].into_iter().find(|keyword| has_flag(doc, is_3_0, deep.target, keyword));
-        let in_place = match (deep.has, keyword) {
-            ((true, true), _) => InPlace::Properties("\"readOnly\" and \"writeOnly\" properties"),
-            ((true, false), _) => InPlace::Properties("\"readOnly\" properties"),
-            ((false, true), _) => InPlace::Properties("\"writeOnly\" properties"),
-            (_, Some(keyword)) => InPlace::Keyword(keyword),
+        let of_holder = (with_read_only.contains(&deep.holder), with_write_only.contains(&deep.holder));
+        let in_place = match (deep.has, keyword, of_holder) {
+            ((true, true), _, _) => InPlace::Properties("\"readOnly\" and \"writeOnly\" properties"),
+            ((true, false), _, _) => InPlace::Properties("\"readOnly\" properties"),
+            ((false, true), _, _) => InPlace::Properties("\"writeOnly\" properties"),
+            (_, Some(keyword), _) => InPlace::Keyword(keyword),
+            (_, _, (true, true)) => InPlace::Plain("\"readOnly\" and \"writeOnly\" properties"),
+            (_, _, (true, false)) => InPlace::Plain("\"readOnly\" properties"),
+            (_, _, (false, true)) => InPlace::Plain("\"writeOnly\" properties"),
             _ => continue,
         };
         let holder = match deep.holder_path.as_slice() {
@@ -1092,28 +1116,28 @@ pub fn ref_into_schema_with_forms(doc: &Document) -> Vec<Finding> {
 pub fn one_sided_component_used_without_side(doc: &Document) -> Vec<Finding> {
     let uses = Uses::of(doc);
     let components = component_schemas(doc);
-    let one_sided: Vec<(&String, u32, Side, &NoSide)> = components
+    let used: Vec<(&String, u32, (bool, bool), &NoSide)> = components
         .iter()
         .filter_map(|(name, id)| {
             let place = uses.place_without_side(*id)?;
-            match uses.sides(*id) {
-                (true, false) => Some((name, *id, Side::Request, place)),
-                (false, true) => Some((name, *id, Side::Response, place)),
-                _ => None,
-            }
+            let sides = uses.sides(*id);
+            (sides.0 || sides.1).then_some((name, *id, sides, place))
         })
         .collect();
-    let [with_read_only, with_write_only] = with_property_below(doc, one_sided.iter().map(|(_, id, _, _)| *id));
+    let [with_read_only, with_write_only] = with_property_below(doc, used.iter().map(|(_, id, _, _)| *id));
     let mut found = Vec::new();
-    for (name, id, side, place) in one_sided {
-        let has_left_out = match side {
-            Side::Request => with_read_only.contains(&id),
-            Side::Response => with_write_only.contains(&id),
+    for (name, id, sides, place) in used {
+        // The properties that a side of the schema leaves out.
+        let users = match (sides, with_read_only.contains(&id), with_write_only.contains(&id)) {
+            ((true, false), true, _) => Users::One(Side::Request),
+            ((false, true), _, true) => Users::One(Side::Response),
+            ((true, true), true, true) => Users::Both("\"readOnly\" and \"writeOnly\" properties"),
+            ((true, true), true, false) => Users::Both("\"readOnly\" properties"),
+            ((true, true), false, true) => Users::Both("\"writeOnly\" properties"),
+            _ => continue,
         };
-        if has_left_out {
-            let path = ["components", "schemas", name].map(str::to_string).to_vec();
-            found.push(Finding { path, message: used_without_side_message(name, side, place) });
-        }
+        let path = ["components", "schemas", name].map(str::to_string).to_vec();
+        found.push(Finding { path, message: used_without_side_message(name, &users, place) });
     }
     found
 }
@@ -1533,24 +1557,27 @@ mod tests {
     fn a_schema_has_two_forms_when_each_side_reaches_it_and_it_has_a_property_of_one_side() {
         let found = results("3.1");
         let with_forms: Vec<&str> = found.lines().filter_map(|line| line.strip_prefix("2 skmtc-request-and-response-forms components/schemas/")).collect();
-        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder", "UsedByDeepObject"]);
+        assert_eq!(with_forms, ["Record", "Order", "Customer", "Folder", "FolderLink", "Login", "Basket", "Ticket", "RefHolder", "BothParked", "UsedByDeepObject"]);
     }
 
     // `below` points at a `readOnly` property of the component `RefHolder`,
     // and `inPosition` at the schema of a parameter. `belowObject` points at
     // an object in `UsedByDeepObject` that has a `readOnly` property. The
     // last one points at the schema of a parameter component whose name is
-    // `schema`. `belowPlain` and `belowDeep` point at a string with no
-    // keyword, which is the same for each side, and `whole` at a component.
+    // `schema`. `belowDeep` points at a string with no keyword in
+    // `UsedByDeepRef`, which has a `readOnly` property beside it.
+    // `belowPlain` points at a string in a schema with no such property,
+    // and `whole` at a component.
     #[test]
     fn a_ref_into_a_schema_with_a_property_of_one_side_has_a_result() {
         let found = lint(fixture("3.1.json"));
         let refs: Vec<&str> = found.iter().filter(|(_, rule, _, _)| rule == "skmtc-ref-into-schema-with-forms").map(|(_, _, path, _)| path.rsplit('/').next().unwrap_or_default()).collect();
-        assert_eq!(refs, ["below", "inPosition", "belowObject", "schema"]);
+        assert_eq!(refs, ["below", "inPosition", "belowDeep", "belowObject", "schema"]);
         const BY_NAME: &str = "Make the place a schema of \"components.schemas\", and refer to it by its name.";
         const TWO_OBJECTS: &str = "on it or on a schema that it refers to, so it can be another object for a request than for a response. The \"$ref\" does not say which of the two it is.";
         const RESPONSE: &str = "paths//refs/post/responses/200/content/application/json/schema/properties";
         assert_eq!(message(&format!("{RESPONSE}/below")), "This \"$ref\" points to a place in the schema \"RefHolder\", and the place is a \"readOnly\" property. So the schema with the \"$ref\" has the keyword too, and nothing at the \"$ref\" shows that. If this value is not \"readOnly\", write its schema here, or refer to a schema of \"components.schemas\" without the keyword. If it is, make the place a schema of \"components.schemas\" with a name that shows it.");
+        assert_eq!(message(&format!("{RESPONSE}/belowDeep")), format!("This \"$ref\" points to a place in the schema \"UsedByDeepRef\". The place is the same for a request and for a response, but the schema around it has \"readOnly\" properties. So a tool that reads that schema one way for a request and another way for a response has the place two times, and the \"$ref\" names one place. {BY_NAME}"));
         assert_eq!(message(&format!("{RESPONSE}/belowObject")), format!("This \"$ref\" points to a place in the schema \"UsedByDeepObject\". The place has \"readOnly\" properties, {TWO_OBJECTS} {BY_NAME}"));
         assert_eq!(message(&format!("{RESPONSE}/inPosition")), format!("This \"$ref\" points to the schema at \"#/paths/~1records/get/parameters/0/schema\". The place has \"readOnly\" and \"writeOnly\" properties, {TWO_OBJECTS} {BY_NAME}"));
         let of_parameter = message("paths//refs/parameter/get/responses/200/content/application/json/schema");
@@ -1575,10 +1602,20 @@ mod tests {
     #[test]
     fn a_component_of_one_side_that_a_place_with_no_side_uses_has_a_result() {
         let rule = "skmtc-one-sided-component-used-without-side";
-        assert_eq!(in_schemas("3.0", rule), ["Parked", "Called", "CalledByParameter", "UsedByDeepRef"]);
+        assert_eq!(in_schemas("3.0", rule), ["Parked", "BothParked", "Called", "CalledByParameter", "UsedByDeepRef"]);
         for version in ["3.1", "3.2"] {
-            assert_eq!(in_schemas(version, rule), ["Parked", "Hooked", "Called", "CalledByParameter", "HookedByRef", "UsedByDeepRef"], "{version}");
+            assert_eq!(in_schemas(version, rule), ["Parked", "BothParked", "Hooked", "Called", "CalledByParameter", "HookedByRef", "UsedByDeepRef"], "{version}");
         }
+    }
+
+    // A request, a response and `Garage` use `BothParked`.
+    #[test]
+    fn a_component_of_both_sides_that_a_place_with_no_side_uses_has_a_result() {
+        let found = lint(fixture("3.1.json"));
+        let rule = "skmtc-one-sided-component-used-without-side";
+        let (_, _, _, message) = found.iter().find(|(_, of, at, _)| of == rule && at == "components/schemas/BothParked").expect("a result of the rule");
+        assert!(message.starts_with("In the operations of \"paths\" requests and responses use the schema \"BothParked\", and it has \"readOnly\" properties, on it or on a schema that it refers to. The schema \"Garage\" refers to \"BothParked\" too."));
+        assert!(message.contains("To make each object plain, use a separate schema for that place."));
     }
 
     #[test]

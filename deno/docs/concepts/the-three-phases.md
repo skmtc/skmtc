@@ -160,10 +160,9 @@ The rules:
   too when it refers to a component that has a form of its own. So
   `Order` with a `Customer` that has a `readOnly` `id` has two forms,
   and `OrderRequest` refers to `CustomerRequest`.
-- One side can reach a component that a place without a side refers to.
-  That component stays as written under its name. The side gets one
-  form: `<Name>Request` or `<Name>Response`.
 - A name that the document has gets a counter: `RecordRequest2`.
+- Three kinds of schema get no forms. See
+  [Schemas that stay as written](#schemas-that-stay-as-written).
 
 #### Sides
 
@@ -179,24 +178,36 @@ These places have no side:
   use (OpenAPI 3.2). A media type there that one side uses is a position
   of that side.
 
-A place without a side stays as written, and so does each component that
-it refers to. So a webhook gets the same schema when an operation uses
-the component too. When that component has two forms, it stays beside
-its forms.
+A part of the document that the parser does not read has no side also.
+An example is a `$ref` in an `example`.
 
-#### A `$ref` to a place below a schema
+#### Schemas that stay as written
 
-A `$ref` such as `#/components/schemas/Record/properties/id` is a use of
-`Record` by the side of the place that writes the `$ref`. When `Record`
-gets a form for that side, the `$ref` points at the same place in the
-form: `#/components/schemas/RecordResponse/properties/id`. When the form
-does not have the place, the `$ref` stays, and `Record` stays as written
-beside its forms.
+The step makes forms only where the result is plain. In three cases a
+schema stays as the document has it. It is then one model, with each
+`readOnly` and `writeOnly` property, as before the step:
 
-A `$ref` can point at the schema of a position by its path, such as
-`#/paths/~1records/post/requestBody/content/application~1json/schema`.
-That schema stays as written when the `$ref` comes from the other side
-or from a place without a side.
+- **A place without a side refers to it.** A webhook gets the same
+  schema when an operation uses the component too. A request body of
+  `components.requestBodies` that an operation and a webhook use is an
+  example.
+- **A `$ref` points to a place below it.** An example is
+  `#/components/schemas/Record/properties/id`. The same applies to a
+  `$ref` to the schema of a position by its path, such as
+  `#/paths/~1records/post/requestBody/content/application~1json/schema`.
+- **A discriminator names a property that a form leaves out.** The
+  schema with the discriminator stays, and each schema that the union
+  can be. A request needs the property to say which schema it sends.
+
+A schema that stays as written keeps each component that it refers to as
+written too. So no `$ref` in it points at a form.
+
+The parse reports one `SCHEMA_KEPT_AS_WRITTEN` warning for each such
+schema that a form would change. Its message gives the reason. The rules
+`skmtc-one-sided-component-used-without-side`,
+`skmtc-ref-into-schema-with-forms` and `skmtc-one-sided-discriminator`
+of `skmtc lint` find the three cases in a document. See
+[OpenAPI edge cases](../reference/openapi-edge-cases.md).
 
 #### Which properties a form leaves out
 
@@ -214,12 +225,12 @@ out. `writeOnly` follows the same rules.
 When the document gives two signals about a property, each form keeps
 the property. A property that stays by mistake gives a loose type. A
 property that a form leaves out by mistake gives a request that a client
-cannot make. There are two such cases.
+cannot make.
 
-The first case is a property that another member of the same `allOf` has
-again without `readOnly`. That member says what the property is for this
-object. The request form keeps the property in each member, and keeps
-its name in `required`:
+The case is a property that another schema of the same object has again
+without `readOnly`. That schema says what the property is for this
+object. The request form keeps the property in each schema of the
+object, and keeps its name in `required`:
 
 ```yaml
 Policy:
@@ -240,31 +251,37 @@ PolicyPatch:
 The request form of `PolicyPatch` has `id`. The request form of `Policy`
 has no `id`, so the form of `PolicyPatch` has `Policy` in place of the
 `$ref`, with `id`. The order of the members does not count. The target
-of a `$ref` member counts, and so does an `allOf` inside the `allOf`. A
-member of an `anyOf` or a `oneOf` that has the property again does not
-count.
+of a `$ref` member counts, and so does an `allOf` inside the `allOf`.
+The same applies to a schema with a `oneOf` or an `anyOf`. When the
+schema has the property without the keyword, a member that marks it does
+not take it out.
 
-The second case is the property that a discriminator names. A `readOnly`
-on it has no effect, because a request needs the property to say which
-schema it sends:
+#### A union with a discriminator
+
+With no `mapping`, the value of the discriminator property is the name
+of the schema. So when a member of a union gets forms, the form of the
+union gets a `mapping` entry with the name that the document has:
 
 ```yaml
-Dog:
-  type: object
-  required: [kind]
-  properties:
-    kind: { type: string, enum: [dog], readOnly: true }
-    bark: { type: string }
+# In the document. `Dog` has a `readOnly` property, and `Cat` has none.
 Pet:
   oneOf:
     - $ref: '#/components/schemas/Dog'
     - $ref: '#/components/schemas/Cat'
   discriminator: { propertyName: kind }
+
+# What a generator gets for the request.
+PetRequest:
+  oneOf:
+    - $ref: '#/components/schemas/DogRequest'
+    - $ref: '#/components/schemas/Cat'
+  discriminator:
+    propertyName: kind
+    mapping: { Dog: '#/components/schemas/DogRequest' }
 ```
 
-The request form of `Dog` keeps `kind`, keeps it in `required`, and
-`Pet` keeps its discriminator. This applies to the schema that has the
-discriminator and to each schema that the union can be.
+The value on the wire stays `Dog`. For a `mapping` that the document
+has, the step points each value at the form of its side.
 
 #### `required`
 
@@ -288,6 +305,8 @@ keeps these as written:
   around the union marks the property.
 - A `required` below `not`, `if`, `then` or `else`, and the names in
   `dependentRequired`.
+- The `required` of a component that a member of an `allOf` in it refers
+  back to. That member can mark the property.
 
 #### Parse issues
 

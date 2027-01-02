@@ -561,6 +561,16 @@ The decision has these rules:
    forms differ. Then a generator gets `<Name>Request` without the
    `readOnly` properties and `<Name>Response` without the `writeOnly`
    properties. It gets no `<Name>`.
+5. Three kinds of schema are exceptions to rules 2 to 4. Such a schema is
+   one model with its own name and each property, as the document has it.
+   Each schema that it refers to is an exception too. The parse issue
+   `SCHEMA_KEPT_AS_WRITTEN` gives the reason:
+   - A place with no side refers to the schema
+     (`skmtc-one-sided-component-used-without-side`).
+   - A `$ref` points to a place in the schema
+     (`skmtc-ref-into-schema-with-forms`).
+   - A discriminator names a `readOnly` or a `writeOnly` property of the
+     schema (`skmtc-one-sided-discriminator`).
 
 The `required` list of each form leaves out the properties that the form
 leaves out.
@@ -614,7 +624,9 @@ RecordResponse:
   properties. Or give the response its own schema without the `writeOnly`
   properties.
 - **Decision (skmtc/skmtc#807):** a generator gets two models,
-  `<Name>Request` and `<Name>Response`, and no `<Name>`.
+  `<Name>Request` and `<Name>Response`, and no `<Name>`. A schema that one
+  of the next three rules reports too is an exception. It is one model, as
+  the document has it.
 - **Ticket:** skmtc/skmtc#807.
 
 A `$ref` can point to a place in the schema that has a `readOnly` or a
@@ -635,11 +647,11 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
 ### skmtc-one-sided-component-used-without-side
 
 - **Severity:** `info`.
-- **Document:** a schema of `components.schemas` that only requests reach,
+- **Document:** a schema of `components.schemas` that a request reaches,
   with a `readOnly` property on it or below it. A place with no side
-  reaches the schema too. The same applies to a schema that only responses
-  reach, with a `writeOnly` property. The message names the first place
-  with no side.
+  reaches the schema too. The same applies to a schema that a response
+  reaches, with a `writeOnly` property. The message says which sides reach
+  the schema, and names the first place with no side.
 - **A place with no side:** an operation of `webhooks`, a callback, and a
   schema of `components.schemas` that no operation reaches.
 - **Why it is a case:** the document is valid. The API sends the request
@@ -650,10 +662,13 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   request or for a response. Thus the document does not say which
   properties the object has in that place.
 - **To change it:** no change is necessary. To make each object plain, use
-  a separate schema for the side.
-- **Decision (skmtc/skmtc#807):** a place with no side gets the schema as
-  the document has it. So the schema keeps its name and each property, and
-  the side gets its own model.
+  a separate schema for the side. When requests and responses reach the
+  schema, use a separate schema for the place with no side.
+- **Decision (skmtc/skmtc#807):** the schema is one model, with its name
+  and each property as the document has it. Each side gets that model
+  also. So a request type can have a `readOnly` property. Each schema that
+  this schema refers to is one model too. The parse issue
+  `SCHEMA_KEPT_AS_WRITTEN` names the schema.
 - **Limits:** the rule reads only the schemas of `components.schemas` as
   components that no operation uses. It does not read an entry of
   `components.responses` that no operation uses as a place with no side.
@@ -668,25 +683,30 @@ the place that has the `$ref`.
 - **Severity:** `info`.
 - **Document:** a `$ref` to a place in a schema. The place has a
   `readOnly` or a `writeOnly` property, on it or below it. Or the place is
-  such a property.
+  such a property. Or the place has no such property, and the schema
+  around it has.
 - **The place:** below a schema of `components.schemas`, or in the schema
   of a parameter, a header or a media type.
 - **Example:** `$ref: '#/components/schemas/Record/properties/id'`, where
   `id` is `readOnly`.
 - **No case:** a `$ref` to a schema of `components.schemas` by its name.
-  Also a `$ref` to a place with no such property, such as a plain string.
-  That place is the same for a request and for a response.
+  Also a `$ref` to a place in a schema with no such property.
 - **Why it is a case:** a request and a response can have different
   properties of such a place. The `$ref` does not say which of the two
   reads the place. When the place is such a property, the schema with the
-  `$ref` has the keyword too. Nothing at the `$ref` shows that.
+  `$ref` has the keyword too. Nothing at the `$ref` shows that. A place
+  with no such property is the same for a request and for a response. But
+  a tool can read the schema around it as two objects. Then the place is
+  there two times, and the `$ref` names one place.
 - **To change it:** make the place a schema of `components.schemas`, and
   refer to it by its name. For a place that is such a property, a name
   does not remove the keyword. If the value does not have the keyword,
   refer to a schema without it. If it does, give the new schema a name
   that shows the keyword.
-- **Decision (skmtc/skmtc#807):** the `$ref` is a use of the schema by the
-  side that has the `$ref`.
+- **Decision (skmtc/skmtc#807):** the schema that has the place is one
+  model, with each property as the document has it. The `$ref` stays as
+  written. Each schema that this schema refers to is one model too. The
+  parse issue `SCHEMA_KEPT_AS_WRITTEN` names the schema.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-required-of-one-sided-property-in-allof
@@ -767,8 +787,10 @@ the place that has the `$ref`.
   document does not say whether the side can name another member.
 - **To change it:** remove the keyword from the property. With a
   `defaultMapping`, remove it only if the side can name another member.
-- **Decision (skmtc/skmtc#807):** the model of that side keeps the
-  property, and keeps it in `required`.
+- **Decision (skmtc/skmtc#807):** the schema with the `discriminator` is
+  one model, and so is each schema of the union. Each has its properties
+  as the document has them. The parse issue `SCHEMA_KEPT_AS_WRITTEN` names
+  each of them.
 - **Limits:** a member of the union can be a union too. The rule does not
   read the members of such a member.
 - **Ticket:** skmtc/skmtc#807.

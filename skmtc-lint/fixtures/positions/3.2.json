@@ -260,9 +260,10 @@
     },
     "/without-side": {
       "post": {
-        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "calledByParameter": { "$ref": "#/components/schemas/CalledByParameter" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" }, "deepObject": { "$ref": "#/components/schemas/UsedByDeepObject" }, "hookedByRef": { "$ref": "#/components/schemas/HookedByRef" } } } } } },
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "both": { "$ref": "#/components/schemas/BothParked" }, "hooked": { "$ref": "#/components/schemas/Hooked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "calledByParameter": { "$ref": "#/components/schemas/CalledByParameter" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" }, "deepObject": { "$ref": "#/components/schemas/UsedByDeepObject" }, "hookedByRef": { "$ref": "#/components/schemas/HookedByRef" } } } } } },
         "responses": {
-          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } }
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Called" } } } },
+          "201": { "description": "made", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BothParked" } } } }
         },
         "callbacks": {
           "onCalled": {
@@ -489,10 +490,11 @@
         "properties": { "id": { "type": "string", "readOnly": true }, "n": { "type": "string" } }
       },
       "Parked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "BothParked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
       "PlainParked": { "type": "object", "properties": { "n": { "type": "string" } } },
       "Garage": {
         "type": "object",
-        "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" } }
+        "properties": { "parked": { "$ref": "#/components/schemas/Parked" }, "both": { "$ref": "#/components/schemas/BothParked" }, "plain": { "$ref": "#/components/schemas/PlainParked" }, "deep": { "$ref": "#/components/schemas/UsedByDeepRef" } }
       },
       "Hooked": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
       "Called": { "type": "object", "properties": { "password": { "type": "string", "writeOnly": true } } },

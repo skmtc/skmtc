@@ -48,6 +48,7 @@
 2 skmtc-read-only-in-request components/schemas/Basket/properties/photo
 2 skmtc-read-only-in-request components/schemas/Ticket/properties/note
 2 skmtc-read-only-in-request components/schemas/Parked/properties/id
+2 skmtc-read-only-in-request components/schemas/BothParked/properties/id
 2 skmtc-read-only-in-request components/schemas/Hooked/properties/id
 2 skmtc-read-only-in-request components/schemas/MemberBase/properties/id
 2 skmtc-read-only-in-request components/schemas/RequiredInUnionMember/properties/id
@@ -76,12 +77,15 @@
 2 skmtc-request-and-response-forms components/schemas/Basket
 2 skmtc-request-and-response-forms components/schemas/Ticket
 2 skmtc-request-and-response-forms components/schemas/RefHolder
+2 skmtc-request-and-response-forms components/schemas/BothParked
 2 skmtc-request-and-response-forms components/schemas/UsedByDeepObject
 2 skmtc-ref-into-schema-with-forms paths//refs/post/responses/200/content/application/json/schema/properties/below
 2 skmtc-ref-into-schema-with-forms paths//refs/post/responses/200/content/application/json/schema/properties/inPosition
+2 skmtc-ref-into-schema-with-forms paths//refs/post/responses/200/content/application/json/schema/properties/belowDeep
 2 skmtc-ref-into-schema-with-forms paths//refs/post/responses/200/content/application/json/schema/properties/belowObject
 2 skmtc-ref-into-schema-with-forms paths//refs/parameter/get/responses/200/content/application/json/schema
 2 skmtc-one-sided-component-used-without-side components/schemas/Parked
+2 skmtc-one-sided-component-used-without-side components/schemas/BothParked
 2 skmtc-one-sided-component-used-without-side components/schemas/Hooked
 2 skmtc-one-sided-component-used-without-side components/schemas/Called
 2 skmtc-one-sided-component-used-without-side components/schemas/CalledByParameter

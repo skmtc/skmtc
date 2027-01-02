@@ -755,6 +755,30 @@ that can carry them, such as `multipart/form-data` or
 `application/octet-stream`. When the value is text, remove the
 `format`.
 
+### `SCHEMA_KEPT_AS_WRITTEN` — warning
+
+**When:** A schema has `readOnly` or `writeOnly` properties, and Skmtc
+makes no request form and no response form of it. The schema is one
+model, with each property as the document has it. So a request type can
+have a `readOnly` property. There is one issue for each such schema that
+a form would change. The message gives one of three reasons:
+
+- A place with no side refers to the schema. That is a webhook, a
+  callback, or a component that no operation uses.
+- A `$ref` points to a place below the schema, such as
+  `#/components/schemas/Record/properties/id`.
+- A discriminator names one of the `readOnly` or `writeOnly` properties.
+
+Each reason applies also through a schema that refers to this one: a
+schema that stays as written keeps what it refers to as written. See
+[Schemas that stay as written](../concepts/the-three-phases.md#schemas-that-stay-as-written).
+
+**Remediation:** For a `$ref` to a place below the schema, make the
+place a component of its own and refer to it by its name. For a webhook
+or a callback, give it a schema of its own. For a discriminator, remove
+the keyword from the property. `skmtc lint` finds each case before a
+run: see [OpenAPI edge cases](./openapi-edge-cases.md).
+
 ### `ALLOF_CONTRADICTION` — warning
 
 **When:** The members of an `allOf` contradict, and `skmtc.config.json` sets

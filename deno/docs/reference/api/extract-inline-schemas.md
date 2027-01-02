@@ -125,15 +125,14 @@ The step writes that change too, before it moves the inline schemas:
 
 - Each form is a component: `RecordRequest` and `RecordResponse`.
 - Each `$ref` to `Record` points at the form of its side.
-- The step removes `Record`, unless a place without a side refers to
-  it. A webhook, a callback and a component that no operation uses are
-  such places.
+- The step removes `Record`.
 - A component changes in its place only when every reference to it has
   the same side. Then it loses its `readOnly` or its `writeOnly`
   properties.
-- One side and a place without a side can use the same component. That
-  component stays as written, and gets one form: `RecordRequest` or
-  `RecordResponse`.
+- Some components get no forms and stay as written. A webhook, a
+  callback or a component that no operation uses can refer to the
+  component. A `$ref` can point to a place below it. A discriminator can
+  name one of its `readOnly` or `writeOnly` properties.
 
 Each form has the extension `x-skmtc-form`, with the key of the
 component that the author wrote and the side:
