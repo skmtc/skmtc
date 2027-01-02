@@ -4,7 +4,7 @@ import { toRawRefTarget, toRefParts, toRefPathSegments, toWrittenSchemaRef } fro
 import { isPlainObject } from '@/parse/isPlainObject.ts'
 import { readSchemaRoots, type SchemaSide } from '@/parse/schemaRoots.ts'
 import { DATA_KEYWORDS, type RawRef, SCHEMA_MAP_KEYWORDS, toDocumentRefs } from '@/parse/toCyclicRefs.ts'
-import { fromJsonPointer, toJsonPointer } from '@/types/JsonPointer.ts'
+import { escapeSegment, fromJsonPointer, toJsonPointer } from '@/types/JsonPointer.ts'
 
 /** The form of a component schema for one side of an operation, and the component that it is a form of. */
 export type SchemaForm = {
@@ -488,12 +488,9 @@ class FormSplit<T extends Record<string, unknown>> {
    * what it refers to as written too.
    */
   #keepWithoutSide(sided: SidedRoot[]): void {
-    const read = sided.map(({ root }) => root.source)
-    const isRead = (segments: readonly string[]): boolean => {
-      const pointer = toJsonPointer(segments)
-
-      return read.some(source => source === pointer || source.startsWith(`${pointer}/`))
-    }
+    // The component entries that have a position of one side in them.
+    const read = new Set(sided.map(({ root }) => toJsonPointer((fromJsonPointer(root.source) ?? []).slice(0, 3))))
+    const isRead = (segments: readonly string[]): boolean => read.has(toJsonPointer(segments))
     const { paths, webhooks, components } = this.#document
     const zones: Zone[] = []
     const add = (segments: readonly string[], reason: KeptReason): void => {
@@ -551,7 +548,8 @@ class FormSplit<T extends Record<string, unknown>> {
         this.#toRootsNear(target.segments).forEach(source => this.#keepRoot(source, reason))
       }
     }
-    const readRefs = (value: unknown, reason: KeptReason, isHolderRead: boolean, segments: readonly string[] | undefined): void => {
+    // `pointer`: where the value is in the document, when the positions of the sides can be below it.
+    const readRefs = (value: unknown, reason: KeptReason, isHolderRead: boolean, pointer: string | undefined): void => {
       if (typeof value !== 'object' || value === null) {
         return
       }
@@ -567,10 +565,10 @@ class FormSplit<T extends Record<string, unknown>> {
       }
 
       Object.entries(value).forEach(([key, child]) => {
-        const below = segments === undefined ? undefined : [...segments, key]
+        const below = pointer === undefined ? undefined : `${pointer}/${escapeSegment(key)}`
 
         // The schema of a position under `paths` is read by its side, or is a place of its own here.
-        if (below !== undefined && this.#roots.has(toJsonPointer(below))) {
+        if (below !== undefined && this.#roots.has(below)) {
           return
         }
 
@@ -579,8 +577,8 @@ class FormSplit<T extends Record<string, unknown>> {
     }
 
     // The parts of `paths` that no side reads: a callback, and what is beside the positions. The sides read the positions.
-    readRefs(paths, 'no-side', true, ['paths'])
-    partlyRead.forEach(segments => readRefs(toValueAt(this.#document, segments), 'no-side', true, segments))
+    readRefs(paths, 'no-side', true, toJsonPointer(['paths']))
+    partlyRead.forEach(segments => readRefs(toValueAt(this.#document, segments), 'no-side', true, toJsonPointer(segments)))
     this.#data.forEach(value => readRefs(value, 'no-side', false, undefined))
 
     const done = { keys: 0, roots: 0 }
