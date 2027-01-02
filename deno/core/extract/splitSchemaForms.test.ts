@@ -798,3 +798,80 @@ Deno.test('a value that is no document is given back', () => {
   assertStrictEquals(splitSchemaForms('text').document, 'text')
   assertEquals(splitSchemaForms({ readOnly: true }).document, { readOnly: true })
 })
+
+for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
+  // A form of `Order` would leave out `audit`, and the `$ref` with it. A second run would then give `Record` forms.
+  Deno.test(`${openapi} the schema with a $ref to a place below a component stays as written too`, () => {
+    const audit = { ...toObject({ name: { $ref: '#/components/schemas/Record/properties/name' } }), readOnly: true }
+    const result = split(openapi, { Record: record, Order: toObject({ audit, rec: ref('Record') }) }, { request: [ref('Order')] })
+
+    assertStrictEquals(result.document, result.given)
+    assertEquals(result.kept, [toKept('Record', 'ref-below'), toKept('Order', 'ref-below')])
+  })
+
+  Deno.test(`${openapi} a union in a union keeps each schema with the discriminator property as written`, () => {
+    const kind = { type: 'string', readOnly: true }
+    const schemas = {
+      Dog: toObject({ kind, a: text }),
+      Cat: toObject({ kind: text }),
+      Inner: { oneOf: [ref('Dog'), ref('Cat')] },
+      Pet: { oneOf: [ref('Inner'), ref('Cat')], discriminator: { propertyName: 'kind' } }
+    }
+    const result = split(openapi, schemas, { request: [ref('Pet')], response: [ref('Pet')] })
+
+    assertStrictEquals(result.document, result.given)
+    assertEquals(result.kept, [toKept('Dog', 'discriminator')])
+  })
+
+  // OpenAPI, "Discriminator Object": the children have the base in their `allOf`, and there is no `oneOf`.
+  Deno.test(`${openapi} a discriminator on a base keeps each schema with the base in its allOf as written`, () => {
+    const kind = { type: 'string', readOnly: true }
+    const schemas = {
+      Pet: { ...toObject({ kind, n: text }, ['kind']), discriminator: { propertyName: 'kind' } },
+      Dog: { allOf: [ref('Pet'), toObject({ kind, bark: text }, ['kind'])] },
+      Puppy: { allOf: [ref('Dog'), toObject({ age: text })] }
+    }
+    const result = split(openapi, schemas, { request: [ref('Puppy'), ref('Pet')], response: [ref('Puppy'), ref('Pet')] })
+
+    assertStrictEquals(result.document, result.given)
+    assertEquals(result.kept, [toKept('Pet', 'discriminator'), toKept('Dog', 'discriminator')])
+  })
+
+  Deno.test(`${openapi} a discriminator property with the keyword of the other side keeps nothing as written`, () => {
+    const member = toObject({ k: writeOnlyText, id: readOnlyText })
+    const result = split(openapi, { A: member, U: { oneOf: [ref('A')], discriminator: { propertyName: 'k' } } }, { request: [ref('U')] })
+
+    assertEquals(result.schemas.A, toObject({ k: writeOnlyText }))
+    assertEquals(result.kept, [])
+  })
+}
+
+for (const openapi of ['3.1.0', '3.2.0']) {
+  Deno.test(`${openapi} the body of a webhook that an operation refers to stays as written`, () => {
+    const schema = toObject({ id: readOnlyText, name: text }, ['id', 'name'])
+    const document = toDeepFrozen({
+      openapi,
+      info: { title: 't', version: '1' },
+      paths: { '/a': { post: { requestBody: { $ref: '#/webhooks/h/post/requestBody' }, responses: {} } } },
+      webhooks: { h: { post: { requestBody: toJson(schema), responses: {} } } }
+    })
+    const result = splitSchemaForms(document)
+
+    assertStrictEquals(result.document, document)
+    assertEquals(result.kept, [{ pointer: '#/webhooks/h/post/requestBody/content/application~1json/schema', reason: 'no-side' }])
+  })
+}
+
+Deno.test('3.2.0 a media type that both sides use stays as written, with a reason', () => {
+  const content = { 'application/json': { $ref: '#/components/mediaTypes/M' } }
+  const document = toDeepFrozen({
+    openapi: '3.2.0',
+    info: { title: 't', version: '1' },
+    paths: { '/a': { post: { requestBody: { content }, responses: { '200': { description: 'ok', content } } } } },
+    components: { mediaTypes: { M: { schema: ref('Record') } }, schemas: { Record: record } }
+  })
+  const result = splitSchemaForms(document)
+
+  assertStrictEquals(result.document, document)
+  assertEquals(result.kept, [toKept('Record', 'no-side')])
+})

@@ -195,9 +195,15 @@ schema stays as the document has it. It is then one model, with each
   `#/components/schemas/Record/properties/id`. The same applies to a
   `$ref` to the schema of a position by its path, such as
   `#/paths/~1records/post/requestBody/content/application~1json/schema`.
+  The schema that has the `$ref` stays as written too.
 - **A discriminator names a property that a form leaves out.** The
   schema with the discriminator stays, and each schema that the union
   can be. A request needs the property to say which schema it sends.
+  The form must be one of a side that reaches the schema. A `writeOnly`
+  property in a union that only requests use is no case. The union can
+  be each member of its `oneOf` or `anyOf`, and each schema that its
+  `mapping` names. It can be each schema with the union in its `allOf`
+  too.
 
 A schema that stays as written keeps each component that it refers to as
 written too. So no `$ref` in it points at a form.
@@ -307,6 +313,10 @@ keeps these as written:
   `dependentRequired`.
 - The `required` of a component that a member of an `allOf` in it refers
   back to. That member can mark the property.
+
+One limit: a member of an `allOf` can be a `$ref` to a schema that stays
+as written. The form then takes a name from a `required` beside it,
+although the property is still there through the `$ref`.
 
 #### Parse issues
 

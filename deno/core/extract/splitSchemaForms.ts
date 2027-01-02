@@ -228,6 +228,8 @@ class FormSplit<T extends Record<string, unknown>> {
   #keptRoots: Map<string, KeptReason> = new Map()
   /** Each value of a keyword for data, or of an extension, in a schema that a side reads. The parser does not read a `$ref` there. */
   #data: unknown[] = []
+  /** Each schema that stays as written, in the order in which it was found: what it refers to stays too. */
+  #keptZones: Zone[] = []
   #targets: Map<string, RefTarget | undefined> = new Map()
   #resolved: Map<string, unknown> = new Map()
   /** Whether a schema is marked, by the keyword and the schema. */
@@ -239,6 +241,13 @@ class FormSplit<T extends Record<string, unknown>> {
   /** Each schema whose unions are being read. */
   #inUnions: Set<object> = new Set()
   #roots: Map<string, Root> = new Map()
+  /** The pointer of each position that both sides read, and that a form of a side would change. */
+  #twoSided: string[] = []
+  /** The positions at each pointer above a position, and at its own. */
+  #rootsBelow: Map<string, string[]> | undefined
+  #near: Map<string, string[]> = new Map()
+  /** For a component schema, the components whose `allOf` refers to it. */
+  #children: Map<string, string[]> | undefined
   /** The keys of the forms of each component schema that has a form under a key of its own. */
   #formKeys: Map<string, FormKeys> = new Map()
 
@@ -334,7 +343,7 @@ class FormSplit<T extends Record<string, unknown>> {
         : []
     )
 
-    return [...roots, ...components]
+    return [...roots, ...this.#twoSided.map((pointer): KeptSchema => ({ pointer, reason: 'no-side' })), ...components]
   }
 
   /** Each schema of a position of an operation, by the pointer that the document has it at. */
@@ -369,7 +378,23 @@ class FormSplit<T extends Record<string, unknown>> {
 
     sided.forEach(({ scan, side }) => this.#reach(scan, side))
 
-    const drops = sided.some(({ scan }) => scan.drops) || SIDES.some(side => [...this.#scans[side].values()].some(scan => scan.drops))
+    // A position that both sides read stays as written. It is read for each side, to know what the sides reach and whether a form would change it.
+    this.#roots.forEach(root => {
+      if (root.sides.size > 1) {
+        const scans = SIDES.map(side => ({ side, scan: this.#toScan(root.schema, side) }))
+
+        scans.forEach(({ side, scan }) => this.#reach(scan, side))
+
+        if (scans.some(({ scan }) => scan.drops)) {
+          this.#twoSided.push(root.source)
+        }
+      }
+    })
+
+    const drops =
+      this.#twoSided.length > 0 ||
+      sided.some(({ scan }) => scan.drops) ||
+      SIDES.some(side => [...this.#scans[side].values()].some(scan => scan.drops))
 
     return drops ? sided : undefined
   }
@@ -377,22 +402,62 @@ class FormSplit<T extends Record<string, unknown>> {
   #keepKey(key: string, reason: KeptReason): void {
     if (!this.#keptKeys.has(key)) {
       this.#keptKeys.set(key, reason)
+      this.#keptZones.push({ segments: ['components', 'schemas', key], reason })
     }
   }
 
   #keepRoot(source: string, reason: KeptReason): void {
     if (!this.#keptRoots.has(source)) {
       this.#keptRoots.set(source, reason)
+      this.#keptZones.push({ segments: fromJsonPointer(source) ?? [], reason })
     }
   }
 
   /** The pointer of each position whose schema is at `segments`, above it or below it. */
   #toRootsNear(segments: readonly string[]): string[] {
     const pointer = toJsonPointer(segments)
+    const known = this.#near.get(pointer)
 
-    return [...this.#roots.keys()].filter(
-      source => source === pointer || source.startsWith(`${pointer}/`) || pointer.startsWith(`${source}/`)
-    )
+    if (known !== undefined) {
+      return known
+    }
+
+    const above = segments.flatMap((_, index) => {
+      const prefix = toJsonPointer(segments.slice(0, index))
+
+      return this.#roots.has(prefix) ? [prefix] : []
+    })
+    const near = [...above, ...(this.#toRootsBelow().get(pointer) ?? [])]
+
+    this.#near.set(pointer, near)
+
+    return near
+  }
+
+  /** The positions at each pointer above a position, and at its own: read one time. */
+  #toRootsBelow(): Map<string, string[]> {
+    if (this.#rootsBelow === undefined) {
+      const below = new Map<string, string[]>()
+
+      this.#roots.forEach((_, source) => {
+        const segments = fromJsonPointer(source) ?? []
+
+        segments.forEach((_, index) => {
+          const prefix = toJsonPointer(segments.slice(0, index + 1))
+          const sources = below.get(prefix)
+
+          if (sources === undefined) {
+            below.set(prefix, [source])
+          } else {
+            sources.push(source)
+          }
+        })
+      })
+
+      this.#rootsBelow = below
+    }
+
+    return this.#rootsBelow
   }
 
   /**
@@ -413,12 +478,15 @@ class FormSplit<T extends Record<string, unknown>> {
     ancestors.add(value)
 
     if (isPlainObject(value)) {
-      if (typeof value.$ref === 'string') {
-        this.#keepBelow(this.#toTarget(value.$ref))
+      const mapped = isPlainObject(value.discriminator) ? toMappingValues(value.discriminator).map(name => this.#toMapped(name)) : []
+      const targets = [typeof value.$ref === 'string' ? this.#toTarget(value.$ref) : undefined, ...mapped]
+
+      // The schema that has such a `$ref` stays too. A form of it can leave the `$ref` out, and a second run would then read another document.
+      if (targets.filter(target => this.#keepBelow(target)).length > 0) {
+        this.#keepHome(home, 'ref-below')
       }
 
       if (isPlainObject(value.discriminator)) {
-        toMappingValues(value.discriminator).forEach(name => this.#keepBelow(this.#toMapped(name)))
         this.#readDiscriminator(value, value.discriminator, home)
       }
     }
@@ -428,16 +496,91 @@ class FormSplit<T extends Record<string, unknown>> {
   }
 
   /** A `$ref` in a schema to a place below a component schema keeps the component as written. One to a position, or to a place in one, keeps the schema of that position. */
-  #keepBelow(target: RefTarget | undefined): void {
+  #keepBelow(target: RefTarget | undefined): boolean {
     if (target === undefined) {
-      return
+      return false
     }
 
     if (target.key === undefined) {
-      this.#toRootsNear(target.segments).forEach(source => this.#keepRoot(source, 'ref-below'))
-    } else if (target.segments.length > 0) {
+      const near = this.#toRootsNear(target.segments)
+
+      near.forEach(source => this.#keepRoot(source, 'ref-below'))
+
+      return near.length > 0
+    }
+
+    if (target.segments.length > 0) {
       this.#keepKey(target.key, 'ref-below')
     }
+
+    return target.segments.length > 0
+  }
+
+  #keepHome({ key, source }: Home, reason: KeptReason): void {
+    if (key !== undefined) {
+      this.#keepKey(key, reason)
+    }
+
+    if (source !== undefined) {
+      this.#keepRoot(source, reason)
+    }
+  }
+
+  /** The components whose `allOf` refers to the component schema `key`, and those whose `allOf` refers to them. */
+  #toChildren(key: string): string[] {
+    if (this.#children === undefined) {
+      const children = new Map<string, string[]>()
+
+      Object.entries(this.#schemas).forEach(([child, schema]) => {
+        const members = isPlainObject(schema) && Array.isArray(schema.allOf) ? schema.allOf : []
+
+        members.forEach(member => {
+          const target = isPlainObject(member) && typeof member.$ref === 'string' ? this.#toTarget(member.$ref) : undefined
+
+          if (target?.key !== undefined && target.segments.length === 0) {
+            children.set(target.key, [...(children.get(target.key) ?? []), child])
+          }
+        })
+      })
+
+      this.#children = children
+    }
+
+    const found = new Set<string>()
+    const pending = [key]
+
+    for (const parent of pending) {
+      const children = this.#children.get(parent) ?? []
+
+      children.forEach(child => {
+        if (child !== key && !found.has(child)) {
+          found.add(child)
+          pending.push(child)
+        }
+      })
+    }
+
+    return [...found]
+  }
+
+  /** True when `schema` has the property `name` as one that a form of one of `sides` leaves out: in it, in a member of its `allOf`, `anyOf` or `oneOf`, or in the target of a `$ref`. */
+  #marksProperty(schema: unknown, name: string, sides: SchemaSide[], seen: Set<object>): boolean {
+    if (!isPlainObject(schema) || seen.has(schema)) {
+      return false
+    }
+
+    seen.add(schema)
+
+    const { properties, $ref } = schema
+
+    if (isPlainObject(properties) && sides.some(side => this.#isMarked(properties[name], KEYWORD[side]))) {
+      return true
+    }
+
+    const members = ['allOf', ...UNIONS].flatMap(key => (Array.isArray(schema[key]) ? schema[key] : []))
+    const below = [typeof $ref === 'string' ? this.#resolve($ref) : undefined, ...members]
+
+    return below.some(member => this.#marksProperty(member, name, sides, seen))
   }
 
   /**
@@ -447,38 +590,29 @@ class FormSplit<T extends Record<string, unknown>> {
    */
   #readDiscriminator(schema: Record<string, unknown>, discriminator: Record<string, unknown>, home: Home): void {
     const { propertyName } = discriminator
+    const root = home.source === undefined ? undefined : this.#roots.get(home.source)
+    // A form of a side that does not reach the schema is never made.
+    const sides = home.key === undefined ? [...(root?.sides ?? [])] : this.#toSides(home.key)
 
-    if (typeof propertyName !== 'string') {
+    if (typeof propertyName !== 'string' || sides.length === 0) {
       return
     }
 
-    const mapped = toMappingValues(discriminator).map(name => (name.startsWith('#') ? name : toWrittenSchemaRef(name)))
-    const refs = [...toUnionRefs(schema), ...mapped]
-    const inPlace = UNIONS.flatMap(key => (Array.isArray(schema[key]) ? schema[key] : [])).filter(isPlainObject)
-    const targets = mapped.map($ref => this.#resolve($ref)).filter(isPlainObject)
-    const isLeftOut = [schema, ...inPlace, ...targets].some(member =>
-      SIDES.some(side => this.#toGroup(member, side).marked.has(propertyName))
-    )
+    // With the discriminator on a base, each schema that has the base in its `allOf` is one that the base can be.
+    const children = home.key !== undefined && this.#schemas[home.key] === schema ? this.#toChildren(home.key) : []
+    const mapped = toMappingValues(discriminator).flatMap(name => {
+      const key = this.#toMappedName(name)
 
-    if (!isLeftOut) {
-      return
-    }
-
-    if (home.key !== undefined) {
-      this.#keepKey(home.key, 'discriminator')
-    }
-
-    if (home.source !== undefined) {
-      this.#keepRoot(home.source, 'discriminator')
-    }
-
-    refs.forEach($ref => {
-      const key = this.#toTarget($ref)?.key
-
-      if (key !== undefined) {
-        this.#keepKey(key, 'discriminator')
-      }
+      return key === undefined ? [] : [key]
     })
+    const members = [schema, ...[...mapped, ...children].map(key => this.#schemas[key])]
+    const seen = new Set<object>()
+
+    if (members.some(member => this.#marksProperty(member, propertyName, sides, seen))) {
+      // What these refer to stays too: each schema that the union can be.
+      this.#keepHome(home, 'discriminator')
+      ;[...mapped, ...children].forEach(key => this.#keepKey(key, 'discriminator'))
+    }
   }
 
   /**
@@ -523,10 +657,17 @@ class FormSplit<T extends Record<string, unknown>> {
 
     unread.forEach(segments => add(segments, 'no-side'))
 
-    // A position that both sides read stays as written.
+    // A position that both sides read stays as written. So does one in a webhook or a callback that an operation refers to.
     this.#roots.forEach(({ source, sides }) => {
+      const segments = fromJsonPointer(source) ?? []
+      const [first, second, , fourth] = segments
+      const isInPlaceWithoutSide =
+        first === 'webhooks' || (first === 'paths' && fourth === 'callbacks') || (first === 'components' && second === 'callbacks')
+
       if (sides.size > 1) {
-        add(fromJsonPointer(source) ?? [], 'no-side')
+        add(segments, 'no-side')
+      } else if (isInPlaceWithoutSide) {
+        this.#keepRoot(source, 'no-side')
       }
     })
 
@@ -581,15 +722,17 @@ class FormSplit<T extends Record<string, unknown>> {
     partlyRead.forEach(segments => readRefs(toValueAt(this.#document, segments), 'no-side', true, toJsonPointer(segments)))
     this.#data.forEach(value => readRefs(value, 'no-side', false, undefined))
 
-    const done = { keys: 0, roots: 0 }
+    const done = { count: 0 }
     const addKept = (): void => {
-      const keys = [...this.#keptKeys]
-      const roots = [...this.#keptRoots]
+      while (done.count < this.#keptZones.length) {
+        const zone = this.#keptZones[done.count]
 
-      keys.slice(done.keys).forEach(([key, reason]) => add(['components', 'schemas', key], reason))
-      roots.slice(done.roots).forEach(([source, reason]) => add(fromJsonPointer(source) ?? [], reason))
-      done.keys = keys.length
-      done.roots = roots.length
+        done.count += 1
+
+        if (zone !== undefined) {
+          zones.push(zone)
+        }
+      }
     }
 
     addKept()
@@ -1276,31 +1419,36 @@ const toMappingValues = ({ mapping, defaultMapping }: Record<string, unknown>): 
  *   to it is pointed at the form of its side, in a discriminator `mapping`
  *   too. A form that refers to a component with a form of its own differs,
  *   so what refers to such a component gets forms too.
- * - A component that one side reaches, and that a place without a side
- *   refers to, stays as written, and the side gets one form.
  *
- * Only the operations under `paths` have a side. A webhook, a callback, a
- * component that no operation reaches, and a media type of
- * `components.mediaTypes` that both sides use have none. Such a place
- * stays as written, with each component that it refers to: a component
- * with two forms stays beside them. A side reaches a schema through each
- * `$ref`, but not through a property that its form leaves out.
+ * The step makes forms in the plain case only. In three cases a schema
+ * stays as the document has it, with each property ({@link KeptReason}),
+ * and each schema that it refers to stays too:
  *
- * A `$ref` to a place below a component is a use of the component. It is
- * pointed at the same place in the form of its side. When the form does
- * not have the place, the `$ref` stays and the component stays as written.
- * The schema of a position that a `$ref` of another side, or of a place
- * without a side, points into stays as written.
+ * - A place without a side refers to it. Only the operations under `paths`
+ *   have a side. A webhook, a callback, a component that no operation
+ *   reaches, and a media type of `components.mediaTypes` that both sides
+ *   use have none.
+ * - A `$ref` points to a place below it, or to the schema of a position by
+ *   its path. The schema that has the `$ref` stays too.
+ * - A discriminator names a property that a form of a side that reaches it
+ *   leaves out: in the schema with the discriminator, in a schema that the
+ *   union can be, or in a schema with that schema in its `allOf`.
+ *
+ * `kept` of the result names each such schema that a form would change. A
+ * side reaches a schema through each `$ref`, but not through a property
+ * that its form leaves out.
  *
  * A schema is marked when it has the keyword, or is a `$ref` to a marked
  * schema, or has a marked member in its `allOf`. In OpenAPI 3.0 a `$ref`
  * is read alone. A form leaves out each property whose schema is marked,
- * but for two:
+ * but for one: a property that another schema of the same object has again
+ * without the keyword. That is another member of the same `allOf` (the
+ * target of a `$ref` member and an `allOf` inside the `allOf` count), or
+ * the schema beside an `anyOf` or a `oneOf` whose member marks it.
  *
- * - The property that a discriminator names.
- * - A property that another member of the same `allOf` has again without
- *   the keyword. The target of a `$ref` member and an `allOf` inside the
- *   `allOf` count.
+ * With no `mapping`, the value of a discriminator is the name of the
+ * schema. So the form of a union gets a `mapping` entry with the name that
+ * the document has, for each member that gets a form.
  *
  * The name of a property that a form leaves out leaves each `required` of
  * the same object: that of the schema, of each member of its `allOf`, of

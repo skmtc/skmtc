@@ -141,7 +141,9 @@ not add a function that inspects the schema before the router does.
   response types: the parser has left a `readOnly` property out of each
   request model and a `writeOnly` property out of each response model,
   and gives a schema that both sides use as `RecordRequest` and
-  `RecordResponse`. Do not filter properties by these flags, and do not
+  `RecordResponse`. A schema that the parser keeps as written
+  (`SCHEMA_KEPT_AS_WRITTEN`) is one model with each property. Render it
+  as it is. Do not filter properties by these flags, and do not
   make request and response variants for them. If the target has a
   modifier for the flag, annotate the value (e.g. `.readonly()`) at
   SLOT(visibility).

@@ -332,7 +332,6 @@ const SCHEMA_REF_PREFIX = '#/components/schemas/'
 /** The frames of a location that is in a component schema. */
 const SCHEMA_FRAMES = 'components:schemas:'
 
-/** A `$ref` to a component schema inside a message, up to the end of its key. */
 /** Why a schema has no forms, as the message of `SCHEMA_KEPT_AS_WRITTEN` says it. */
 const KEPT_BECAUSE: Record<KeptReason, string> = {
   'no-side': 'a place that is no request and no response of an operation refers to it, or to a schema that refers to it: a webhook, a callback, or a component that no operation uses',
