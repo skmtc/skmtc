@@ -603,13 +603,13 @@ RecordResponse:
 - **Why it is a case:** the document is valid. The rules depend on the
   version. In OpenAPI 3.0 a request should not send a `readOnly` property,
   and a response should not send a `writeOnly` property. Thus the one
-  schema describes two objects, which do not have the same properties. In
-  OpenAPI 3.1 and 3.2 the keywords are annotations. A `writeOnly` value is
-  never present when a client retrieves the object from the API. The API
-  manages a `readOnly` value, and the specification lets the application
-  decide whether a request has it. Thus the document does not say whether
-  a request has the `readOnly` properties. The message names the
-  properties of the schema.
+  schema describes two objects, which should not have the same properties.
+  In OpenAPI 3.1 and 3.2 the keywords are annotations. A `writeOnly` value
+  is never present when a client retrieves the object from the API. The
+  API manages a `readOnly` value, and can ignore it in a request or treat
+  it as an error. Thus the document does not say what the API does with a
+  `readOnly` property of a request. The message names the properties of
+  the schema.
 - **To change it:** no change is necessary. To have one object for each
   schema, give the request its own schema without the `readOnly`
   properties. Or give the response its own schema without the `writeOnly`
@@ -683,7 +683,10 @@ the place that has the `$ref`.
   reads the place. When the place is such a property, the schema with the
   `$ref` has the keyword too. Nothing at the `$ref` shows that.
 - **To change it:** make the place a schema of `components.schemas`, and
-  refer to it by its name.
+  refer to it by its name. For a place that is such a property, a name
+  does not remove the keyword. If the value does not have the keyword,
+  refer to a schema without it. If it does, give the new schema a name
+  that shows the keyword.
 - **Decision (skmtc/skmtc#807):** the `$ref` is a use of the schema by the
   side that has the `$ref`. Core gets this with skmtc/skmtc#830.
 - **Ticket:** skmtc/skmtc#807.
@@ -731,11 +734,11 @@ the place that has the `$ref`.
   reports the case one time, at the schema that has the two schemas.
 - **Why it is a case:** the document is valid. The schemas describe one
   object, and each schema of an `allOf` applies to it. In OpenAPI 3.1 and
-  3.2 the property has the keyword when one of the schemas says so (JSON
-  Schema 2020-12). OpenAPI 3.0 has no rule for a keyword that only one of
-  the schemas has. In each version the schema without the keyword does not
-  show it. Thus a reader of that schema alone sees a property with no
-  keyword.
+  3.2 one schema with the keyword is enough. A tool should then treat the
+  property as one with the keyword (JSON Schema 2020-12). OpenAPI 3.0 has
+  no rule for a keyword that only one of the schemas has. In each version
+  the schema without the keyword does not show it. Thus a reader of that
+  schema alone sees a property with no keyword.
 - **To change it:** write the keyword in each schema that has the
   property, or in none.
 - **Decision (skmtc/skmtc#807):** the model of that side keeps the
@@ -759,10 +762,15 @@ the place that has the `$ref`.
 - **Why it is a case:** the discriminator property says which member a
   value is. Thus a value of the union needs it. In OpenAPI 3.0 a request
   should not send a `readOnly` property, so the two contradict. In OpenAPI
-  3.1 and 3.2 the API manages a `readOnly` value, and the specification
-  lets the application decide whether a request has it. A `writeOnly`
-  value is never present when a client retrieves the object from the API.
-- **To change it:** remove the keyword from the property.
+  3.1 and 3.2 the API manages a `readOnly` value, and can ignore it in a
+  request or treat it as an error. A `writeOnly` value is never present
+  when a client retrieves the object from the API.
+- **With a `defaultMapping`:** in OpenAPI 3.2 the discriminator property
+  can be optional when the `discriminator` has a `defaultMapping`. A value
+  without the property is then the member of `defaultMapping`. Thus the
+  document does not say whether the side can name another member.
+- **To change it:** remove the keyword from the property. With a
+  `defaultMapping`, remove it only if the side can name another member.
 - **Decision (skmtc/skmtc#807):** the model of that side keeps the
   property, and keeps it in `required`. Core gets this with
   skmtc/skmtc#830.
@@ -775,15 +783,21 @@ the place that has the `$ref`.
 - **Severity:** `warn`.
 - **Document:** a string with `format: binary` that a text position
   reaches. The string is the content of a file.
-- **Why it is a case:** the document is valid. OpenAPI does not say where
-  such a string can be. But text cannot carry the bytes of a file. When a
-  position for bytes reaches the string too, the one schema describes a
-  file and a text value.
-- **To change it:** for a file in a body, give the position a media type
-  that can carry bytes. For a file in a parameter, send it in a request
-  body with such a media type. The method must have a request body, as
-  `post` and `put` do. For text, change the `format`. Where the two kinds of
-  position reach the string, give the text position its own schema.
+- **Why it is a case:** text can carry a file only in an encoded form,
+  such as base64. OpenAPI has one form for bytes and one for a file in
+  text. In OpenAPI 3.0 `format: binary` is a sequence of bytes, and
+  `format: byte` is a base64 string. In OpenAPI 3.1 and 3.2
+  `format: binary` is not a format of the specification. A file in a text
+  format such as JSON has `contentEncoding` there. When a position for
+  bytes reaches the string too, the one schema describes a file and a text
+  value.
+- **To change it:** for a file as text, write `format: byte` in OpenAPI
+  3.0, and `contentEncoding: base64` in OpenAPI 3.1 and 3.2. For a file as
+  bytes in a body, give the position a media type that can carry bytes.
+  For a file as bytes in a parameter, send it in a request body with such
+  a media type. The method must have a request body, as `post` and `put`
+  do. For plain text, remove the `format`. Where the two kinds of position
+  reach the string, give the text position its own schema.
 - **Decision (skmtc/skmtc#806):** a parse issue names the text position.
   Core gets this with skmtc/skmtc#830. The result depends on the other
   positions of the string:
@@ -817,15 +831,16 @@ operations of `webhooks`.
   client should not send a `readOnly` property in a request, and
   `required` has effect on the response only. Thus the list does not say
   the same thing for a request and for a response. In OpenAPI 3.1 and 3.2
-  `readOnly` is an annotation. The API manages the value, and can ignore
-  or reject a change that a request makes to it. The specification lets
-  the application decide whether a request has the property. Its example
-  is a PUT that sends a required `readOnly` property again, which the API
-  can ignore. Thus the document does not say whether a request has the
-  property.
+  `readOnly` is an annotation, and `required` applies to each value. Thus
+  a request must have the property. But the API manages the value, and can
+  ignore it in a request or treat it as an error. The example of the
+  specification is a PUT that sends a required `readOnly` property back.
+  Thus the document does not say what the API does with the property of a
+  request.
 - **To change it:** if a client sets the property in a request, remove
   `readOnly`. If a request does not have the property, use a separate
-  schema for the request, without the property.
+  schema for the request, without the property. In OpenAPI 3.1 and 3.2, if
+  a client only sends the value back, no change is necessary.
 - **Decision (skmtc/skmtc#807):** the model that a request uses does not
   have the property. Its `required` list does not have the name. Core gets
   this with skmtc/skmtc#830.
@@ -865,9 +880,9 @@ and `createdAt`.
 - **Why it is a case:** the document is valid. In OpenAPI 3.0 a client
   should not send a `readOnly` property in a request. Thus the schema has
   a property that the request should not have. In OpenAPI 3.1 and 3.2 the
-  API manages the value, and the specification lets the application decide
-  whether a request has the property. Thus the document does not say
-  whether a request has it.
+  API manages the value, and can ignore the property in a request or treat
+  it as an error. The specification does not say whether a request should
+  have it. Thus the document does not say whether a request has it.
 - **To change it:** no change is necessary. To make the request plain, use
   a separate schema for it, without the property.
 - **Decision (skmtc/skmtc#807):** the model that a request uses does not

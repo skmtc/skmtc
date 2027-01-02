@@ -1005,7 +1005,7 @@
       "3.1",
       "3.2"
     ],
-    "rules": "the document is valid: OpenAPI does not say where a string with format binary can be. A JSON value, a URL-encoded form and a parameter are text, and text cannot carry the bytes of a file",
+    "rules": "a JSON value, a URL-encoded form and a parameter are text, and text can carry a file only in an encoded form. OpenAPI 3.0 has format byte for that, and OpenAPI 3.1 and 3.2 have contentEncoding, where format binary is not a format of the specification",
     "practice": "not clear. The value can be text that stands for a file, such as base64 or a URL, or the media type of the position can be wrong",
     "reading": "rules",
     "handling": {
