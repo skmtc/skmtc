@@ -144,10 +144,11 @@ not add a function that inspects the schema before the router does.
   So the default policy ignores the flags, and each model has the
   right properties. A schema that the parser keeps as written
   (`SCHEMA_KEPT_AS_WRITTEN`) is one model with each property. Render it
-  as it is. Do not use `variant` for the two sides: a variant of
-  `RecordResponse` for a request is a second copy of `RecordRequest`.
-  If the target has a modifier for the flag, annotate the value (e.g.
-  `.readonly()`) at SLOT(visibility).
+  as it is. Do not use `variant` for the two sides. A variant gives
+  more than one artifact from the same subject. `RecordRequest` and
+  `RecordResponse` are two subjects already, so each gives its own
+  artifact with no variant. If the target has a modifier for the flag,
+  annotate the value (e.g. `.readonly()`) at SLOT(visibility).
 - **Unknown never throws.** Untyped schemas route to the unknown
   fallback, since one throw fails the whole run. `custom` values
   pass through untouched.

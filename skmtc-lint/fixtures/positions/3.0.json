@@ -2,6 +2,10 @@
   "openapi": "3.0.3",
   "info": { "title": "Positions", "version": "1" },
   "paths": {
+    "/no-side": { "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoSideRequest" } }, "multipart/form-data": { "schema": { "type": "object", "properties": { "part": { "type": "string" } } }, "encoding": { "part": { "headers": { "X-Part": { "schema": { "$ref": "#/components/schemas/ByEncodingHeader" } } } } } } } }, "responses": { "204": { "description": "ok" } }, "callbacks": { "outer": { "{$request.body#/url}": { "post": { "responses": { "204": { "description": "ok" } }, "callbacks": { "inner": { "{$request.body#/url}": { "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ByCallbackInCallback" } } } }, "responses": { "204": { "description": "ok" } } } } } } } } } } } },
+    "/no-side/shared": { "post": { "requestBody": { "$ref": "#/components/requestBodies/SharedInline" }, "responses": { "204": { "description": "ok" } }, "callbacks": { "onShared": { "{$request.body#/url}": { "post": { "requestBody": { "$ref": "#/components/requestBodies/SharedInline" }, "responses": { "204": { "description": "ok" } } } } } } } },
+    "/discriminators": { "post": { "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "petByMappingOnly": { "$ref": "#/components/schemas/PetByMappingOnly" }, "petByUnionInUnion": { "$ref": "#/components/schemas/PetByUnionInUnion" }, "petParent": { "$ref": "#/components/schemas/PetParent" }, "petByWriteOnlyKind": { "$ref": "#/components/schemas/PetByWriteOnlyKind" }, "petByDeepMapping": { "$ref": "#/components/schemas/PetByDeepMapping" }, "holdsDeepRef": { "$ref": "#/components/schemas/HoldsDeepRef" } } } } } }, "responses": { "204": { "description": "ok" } } } },
+    "/refs/keywords": { "post": { "requestBody": { "content": { "application/json": { "schema": { "type": "object", "not": { "$ref": "#/components/schemas/RefHolder/properties/n" } } } } }, "responses": { "204": { "description": "ok" } } } },
     "/binary/json": {
       "post": {
         "requestBody": {
@@ -261,6 +265,7 @@
   },
   "components": {
     "parameters": {
+      "UnusedParameter": { "name": "unused", "in": "query", "schema": { "$ref": "#/components/schemas/ByUnusedParameter" } },
       "Attachment": { "name": "attachment", "in": "cookie", "schema": { "type": "string", "format": "binary" } },
       "schema": {
         "name": "shape",
@@ -269,6 +274,8 @@
       }
     },
     "requestBodies": {
+      "UnusedBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ByUnusedBody" } } } },
+      "SharedInline": { "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } } } } },
       "HookBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HookedByRef" } } } },
       "SharedUpload": {
         "content": {
@@ -283,12 +290,48 @@
       }
     },
     "responses": {
+      "UnusedResponse": { "description": "unused", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ByUnusedResponse" } } } },
       "Deep": {
         "description": "ok",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Deep" } } }
       }
     },
+    "headers": {
+      "UnusedHeader": { "schema": { "$ref": "#/components/schemas/ByUnusedHeader" } }
+    },
+    "callbacks": {
+      "UnusedCallback": { "{$request.body#/url}": { "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ByUnusedCallback" } } } }, "responses": { "204": { "description": "ok" } } } } }
+    },
     "schemas": {
+      "ByUnusedBody": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByUnusedParameter": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByUnusedHeader": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByUnusedCallback": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByUnusedResponse": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByEncodingHeader": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByCallbackInCallback": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByExample": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByExtension": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByNot": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "ByMapping": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "NoSideRequest": { "type": "object", "properties": { "unusedBody": { "$ref": "#/components/schemas/ByUnusedBody" }, "unusedParameter": { "$ref": "#/components/schemas/ByUnusedParameter" }, "unusedHeader": { "$ref": "#/components/schemas/ByUnusedHeader" }, "unusedCallback": { "$ref": "#/components/schemas/ByUnusedCallback" }, "unusedResponse": { "$ref": "#/components/schemas/ByUnusedResponse" }, "encodingHeader": { "$ref": "#/components/schemas/ByEncodingHeader" }, "callbackInCallback": { "$ref": "#/components/schemas/ByCallbackInCallback" }, "example": { "$ref": "#/components/schemas/ByExample" }, "extension": { "$ref": "#/components/schemas/ByExtension" }, "not": { "$ref": "#/components/schemas/ByNot" }, "mapping": { "$ref": "#/components/schemas/ByMapping" }, "withExample": { "$ref": "#/components/schemas/WithExample" }, "throughPattern": { "$ref": "#/components/schemas/OnlyThroughPattern" } } },
+      "WithExample": { "type": "object", "properties": { "n": { "type": "string" } }, "example": { "$ref": "#/components/schemas/ByExample" }, "x-origin": { "from": { "$ref": "#/components/schemas/ByExtension" } } },
+      "OnlyThroughPattern": { "not": { "$ref": "#/components/schemas/ThroughPattern" } },
+      "ThroughPattern": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true } } },
+      "UnusedNot": { "not": { "$ref": "#/components/schemas/ByNot" } },
+      "UnusedUnion": { "oneOf": [{ "type": "object" }], "discriminator": { "propertyName": "kind", "mapping": { "a": "ByMapping" } } },
+      "MappedDog": { "type": "object", "properties": { "kind": { "type": "string", "readOnly": true } } },
+      "PetByMappingOnly": { "oneOf": [{ "$ref": "#/components/schemas/TypeCat" }], "discriminator": { "propertyName": "kind", "mapping": { "dog": "#/components/schemas/MappedDog" } } },
+      "NestedDog": { "type": "object", "properties": { "kind": { "type": "string", "readOnly": true } } },
+      "PetByUnionInUnion": { "oneOf": [{ "$ref": "#/components/schemas/TypeCat" }, { "anyOf": [{ "oneOf": [{ "$ref": "#/components/schemas/NestedDog" }] }] }], "discriminator": { "propertyName": "kind" } },
+      "PetParent": { "type": "object", "properties": { "n": { "type": "string" } }, "discriminator": { "propertyName": "kind" } },
+      "PetChild": { "allOf": [{ "$ref": "#/components/schemas/PetParent" }, { "type": "object", "properties": { "kind": { "type": "string", "readOnly": true } } }] },
+      "PetGrandChild": { "allOf": [{ "$ref": "#/components/schemas/PetChild" }, { "type": "object", "properties": { "g": { "type": "string" } } }] },
+      "SecretCat": { "type": "object", "properties": { "kind": { "type": "string", "writeOnly": true } } },
+      "PetByWriteOnlyKind": { "oneOf": [{ "$ref": "#/components/schemas/SecretCat" }], "discriminator": { "propertyName": "kind" } },
+      "PetByDeepMapping": { "oneOf": [{ "$ref": "#/components/schemas/TypeCat" }], "discriminator": { "propertyName": "type", "mapping": { "holder": "#/components/schemas/RefHolder/properties/id" } } },
+      "PlainPlace": { "type": "object", "properties": { "name": { "type": "string" } } },
+      "HoldsDeepRef": { "type": "object", "properties": { "id": { "type": "string", "readOnly": true }, "name": { "$ref": "#/components/schemas/PlainPlace/properties/name" } } },
       "JsonUpload": {
         "type": "object",
         "properties": {

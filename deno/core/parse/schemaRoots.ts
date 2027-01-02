@@ -58,10 +58,12 @@ class SchemaRootWalk {
   #onRoot: (root: SchemaRoot) => void
   /** Each `$ref` to a body, a response, a parameter or a header that was followed, by its side. */
   #read: Set<string> = new Set()
+  #onUse: ((pointer: string) => void) | undefined
 
-  constructor(document: unknown, onRoot: (root: SchemaRoot) => void) {
+  constructor(document: unknown, onRoot: (root: SchemaRoot) => void, onUse?: (pointer: string) => void) {
     this.#document = document
     this.#onRoot = onRoot
+    this.#onUse = onUse
   }
 
   run(): void {
@@ -149,6 +151,10 @@ class SchemaRootWalk {
         return
       }
 
+      if (parts !== undefined) {
+        this.#onUse?.(toRefPointer(parts))
+      }
+
       const isText = isTextMediaType(mediaType)
       const mediaTypePointer = toChildPointer(toChildPointer(pointer, 'content'), mediaType)
       const sourcePointer = parts === undefined ? mediaTypePointer : toRefPointer(parts)
@@ -194,6 +200,8 @@ class SchemaRootWalk {
 
     const parts = toRefParts({ $ref: value.$ref })
 
+    this.#onUse?.(toRefPointer(parts))
+
     return this.#toHolder({ pointer: toRefPointer(parts), value: toRawRefTarget(this.#document, parts) }, side)
   }
 }
@@ -203,8 +211,9 @@ class SchemaRootWalk {
  * the document. It reads the operations under `paths` only: a webhook and a
  * callback have no side. A body, a response, a parameter or a header that is
  * a `$ref` is read once for each side, at the pointer of what the `$ref`
- * names.
+ * names. `onUse` gets the pointer of each body, response, parameter,
+ * header and media type that an operation refers to.
  */
-export const readSchemaRoots = (document: unknown, onRoot: (root: SchemaRoot) => void): void => {
-  new SchemaRootWalk(document, onRoot).run()
+export const readSchemaRoots = (document: unknown, onRoot: (root: SchemaRoot) => void, onUse?: (pointer: string) => void): void => {
+  new SchemaRootWalk(document, onRoot, onUse).run()
 }

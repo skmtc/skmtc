@@ -875,3 +875,22 @@ Deno.test('3.2.0 a media type that both sides use stays as written, with a reaso
   assertStrictEquals(result.document, document)
   assertEquals(result.kept, [toKept('Record', 'no-side')])
 })
+
+for (const openapi of ['3.0.3', '3.1.0', '3.2.0']) {
+  // The response has no schema of its own: its header is a `$ref` to a component.
+  Deno.test(`${openapi} a component that an operation uses is no place without a side when it has no schema in it`, () => {
+    const document = toDeepFrozen({
+      openapi,
+      info: { title: 't', version: '1' },
+      paths: { '/a': { get: { responses: { '200': { $ref: '#/components/responses/R' } } } } },
+      components: {
+        responses: { R: { description: 'ok', headers: { X: { $ref: '#/components/headers/H' } } } },
+        headers: { H: { schema: toObject({ token: writeOnlyText, name: text }) } }
+      }
+    })
+    const result = splitSchemaForms(document)
+
+    assertEquals(at(result.document, 'components', 'headers', 'H', 'schema'), toObject({ name: text }))
+    assertEquals(result.kept, [])
+  })
+}

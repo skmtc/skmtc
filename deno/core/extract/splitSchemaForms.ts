@@ -241,6 +241,8 @@ class FormSplit<T extends Record<string, unknown>> {
   /** Each schema whose unions are being read. */
   #inUnions: Set<object> = new Set()
   #roots: Map<string, Root> = new Map()
+  /** The pointer of each body, response, parameter, header and media type that an operation refers to. */
+  #used: string[] = []
   /** The pointer of each position that both sides read, and that a form of a side would change. */
   #twoSided: string[] = []
   /** The positions at each pointer above a position, and at its own. */
@@ -358,7 +360,7 @@ class FormSplit<T extends Record<string, unknown>> {
       } else {
         known.sides.add(side)
       }
-    })
+    }, pointer => this.#used.push(pointer))
 
     return roots
   }
@@ -622,8 +624,9 @@ class FormSplit<T extends Record<string, unknown>> {
    * what it refers to as written too.
    */
   #keepWithoutSide(sided: SidedRoot[]): void {
-    // The component entries that have a position of one side in them.
-    const read = new Set(sided.map(({ root }) => toJsonPointer((fromJsonPointer(root.source) ?? []).slice(0, 3))))
+    // The component entries that an operation refers to, and those with a position of one side in them.
+    const toEntry = (pointer: string): string => toJsonPointer((fromJsonPointer(pointer) ?? []).slice(0, 3))
+    const read = new Set([...this.#used, ...sided.map(({ root }) => root.source)].map(toEntry))
     const isRead = (segments: readonly string[]): boolean => read.has(toJsonPointer(segments))
     const { paths, webhooks, components } = this.#document
     const zones: Zone[] = []

@@ -652,8 +652,25 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   reaches the schema too. The same applies to a schema that a response
   reaches, with a `writeOnly` property. The message says which sides reach
   the schema, and names the first place with no side.
-- **A place with no side:** an operation of `webhooks`, a callback, and a
-  schema of `components.schemas` that no operation reaches.
+- **Also:** a position can have its schema in place, with such a property
+  in it. A place with no side uses that schema too. An example is an entry
+  of `components.requestBodies` that an operation and a webhook use. The
+  result is at the schema, and the message names the position.
+- **A place with no side:**
+  - An operation of `webhooks`, and a callback. A callback in a callback
+    is one too.
+  - A schema of `components.schemas` that no side reaches.
+  - Each other component that no operation of `paths` uses, such as an
+    entry of `components.requestBodies` or `components.parameters`.
+  - The schema of a position that a request and a response read: a media
+    type of `components.mediaTypes` in OpenAPI 3.2.
+  - A place in `paths` that is not the schema of a position. An example
+    is a header in the `encoding` of a media type.
+  - The value of `example`, `examples`, `default`, `enum`, `const` or an
+    extension in a schema that a side reads.
+- **A use:** a `$ref`, or a value of a discriminator `mapping` or
+  `defaultMapping`, in each keyword of a schema. Such a place also uses
+  each schema that the first schema refers to.
 - **Why it is a case:** the document is valid. The API sends the request
   of a webhook and of a callback, and the client receives it. Thus
   "request" and "response" have the opposite direction there, and the
@@ -669,9 +686,12 @@ Cake Shop Main has this case: requests and responses use its schema `Cake`.
   also. So a request type can have a `readOnly` property. Each schema that
   this schema refers to is one model too. The parse issue
   `SCHEMA_KEPT_AS_WRITTEN` names the schema.
-- **Limits:** the rule reads only the schemas of `components.schemas` as
-  components that no operation uses. It does not read an entry of
-  `components.responses` that no operation uses as a place with no side.
+- **Limits:** a schema can stay as written only because a schema with a
+  result refers to it. The rule reports the first schema, not each schema
+  below it. A path item can be a `$ref` to `components.pathItems`. The
+  rule reads its operations as operations of `paths`, and the parser does
+  not read them. In OpenAPI 3.0 the rule does not read the keywords beside
+  a `$ref`.
 - **Ticket:** skmtc/skmtc#807.
 
 A `$ref` can point to a place in the schema that has a `readOnly` or a
@@ -681,16 +701,23 @@ the place that has the `$ref`.
 ### skmtc-ref-into-schema-with-forms
 
 - **Severity:** `info`.
-- **Document:** a `$ref` to a place in a schema. The place has a
-  `readOnly` or a `writeOnly` property, on it or below it. Or the place is
-  such a property. Or the place has no such property, and the schema
-  around it has.
+- **Document:** a `$ref` to a place in a schema. A value of a
+  discriminator `mapping` or `defaultMapping` that points to one is a case
+  too. The reference can be in each keyword of a schema. One of these is
+  true:
+  - The place has a `readOnly` or a `writeOnly` property, on it or below
+    it.
+  - The place is such a property.
+  - The place has no such property, and the schema around it has.
+  - The schema with the reference has such a property, and a side that
+    uses that schema leaves the property out.
 - **The place:** below a schema of `components.schemas`, or in the schema
-  of a parameter, a header or a media type.
+  of a parameter, a header or a media type. Also an object that has the
+  schema of a position, such as a parameter.
 - **Example:** `$ref: '#/components/schemas/Record/properties/id'`, where
   `id` is `readOnly`.
 - **No case:** a `$ref` to a schema of `components.schemas` by its name.
-  Also a `$ref` to a place in a schema with no such property.
+  Also a `$ref` between two schemas with no such property.
 - **Why it is a case:** a request and a response can have different
   properties of such a place. The `$ref` does not say which of the two
   reads the place. When the place is such a property, the schema with the
@@ -704,9 +731,10 @@ the place that has the `$ref`.
   refer to a schema without it. If it does, give the new schema a name
   that shows the keyword.
 - **Decision (skmtc/skmtc#807):** the schema that has the place is one
-  model, with each property as the document has it. The `$ref` stays as
-  written. Each schema that this schema refers to is one model too. The
-  parse issue `SCHEMA_KEPT_AS_WRITTEN` names the schema.
+  model, with each property as the document has it. So is the schema with
+  the `$ref`. The `$ref` stays as written. Each schema that these schemas
+  refer to is one model too. The parse issue `SCHEMA_KEPT_AS_WRITTEN`
+  names each of them.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-required-of-one-sided-property-in-allof
@@ -769,12 +797,18 @@ the place that has the `$ref`.
 ### skmtc-one-sided-discriminator
 
 - **Severity:** `warn`.
-- **Document:** a schema with a `discriminator` and a `oneOf` or an
-  `anyOf`. The `discriminator` names a property that a schema of the union
-  has as `readOnly`. A request reaches the union. The same applies to
-  `writeOnly` and a response.
-- **No case:** a `discriminator` in a schema with no `oneOf` and no
-  `anyOf`. That is the case of `skmtc-keyword-not-read`.
+- **Document:** a schema with a `discriminator` that a request reaches.
+  The `discriminator` names a property that is `readOnly` in one of the
+  schemas below. The same applies to `writeOnly` and a response.
+  - The schema itself, or a schema of its `allOf`.
+  - A member of its `oneOf` or `anyOf`, at each depth. The rule follows a
+    `$ref`, an `allOf` and a union in a union.
+  - A schema that a value of `mapping` or `defaultMapping` names.
+  - A component with this component in its `allOf`, and each component
+    that extends it. This applies to a `discriminator` at the top of a
+    component.
+- **No case:** the keyword of the other side. An example is a `writeOnly`
+  discriminator property when only a request reaches the schema.
 - **Why it is a case:** the discriminator property says which member a
   value is. Thus a value of the union needs it. In OpenAPI 3.0 a request
   should not send a `readOnly` property, so the two contradict. In OpenAPI
@@ -791,8 +825,8 @@ the place that has the `$ref`.
   one model, and so is each schema of the union. Each has its properties
   as the document has them. The parse issue `SCHEMA_KEPT_AS_WRITTEN` names
   each of them.
-- **Limits:** a member of the union can be a union too. The rule does not
-  read the members of such a member.
+- **Limits:** the rule reads 4,096 schemas at most for one
+  `discriminator`.
 - **Ticket:** skmtc/skmtc#807.
 
 ### skmtc-binary-in-text-position
